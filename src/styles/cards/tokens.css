@@ -134,6 +134,7 @@ html:root {
   --mc-ink: #1d2127;
   --mc-mut: #62676e;
   --mc-faint: #8d939b;
+  --mc-pic-edge: rgba(29, 33, 39, 0.07);
   --mc-line: #dde0e5;
   --mc-bg-base: #eef2f8;
   --mc-paper: #ffffff;
@@ -177,10 +178,17 @@ html:root {
   --mc-sh3: 0 40px 80px -30px rgba(0, 0, 0, 0.5);
 
   /* Motion */
+  /* The shared base styles' rows and grid keep the same pace (they were 400 and 600ms) */
+  --motion-duration: 200ms;
+  --motion-large-duration: 280ms;
   --mc-m-press: 120ms;
   --mc-m-base: 200ms;
   --mc-m-write: 280ms;
   --mc-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Leaving is quicker than arriving; a phone's sheet rides iOS's curve */
+  --mc-m-exit: 140ms;
+  --mc-m-sheet: 320ms;
+  --mc-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Stacking layers, lowest first. Sheets are <dialog>s in the browser's top
      layer, above all of these; a popover opened inside a sheet renders into
@@ -204,6 +212,7 @@ html:root[data-theme='dark'] {
   --mc-ink: #eef1f6;
   --mc-mut: #a9b0ba;
   --mc-faint: #838a94;
+  --mc-pic-edge: rgba(255, 255, 255, 0.08);
   --mc-line: #363c46;
   --mc-bg-base: #14171d;
   --mc-paper: #1f242c;

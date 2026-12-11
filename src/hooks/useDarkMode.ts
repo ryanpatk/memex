@@ -13,6 +13,12 @@ export const useDarkMode = () => {
   })
 
   useEffect(() => {
+    // Every surface changes at once: 200ms colour transitions, each starting
+    // on its own, would read as the page falling apart
+    const root = document.documentElement
+    root.classList.add('is-theming')
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('is-theming')))
+
     // Apply theme to document
     if (isDark) {
       document.documentElement.setAttribute('data-theme', 'dark')

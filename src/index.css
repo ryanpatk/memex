@@ -239,29 +239,26 @@ select {
   }
 }
 
+/* Switching the theme (useDarkMode) */
+html.is-theming,
+html.is-theming *,
+html.is-theming *::before,
+html.is-theming *::after {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    /* Nothing moves; fades and colour changes still ease */
+    transition-property: opacity, color, background-color, border-color, box-shadow, filter !important;
     scroll-behavior: auto !important;
   }
 }
 
-/* Feed: profiles | bookmarks | tags */
-
-@keyframes bookmark-bulk-feedback-out {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
 
 /* Rendered markdown */
 

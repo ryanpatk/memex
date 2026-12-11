@@ -29,6 +29,18 @@
     <!-- Canvas extends under the status bar; the header pads for the safe area -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
+    <!-- Dark from the first frame when that's what you chose (hooks/useDarkMode), not white until the app starts -->
+    <style>
+      html[data-theme='dark'] {
+        background: #14171d;
+        color-scheme: dark;
+      }
+    </style>
+    <script>
+      try {
+        if (localStorage.getItem('darkMode') === 'true') document.documentElement.setAttribute('data-theme', 'dark');
+      } catch {}
+    </script>
     <title>memex</title>
   </head>
   <body>

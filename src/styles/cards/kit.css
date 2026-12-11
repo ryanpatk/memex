@@ -97,6 +97,19 @@ html[data-cards-font='plex'] .mc-h2 {
   touch-action: manipulation;
 }
 
+/* Everything else you press answers the press too */
+:where(.mc-chip, .mc-tg button, .mc-seg a, .mc-launch-site, .mc-strip) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    transform var(--mc-m-press) var(--mc-ease),
+    background-color var(--mc-m-base) var(--mc-ease),
+    color var(--mc-m-base) var(--mc-ease);
+}
+:where(.mc-chip, .mc-tg button, .mc-seg a, .mc-launch-site, button.mc-strip, .mc-choice, .mc-launch-x):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 /* ---------- Buttons (s02) ---------- */
 
 .mc-btn {
@@ -240,6 +253,19 @@ html[data-cards-font='plex'] .mc-h2 {
   opacity: 0.38;
   filter: saturate(0.4);
   cursor: not-allowed;
+}
+
+/* What lifts under the pointer keeps the strip it lifted off, so it doesn't
+   flicker at its lower edge */
+@media (hover: hover) and (pointer: fine) {
+  .mc-btn:hover::after,
+  .mc-trow:hover::after,
+  .mc-pill:not(.is-loading):hover::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 2px;
+  }
 }
 
 /* Round icon button */
@@ -659,7 +685,10 @@ html[data-cards-font='plex'] .mc-h2 {
   background: var(--mc-well);
   object-fit: cover;
   opacity: 0;
-  transition: opacity 360ms var(--mc-ease);
+  transition: opacity var(--mc-m-base) var(--mc-ease);
+  /* A pale picture keeps its edge on the white card */
+  outline: 1px solid var(--mc-pic-edge);
+  outline-offset: -1px;
 }
 .mc-card-pic.is-loaded {
   opacity: 1;
@@ -826,7 +855,10 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
 
 /* Card states */
 @media (hover: hover) and (pointer: fine) {
-  .mc-card:hover,
+  /* In a grid the cell, which stays put, decides: a card that lifts off its
+     own lower edge would drop out from under the pointer and flicker */
+  .mc-card:not(.memex-masonry-cell > *, .mc-sp-cell > *):hover,
+  :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card,
   .mc-card:has([aria-expanded='true']) {
     transform: translateY(-4px);
     box-shadow: var(--mc-bevel), 0 2px 0 rgba(29, 33, 39, 0.05), 0 28px 44px -18px rgba(29, 33, 39, 0.42);
@@ -1044,6 +1076,10 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
   height: 22px;
   stroke-width: 3.5;
   opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity var(--mc-m-press) var(--mc-ease),
+    transform var(--mc-m-press) var(--mc-ease);
 }
 .mc-chk.is-large {
   width: 48px;
@@ -1064,6 +1100,7 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
 }
 .mc-chk[aria-checked='true'] svg {
   opacity: 1;
+  transform: none;
 }
 
 /* Due chip */
@@ -1126,6 +1163,9 @@ dialog.mc-sheet::backdrop {
   background: rgba(30, 36, 52, 0.42);
   backdrop-filter: blur(6px);
 }
+dialog.mc-sheet[open]::backdrop {
+  animation: mc-fade-in var(--mc-m-base) var(--mc-ease) both;
+}
 @media (prefers-reduced-transparency: reduce) {
   dialog.mc-sheet::backdrop {
     backdrop-filter: none;
@@ -1139,7 +1179,8 @@ dialog.mc-sheet[open] {
   animation: mc-sheet-in var(--mc-m-base) var(--mc-ease) both;
 }
 /* Opened and shut dozens of times a day (saving): there at once, no fade */
-dialog.mc-sheet.mc-sheet-quick[open] {
+dialog.mc-sheet.mc-sheet-quick[open],
+dialog.mc-sheet.mc-sheet-quick[open]::backdrop {
   animation: none;
 }
 .mc-sheet-scroll {
@@ -1239,6 +1280,32 @@ textarea.mc-inp {
   font: 900 16px / 24px var(--mc-font-display);
   text-align: center;
   flex: none;
+}
+
+/* ---------- Popovers: how they open ---------- */
+
+/* Out of the button that opened them (Popover.tsx says which side they're
+   on); shut at once. The @ pickers come while you type: no motion. */
+.mc-popover:is(.mc-menu, .mc-view-panel, .mc-launcher, .jr-menu):not(.mc-task-picker, .jr-picker) {
+  animation: mc-pop-in var(--mc-m-exit) var(--mc-ease) both;
+}
+.mc-popover[data-placement='bottom'] {
+  transform-origin: top center;
+}
+.mc-popover[data-placement='bottom-start'] {
+  transform-origin: top left;
+}
+.mc-popover[data-placement='bottom-end'] {
+  transform-origin: top right;
+}
+.mc-popover[data-placement='top'] {
+  transform-origin: bottom center;
+}
+.mc-popover[data-placement='top-start'] {
+  transform-origin: bottom left;
+}
+.mc-popover[data-placement='top-end'] {
+  transform-origin: bottom right;
 }
 
 /* ---------- Menus (s07) ---------- */
@@ -1357,14 +1424,18 @@ textarea.mc-inp {
   border-radius: var(--mc-r-pill);
   background: var(--mc-toast);
   color: #fff;
-  padding: 0 12px 0 24px;
+  padding: 12px 12px 12px 24px;
   font: 800 20px / 1.2 var(--mc-font-display);
   box-shadow: var(--mc-sh3);
   max-width: calc(100vw - 32px);
 }
-.mc-toast > span {
+.mc-toast > span:not(.mc-toast-mark) {
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 .mc-toast .mc-toast-mark {
   width: 32px;
@@ -1511,6 +1582,7 @@ textarea.mc-inp {
   cursor: pointer;
   white-space: nowrap;
   transition:
+    transform var(--mc-m-press) var(--mc-ease),
     background-color var(--mc-m-base) var(--mc-ease),
     color var(--mc-m-base) var(--mc-ease);
 }
@@ -1641,7 +1713,6 @@ textarea.mc-inp {
   text-decoration: none;
   font: 700 16px / 1.25 var(--mc-font-ui);
   text-align: center;
-  transition: background-color var(--mc-m-base) var(--mc-ease);
 }
 .mc-launch-site:focus-visible {
   outline: 4px solid var(--mc-ring);
@@ -2251,6 +2322,23 @@ html[data-theme='dark'] .mc-diff .is-ins {
     opacity: 0.55;
   }
 }
+@keyframes mc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mc-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+/* A phone's sheet comes up from the bottom edge */
+@keyframes mc-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
 @keyframes mc-sheet-in {
   from {
     opacity: 0;
@@ -2280,19 +2368,26 @@ html[data-theme='dark'] .mc-diff .is-ins {
   }
 }
 
+/* Reduced motion: nothing travels or grows; fades and colour stay (index.css) */
 @media (prefers-reduced-motion: reduce) {
-  :where(.mc-btn, .mc-rb, .mc-pill, .mc-plus, .mc-card, .mc-trow, .mc-tile, .mc-sw, .mc-chk, .mc-stile, .mc-strip, .mc-choice) {
-    transition: none !important;
+  :where(.mc-btn, .mc-rb, .mc-pill, .mc-plus, .mc-card, .mc-trow, .mc-tile, .mc-sw, .mc-chk, .mc-chk svg, .mc-stile, .mc-strip, .mc-choice, .mc-chip, .mc-tg button, .mc-seg a, .mc-launch-site, .mc-switch) {
     transform: none !important;
   }
   .mc-card.is-new,
-  .mc-card.is-new .mc-lb::after,
-  dialog.mc-sheet[open] {
+  .mc-card.is-new .mc-lb::after {
     animation: none;
+  }
+  dialog.mc-sheet[open]:not(.mc-sheet-quick, .mc-goto),
+  .mc-popover:is(.mc-menu, .mc-view-panel, .mc-launcher, .jr-menu):not(.mc-task-picker, .jr-picker),
+  .mc-tray,
+  .mc-selbar {
+    animation: mc-fade-in var(--mc-m-base) linear both;
+    animation-duration: var(--mc-m-base) !important;
   }
   .mc-btn[aria-busy='true']::before,
   .mc-rb[aria-busy='true']::after {
-    animation-duration: 2.4s;
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 

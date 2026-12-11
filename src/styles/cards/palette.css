@@ -6,6 +6,11 @@ dialog.mc-sheet.mc-goto {
   margin-top: 120px;
   margin-bottom: auto;
 }
+/* A key opens it all day long: there at once */
+dialog.mc-sheet.mc-goto[open],
+dialog.mc-sheet.mc-goto[open]::backdrop {
+  animation: none;
+}
 .mc-goto-field {
   height: 72px;
 }
@@ -71,7 +76,7 @@ dialog.mc-sheet.mc-goto {
 @media (max-width: 760px) {
   dialog.mc-sheet.mc-goto {
     margin-top: auto;
-    margin-bottom: 0;
+    margin-bottom: var(--mc-kb, 0px);
     padding: 16px 12px calc(16px + env(safe-area-inset-bottom));
   }
 }

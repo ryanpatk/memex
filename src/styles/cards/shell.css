@@ -144,20 +144,34 @@ html:root ::selection {
 /* Toasts float bottom-centre */
 .mc-toast-host {
   position: fixed;
-  left: 50%;
+  /* Edge to edge and centred inside: from left: 50% it could only be half as wide */
+  inset-inline: 16px;
+  display: flex;
+  justify-content: center;
   bottom: calc(40px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   z-index: var(--mc-z-toast);
   pointer-events: none;
 }
 .mc-toast-host > * {
   pointer-events: auto;
 }
-.mc-toast-host .mc-toast.is-entering {
-  animation: mc-toast-in var(--mc-m-base) var(--mc-ease) both;
+/* Transitions, not keyframes: a second toast turns the leaving one round
+   where it is */
+.mc-toast-host .mc-toast {
+  transition:
+    opacity var(--mc-m-base) var(--mc-ease),
+    transform var(--mc-m-base) var(--mc-ease);
 }
 .mc-toast-host .mc-toast.is-exiting {
-  animation: mc-toast-out var(--mc-m-base) var(--mc-ease) both;
+  opacity: 0;
+  transform: translateY(12px);
+  transition-duration: var(--mc-m-exit);
+}
+@starting-style {
+  .mc-toast-host .mc-toast.is-entering {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
 }
 @keyframes mc-toast-in {
   from {
@@ -165,28 +179,9 @@ html:root ::selection {
     transform: translateY(16px) scale(0.96);
   }
 }
-@keyframes mc-toast-out {
-  to {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .mc-toast-host .mc-toast.is-entering {
-    animation: mc-toast-fade 1ms both;
-  }
   .mc-toast-host .mc-toast.is-exiting {
-    animation: mc-toast-fade-out var(--mc-m-base) linear both;
-  }
-}
-@keyframes mc-toast-fade {
-  from {
-    opacity: 1;
-  }
-}
-@keyframes mc-toast-fade-out {
-  to {
-    opacity: 0;
+    transform: none;
   }
 }
 
@@ -320,6 +315,11 @@ html:root .memex-offline-notice {
     padding: 0 8px;
     font-size: 18px;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.mc-sheet[open]:not(.mc-sheet-quick) {
+      animation: mc-sheet-up var(--mc-m-sheet) var(--mc-ease-sheet) both;
+    }
+  }
   dialog.mc-sheet {
     padding: 32px 24px;
     /* On top of the on-screen keyboard (useKeyboardInset), clear of the home bar */
@@ -346,6 +346,7 @@ html:root .memex-offline-notice {
   .mc-toast {
     font-size: 18px;
     min-height: 64px;
+    border-radius: 32px;
   }
 }
 

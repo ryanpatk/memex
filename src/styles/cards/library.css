@@ -122,7 +122,6 @@
   border-radius: var(--mc-r-sheet);
   box-shadow: var(--mc-sh3);
   padding: 32px;
-  animation: mc-sheet-in var(--mc-m-base) var(--mc-ease) both;
 }
 .mc-view-head {
   display: flex;

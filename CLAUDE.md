@@ -60,7 +60,7 @@ npm run typecheck          # tsc for the web app + packages/core (core is checke
 npm test                   # Vitest unit tests (packages/core + src/**/*.test.ts); npm run test:watch to iterate
 npm run preview            # Preview production build locally
 npm run deploy             # Build + deploy to Cloudflare (Workers static assets, root wrangler.jsonc; .env.production overrides .env at build)
-VITE_MEMEX_FIXTURES=1 npm run dev   # The whole app on made-up demo data in memory (signed in, no network, nothing saved, no .env needed): UI checks without an account, portfolio screenshots. =signed-out starts signed out; =large (or large:<n>) adds thousands of generated items for performance checks. Dev only (@memex/core/memory), except a local `vite build --mode bench` (docs/library-grid-performance.md)
+VITE_MEMEX_FIXTURES=1 npm run dev   # The whole app on made-up demo data in memory (signed in, no network, nothing saved, no .env needed): UI checks without an account, portfolio screenshots. =signed-out starts signed out; =large (or large:<n>) adds thousands of generated items for performance checks. The switch at the foot of the page (or ?data=worst) swaps in worst-case data made to break screens, an empty account, one of each, or 3,000 items (`src/dev/`). Dev only (@memex/core/memory; CI runs `scripts/check-no-fixtures.mjs` on the build), except a local `vite build --mode bench` (docs/library-grid-performance.md)
 
 # iPhone app (separate npm project; see docs/mobile.md)
 cd apps/mobile && npm install
