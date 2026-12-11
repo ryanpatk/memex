@@ -7,11 +7,16 @@ import { encryptedStorage } from './repository';
  * encrypted with a fresh key per write (key in the keychain, ciphertext in
  * AsyncStorage; see auth/encryptedStorage.ts). Demo data keeps its own queue.
  */
-const KEY = FIXTURE_MODE === 'off' ? 'outbox' : 'outbox-demo';
-
-export const outboxStorage: OutboxStorage = {
-  read: async () => (await encryptedStorage.getItem(KEY)) ?? null,
-  write: async (value) => {
-    await encryptedStorage.setItem(KEY, value);
-  },
+const kept = (name: string): OutboxStorage => {
+  const key = FIXTURE_MODE === 'off' ? name : `${name}-demo`;
+  return {
+    read: async () => (await encryptedStorage.getItem(key)) ?? null,
+    write: async (value) => {
+      await encryptedStorage.setItem(key, value);
+    },
+  };
 };
+
+export const outboxStorage = kept('outbox');
+/** Edits waiting to be sent (changes.ts). */
+export const changesStorage = kept('changes');

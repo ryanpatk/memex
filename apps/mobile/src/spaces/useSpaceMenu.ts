@@ -1,10 +1,9 @@
 import { useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { movePin, pinPositionUpdates, spacePositions, type Profile } from '@memex/core';
 import { menuStore } from '../cards/menuStore';
-import { useActions } from '../data/DataProvider';
-import { keys } from '../data/keys';
+import { useActions, useRepository } from '../data/DataProvider';
+import { useRows } from '../data/useRows';
 import { useToast } from '../ui/Toast';
 
 /*
@@ -15,7 +14,8 @@ import { useToast } from '../ui/Toast';
  * pinPositionUpdates), so the web and the phone agree; colours never move.
  */
 export const useSpaceMenu = () => {
-  const queryClient = useQueryClient();
+  const repository = useRepository();
+  const { data } = useRows('spaces', () => repository.spaces.getAll());
   const actions = useActions();
   const toast = useToast();
 
@@ -26,7 +26,7 @@ export const useSpaceMenu = () => {
 
   const rows = useCallback(
     (spaceId: string) => {
-      const spaces = queryClient.getQueryData<Profile[]>(keys.spaces) ?? [];
+      const spaces: Profile[] = data ?? [];
       const index = spaces.findIndex((s) => s.id === spaceId);
       const space = spaces[index];
       if (!space) return [];
@@ -51,7 +51,7 @@ export const useSpaceMenu = () => {
         },
       ];
     },
-    [actions, failed, queryClient],
+    [actions, data, failed],
   );
 
   const show = useCallback(

@@ -1,6 +1,6 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
-import { getErrorMessage, isUniqueViolation } from '../errors'
+import { getErrorMessage, isUniqueViolation, withStatus } from '../errors'
 import type { NotesRepository } from '../repository'
 import type { CreateNoteData, Note, NoteWithTags, UpdateNoteData } from '../types'
 import type { MemexSupabaseClient } from './client'
@@ -49,7 +49,7 @@ export const createNotesRepository = (client: MemexSupabaseClient): NotesReposit
     create: async (noteData: CreateNoteData): Promise<Note> => {
       const user = await requireUser(client)
 
-      const { data, error } = await client
+      const { data, error, status } = await client
         .from('notes')
         .insert({
           ...(noteData.id ? { id: noteData.id } : {}),
@@ -68,30 +68,30 @@ export const createNotesRepository = (client: MemexSupabaseClient): NotesReposit
           const { data: existing } = await client.from('notes').select('*').eq('id', noteData.id).maybeSingle()
           if (existing) return existing
         }
-        throw error
+        throw withStatus(error, status)
       }
       return data
     },
 
     update: async (id: string, updates: UpdateNoteData): Promise<Note> => {
-      const { data, error } = await client
+      const { data, error, status } = await client
         .from('notes')
         .update(updates)
         .eq('id', id)
         .select()
         .single()
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
       return data
     },
 
     delete: async (id: string): Promise<void> => {
-      const { error } = await client
+      const { error, status } = await client
         .from('notes')
         .delete()
         .eq('id', id)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
   }
 

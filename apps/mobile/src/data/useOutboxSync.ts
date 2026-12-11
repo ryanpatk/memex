@@ -5,10 +5,10 @@ import * as Haptics from 'expo-haptics';
 import type { FlushResult } from '@memex/core';
 import { useToast } from '../ui/Toast';
 import type { ComposeOutcome } from './actions';
-import { useSaves } from './DataProvider';
+import { useChanges, useSaves } from './DataProvider';
 
 /*
- * When saves kept on the phone are sent: at launch (once the stored queue is
+ * When saves (and edits) kept on the phone are sent: at launch (once the stored queue is
  * read), whenever the app comes back to the foreground, when the connection
  * comes back, and after each backoff while the app is open. Only the
  * signed-in user's saves go; nothing runs while signed out.
@@ -26,11 +26,13 @@ export const outboxMessage = (result: FlushResult<ComposeOutcome>) => {
 
 export const useOutboxSync = (owner: string | null) => {
   const saves = useSaves();
+  const changes = useChanges();
   const toast = useToast();
 
   useEffect(() => {
     saves.setOwner(owner);
-  }, [owner, saves]);
+    changes.setOwner(owner);
+  }, [changes, owner, saves]);
 
   useEffect(() => {
     if (!owner) return;
@@ -48,6 +50,8 @@ export const useOutboxSync = (owner: string | null) => {
 
     const run = async (force: boolean) => {
       try {
+        // Edits too (changes.ts), refused ones included: the app may have been updated since
+        if (force) void changes.retry({ failed: true });
         const result = await saves.flush(force);
         const message = alive ? outboxMessage(result) : null;
         if (message) {
@@ -82,5 +86,5 @@ export const useOutboxSync = (owner: string | null) => {
       app.remove();
       net();
     };
-  }, [owner, saves, toast]);
+  }, [changes, owner, saves, toast]);
 };

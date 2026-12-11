@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { AuthSession } from "@memex/core";
 import { repository } from "../data/repository";
-import { linkSaves } from "../data/linkSaves";
+import { setChangesOwner } from "../data/linkSaves";
 
 type SessionContextValue = {
   session: AuthSession | null;
@@ -26,8 +26,8 @@ export const SessionProvider = ({ children }: Props) => {
   const [authHydrated, setAuthHydrated] = useState(false);
   const userId = session?.user.id ?? null;
 
-  // Links saved here but not sent yet belong to whoever saved them
-  useEffect(() => linkSaves.setOwner(userId), [userId]);
+  // Changes made here but not sent yet belong to whoever made them
+  useEffect(() => setChangesOwner(userId), [userId]);
 
   useEffect(() => {
     repository.auth

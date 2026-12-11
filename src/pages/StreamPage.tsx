@@ -2,10 +2,10 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { Link as RouterLink, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useCardLabels } from '../hooks/useCardLabels';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
-import LinkSaveState from '../components/cards/LinkSaveState';
+import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
-import { linkSaves } from '../data/linkSaves';
+import { createView, deleteLink, deleteNote, deleteTask, deleteView, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import OpenCardSheet, { type RescrapeResult } from '../components/cards/OpenCardSheet';
 import ViewPanel, { type ViewPanelTab } from '../components/cards/ViewPanel';
 import SpacePillRow from '../components/cards/SpacePillRow';
@@ -36,7 +36,6 @@ import {
   type Profile,
   SelfMessage,
   TaskWithTags,
-  UpdateNoteData,
   getHostname,
   getLinkTitle,
   markdownExcerpt,
@@ -103,21 +102,20 @@ import {
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { useAddToSpace } from '../hooks/useAddToSpace';
 import { useItemCounts } from '../hooks/useItemCounts';
-import { useAllLinks, useDeleteLink, useUpdateLink } from '../hooks/useLinks';
-import { useAllNotes, useDeleteNote, useUpdateNote } from '../hooks/useNotes';
+import { useAllLinks } from '../hooks/useLinks';
+import { useAllNotes } from '../hooks/useNotes';
 import { useProfileLinkMembership } from '../hooks/useProfileLinks';
 import { usePinScope, usePins } from '../hooks/usePins';
 import { useProfileNoteMembership } from '../hooks/useProfileNotes';
 import { useProfileTaskMembership } from '../hooks/useProfileTasks';
 import { useProfiles } from '../hooks/useProfiles';
 import { useTags } from '../hooks/useTags';
-import { useAllTasks, useDeleteTask, useUpdateTask } from '../hooks/useTasks';
-import { useCreateSavedView, useDeleteSavedView, useSavedViews, useUpdateSavedView } from '../hooks/useSavedViews';
+import { useAllTasks } from '../hooks/useTasks';
+import { useSavedViews } from '../hooks/useSavedViews';
 import { urlScraperApi } from '../hooks/useUrlScraper';
 import { useAppStore } from '../store';
 import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 import { cue } from '../utils/sound';
-import { HANDLES_ERRORS } from '../utils/mutationErrors';
 import { loadStateOf } from '../utils/loadState';
 import { useSpaceColors } from '../hooks/useSpaceColors';
 import { useShownCount } from '../hooks/useShownCount';
@@ -163,6 +161,8 @@ const storeView = (next: StreamView) => {
 
 const numberFormat = new Intl.NumberFormat();
 const NO_SPACES: Profile[] = [];
+/** A card that didn't save carries a row of buttons: part of what its height depends on. */
+const unsavedToken = (state: string | undefined) => (state && state !== 'saving' ? state : '');
 const MC_TYPE_KEYS: readonly ItemType[] = ['link', 'note', 'task'];
 
 /** When an item was first saved (the Saved sort), for weaving jots into the grid. */
@@ -236,12 +236,6 @@ const StreamPage = () => {
   const { data: linkMembership } = useProfileLinkMembership();
   const { data: noteMembership } = useProfileNoteMembership();
   const { data: taskMembership } = useProfileTaskMembership();
-  const updateLink = useUpdateLink(HANDLES_ERRORS);
-  const deleteLink = useDeleteLink();
-  const updateNote = useUpdateNote(HANDLES_ERRORS);
-  const deleteNote = useDeleteNote();
-  const updateTask = useUpdateTask();
-  const deleteTask = useDeleteTask();
   const { toast, flash, dismiss: dismissToast, handleAnimationEnd } = useFeedbackToast();
 
   /* ---------- URL state: type filter, tag filter, open note ---------- */
@@ -536,7 +530,6 @@ const StreamPage = () => {
 
   const handleOpenNote = useCallback(
     (note: NoteWithTags) => {
-      if (note.id.startsWith('temp-')) return;
       openNote(note.id);
     },
     [openNote],
@@ -544,11 +537,10 @@ const StreamPage = () => {
 
   const handleToggleTaskDone = useCallback(
     (task: TaskWithTags) => {
-      if (task.id.startsWith('temp-')) return;
       cue('toggle');
-      updateTask.mutate({ id: task.id, updates: { is_done: !task.is_done } });
+      updateTask(task.id, { is_done: !task.is_done });
     },
-    [updateTask],
+    [],
   );
 
   /* ---------- Undoable delete ---------- */
@@ -629,29 +621,21 @@ const StreamPage = () => {
 
   const handleDeleteTask = useCallback(
     (taskId: string) => {
-      if (taskId.startsWith('temp-')) return;
       const task = (allTasks ?? []).find((t) => t.id === taskId);
-      scheduleDelete(itemKey('task', taskId), task?.title ?? 'task', () => deleteTask.mutate(taskId));
+      scheduleDelete(itemKey('task', taskId), task?.title ?? 'task', () => deleteTask(taskId));
     },
-    [allTasks, deleteTask, scheduleDelete],
+    [allTasks, scheduleDelete],
   );
 
   const handleDeleteNote = useCallback(
     (noteId: string) => {
-      if (noteId.startsWith('temp-')) return;
       if (openNoteId === noteId) closeNote();
       const note = (allNotes ?? []).find((n) => n.id === noteId);
       scheduleDelete(itemKey('note', noteId), note ? noteDisplayTitle(note) : 'note', () =>
-        deleteNote.mutate(noteId),
+        deleteNote(noteId),
       );
     },
-    [allNotes, closeNote, deleteNote, openNoteId, scheduleDelete],
-  );
-
-  const updateNoteAsync = updateNote.mutateAsync;
-  const handleSaveNote = useCallback(
-    (id: string, updates: UpdateNoteData) => updateNoteAsync({ id, updates }),
-    [updateNoteAsync],
+    [allNotes, closeNote, openNoteId, scheduleDelete],
   );
 
   /* ---------- Journal: jots ---------- */
@@ -686,7 +670,6 @@ const StreamPage = () => {
 
   const handleOpenLinkDetails = useCallback(
     (link: LinkWithTag) => {
-      if (link.save_state) return; // not on the server yet
       clearItemSelection();
       setSelectionMode(false);
       setExpandedLinkId(expandedLinkId === link.id ? null : link.id);
@@ -696,11 +679,11 @@ const StreamPage = () => {
 
   const { pin: pinLinks, unpin: unpinLink } = pinsApi;
   const handleTogglePin = useCallback(
-    async (next: boolean) => {
+    (next: boolean) => {
       if (!expandedLinkId) return;
       cue('toggle');
-      if (next) await pinLinks([expandedLinkId]);
-      else await unpinLink(expandedLinkId);
+      if (next) pinLinks([expandedLinkId]);
+      else unpinLink(expandedLinkId);
     },
     [expandedLinkId, pinLinks, unpinLink],
   );
@@ -725,24 +708,21 @@ const StreamPage = () => {
     }
 
     if (Object.keys(updates).length === 0) return 'unchanged';
-    await updateLink.mutateAsync({ id: expandedLink.id, updates });
+    updateLink(expandedLink.id, updates);
     setBrokenPreviews((prev) => {
       const next = new Set(prev);
       next.delete(expandedLink.id);
       return next;
     });
     return 'updated';
-  }, [expandedLink, updateLink]);
+  }, [expandedLink]);
 
   const handleDeleteLink = useCallback(
     (link: LinkWithTag) => {
       if (expandedLinkId === link.id) setExpandedLinkId(null);
-      scheduleDelete(itemKey('link', link.id), getLinkTitle(link), () => {
-        // Never reached the server: there's only this device's copy to drop
-        if (!linkSaves.discard(link.id)) deleteLink.mutate(link.id);
-      });
+      scheduleDelete(itemKey('link', link.id), getLinkTitle(link), () => deleteLink(link.id));
     },
-    [deleteLink, expandedLinkId, scheduleDelete, setExpandedLinkId],
+    [expandedLinkId, scheduleDelete, setExpandedLinkId],
   );
 
   /* ---------- Multi-select ---------- */
@@ -764,10 +744,7 @@ const StreamPage = () => {
   const orderRef = useRef<string[]>([]);
 
   /** Keys of the selectable items shown, in display order. */
-  const renderedKeys = useCallback(
-    () => orderRef.current.filter((key) => !key.includes(':temp-') && !linkSaves.isPending(key.slice(key.indexOf(':') + 1))),
-    [],
-  );
+  const renderedKeys = useCallback(() => orderRef.current, []);
 
   const handleBulkDelete = useCallback(() => {
     const items = selectedItemKeys
@@ -780,10 +757,10 @@ const StreamPage = () => {
       key: item.key,
       commit:
         item.type === 'link'
-          ? () => deleteLink.mutate(item.id)
+          ? () => deleteLink(item.id)
           : item.type === 'note'
-            ? () => deleteNote.mutate(item.id)
-            : () => deleteTask.mutate(item.id),
+            ? () => deleteNote(item.id)
+            : () => deleteTask(item.id),
     }));
     const label =
       items.length === 1
@@ -793,9 +770,6 @@ const StreamPage = () => {
     scheduleDeletes(entries, label);
   }, [
     closeNote,
-    deleteLink,
-    deleteNote,
-    deleteTask,
     exitSelection,
     expandedLinkId,
     itemsByKey,
@@ -852,7 +826,7 @@ const StreamPage = () => {
       const control = target.closest('a, button, input, textarea');
       if (control && control !== el && el.contains(control)) return null;
       const key = el.dataset.itemKey as string;
-      return key.includes(':temp-') ? null : key;
+      return key;
     };
     const onMouseDown = (event: MouseEvent) => {
       // Keep Shift/⌘ clicks from selecting text across cards
@@ -915,9 +889,6 @@ const StreamPage = () => {
   /* ---------- Saved views (15A tabs) ---------- */
 
   const { data: savedViewRows } = useSavedViews();
-  const createSavedView = useCreateSavedView(HANDLES_ERRORS);
-  const updateSavedView = useUpdateSavedView(HANDLES_ERRORS);
-  const deleteSavedView = useDeleteSavedView();
   const [hiddenViewIds, setHiddenViewIds] = useState<Set<string>>(() => new Set());
   const pendingViewDeletes = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; commit: () => void }>());
 
@@ -995,59 +966,28 @@ const StreamPage = () => {
 
   const handleSaveView = useCallback(
     async (name: string) => {
-      try {
-        await createSavedView.mutateAsync({
-          name,
-          definition: serializeViewDefinition({ filters: activeFilters, sort, layout: view }),
-          position: nextViewPosition(savedViewRows ?? []),
-        });
-        cue('confirm');
-        flash(`Saved view “${name}”.`);
-      } catch (error) {
-        console.error('Failed to save view:', error);
-        cue('error');
-        flash('Couldn’t save that view.');
-        throw error;
-      }
+      createView({
+        name,
+        definition: serializeViewDefinition({ filters: activeFilters, sort, layout: view }),
+        position: nextViewPosition(savedViewRows ?? []),
+      });
+      cue('confirm');
+      flash(`Saved view “${name}”.`);
     },
-    [activeFilters, createSavedView, flash, savedViewRows, sort, view],
+    [activeFilters, flash, savedViewRows, sort, view],
   );
 
-  const handleRenameView = useCallback(
-    (target: LibraryView, name: string) => {
-      updateSavedView.mutate(
-        { id: target.id, updates: { name } },
-        {
-          onError: () => {
-            cue('error');
-            flash('Couldn’t rename that view.');
-          },
-        },
-      );
-    },
-    [flash, updateSavedView],
-  );
+  const handleRenameView = useCallback((target: LibraryView, name: string) => updateView(target.id, { name }), []);
 
   const canUpdateView = Boolean(activeView && !activeView.builtIn && viewDiffers(activeView, { sort, layout: view }));
 
   const handleUpdateView = useCallback(
     (target: LibraryView) => {
       cue('confirm');
-      updateSavedView.mutate(
-        {
-          id: target.id,
-          updates: { definition: serializeViewDefinition({ filters: target.definition.filters, sort, layout: view }) },
-        },
-        {
-          onSuccess: () => flash(`Saved this layout and sort to “${target.name}”.`),
-          onError: () => {
-            cue('error');
-            flash('Couldn’t update that view.');
-          },
-        },
-      );
+      updateView(target.id, { definition: serializeViewDefinition({ filters: target.definition.filters, sort, layout: view }) });
+      flash(`Saved this layout and sort to “${target.name}”.`);
     },
-    [flash, sort, updateSavedView, view],
+    [flash, sort, view],
   );
 
   // Gone at once; the row is deleted after the Undo window
@@ -1061,7 +1001,10 @@ const StreamPage = () => {
           return next;
         });
       setHiddenViewIds((prev) => new Set(prev).add(target.id));
-      const commit = () => deleteSavedView.mutate(target.id, { onSettled: unhide });
+      const commit = () => {
+        deleteView(target.id);
+        unhide();
+      };
       const timer = setTimeout(() => {
         pendingViewDeletes.current.delete(target.id);
         commit();
@@ -1080,7 +1023,7 @@ const StreamPage = () => {
         },
       });
     },
-    [deleteSavedView, dismissToast, flash],
+    [dismissToast, flash],
   );
   const activeSpaceFilter = activeFilters.spaces;
 
@@ -1210,7 +1153,7 @@ const StreamPage = () => {
             }
             actions={
               link.save_state && link.save_state !== 'saving' ? (
-                <LinkSaveState link={link} onRemove={handleDeleteLink} compact />
+                <SaveState table="links" id={link.id} state={link.save_state} onRemove={() => handleDeleteLink(link)} compact />
               ) : <a
                 className="memex-icon-button"
                 href={link.url}
@@ -1245,7 +1188,7 @@ const StreamPage = () => {
           onActivate={() => (selectionMode ? handleToggleSelect(item) : handleOpenNote(note))}
           selectionMode={selectionMode}
           isSelected={isSelected}
-          isNew={note.id.startsWith('temp-')}
+          isNew={note.save_state === 'saving'}
           actions={
             <button
               type="button"
@@ -1282,7 +1225,7 @@ const StreamPage = () => {
         onActivate={selectionMode ? () => handleToggleSelect(item) : undefined}
         selectionMode={selectionMode}
         isSelected={isSelected}
-        isNew={task.id.startsWith('temp-')}
+        isNew={task.save_state === 'saving'}
         actions={
           <button
             type="button"
@@ -1443,15 +1386,18 @@ const StreamPage = () => {
 
   const mcSizeToken = useCallback(
     (key: string) => {
-      if (key.startsWith('jot:')) return `mc|j|${mcJotsById.get(key.slice(4))?.updated_at ?? ''}`;
+      if (key.startsWith('jot:')) {
+        const jot = mcJotsById.get(key.slice(4));
+        return `mc|j|${jot?.updated_at ?? ''}|${unsavedToken(jot?.save_state)}`;
+      }
       const item = itemsByKey.get(key);
       if (!item) return 'mc|';
       const label = labelFor(key);
       const labelToken = `${label.name ?? ''}+${label.extra}`;
-      if (item.type === 'task') return `mc|t|${item.task.updated_at}|${labelToken}`;
-      if (item.type === 'note') return `mc|n|${item.note.updated_at}|${labelToken}`;
+      if (item.type === 'task') return `mc|t|${item.task.updated_at}|${labelToken}|${unsavedToken(item.task.save_state)}`;
+      if (item.type === 'note') return `mc|n|${item.note.updated_at}|${labelToken}|${unsavedToken(item.note.save_state)}`;
       const url = previewUrlOf(item);
-      if (!url) return `mc|l|${item.link.updated_at}|${labelToken}|${item.link.save_state ?? ''}`;
+      if (!url) return `mc|l|${item.link.updated_at}|${labelToken}|${unsavedToken(item.link.save_state)}`;
       return `mc|p|${item.link.updated_at}|${getShownRatio(url) ?? getImageRatio(url) ?? '?'}|${labelToken}`;
     },
     [itemsByKey, labelFor, mcJotsById, previewUrlOf],
@@ -1707,7 +1653,7 @@ const StreamPage = () => {
             note={openNoteItem}
             backLabel={mcHeroName}
             onBack={closeNote}
-            onSave={handleSaveNote}
+            onSave={updateNote}
             onDelete={handleDeleteNote}
           />
         ) : (

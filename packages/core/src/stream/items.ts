@@ -104,9 +104,8 @@ export const buildStreamItems = (
   ...(tasks ?? []).map(taskToItem),
 ];
 
-/** Items not on the server yet: created optimistically (a temp id), or a link still being saved. */
-export const isPendingItem = (item: StreamItem) =>
-  item.id.startsWith('temp-') || (item.type === 'link' && Boolean(item.link.save_state));
+/** Items still being created optimistically carry a temp id (the phone's composer; everything else has its real id from the start). */
+export const isPendingItem = (item: StreamItem) => item.id.startsWith('temp-');
 
 export const itemMatchesSearch = (item: StreamItem, query: string): boolean => {
   const needle = query.trim().toLowerCase();

@@ -13,19 +13,13 @@ import {
 import { useAddToSpace } from '../../hooks/useAddToSpace';
 import { useRemoveFromSpace } from '../../hooks/useRemoveFromSpace';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
-import { useCreateSelfMessage, useDeleteSelfMessage, useUpdateSelfMessage } from '../../hooks/useSelfMessages';
 import { useAllLinks } from '../../hooks/useLinks';
-import { linkSaves } from '../../data/linkSaves';
-import { useCreateNote } from '../../hooks/useNotes';
-import { useCreateTask, useUpdateTask } from '../../hooks/useTasks';
-import { useAddLinksToProfile } from '../../hooks/useProfileLinks';
-import { useAddNotesToProfile } from '../../hooks/useProfileNotes';
-import { useAddTasksToProfile } from '../../hooks/useProfileTasks';
+import { saveLink } from '../../data/linkSaves';
+import { createJot, createNote, createTask, deleteJot, fileIn, updateJot, updateTask } from '../../data/writes';
 import JournalComposer, { type JournalComposerHandle } from './JournalComposer';
 import { PartView, type JournalHandlers } from './JournalParts';
 import { JOT_PARAM, LIBRARY_PATH, LINK_PARAM, NOTE_PARAM } from '../../constants/modules';
 import { cue } from '../../utils/sound';
-import { HANDLES_ERRORS } from '../../utils/mutationErrors';
 
 /*
  * The Journal's feed and composer, with every write they make: the home
@@ -78,18 +72,6 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
     const { data: allLinks } = useAllLinks();
     const addToSpace = useAddToSpace(flash);
     const removeFromSpace = useRemoveFromSpace(flash);
-
-    // These report their own failures (composer, conversions, filing, jot
-    // edits); a failed tick or jot delete gets the shell's fallback toast
-    const createJot = useCreateSelfMessage(HANDLES_ERRORS);
-    const deleteJot = useDeleteSelfMessage();
-    const updateJot = useUpdateSelfMessage(HANDLES_ERRORS);
-    const createNote = useCreateNote(HANDLES_ERRORS);
-    const createTask = useCreateTask(HANDLES_ERRORS);
-    const updateTask = useUpdateTask();
-    const addLinks = useAddLinksToProfile(HANDLES_ERRORS);
-    const addNotes = useAddNotesToProfile(HANDLES_ERRORS);
-    const addTasks = useAddTasksToProfile(HANDLES_ERRORS);
 
     const [limit, setLimit] = useState(PAGE);
     const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -200,42 +182,6 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
 
     /* ---------- Writes ---------- */
 
-    /** File a saved item in spaces. Never throws: resolves to false when a filing failed (the item stays saved). */
-    const fileIn = useCallback(
-      async (kind: 'link' | 'note' | 'task', id: string, spaceIds: string[]): Promise<boolean> => {
-        try {
-          await Promise.all(
-            spaceIds.map((profileId) =>
-              kind === 'link'
-                ? addLinks.mutateAsync({ profileId, linkIds: [id] })
-                : kind === 'note'
-                  ? addNotes.mutateAsync({ profileId, noteIds: [id] })
-                  : addTasks.mutateAsync({ profileId, taskIds: [id] }),
-            ),
-          );
-          return true;
-        } catch (error) {
-          console.error('Failed to file a new save:', error);
-          return false;
-        }
-      },
-      [addLinks, addNotes, addTasks],
-    );
-
-    const spaceNames = useCallback(
-      (spaceIds: string[]) => spaces.filter((s) => spaceIds.includes(s.id)).map((s) => s.name).join(', ') || 'that space',
-      [spaces],
-    );
-
-    /** Saved, but a filing failed: say so (the text is saved, so it doesn't go back in the box). */
-    const reportUnfiled = useCallback(
-      (spaceIds: string[], open?: ToastAction) => {
-        cue('error');
-        flash(`Saved, but couldn’t file it in ${spaceNames(spaceIds)}.`, open);
-      },
-      [flash, spaceNames],
-    );
-
     const openNote = useCallback((noteId: string) => navigate(`${LIBRARY_PATH}?${NOTE_PARAM}=${noteId}`), [navigate]);
     // A link entry opens its card on Cards
     const openLink = useCallback((linkId: string) => navigate(`${LIBRARY_PATH}?${LINK_PARAM}=${linkId}`), [navigate]);
@@ -250,89 +196,60 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
       [scope, spaces],
     );
 
-    // Two steps: save, then file. Only a failed save rejects (the composer
-    // puts the text back); once it's saved, a failed filing just says so, so
-    // sending again can't make a duplicate.
+    // On screen when Enter is let go of; sent behind it (docs/instant-save.md)
     const handleSubmit = useCallback(
-      async (result: Exclude<ComposerResult, { kind: 'empty' }>) => {
+      (result: Exclude<ComposerResult, { kind: 'empty' }>) => {
         stickToBottom.current = true;
         const spaceIds = result.spaces.map((s) => s.id);
         const elsewhere = filedElsewhere(spaceIds);
-        const fileSaved = async (kind: 'link' | 'note' | 'task', id: string) =>
-          spaceIds.length === 0 || (await fileIn(kind, id, spaceIds));
         if (result.kind === 'link') {
-          const existing = (allLinks ?? []).find((l) => l.url === result.url && !l.save_state);
+          const existing = (allLinks ?? []).find((l) => l.url === result.url);
           if (existing) {
-            if (!(await fileSaved('link', existing.id))) {
-              cue('error');
-              flash(`Already saved, but couldn’t file it in ${spaceNames(spaceIds)}.`);
-              return;
-            }
+            spaceIds.forEach((spaceId) => fileIn(spaceId, 'link', [existing.id]));
             flash(spaceIds.length ? 'Already saved. Filed it.' : 'Already saved.');
             return;
           }
-          // On screen now; sent, filed and filled in behind it (docs/instant-save.md)
-          linkSaves.save(result.url, result.spaces.map(({ id, name }) => ({ id, name })));
-          cue('confirm');
-          requestAnimationFrame(() => scrollToBottom(true));
-          if (elsewhere) flash(`Saved to ${elsewhere}.`);
-          return;
         }
-        let saved: { kind: 'jot' } | { kind: 'task' | 'note'; id: string };
-        try {
-          cue('confirm');
-          if (result.kind === 'jot') {
-            await createJot.mutateAsync({ profile_id: spaceIds[0] ?? null, body: result.body });
-            saved = { kind: 'jot' };
-          } else if (result.kind === 'task') {
-            saved = { kind: 'task', id: (await createTask.mutateAsync({ title: result.title })).id };
-          } else {
-            saved = { kind: 'note', id: (await createNote.mutateAsync({ title: result.title, body: result.body })).id };
-          }
-        } catch (error) {
-          console.error('Failed to save from the composer:', error);
-          cue('error');
-          flash('Couldn’t save that. Your text is back in the box.');
-          throw error;
-        }
+        cue('confirm');
         requestAnimationFrame(() => scrollToBottom(true));
-        if (saved.kind === 'jot') {
-          // A jot is filed by the create itself
+        if (result.kind === 'jot') {
+          createJot({ profile_id: spaceIds[0] ?? null, body: result.body });
           if (elsewhere) flash(`Jotted in ${elsewhere}.`);
-          return;
+        } else if (result.kind === 'link') {
+          saveLink(result.url, result.spaces);
+          if (elsewhere) flash(`Saved to ${elsewhere}.`);
+        } else if (result.kind === 'task') {
+          const { id } = createTask({ title: result.title });
+          spaceIds.forEach((spaceId) => fileIn(spaceId, 'task', [id]));
+          if (elsewhere) flash(`Added to ${elsewhere}.`);
+        } else {
+          const { id } = createNote({ title: result.title, body: result.body });
+          spaceIds.forEach((spaceId) => fileIn(spaceId, 'note', [id]));
+          flash(elsewhere ? `Note saved to ${elsewhere}.` : 'Note saved.', { label: 'Open', onClick: () => openNote(id) });
         }
-        const { kind, id } = saved;
-        const open: ToastAction | undefined = kind === 'note' ? { label: 'Open', onClick: () => openNote(id) } : undefined;
-        if (!(await fileSaved(kind, id))) {
-          reportUnfiled(spaceIds, open);
-          return;
-        }
-        if (kind === 'task' && elsewhere) flash(`Added to ${elsewhere}.`);
-        else if (kind === 'note') flash(elsewhere ? `Note saved to ${elsewhere}.` : 'Note saved.', open);
       },
-      [allLinks, createJot, createNote, createTask, fileIn, filedElsewhere, flash, openNote, reportUnfiled, scrollToBottom, spaceNames],
+      [allLinks, filedElsewhere, flash, openNote, scrollToBottom],
     );
 
     const handleFile = useCallback(
       (keys: string[], spaceId: string) => {
-        void addToSpace(spaceId, keys);
+        addToSpace(spaceId, keys);
       },
       [addToSpace],
     );
 
     const handleUnfile = useCallback(
       (keys: string[], spaceId: string, what?: string) => {
-        void removeFromSpace(spaceId, keys, what);
+        removeFromSpace(spaceId, keys, what);
       },
       [removeFromSpace],
     );
 
     const handleToggleTask = useCallback(
       (task: TaskWithTags) => {
-        if (task.id.startsWith('temp-')) return;
         cue('toggle');
         const next = !task.is_done;
-        updateTask.mutate({ id: task.id, updates: { is_done: next } });
+        updateTask(task.id, { is_done: next });
         if (!next) {
           flash(`Reopened “${task.title}”.`);
           return;
@@ -340,54 +257,41 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
         flash(`Done: “${task.title}”.`, {
           label: 'Undo',
           onClick: () => {
-            updateTask.mutate({ id: task.id, updates: { is_done: false } });
+            updateTask(task.id, { is_done: false });
             cue('confirm');
             dismiss();
           },
         });
       },
-      [dismiss, flash, updateTask],
+      [dismiss, flash],
     );
 
     const convertJot = useCallback(
-      async (jot: SelfMessage, kind: 'note' | 'task') => {
-        if (jot.id.startsWith('temp-')) return;
+      (jot: SelfMessage, kind: 'note' | 'task') => {
         const text = jot.body.trim();
         const firstLine = text.split('\n')[0].trim();
-        const spaceIds = jot.profile_id ? [jot.profile_id] : [];
         let id: string;
-        try {
-          if (kind === 'note') {
-            const title = firstLine.length > 80 ? `${firstLine.slice(0, 80)}…` : firstLine;
-            const body = text === firstLine && firstLine.length <= 80 ? '' : text;
-            id = (await createNote.mutateAsync({ title, body })).id;
-          } else {
-            id = (await createTask.mutateAsync({ title: text.replace(/\s+/g, ' ').slice(0, 200) })).id;
-          }
-        } catch (error) {
-          console.error('Failed to convert jot:', error);
-          cue('error');
-          flash('Couldn’t convert that jot.');
-          return;
+        if (kind === 'note') {
+          const title = firstLine.length > 80 ? `${firstLine.slice(0, 80)}…` : firstLine;
+          const body = text === firstLine && firstLine.length <= 80 ? '' : text;
+          id = createNote({ title, body }).id;
+        } else {
+          id = createTask({ title: text.replace(/\s+/g, ' ').slice(0, 200) }).id;
         }
-        // The text lives in the new item now, so the jot goes even if filing fails
-        const filed = spaceIds.length === 0 || (await fileIn(kind, id, spaceIds));
-        deleteJot.mutate(jot.id);
-        const open: ToastAction | undefined = kind === 'note' ? { label: 'Open', onClick: () => openNote(id) } : undefined;
-        if (!filed) {
-          cue('error');
-          flash(`${kind === 'note' ? 'Turned into a note' : 'Added to tasks'}, but couldn’t file it in ${spaceNames(spaceIds)}.`, open);
-          return;
-        }
+        if (jot.profile_id) fileIn(jot.profile_id, kind, [id]);
+        // The text lives in the new item now
+        deleteJot(jot.id);
         cue('confirm');
-        flash(kind === 'note' ? 'Turned into a note.' : 'Added to tasks.', open);
+        flash(
+          kind === 'note' ? 'Turned into a note.' : 'Added to tasks.',
+          kind === 'note' ? { label: 'Open', onClick: () => openNote(id) } : undefined,
+        );
       },
-      [createNote, createTask, deleteJot, fileIn, flash, openNote, spaceNames],
+      [flash, openNote],
     );
 
     const handleDeleteJot = useCallback(
       (jot: SelfMessage) => {
-        if (jot.id.startsWith('temp-')) return;
         const key = `jot:${jot.id}`;
         cue('dismiss');
         setHidden((prev) => new Set(prev).add(key));
@@ -397,7 +301,10 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
             next.delete(key);
             return next;
           });
-        const commit = () => deleteJot.mutate(jot.id, { onSettled: unhide });
+        const commit = () => {
+          deleteJot(jot.id);
+          unhide();
+        };
         const timer = setTimeout(() => {
           pendingDeletes.current.delete(key);
           commit();
@@ -417,29 +324,24 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
           },
         });
       },
-      [deleteJot, dismiss, flash],
+      [dismiss, flash],
     );
 
     const handleEditJot = useCallback(
       (jot: SelfMessage, body: string) => {
         const before = jot.body;
-        const onError = (error: unknown) => {
-          console.error('Failed to edit a jot:', error);
-          cue('error');
-          flash('Couldn’t save that edit. The jot is as it was.');
-        };
         cue('confirm');
-        updateJot.mutate({ id: jot.id, updates: { body } }, { onError });
+        updateJot(jot.id, { body });
         flash('Jot edited.', {
           label: 'Undo',
           onClick: () => {
-            updateJot.mutate({ id: jot.id, updates: { body: before } }, { onError });
+            updateJot(jot.id, { body: before });
             cue('dismiss');
             dismiss();
           },
         });
       },
-      [dismiss, flash, updateJot],
+      [dismiss, flash],
     );
 
     const handlers = useMemo<JournalHandlers>(
@@ -448,8 +350,8 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
         onUnfile: handleUnfile,
         onToggleTask: handleToggleTask,
         onOpenNote: openNote,
-        onJotToNote: (jot) => void convertJot(jot, 'note'),
-        onJotToTask: (jot) => void convertJot(jot, 'task'),
+        onJotToNote: (jot) => convertJot(jot, 'note'),
+        onJotToTask: (jot) => convertJot(jot, 'task'),
         onDeleteJot: handleDeleteJot,
         onEditJot: handleEditJot,
         onOpenLink: (link) => openLink(link.id),

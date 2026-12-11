@@ -72,9 +72,11 @@ const SpacePage = () => {
   const profile = profiles?.find((p) => p.id === spaceId);
   const space = spaces.find((s) => s.id === spaceId);
 
-  // A deleted or foreign space id goes back to the Journal once spaces have loaded
+  // A foreign space id goes back to the Journal once spaces have loaded; one deleted while it was open, to Cards
+  const wasHere = useRef(false);
   useEffect(() => {
-    if (profiles && !profile) navigate(JOURNAL_PATH, { replace: true });
+    if (profile) wasHere.current = true;
+    else if (profiles) navigate(wasHere.current ? LIBRARY_PATH : JOURNAL_PATH, { replace: true });
   }, [navigate, profile, profiles]);
 
   const scoped = useMemo(() => entriesInSpace(entries, spaceId), [entries, spaceId]);
@@ -99,12 +101,10 @@ const SpacePage = () => {
   const togglePin = useCallback(
     (link: LinkWithTag, pinned: boolean) => {
       cue('toggle');
-      (pinned ? pinLinks([link.id]) : unpinLink(link.id)).catch(() => {
-        cue('error');
-        flash('Couldn’t change the pin. Try again.');
-      });
+      if (pinned) pinLinks([link.id]);
+      else unpinLink(link.id);
     },
-    [flash, pinLinks, unpinLink],
+    [pinLinks, unpinLink],
   );
 
   const openNote = useCallback((noteId: string) => navigate(`${LIBRARY_PATH}?${NOTE_PARAM}=${noteId}`), [navigate]);

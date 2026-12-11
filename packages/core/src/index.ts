@@ -35,3 +35,4 @@ export * from './repository';
 export * from './account';
 export * from './capture';
 export * from './outbox';
+export * from './changes';

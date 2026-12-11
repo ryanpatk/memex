@@ -1,6 +1,6 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
-import { getErrorMessage, isUniqueViolation } from '../errors'
+import { getErrorMessage, isUniqueViolation, withStatus } from '../errors'
 import type { JotsRepository } from '../repository'
 import type { CreateSelfMessageData, SelfMessage, UpdateSelfMessageData } from '../types'
 import type { MemexSupabaseClient } from './client'
@@ -35,7 +35,7 @@ export const createJotsRepository = (client: MemexSupabaseClient): JotsRepositor
     create: async (input: CreateSelfMessageData): Promise<SelfMessage> => {
       const user = await requireUser(client)
 
-      const { data, error } = await client
+      const { data, error, status } = await client
         .from('self_messages')
         .insert({
           ...(input.id ? { id: input.id } : {}),
@@ -53,7 +53,7 @@ export const createJotsRepository = (client: MemexSupabaseClient): JotsRepositor
           const { data: existing } = await client.from('self_messages').select('*').eq('id', input.id).maybeSingle()
           if (existing) return existing
         }
-        throw error
+        throw withStatus(error, status)
       }
       return data
     },
@@ -63,20 +63,20 @@ export const createJotsRepository = (client: MemexSupabaseClient): JotsRepositor
       const patch: UpdateSelfMessageData = {}
       if (updates.body !== undefined) patch.body = updates.body
       if (updates.profile_id !== undefined) patch.profile_id = updates.profile_id
-      const { data, error } = await client
+      const { data, error, status } = await client
         .from('self_messages')
         .update(patch)
         .eq('id', id)
         .select()
         .single()
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
       return data
     },
 
     delete: async (id: string): Promise<void> => {
-      const { error } = await client.from('self_messages').delete().eq('id', id)
-      if (error) throw error
+      const { error, status } = await client.from('self_messages').delete().eq('id', id)
+      if (error) throw withStatus(error, status)
     },
   }
 

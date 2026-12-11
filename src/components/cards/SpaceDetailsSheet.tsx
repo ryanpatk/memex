@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { useNavigate } from 'react-router-dom';
 import { MC_SPACE_COLOR_VALUES, buildSpaceColors, chosenSpaceColor, type ItemType, type Profile } from '@memex/core';
 import { LIBRARY_PATH } from '../../constants/modules';
-import { useDeleteProfile, useProfiles, useUpdateProfile } from '../../hooks/useProfiles';
+import { useProfiles } from '../../hooks/useProfiles';
 import { useSelfMessages } from '../../hooks/useSelfMessages';
-import { useSetSpaceColor } from '../../hooks/useSetSpaceColor';
+import { deleteSpace, updateSpace } from '../../data/writes';
+import { setSpaceColor } from '../../utils/setSpaceColor';
 import { hasColorColumn, readLocalSpaceColors, subscribeLocalSpaceColors } from '../../utils/spaceColorFallback';
-import { HANDLES_ERRORS } from '../../utils/mutationErrors';
 import { cue } from '../../utils/sound';
 import { SpaceColorPicker } from './NewSpaceSheet';
 import Sheet from './Sheet';
@@ -29,9 +29,6 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  */
 const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: SpaceDetailsSheetProps) => {
   const navigate = useNavigate();
-  const updateProfile = useUpdateProfile(HANDLES_ERRORS);
-  const deleteProfile = useDeleteProfile(HANDLES_ERRORS);
-  const setSpaceColor = useSetSpaceColor();
   const { data: profiles } = useProfiles();
   const { messages } = useSelfMessages(space.id);
   const local = useSyncExternalStore(subscribeLocalSpaceColors, () => readLocalSpaceColors()[space.id] ?? null, () => null);
@@ -44,15 +41,12 @@ const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: Spa
   const [name, setName] = useState(space.name);
   const [color, setColor] = useState<string | null>(savedColor);
   const [confirming, setConfirming] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setName(space.name);
     setColor(savedColor);
     setConfirming(false);
-    setError(null);
     // Only on open: edits in progress aren't reset by a refetch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -70,7 +64,7 @@ const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: Spa
     [profiles, space],
   );
 
-  const save = async () => {
+  const save = () => {
     if (nameMissing) {
       inputRef.current?.focus();
       return;
@@ -79,37 +73,19 @@ const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: Spa
       onClose();
       return;
     }
-    setSaving(true);
-    setError(null);
-    try {
-      if (trimmed !== space.name) await updateProfile.mutateAsync({ id: space.id, updates: { name: trimmed } });
-      let where: 'database' | 'browser' | null = null;
-      if (color !== savedColor) where = await setSpaceColor(space, color);
-      cue('confirm');
-      onFeedback(where === 'browser' ? `Saved. The colour is kept in this browser until the database has a colour column.` : `Saved “${trimmed}”.`);
-      onClose();
-    } catch (err) {
-      cue('error');
-      console.error('Failed to save space:', err);
-      setError('Couldn’t save the space. Check your connection and try again.');
-    } finally {
-      setSaving(false);
-    }
+    if (trimmed !== space.name) updateSpace(space.id, { name: trimmed });
+    const where = color !== savedColor ? setSpaceColor(space, color) : null;
+    cue('confirm');
+    onFeedback(where === 'browser' ? `Saved. The colour is kept in this browser until the database has a colour column.` : `Saved “${trimmed}”.`);
+    onClose();
   };
 
-  const remove = async () => {
-    setError(null);
-    try {
-      await deleteProfile.mutateAsync(space.id);
-      cue('dismiss');
-      onFeedback(`Deleted “${space.name}”. Its cards stay in Cards.`);
-      onClose();
-      navigate(LIBRARY_PATH, { replace: true });
-    } catch (err) {
-      cue('error');
-      console.error('Failed to delete space:', err);
-      setError('Couldn’t delete the space. Check your connection and try again.');
-    }
+  const remove = () => {
+    onClose();
+    navigate(LIBRARY_PATH, { replace: true });
+    deleteSpace(space.id);
+    cue('dismiss');
+    onFeedback(`Deleted “${space.name}”. Its cards stay in Cards.`);
   };
 
   const jotCount = messages.length;
@@ -139,9 +115,7 @@ const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: Spa
               <button
                 type="button"
                 className="mc-btn is-danger"
-                onClick={() => void remove()}
-                aria-busy={deleteProfile.isPending || undefined}
-                disabled={deleteProfile.isPending}
+                onClick={remove}
               >
                 Delete for good
               </button>
@@ -158,9 +132,7 @@ const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: Spa
             <button
               type="button"
               className="mc-btn is-primary"
-              onClick={() => void save()}
-              aria-busy={saving || undefined}
-              disabled={saving}
+              onClick={save}
             >
               Save
             </button>
@@ -171,7 +143,7 @@ const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: Spa
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          save();
         }}
       >
         <label className="mc-flab" htmlFor="mc-space-name" style={{ marginTop: 0 }}>
@@ -195,11 +167,6 @@ const SpaceDetailsSheet = ({ space, open, onClose, typeTotals, onFeedback }: Spa
         <SpaceColorPicker value={color} onChange={setColor} automatic={automatic} labelId="mc-space-colour" />
         <p className="mc-flab">Holds</p>
         <p className="mc-body">{holds}</p>
-        {error && (
-          <p className="mc-ferr" role="alert">
-            {error}
-          </p>
-        )}
       </form>
     </Sheet>
   );

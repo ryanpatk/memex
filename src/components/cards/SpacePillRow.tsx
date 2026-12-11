@@ -24,7 +24,7 @@ interface SpacePillRowProps {
   /** Where a pill goes: the page with that space chosen (null = All). */
   hrefFor: (spaceId: string | null) => string;
   /** Files items in a space (drag, or the selection); resolves to how many were added. */
-  onAdd: (spaceId: string, keys: string[]) => Promise<number>;
+  onAdd: (spaceId: string, keys: string[]) => number;
   /** The “+” slot; left out (the sticky bar), no slot. */
   onNewSpace?: () => void;
   /** The sticky bar's smaller pills (48px). */
@@ -96,8 +96,8 @@ const SpacePillRow = ({
     if (!dropActive) setOverId(null);
   }, [dropActive]);
 
-  const add = async (spaceId: string, keys: string[]) => {
-    const added = await onAdd(spaceId, keys);
+  const add = (spaceId: string, keys: string[]) => {
+    const added = onAdd(spaceId, keys);
     if (added === 0) return;
     window.clearTimeout(timer.current);
     setJustAdded(spaceId);

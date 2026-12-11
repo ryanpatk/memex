@@ -1,13 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadErrorCopy, loadStateOf, type QueryStatusLike } from './loadState';
-import {
-  HANDLES_ERRORS,
-  MUTATION_ERROR_MESSAGE,
-  OFFLINE_MUTATION_ERROR_MESSAGE,
-  errorMeta,
-  mutationErrorMessage,
-  shouldReportMutationError,
-} from './mutationErrors';
 import { createChannel } from './notices';
 
 const query = (overrides: Partial<QueryStatusLike>): QueryStatusLike => ({
@@ -62,29 +54,6 @@ describe('loadErrorCopy', () => {
 
   it('says so when the browser is offline', () => {
     expect(loadErrorCopy('your tasks', false).subtitle).toBe('You’re offline. Reconnect, then try again.');
-  });
-});
-
-describe('mutation error rule', () => {
-  it('reports a failed mutation by default', () => {
-    expect(shouldReportMutationError(undefined)).toBe(true);
-    expect(shouldReportMutationError({})).toBe(true);
-    expect(shouldReportMutationError({ handlesErrors: false })).toBe(true);
-  });
-
-  it('stays quiet for a mutation whose caller handles errors', () => {
-    expect(shouldReportMutationError(errorMeta(HANDLES_ERRORS))).toBe(false);
-  });
-
-  it('hooks without options pass no meta', () => {
-    expect(errorMeta()).toBeUndefined();
-    expect(errorMeta({})).toBeUndefined();
-  });
-
-  it('words the fallback for online and offline', () => {
-    expect(mutationErrorMessage(true)).toBe(MUTATION_ERROR_MESSAGE);
-    expect(mutationErrorMessage(false)).toBe(OFFLINE_MUTATION_ERROR_MESSAGE);
-    expect(MUTATION_ERROR_MESSAGE).toBe('Couldn’t save that change. Check your connection and try again.');
   });
 });
 

@@ -206,7 +206,6 @@ const SpaceBoard = ({
                     onImageError={(id) => setBrokenPictures((prev) => new Set(prev).add(id))}
                     pinned={pinned}
                   />
-                  {!link.save_state && (
                     <button
                       type="button"
                       className={`mc-rb is-small mc-sp-pin-toggle${pinned ? ' is-pinned' : ''}`}
@@ -217,7 +216,6 @@ const SpaceBoard = ({
                     >
                       <Pin aria-hidden="true" />
                     </button>
-                  )}
                 </div>
               );
             })}

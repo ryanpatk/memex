@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } f
 import { useNavigate } from 'react-router-dom';
 import { MC_SPACE_COLORS, MC_SPACE_COLOR_VALUES } from '@memex/core';
 import { spacePath } from '../../constants/modules';
-import { useCreateProfile, useProfiles } from '../../hooks/useProfiles';
-import { hasColorColumn, writeLocalSpaceColor } from '../../utils/spaceColorFallback';
-import { HANDLES_ERRORS } from '../../utils/mutationErrors';
+import { useProfiles } from '../../hooks/useProfiles';
+import { createSpace } from '../../data/writes';
 import { cue } from '../../utils/sound';
 import { Swatch } from './Controls';
 import Sheet from './Sheet';
@@ -13,7 +12,7 @@ export interface NewSpaceSheetProps {
   open: boolean;
   onClose: () => void;
   onFeedback?: (message: string) => void;
-  /** Called with the new space's id (and name) once it exists (default: navigate into it). */
+  /** Called with the new space's id (and name) (default: navigate into it). */
   onCreated?: (spaceId: string, name: string) => void;
 }
 
@@ -67,25 +66,21 @@ export const SpaceColorPicker = ({ value, onChange, automatic, labelId }: SpaceC
 };
 
 /**
- * New space (d29): a name and a colour. The colour goes to `profiles.color`;
- * without that column (migration not applied) the space is created anyway and
- * the colour is kept in this browser (utils/spaceColorFallback.ts).
+ * New space (d29): a name and a colour (`profiles.color`). It's there the
+ * moment you press Create.
  */
 const NewSpaceSheet = ({ open, onClose, onFeedback, onCreated }: NewSpaceSheetProps) => {
   const navigate = useNavigate();
   const { data: spaces } = useProfiles();
-  const createProfile = useCreateProfile(HANDLES_ERRORS);
   const inputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [color, setColor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName('');
     setColor(null);
-    setError(null);
     setTouched(false);
   }, [open]);
 
@@ -93,27 +88,18 @@ const NewSpaceSheet = ({ open, onClose, onFeedback, onCreated }: NewSpaceSheetPr
   const trimmed = name.trim();
   const nameMissing = touched && trimmed.length === 0;
 
-  const create = async () => {
+  const create = () => {
     setTouched(true);
     if (!trimmed) {
       inputRef.current?.focus();
       return;
     }
-    if (createProfile.isPending) return;
-    setError(null);
-    try {
-      const created = await createProfile.mutateAsync(color ? { name: trimmed, color } : { name: trimmed });
-      if (color && created && !hasColorColumn(created)) writeLocalSpaceColor(created.id, color);
-      cue('confirm');
-      onFeedback?.(`Created “${trimmed}”.`);
-      onClose();
-      if (onCreated) onCreated(created.id, created.name);
-      else navigate(spacePath(created.id));
-    } catch (err) {
-      cue('error');
-      console.error('Failed to create space:', err);
-      setError('Couldn’t create the space. Check your connection and try again.');
-    }
+    const created = createSpace({ name: trimmed, color });
+    cue('confirm');
+    onFeedback?.(`Created “${trimmed}”.`);
+    onClose();
+    if (onCreated) onCreated(created.id, created.name);
+    else navigate(spacePath(created.id));
   };
 
   return (
@@ -128,13 +114,7 @@ const NewSpaceSheet = ({ open, onClose, onFeedback, onCreated }: NewSpaceSheetPr
           <button type="button" className="mc-btn is-quiet" onClick={onClose}>
             Cancel
           </button>
-          <button
-            type="button"
-            className="mc-btn is-primary"
-            onClick={() => void create()}
-            aria-busy={createProfile.isPending || undefined}
-            disabled={createProfile.isPending}
-          >
+          <button type="button" className="mc-btn is-primary" onClick={create}>
             Create
           </button>
         </>
@@ -143,7 +123,7 @@ const NewSpaceSheet = ({ open, onClose, onFeedback, onCreated }: NewSpaceSheetPr
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void create();
+          create();
         }}
       >
         <label className="mc-flab" htmlFor="mc-new-space-name" style={{ marginTop: 0 }}>
@@ -171,11 +151,6 @@ const NewSpaceSheet = ({ open, onClose, onFeedback, onCreated }: NewSpaceSheetPr
           Colour <span className="mc-color-note">· A picks one for you</span>
         </p>
         <SpaceColorPicker value={color} onChange={setColor} automatic={automatic} labelId="mc-new-space-colour" />
-        {error && (
-          <p className="mc-ferr" role="alert">
-            {error}
-          </p>
-        )}
       </form>
     </Sheet>
   );

@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useRepository } from './DataProvider';
 import { toProposalView } from './inbox';
-import { keys } from './keys';
 import { useJournal } from './useJournal';
+import { useRows } from './useRows';
 
 /*
  * The Inbox (CONTEXT.md): agents' pending proposals plus the filer's
@@ -15,7 +14,7 @@ import { useJournal } from './useJournal';
  */
 export const useProposals = () => {
   const repository = useRepository();
-  return useQuery({ queryKey: keys.proposals, queryFn: () => repository.proposals.getPending(), refetchInterval: 60_000 });
+  return useRows('proposals', () => repository.proposals.getPending(), { refetchInterval: 60_000 });
 };
 
 export const useInbox = () => {

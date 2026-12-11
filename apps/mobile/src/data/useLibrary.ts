@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useHiddenEntries, useRepository } from './DataProvider';
 import { useToast } from '../ui/Toast';
-import { keys } from './keys';
 import { LIBRARY_PAGE, libraryItems, sourceTabs, type LibraryQuery } from './library';
 import { refreshFailed } from './refreshFailed';
+import { useRows } from './useRows';
 
 /**
  * The Library's links for a source and search, a page at a time (infinite
@@ -15,7 +14,7 @@ export const useLibrary = (query: LibraryQuery) => {
   const repository = useRepository();
   const hidden = useHiddenEntries();
   const toast = useToast();
-  const links = useQuery({ queryKey: keys.links, queryFn: () => repository.links.getAll() });
+  const links = useRows('links', () => repository.links.getAll());
   const [refreshing, setRefreshing] = useState(false);
 
   const visible = useMemo(

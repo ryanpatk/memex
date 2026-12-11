@@ -1,6 +1,6 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
-import { getErrorMessage } from '../errors'
+import { getErrorMessage, withStatus } from '../errors'
 import type { SpaceTasksRepository } from '../repository'
 import type { MemexSupabaseClient } from './client'
 import { selectAllPages } from './paging'
@@ -53,21 +53,21 @@ export const createSpaceTasksRepository = (client: MemexSupabaseClient): SpaceTa
         order_index: maxOrder + index + 1,
       }))
 
-      const { error } = await client
+      const { error, status } = await client
         .from('profile_tasks')
         .insert(inserts)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
 
     removeTask: async (profileId: string, taskId: string): Promise<void> => {
-      const { error } = await client
+      const { error, status } = await client
         .from('profile_tasks')
         .delete()
         .eq('profile_id', profileId)
         .eq('task_id', taskId)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
   }
 

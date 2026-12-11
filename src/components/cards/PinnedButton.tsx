@@ -51,10 +51,7 @@ const PinnedButton = ({ shortcuts = true }: { shortcuts?: boolean }) => {
     (from: number, to: number, focusId?: string) => {
       const name = pins[from] ? pinLabel(pins[from]) : 'Pin';
       cue('move');
-      move(from, to).catch(() => {
-        cue('error');
-        flash('Couldn’t move the pin. Try again.');
-      });
+      move(from, to);
       setAnnouncement(`${name} moved to place ${to + 1} of ${pins.length}.`);
       if (focusId) {
         requestAnimationFrame(() =>
@@ -62,24 +59,14 @@ const PinnedButton = ({ shortcuts = true }: { shortcuts?: boolean }) => {
         );
       }
     },
-    [flash, move, pins],
+    [move, pins],
   );
 
   const onUnpin = useCallback(
-    async (link: LinkWithTag) => {
+    (link: LinkWithTag) => {
       cue('toggle');
-      try {
-        const undo = await unpin(link.id);
-        flash(`Unpinned ${pinLabel(link)}.`, {
-          label: 'Undo',
-          onClick: () => {
-            undo().catch(() => flash('Couldn’t pin it again. Try again.'));
-          },
-        });
-      } catch {
-        cue('error');
-        flash('Couldn’t unpin it. Try again.');
-      }
+      const undo = unpin(link.id);
+      flash(`Unpinned ${pinLabel(link)}.`, { label: 'Undo', onClick: undo });
     },
     [flash, unpin],
   );
@@ -122,7 +109,7 @@ const PinnedButton = ({ shortcuts = true }: { shortcuts?: boolean }) => {
             : 'Nothing pinned yet. Pin a site from its card’s •••, or drag a card onto Pin.'
         }
         onMove={onMove}
-        onUnpin={(link) => void onUnpin(link)}
+        onUnpin={onUnpin}
       />
       {/* In <body>, so no stacking context in the top bar can trap the fixed toast */}
       {toast !== null &&

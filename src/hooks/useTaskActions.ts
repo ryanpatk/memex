@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dueDayKey, itemKey, type TaskWithTags } from '@memex/core';
-import { useDeleteTask, useUpdateTask } from './useTasks';
+import { deleteTask, updateTask } from '../data/writes';
 import { useAddToSpace } from './useAddToSpace';
 import { useRemoveFromSpace } from './useRemoveFromSpace';
 import type { ToastAction } from './useFeedbackToast';
@@ -13,9 +13,8 @@ import type { TaskRowHandlers } from '../components/tasks/taskList';
  * a beat (`settling`), then it moves to Done, with Undo in the toast; deletes
  * hide at once and commit after the Undo window (leaving the page commits
  * them); filing toggles a space with Undo (the shared add/remove-from-space
- * hooks); rename and due dates write straight through. A failed tick,
- * rename, due date or delete is reported by the shell's fallback toast
- * (Providers' MutationCache), and the optimistic change rolls back.
+ * hooks); rename and due dates write straight through. Every write shows at
+ * once; one the server refuses rolls back, and the shell says so.
  */
 
 const UNDO_WINDOW_MS = 6000;
@@ -32,8 +31,6 @@ interface TaskActionsOptions {
 }
 
 export function useTaskActions({ flash, dismiss, membership, beforeRowLeaves }: TaskActionsOptions) {
-  const updateTask = useUpdateTask();
-  const deleteTask = useDeleteTask();
   const addToSpace = useAddToSpace(flash);
   const removeFromSpace = useRemoveFromSpace(flash);
 
@@ -73,16 +70,15 @@ export function useTaskActions({ flash, dismiss, membership, beforeRowLeaves }: 
 
   const onToggle = useCallback(
     (task: TaskWithTags) => {
-      if (task.id.startsWith('temp-')) return;
       cue('toggle');
       if (task.is_done) {
         // Unticking: a just-ticked row or one from the Done list
         unsettle(task.id);
-        updateTask.mutate({ id: task.id, updates: { is_done: false } });
+        updateTask(task.id, { is_done: false });
         flash(`Reopened “${task.title}”.`);
         return;
       }
-      updateTask.mutate({ id: task.id, updates: { is_done: true } });
+      updateTask(task.id, { is_done: true });
       setSettling((prev) => new Set(prev).add(task.id));
       settleTimers.current.set(
         task.id,
@@ -95,49 +91,46 @@ export function useTaskActions({ flash, dismiss, membership, beforeRowLeaves }: 
         label: 'Undo',
         onClick: () => {
           unsettle(task.id);
-          updateTask.mutate({ id: task.id, updates: { is_done: false } });
+          updateTask(task.id, { is_done: false });
           cue('confirm');
           dismiss();
         },
       });
     },
-    [dismiss, flash, unsettle, updateTask],
+    [dismiss, flash, unsettle],
   );
 
   const onRename = useCallback(
     (task: TaskWithTags, title: string) => {
       setRenamingId(null);
       const next = title.replace(/\s+/g, ' ').trim().slice(0, 200);
-      if (!next || next === task.title || task.id.startsWith('temp-')) return;
-      updateTask.mutate({ id: task.id, updates: { title: next } });
+      if (!next || next === task.title) return;
+      updateTask(task.id, { title: next });
     },
-    [updateTask],
+    [],
   );
 
   const onSetDue = useCallback(
     (task: TaskWithTags, due: string | null) => {
-      if (task.id.startsWith('temp-')) return;
       if ((dueDayKey(task.due_date) ?? null) === due) return;
       cue('toggle');
-      updateTask.mutate({ id: task.id, updates: { due_date: due } });
+      updateTask(task.id, { due_date: due });
     },
-    [updateTask],
+    [],
   );
 
   const onFileToggle = useCallback(
     (task: TaskWithTags, spaceId: string) => {
-      if (task.id.startsWith('temp-')) return;
       const filed = (membership.get(task.id) ?? []).includes(spaceId);
       const key = itemKey('task', task.id);
-      if (filed) void removeFromSpace(spaceId, [key], task.title);
-      else void addToSpace(spaceId, [key]);
+      if (filed) removeFromSpace(spaceId, [key], task.title);
+      else addToSpace(spaceId, [key]);
     },
     [addToSpace, membership, removeFromSpace],
   );
 
   const onDelete = useCallback(
     (task: TaskWithTags) => {
-      if (task.id.startsWith('temp-')) return;
       leaving.current?.(task.id);
       cue('dismiss');
       const unhide = () =>
@@ -147,7 +140,10 @@ export function useTaskActions({ flash, dismiss, membership, beforeRowLeaves }: 
           return next;
         });
       setHidden((prev) => new Set(prev).add(task.id));
-      const commit = () => deleteTask.mutate(task.id, { onSettled: unhide });
+      const commit = () => {
+        deleteTask(task.id);
+        unhide();
+      };
       const timer = setTimeout(() => {
         pendingDeletes.current.delete(task.id);
         commit();
@@ -166,7 +162,7 @@ export function useTaskActions({ flash, dismiss, membership, beforeRowLeaves }: 
         },
       });
     },
-    [deleteTask, dismiss, flash],
+    [dismiss, flash],
   );
 
   const handlers: TaskRowHandlers = {

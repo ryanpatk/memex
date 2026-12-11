@@ -1,51 +1,66 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CreateLinkData, Link, LinkWithTag, ProfileLinkMembership, UpdateLinkData } from '@memex/core';
-import { createLinkSaves, withPendingLinks, withPendingMembership, type LinkSavePorts, type PageDetails, type PendingFill } from './createLinkSaves';
+import { applyChanges, createChangeLog, createChangeSender, type AppliedChange, type Change, type ChangeStorage, type LinkWithTag, type UpdateLinkData } from '@memex/core';
+import { createLinkSaves, type LinkSavePorts, type PendingFill } from './createLinkSaves';
 
 /*
- * Saving a link off the keyboard's path: the card at once, then insert, file
- * and fill in behind it. A made-up server whose answers the tests hold back
- * or refuse.
+ * Saving a link through the change log (the log itself: @memex/core
+ * changes/log.test.ts): the card at once, and its page's title and picture
+ * when they come, stored in the order the links were saved.
  */
 
 const offline = () => new TypeError('Failed to fetch');
-const refusal = () => Object.assign(new Error('not allowed'), { code: '42501', status: 403 });
 const row = (id: string, more: Partial<LinkWithTag> = {}): LinkWithTag => ({
   id, project_id: 'p', user_id: 'u', url: `https://site.test/${id}`, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', order_index: 5, ...more,
 });
 
-const setUp = (over: Partial<LinkSavePorts> = {}, disk: { saves: string | null; fills: Map<string, PendingFill> } = { saves: null, fills: new Map() }) => {
+interface Disk { kept: Map<string, Change>; fills: Map<string, PendingFill> }
+const newDisk = (): Disk => ({ kept: new Map(), fills: new Map() });
+
+const setUp = (over: Partial<LinkSavePorts> & { create?: (data: LinkWithTag) => Promise<unknown> } = {}, disk = newDisk()) => {
   const server: LinkWithTag[] = [];
   const updates: [string, UpdateLinkData][] = [];
-  const filed: [string, string][] = [];
-  let links: LinkWithTag[] | undefined = [row('old')];
-  let membership: ProfileLinkMembership[] = [];
+  const filed: string[][] = [];
+  let links: LinkWithTag[] = [row('old')];
   let n = 0;
-  const create = vi.fn(async (data: CreateLinkData): Promise<Link> => {
+  const create = vi.fn(over.create ?? (async (data: LinkWithTag) => {
     const there = server.find((r) => r.id === data.id);
     if (there) return there;
-    const made = row(data.id!, { ...data, updated_at: new Date().toISOString() } as Partial<LinkWithTag>);
+    const made = row(data.id, { ...data, updated_at: new Date().toISOString() });
     server.push(made);
     return made;
+  }));
+  const send = createChangeSender({
+    links: { create, update: async (id: string, changes: UpdateLinkData) => void updates.push([id, changes]), delete: async () => {} },
+    spaceLinks: { addLinks: async (space: string, ids: string[]) => void filed.push([space, ...ids]) },
+  } as unknown as Parameters<typeof createChangeSender>[0]);
+  const storage: ChangeStorage = { load: () => [...disk.kept.values()], put: (c) => void disk.kept.set(c.id, c), remove: (id) => void disk.kept.delete(id) };
+  const changes = createChangeLog({
+    send,
+    storage,
+    newId: () => `c${Math.random()}`,
+    random: () => 0.5,
+    onConfirmed: (change: AppliedChange) => {
+      links = applyChanges('links', links, [change]);
+      if (change.table === 'links' && change.kind === 'create') saves.onSaved(change.key);
+    },
   });
-  const ports: LinkSavePorts = {
-    createLink: create,
-    updateLink: async (id, changes) => void updates.push([id, changes]),
-    addToSpace: async (spaceId, [id]) => void filed.push([spaceId, id]),
+  const shown = () => applyChanges('links', links, changes.view('links'));
+  const ports: Partial<LinkSavePorts> = { ...over };
+  delete (ports as { create?: unknown }).create;
+  const saves = createLinkSaves({
+    changes,
     scrape: async (url) => ({ title: `Title of ${url.split('/').pop()}` }),
-    readLinks: () => links,
-    writeLinks: (change) => { links = links && change(links); },
-    writeMembership: (change) => { membership = change(membership); },
-    storage: { read: async () => disk.saves, write: async (value) => { disk.saves = value; } },
-    fillStorage: { read: () => [...disk.fills.values()], add: (f) => disk.fills.set(f.id, f), remove: (id) => disk.fills.delete(id) },
+    links: shown,
+    fills: { read: () => [...disk.fills.values()], add: (f) => void disk.fills.set(f.id, f), remove: (id) => void disk.fills.delete(id) },
     newId: () => `new-${(n += 1)}`,
-    ...over,
+    ...ports,
+  });
+  const signIn = (id: string | null = 'u') => {
+    changes.setOwner(id);
+    void changes.load().then(() => saves.setOwner(id));
   };
-  const saves = createLinkSaves(ports);
-  saves.setOwner('u');
-  /** What the list on screen shows. */
-  const shown = () => withPendingLinks(links ?? [], saves.pending());
-  return { saves, server, updates, filed, create, shown, disk, links: () => links, setLinks: (next: LinkWithTag[]) => { links = next; }, membership: () => withPendingMembership(membership, saves.pending()) };
+  signIn();
+  return { saves, changes, server, updates, filed, create, shown, disk, signIn, filedNow: () => applyChanges('spaceLinks', [], changes.view('spaceLinks')) };
 };
 
 beforeEach(() => void vi.useFakeTimers({ now: new Date('2026-12-11T10:00:00.000Z') }));
@@ -55,25 +70,43 @@ const settle = (ms = 50) => vi.advanceTimersByTimeAsync(ms);
 describe('saving a link', () => {
   it('is on the list, filed, before anything is sent', () => {
     const t = setUp();
-    const { id } = t.saves.save('https://a.test/page', [{ id: 's', name: 'Reading' }]);
+    const { id } = t.saves.save('https://a.test/page', [{ id: 's' }]);
     expect(t.create).not.toHaveBeenCalled();
     expect(t.shown()[0]).toMatchObject({ id, url: 'https://a.test/page', title: 'page', save_state: 'saving' });
-    expect(t.membership()).toEqual([{ profile_id: 's', link_id: id }]);
+    expect(t.filedNow()).toMatchObject([{ profile_id: 's', link_id: id }]);
   });
 
-  it('then inserts it under the same id, files it, and fills in its title', async () => {
-    const t = setUp();
-    const { id } = t.saves.save('https://a.test/page', [{ id: 's', name: 'Reading' }]);
+  it('then is sent under the same id, filed, and given its title', async () => {
+    const t = setUp({ scrape: () => new Promise((r) => setTimeout(() => r({ title: 'The page' }), 500)) });
+    const { id } = t.saves.save('https://a.test/page', [{ id: 's' }]);
     await settle();
-    expect(t.server).toHaveLength(1);
-    expect(t.create.mock.calls[0][0]).toMatchObject({ id, url: 'https://a.test/page', captured_by: 'app', order_index: 0, created_at: '2026-12-11T10:00:00.000Z' });
+    expect(t.create.mock.calls[0][0]).toMatchObject({ id, url: 'https://a.test/page', captured_by: 'app', url_key: 'a.test/page', order_index: 0, created_at: '2026-12-11T10:00:00.000Z' });
+    expect(t.create.mock.calls[0][0]).not.toHaveProperty('save_state');
     expect(t.filed).toEqual([['s', id]]);
-    expect(t.shown()[0]).toMatchObject({ id, title: 'Title of page' });
+    expect(t.disk.fills.size).toBe(1);
+    await settle(1000);
+    expect(t.updates).toEqual([[id, { title: 'The page' }]]);
+    expect(t.shown()[0]).toMatchObject({ id, title: 'The page', updated_at: '2026-12-11T10:00:00.000Z' });
     expect(t.shown()[0].save_state).toBeUndefined();
-    expect(t.saves.pending()).toEqual([]);
     expect(t.shown()).toHaveLength(2);
     expect(t.disk.fills.size).toBe(0);
-    expect(JSON.parse(t.disk.saves!).items).toEqual([]);
+    expect(t.disk.kept.size).toBe(0);
+  });
+
+  it('a title that beats the save goes with it', async () => {
+    let up!: () => void;
+    const t = setUp({ create: () => new Promise((r) => { up = () => r(undefined); }) });
+    const first = t.saves.save('https://a.test/1', []);
+    const { id } = t.saves.save('https://a.test/2', []);
+    await settle();
+    expect(t.shown().find((l) => l.id === id)!.title).toBe('Title of 2');
+    up();
+    await settle();
+    expect(t.create.mock.calls[1][0]).toMatchObject({ id, title: 'Title of 2' });
+    up();
+    await settle();
+    // …and the second is written again all the same, to stay the newer of the two
+    expect(t.updates).toEqual([[first.id, { title: 'Title of 1' }], [id, { url: 'https://a.test/2' }]]);
   });
 
   it('keeps ten quick saves in order, even when their pages answer out of order', async () => {
@@ -81,6 +114,8 @@ describe('saving a link', () => {
     const urls = Array.from({ length: 10 }, (_, i) => `https://a.test/${i}`);
     urls.forEach((url) => t.saves.save(url, []));
     expect(t.shown().map((r) => r.url).slice(0, 10)).toEqual([...urls].reverse());
+    await settle(1000);
+    expect(t.shown()[0].title).toBe('Thttps://a.test/9'); // seen as soon as it's known
     await settle(5000);
     expect(t.server.map((r) => r.url)).toEqual(urls);
     const times = t.server.map((r) => r.created_at);
@@ -101,140 +136,58 @@ describe('saving a link', () => {
     const t = setUp({ scrape: () => new Promise((r) => setTimeout(() => r({ title: 'Theirs', description: 'd' }), 1000)) });
     const { id } = t.saves.save('https://a.test/x', []);
     await settle(100);
-    t.saves.forget(id);
-    t.setLinks(t.links()!.map((r) => (r.id === id ? { ...r, title: 'Mine' } : r)));
+    t.changes.update('links', id, { title: 'Mine' });
     await settle(1500);
-    expect(t.updates).toEqual([[id, { description: 'd' }]]);
+    expect(t.updates).toEqual([[id, { title: 'Mine' }], [id, { description: 'd' }]]);
     expect(t.shown()[0]).toMatchObject({ title: 'Mine', description: 'd' });
+  });
+
+  it('says nothing more about a link you deleted meanwhile', async () => {
+    const t = setUp({ scrape: () => new Promise((r) => setTimeout(() => r({ title: 'Late' }), 1000)) });
+    const { id } = t.saves.save('https://a.test/x', []);
+    await settle(100);
+    t.changes.remove('links', id);
+    await settle(3000);
+    expect(t.updates).toEqual([]);
+    expect(t.shown().map((l) => l.id)).toEqual(['old']);
   });
 });
 
-describe('when saving fails', () => {
-  it('offline: keeps the link, tries again by itself, makes one', async () => {
-    let down = true;
-    const t = setUp();
-    const real = t.create.getMockImplementation()!;
-    t.create.mockImplementation(async (data) => { if (down) throw offline(); return real(data); });
-    const { id } = t.saves.save('https://a.test/x', []);
+describe('another visit', () => {
+  it('sends what this one couldn’t, with its title', async () => {
+    const disk = newDisk();
+    const before = setUp({ create: async () => { throw offline(); }, scrape: async () => ({}) }, disk);
+    const { id } = before.saves.save('https://a.test/x', [{ id: 's' }]);
     await settle();
-    expect(t.shown()[0]).toMatchObject({ id, save_state: 'retrying' });
-    down = false;
-    await settle(20_000);
-    expect(t.server.map((r) => r.id)).toEqual([id]);
-    expect(t.shown()[0].save_state).toBeUndefined();
-  });
-
-  it('a newer save never overtakes one that’s waiting', async () => {
-    let down = true;
-    const t = setUp();
-    const real = t.create.getMockImplementation()!;
-    t.create.mockImplementation(async (data) => { if (down) throw offline(); return real(data); });
-    t.saves.save('https://a.test/1', []);
-    await settle();
-    down = false;
-    t.saves.save('https://a.test/2', []);
-    await settle();
-    expect(t.server.map((r) => r.url)).toEqual(['https://a.test/1', 'https://a.test/2']);
-  });
-
-  it('refused: waits on its card for Retry; the others still go', async () => {
-    const onRefused = vi.fn();
-    const t = setUp({ onRefused });
-    t.create.mockImplementationOnce(async () => { throw refusal(); });
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const bad = t.saves.save('https://a.test/bad', []);
-    t.saves.save('https://a.test/good', []);
-    await settle();
-    expect(t.server.map((r) => r.url)).toEqual(['https://a.test/good']);
-    expect(t.shown().find((r) => r.id === bad.id)).toMatchObject({ save_state: 'failed' });
-    expect(onRefused).toHaveBeenCalledOnce();
-    t.saves.retry(bad.id);
-    await settle();
-    expect(t.server).toHaveLength(2);
-    quiet.mockRestore();
-  });
-
-  it('survives closing the tab, and only for whoever saved it', async () => {
-    const disk = { saves: null as string | null, fills: new Map<string, PendingFill>() };
-    const before = setUp({ createLink: async () => { throw offline(); } }, disk);
-    const { id } = before.saves.save('https://a.test/x', [{ id: 's', name: 'Reading' }]);
-    await settle();
-
-    const other = setUp({}, { saves: disk.saves, fills: new Map() });
-    other.saves.setOwner('someone-else');
-    await settle();
-    expect(other.server).toEqual([]);
-    expect(other.saves.pending()).toEqual([]);
-
+    expect(before.shown()[0]).toMatchObject({ id, save_state: 'retrying' });
+    before.signIn(null);
     const after = setUp({}, disk);
     await settle(20_000);
     expect(after.server.map((r) => r.id)).toEqual([id]);
     expect(after.filed).toEqual([['s', id]]);
+    expect(after.shown()[0].title).toBe('Title of x');
+    expect(disk.fills.size).toBe(0);
   });
 
-  it('fills in a title the last visit didn’t get to', async () => {
-    const disk = { saves: null, fills: new Map<string, PendingFill>([['l1', { id: 'l1', url: 'https://a.test/l1', owner: 'u' }], ['l2', { id: 'l2', url: 'https://a.test/l2', owner: 'x' }]]) };
+  it('fills in a title the last one didn’t get to, for whoever saved it', async () => {
+    const disk = newDisk();
+    disk.fills.set('old', { id: 'old', url: 'https://site.test/old', owner: 'u' }).set('l2', { id: 'l2', url: 'https://a.test/l2', owner: 'x' });
     const t = setUp({}, disk);
     await settle();
-    expect(t.updates).toEqual([['l1', { title: 'Title of l1' }]]);
+    expect(t.updates).toEqual([['old', { title: 'Title of old' }]]);
     expect([...disk.fills.keys()]).toEqual(['l2']);
-  });
-
-  it('can be given up on', async () => {
-    const t = setUp({ createLink: async () => { throw refusal(); } });
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { id } = t.saves.save('https://a.test/x', []);
-    await settle();
-    expect(t.saves.discard(id)).toBe(true);
-    expect(t.shown().map((r) => r.id)).toEqual(['old']);
-    expect(t.saves.discard(id)).toBe(false);
-    quiet.mockRestore();
-  });
-
-  it('saved but its space is gone: it’s saved, unfiled, and you’re told', async () => {
-    const onNotFiled = vi.fn();
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const t = setUp({ onNotFiled, addToSpace: async () => { throw refusal(); } });
-    t.saves.save('https://a.test/x', [{ id: 's', name: 'Reading' }]);
-    await settle();
-    expect(t.server).toHaveLength(1);
-    expect(onNotFiled).toHaveBeenCalledWith([{ id: 's', name: 'Reading' }]);
-    expect(t.saves.pending()).toEqual([]);
-    quiet.mockRestore();
   });
 });
 
-describe('a list fetched while you save', () => {
-  it('that left before the link was confirmed still shows it', async () => {
-    const t = setUp();
-    let answer!: (rows: LinkWithTag[]) => void;
-    const fetching = t.saves.fetchLinks(() => new Promise((r) => { answer = r; }));
-    const inSpaces = t.saves.fetchMembership(async () => { await settle(200); return []; });
-    const { id } = t.saves.save('https://a.test/x', [{ id: 's', name: 'Reading' }]);
-    await settle(200);
-    expect(t.saves.pending()).toEqual([]);
-    answer([row('old')]);
-    expect((await fetching).map((r) => r.id)).toEqual([id, 'old']);
-    expect(await inSpaces).toEqual([{ profile_id: 's', link_id: id }]);
-  });
-
-  it('doesn’t bring back a link you deleted', async () => {
-    const t = setUp();
-    let answer!: (rows: LinkWithTag[]) => void;
-    const fetching = t.saves.fetchLinks(() => new Promise((r) => { answer = r; }));
-    const { id } = t.saves.save('https://a.test/x', []);
-    await settle(200);
-    t.saves.forget(id);
-    answer([row('old')]);
-    expect((await fetching).map((r) => r.id)).toEqual(['old']);
-  });
-
-  it('doesn’t take back a title that’s on its way to the server', async () => {
-    const t = setUp({ updateLink: () => new Promise(() => {}) });
+describe('a list fetched while titles are being stored', () => {
+  it('doesn’t shuffle the cards', async () => {
+    const t = setUp({ scrape: () => new Promise((r) => setTimeout(() => r({ title: 'T' }), 1000)) });
     const { id } = t.saves.save('https://a.test/x', []);
     await settle();
-    const rows = await t.saves.fetchLinks(async () => [row(id, { title: 'x', updated_at: 'later' }), row('old')]);
-    expect(rows[0]).toMatchObject({ title: 'Title of x', updated_at: '2026-12-11T10:00:00.000Z' });
-    expect((rows[0] as LinkWithTag & PageDetails).id).toBe(id);
+    const during = await t.saves.fetch(async () => [row(id, { updated_at: 'later' }), row('old')]);
+    expect(during[0].updated_at).toBe('2026-12-11T10:00:00.000Z');
+    await settle(3000);
+    const after = await t.saves.fetch(async () => [row(id, { updated_at: 'later' })]);
+    expect(after[0].updated_at).toBe('later');
   });
 });

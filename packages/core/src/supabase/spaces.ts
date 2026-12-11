@@ -1,9 +1,10 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
-import { getErrorMessage } from '../errors'
+import { getErrorMessage, isUniqueViolation, withStatus } from '../errors'
 import type { SpacesRepository } from '../repository'
 import type { CreateProfileData, Profile, UpdateProfileData } from '../types'
 import type { MemexSupabaseClient } from './client'
+import { requireUser } from './user'
 import { orderSpaces } from '../spaceOrder'
 
 
@@ -36,12 +37,12 @@ export const createSpacesRepository = (client: MemexSupabaseClient): SpacesRepos
   const profilesApi = {
     getAll: async (): Promise<Profile[]> => {
       try {
-        const { data, error } = await client
+        const { data, error, status } = await client
           .from('profiles')
           .select('*')
           .order('created_at', { ascending: true })
 
-        if (error) throw error
+        if (error) throw withStatus(error, status)
         // In your order (position, then created_at); colours stay by created_at
         return orderSpaces(data || [])
       } catch (error: unknown) {
@@ -55,13 +56,13 @@ export const createSpacesRepository = (client: MemexSupabaseClient): SpacesRepos
 
     getById: async (id: string): Promise<Profile | null> => {
       try {
-        const { data, error } = await client
+        const { data, error, status } = await client
           .from('profiles')
           .select('*')
           .eq('id', id)
           .single()
 
-        if (error) throw error
+        if (error) throw withStatus(error, status)
         return data
       } catch (error: unknown) {
         const message = getErrorMessage(error)
@@ -73,8 +74,7 @@ export const createSpacesRepository = (client: MemexSupabaseClient): SpacesRepos
     },
 
     create: async (profileData: CreateProfileData): Promise<Profile> => {
-      const { data: { user } } = await client.auth.getUser()
-      if (!user) throw new Error('User not authenticated')
+      const user = await requireUser(client)
 
       const insert = (row: Partial<CreateProfileData>) =>
         client
@@ -91,9 +91,16 @@ export const createSpacesRepository = (client: MemexSupabaseClient): SpacesRepos
       if (result.error && profileData.color !== undefined && isMissingColorColumn(result.error)) {
         result = await insert(withoutColor(profileData))
       }
-      const { data, error } = result
+      const { data, error, status } = result
 
-      if (error) throw error
+      if (error) {
+        // A retried save with the id it was first sent with: it's already there.
+        if (profileData.id && isUniqueViolation(error)) {
+          const { data: existing } = await client.from('profiles').select('*').eq('id', profileData.id).maybeSingle()
+          if (existing) return existing
+        }
+        throw withStatus(error, status)
+      }
       return data
     },
 
@@ -119,19 +126,19 @@ export const createSpacesRepository = (client: MemexSupabaseClient): SpacesRepos
         }
         result = await update(rest)
       }
-      const { data, error } = result
+      const { data, error, status } = result
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
       return data
     },
 
     delete: async (id: string): Promise<void> => {
-      const { error } = await client
+      const { error, status } = await client
         .from('profiles')
         .delete()
         .eq('id', id)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
   }
 

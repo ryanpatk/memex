@@ -3,10 +3,11 @@ import { AppState } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useQueryClient } from '@tanstack/react-query';
-import type { OutboxItem, OutboxStorage, Repository } from '@memex/core';
+import type { ChangeLog, OutboxItem, OutboxStorage, Repository } from '@memex/core';
 import type { PageMetadata } from '@memex/core/capture';
 import { useToast } from '../ui/Toast';
 import { createJournalActions, parseEntryId, type JournalActions } from './actions';
+import { changesIn, createPhoneChanges } from './changes';
 import { createDeleteQueue, type DeleteQueue } from './deleteQueue';
 import { createDismissals, type DismissalStorage, type Dismissals } from './dismissals';
 import { createSaves, type Saves } from './saves';
@@ -22,6 +23,7 @@ import { createSaves, type Saves } from './saves';
 interface DataContextValue {
   repository: Repository;
   actions: JournalActions;
+  changes: ChangeLog;
   saves: Saves;
   deletes: DeleteQueue;
   dismissals: Dismissals;
@@ -35,6 +37,7 @@ export const DataProvider = ({
   enrich,
   dismissalStorage,
   outboxStorage,
+  changesStorage,
   newId = Crypto.randomUUID,
   children,
 }: {
@@ -45,7 +48,9 @@ export const DataProvider = ({
   dismissalStorage?: DismissalStorage;
   /** Where saves waiting for a connection persist (encrypted storage in the app). */
   outboxStorage?: OutboxStorage;
-  /** Ids for new jots, notes and tasks (a UUID; tests pass their own). */
+  /** Where edits not sent yet persist (encrypted storage in the app). */
+  changesStorage?: OutboxStorage;
+  /** Ids for new jots, notes and tasks, and for changes (a UUID; tests pass their own). */
   newId?: () => string;
   children: ReactNode;
 }) => {
@@ -53,7 +58,22 @@ export const DataProvider = ({
   const toast = useToast();
 
   const value = useMemo(() => {
-    const actions = createJournalActions({ queryClient, repository, client, enrich });
+    const notStored = (error: unknown) => console.warn('Couldn’t store an edit:', error);
+    const changes = createPhoneChanges({
+      queryClient,
+      repository,
+      newId,
+      storage: changesStorage && changesIn(changesStorage, notStored),
+      onRefused: (message, kept) => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        toast.show(message, {
+          tone: 'error',
+          ...(kept ? { action: { label: 'Retry', onPress: () => void changes.retry({ failed: true }) } } : {}),
+        });
+      },
+      onBothKept: (title) => toast.show(`“${title}” was also edited on another device. Both versions are kept.`),
+    });
+    const actions = createJournalActions({ queryClient, repository, changes, client, enrich });
     const saves = createSaves({
       actions,
       newId,
@@ -71,8 +91,18 @@ export const DataProvider = ({
         toast.show('Couldn’t delete that. It’s back.', { tone: 'error' });
       },
     });
-    return { repository, actions, saves, deletes };
-  }, [client, enrich, newId, outboxStorage, queryClient, repository, toast]);
+    return { repository, actions, changes, saves, deletes };
+  }, [changesStorage, client, enrich, newId, outboxStorage, queryClient, repository, toast]);
+
+  // Offline: say once that what you do is kept
+  useEffect(() => {
+    let stalled = false;
+    return value.changes.subscribe(() => {
+      const now = value.changes.status().stalled;
+      if (now && !stalled) toast.show('No connection. Kept on this phone; it’ll send when you’re back online.');
+      stalled = now;
+    });
+  }, [toast, value]);
 
   const dismissals = useMemo(() => createDismissals({ storage: dismissalStorage }), [dismissalStorage]);
   useEffect(() => {
@@ -99,6 +129,7 @@ const useData = () => {
 
 export const useRepository = () => useData().repository;
 export const useActions = () => useData().actions;
+export const useChanges = () => useData().changes;
 export const useSaves = () => useData().saves;
 
 /** The signed-in user the outbox sends for (set by useOutboxSync). */

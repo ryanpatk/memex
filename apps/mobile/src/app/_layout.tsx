@@ -19,7 +19,7 @@ import { SessionProvider, useSession } from '../auth/SessionProvider';
 import { CLIENT_NAME } from '../data/client';
 import { FIXTURE_MODE, isConfigured } from '../data/config';
 import { DataProvider } from '../data/DataProvider';
-import { outboxStorage } from '../data/outboxStorage';
+import { changesStorage, outboxStorage } from '../data/outboxStorage';
 import { queryClient } from '../data/queryClient';
 import { repository } from '../data/repository';
 import { scrapeLink, scraperEnabled } from '../data/scraper';
@@ -63,7 +63,7 @@ export default function RootLayout() {
         <ThemeProvider legacyStorage={AsyncStorage}>
           <QueryClientProvider client={queryClient}>
             <ToastProvider>
-              <DataProvider repository={repository} client={CLIENT_NAME} enrich={enrich} dismissalStorage={AsyncStorage} outboxStorage={outboxStorage}>
+              <DataProvider repository={repository} client={CLIENT_NAME} enrich={enrich} dismissalStorage={AsyncStorage} outboxStorage={outboxStorage} changesStorage={changesStorage}>
                 <SessionProvider>
                   <Root fontsReady={fontsLoaded || Boolean(fontError)} />
                 </SessionProvider>

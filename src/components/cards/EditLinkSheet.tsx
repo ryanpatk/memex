@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { normalizeUrlInput, type LinkWithTag } from '@memex/core';
-import { useUpdateLink } from '../../hooks/useLinks';
-import { HANDLES_ERRORS } from '../../utils/mutationErrors';
+import { updateLink } from '../../data/writes';
 import Sheet from './Sheet';
 
 interface EditLinkSheetProps {
   link: LinkWithTag;
   open: boolean;
   onClose: () => void;
-  /** After a save lands (for a toast). */
+  /** After a save (for a toast). */
   onSaved?: () => void;
 }
 
@@ -25,8 +24,6 @@ const EditLinkSheet = ({ link, open, onClose, onSaved }: EditLinkSheetProps) => 
   const [title, setTitle] = useState(link.title ?? '');
   const [why, setWhy] = useState(link.description ?? '');
   const [urlError, setUrlError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const update = useUpdateLink(HANDLES_ERRORS);
 
   useEffect(() => {
     if (!open) return;
@@ -34,12 +31,13 @@ const EditLinkSheet = ({ link, open, onClose, onSaved }: EditLinkSheetProps) => 
     setTitle(link.title ?? '');
     setWhy(link.description ?? '');
     setUrlError(null);
-    setError(null);
-  }, [link, open]);
+    // Only on open: a title or picture arriving behind it doesn't wipe what you're typing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link.id, open]);
 
   const changed = url.trim() !== link.url || title.trim() !== (link.title ?? '') || why.trim() !== (link.description ?? '');
 
-  const save = async () => {
+  const save = () => {
     const normalized = normalizeUrlInput(url.trim());
     if (!normalized) {
       setUrlError('That doesn’t look like a link. Try something like example.com/page.');
@@ -47,21 +45,18 @@ const EditLinkSheet = ({ link, open, onClose, onSaved }: EditLinkSheetProps) => 
       return;
     }
     setUrlError(null);
-    setError(null);
     if (!changed) {
       onClose();
       return;
     }
-    try {
-      await update.mutateAsync({
-        id: link.id,
-        updates: { url: normalized, title: title.trim(), description: why.trim() },
-      });
-      onSaved?.();
-      onClose();
-    } catch {
-      setError('Couldn’t save. Check your connection and try again.');
-    }
+    // Only what you changed, so nothing else is written over
+    updateLink(link.id, {
+      ...(normalized !== link.url ? { url: normalized } : {}),
+      ...(title.trim() !== (link.title ?? '') ? { title: title.trim() } : {}),
+      ...(why.trim() !== (link.description ?? '') ? { description: why.trim() } : {}),
+    });
+    onSaved?.();
+    onClose();
   };
 
   return (
@@ -76,7 +71,7 @@ const EditLinkSheet = ({ link, open, onClose, onSaved }: EditLinkSheetProps) => 
           <button type="button" className="mc-btn is-quiet" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" form="mc-edit-link" className="mc-btn is-primary" aria-busy={update.isPending || undefined} disabled={update.isPending}>
+          <button type="submit" form="mc-edit-link" className="mc-btn is-primary">
             Save
           </button>
         </>
@@ -87,7 +82,7 @@ const EditLinkSheet = ({ link, open, onClose, onSaved }: EditLinkSheetProps) => 
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          save();
         }}
       >
         <label className="mc-flab" htmlFor="mc-edit-link-url">
@@ -140,7 +135,6 @@ const EditLinkSheet = ({ link, open, onClose, onSaved }: EditLinkSheetProps) => 
           value={why}
           onChange={(event) => setWhy(event.target.value)}
         />
-        {error && <p className="mc-ferr">{error}</p>}
       </form>
     </Sheet>
   );

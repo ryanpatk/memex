@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import { useAppStore } from '../../store';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
 import { useSpaceOrder } from '../../hooks/useSpaceOrder';
-import { notices } from '../../utils/notices';
 import { cue } from '../../utils/sound';
 import Sheet from './Sheet';
 import { Switch } from './Controls';
@@ -30,18 +29,13 @@ const EditSpacesSheet = () => {
   const dragFrom = useRef<number | null>(null);
   const listRef = useRef<HTMLOListElement | null>(null);
 
-  const failed = useCallback(() => {
-    cue('error');
-    notices.publish('Couldn’t save the space order. Try again.');
-  }, []);
-
   const moveTo = useCallback(
     (from: number, to: number, focus: 'grip' | 'up' | 'down' | null = 'grip') => {
       if (to < 0 || to >= spaces.length || from === to) return;
       const name = spaces[from]?.name ?? 'Space';
       const id = spaces[from]?.id;
       cue('move');
-      move(from, to).catch(failed);
+      move(from, to);
       setAnnouncement(`${name} moved to place ${to + 1} of ${spaces.length}.`);
       if (id && focus) {
         requestAnimationFrame(() => {
@@ -50,7 +44,7 @@ const EditSpacesSheet = () => {
         });
       }
     },
-    [failed, move, spaces],
+    [move, spaces],
   );
 
   const onRowKey = (index: number) => (event: KeyboardEvent<HTMLLIElement>) => {
@@ -156,7 +150,7 @@ const EditSpacesSheet = () => {
                     label={`Show ${space.name} in the pill row`}
                     onChange={(show) => {
                       cue('toggle');
-                      setHidden(space.id, !show).catch(failed);
+                      setHidden(space.id, !show);
                       setAnnouncement(show ? `${space.name} shows in the row.` : `${space.name} is hidden from the row.`);
                     }}
                   />

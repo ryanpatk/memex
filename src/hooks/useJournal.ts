@@ -74,16 +74,29 @@ export const useJournal = () => {
   );
 };
 
-/** The Inbox page: filing suggestions and agents' pending proposals, always current. */
+/**
+ * The Inbox page: filing suggestions and agents' pending proposals. What you
+ * file or delete leaves at once; new suggestions come once you pause (they
+ * learn from what you've filed, which is the costly part).
+ */
 export const useInbox = () => {
   const { loadState, refetch, spaces, source } = useJournalData();
   const { data: proposalRows } = usePendingProposals();
   const isLoading = loadState === 'loading';
+  const entries = useMemo(() => buildEntries(source), [source]);
+  const settled = useSettled(source, loadState === 'ready');
+  const suggested = useMemo(() => {
+    const then = buildEntries(settled);
+    return inboxOf(then, createFiler(then, settled.spaces));
+  }, [settled]);
   return useMemo(() => {
-    const entries = buildEntries(source);
-    const inbox = inboxOf(entries, createFiler(entries, spaces));
+    const unfiled = new Map(entries.filter((entry) => entry.spaces.length === 0).map((entry) => [entry.id, entry]));
+    const inbox = suggested.flatMap(({ entry, suggestion }) => {
+      const now = unfiled.get(entry.id);
+      return now && now.kind !== 'jot' ? [{ entry: now, suggestion }] : [];
+    });
     return { isLoading, loadState, refetch, spaces, entries, inbox, proposals: proposalRows ?? [] };
-  }, [isLoading, loadState, proposalRows, refetch, source, spaces]);
+  }, [entries, isLoading, loadState, proposalRows, refetch, spaces, suggested]);
 };
 
 /**

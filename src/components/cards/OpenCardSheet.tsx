@@ -35,7 +35,7 @@ interface OpenCardSheetProps {
   isPinned: boolean;
   /** The space whose top bar pins go to (Cards with one space chosen); null for the global pins. */
   pinSpaceName?: string | null;
-  onTogglePin: (next: boolean) => Promise<void>;
+  onTogglePin: (next: boolean) => void;
   onOpen: () => void;
   onRescrape: () => Promise<RescrapeResult>;
   onDelete: () => void;
@@ -108,14 +108,9 @@ const OpenCardSheet = ({
     }
   };
 
-  const togglePin = async () => {
-    try {
-      await onTogglePin(!isPinned);
-      onFeedback(isPinned ? 'Unpinned.' : pinSpaceName ? `Pinned in ${pinSpaceName}.` : 'Pinned.');
-    } catch {
-      cue('error');
-      onFeedback('Couldn’t change the pin. Try again.');
-    }
+  const togglePin = () => {
+    onTogglePin(!isPinned);
+    onFeedback(isPinned ? 'Unpinned.' : pinSpaceName ? `Pinned in ${pinSpaceName}.` : 'Pinned.');
   };
 
   return (
@@ -177,7 +172,7 @@ const OpenCardSheet = ({
                         ? 'Unpin'
                         : 'Pin',
                     icon: isPinned ? <PinOff /> : <Pin />,
-                    onSelect: () => void togglePin(),
+                    onSelect: togglePin,
                   },
                   { id: 'refresh', label: 'Refresh preview', icon: <RefreshCw />, onSelect: () => void rescrape() },
                   { id: 'edit', label: 'Edit…', icon: <Pencil />, onSelect: () => setEditing(true) },

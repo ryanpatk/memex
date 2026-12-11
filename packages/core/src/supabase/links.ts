@@ -52,7 +52,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
     },
     getByProject: async (projectId: string): Promise<LinkWithTag[]> => {
       try {
-        const { data, error } = await client
+        const { data, error, status } = await client
           .from('links')
           .select(`
             *,
@@ -63,7 +63,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
           .eq('project_id', projectId)
           .order('order_index', { ascending: true })
 
-        if (error) throw error
+        if (error) throw withStatus(error, status)
         return data || []
       } catch (error: unknown) {
         if (linksApi.isMissingRelationError(error, 'link_tags')) {
@@ -124,7 +124,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
       }
 
       try {
-        const { data, error } = await client
+        const { data, error, status } = await client
           .from('links')
           .select(`
             *,
@@ -135,7 +135,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
           .in('project_id', projectIds)
           .order('order_index', { ascending: true })
 
-        if (error) throw error
+        if (error) throw withStatus(error, status)
         return data || []
       } catch (error: unknown) {
         if (linksApi.isMissingRelationError(error, 'link_tags')) {
@@ -158,7 +158,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
 
     getById: async (id: string): Promise<LinkWithTag | null> => {
       try {
-        const { data, error } = await client
+        const { data, error, status } = await client
           .from('links')
           .select(`
             *,
@@ -169,7 +169,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
           .eq('id', id)
           .single()
 
-        if (error) throw error
+        if (error) throw withStatus(error, status)
         return data
       } catch (error: unknown) {
         if (linksApi.isMissingRelationError(error, 'link_tags')) {
@@ -193,7 +193,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
     // Get links by tag across all projects
     getByTag: async (tagId: string): Promise<LinkWithTag[]> => {
       try {
-        const { data, error } = await client
+        const { data, error, status } = await client
           .from('links')
           .select(`
             *,
@@ -204,7 +204,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
           .eq('tag_id', tagId)
           .order('order_index', { ascending: true })
 
-        if (error) throw error
+        if (error) throw withStatus(error, status)
         return data || []
       } catch (error: unknown) {
         if (linksApi.isMissingRelationError(error, 'link_tags')) {
@@ -283,12 +283,12 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
     },
 
     delete: async (id: string): Promise<void> => {
-      const { error } = await client
+      const { error, status } = await client
         .from('links')
         .delete()
         .eq('id', id)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
 
     reorder: async (links: { id: string; order_index: number }[]): Promise<void> => {

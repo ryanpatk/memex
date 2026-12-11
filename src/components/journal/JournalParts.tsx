@@ -486,7 +486,7 @@ const JotEntry = ({
 }) => {
   const { jot } = entry;
   const [editing, setEditing] = useState(false);
-  const canEdit = Boolean(handlers.onEditJot) && !jot.id.startsWith('temp-');
+  const canEdit = Boolean(handlers.onEditJot);
   const startEdit = canEdit ? () => setEditing(true) : undefined;
   return (
     <EntryShell
@@ -497,7 +497,7 @@ const JotEntry = ({
       actions={
         editing ? null : (
           <>
-            {!jot.id.startsWith('temp-') && <FileMenu keys={[entry.id]} label={jot.body} inSpaces={entry.spaces} spaces={spaces} handlers={handlers} single />}
+            <FileMenu keys={[entry.id]} label={jot.body} inSpaces={entry.spaces} spaces={spaces} handlers={handlers} single />
             <JotMenu jot={jot} handlers={handlers} onEdit={startEdit} />
           </>
         )

@@ -1,3 +1,5 @@
+import SaveState from '../cards/SaveState';
+import { isUnsaved } from '../../utils/saveState';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { CalendarDays, Check, Ellipsis, FolderInput, Pencil, Trash2 } from 'lucide-react';
 import {
@@ -45,7 +47,6 @@ export const TaskRow = ({
   onFileIn?: (task: TaskWithTags) => void;
 }) => {
   const dueInputRef = useRef<HTMLInputElement>(null);
-  const pending = task.id.startsWith('temp-');
   const key = itemKey('task', task.id);
   const due = dueDayKey(task.due_date);
   const overdue = isOverdue(task, now);
@@ -90,7 +91,7 @@ export const TaskRow = ({
 
   return (
     <li
-      className={`mc-trow mc-task-row${task.is_done ? ' is-done' : ''}${settling ? ' is-settling' : ''}${pending ? ' is-new' : ''}${
+      className={`mc-trow mc-task-row${task.is_done ? ' is-done' : ''}${settling ? ' is-settling' : ''}${task.save_state === 'saving' ? ' is-new' : ''}${
         overdue ? ' is-overdue' : ''
       }`}
       data-task-row=""
@@ -104,7 +105,6 @@ export const TaskRow = ({
         className="mc-chk"
         aria-checked={task.is_done}
         aria-label={`${task.is_done ? 'Reopen' : 'Done:'} “${task.title}”`}
-        disabled={pending}
         data-col="check"
         onClick={() => handlers.onToggle(task)}
       >
@@ -120,7 +120,6 @@ export const TaskRow = ({
           data-col="title"
           title="Rename"
           aria-label={`Rename “${task.title}”`}
-          disabled={pending}
           onClick={() => handlers.onStartRename(task.id)}
         >
           {task.title}
@@ -139,54 +138,51 @@ export const TaskRow = ({
             Done {relativeTime(task.updated_at, now.getTime())}
           </span>
         ) : (
-          !pending && (
-            <label
-              className={`mc-due mc-task-due${due ? '' : ' is-empty'}${overdue ? ' is-late' : due === shortcuts.today ? ' is-today' : ''}`}
-            >
-              <span>{due ? dueLabel(due, now) : 'Due'}</span>
-              {overdue && <span className="mc-sr-only"> (overdue)</span>}
-              <input
-                ref={dueInputRef}
-                type="date"
-                className="mc-task-due-input"
-                value={due ?? ''}
-                aria-label={due ? `Due ${dueLabel(due, now)}. Change the due date for “${task.title}”` : `Set a due date for “${task.title}”`}
-                data-col="due"
-                onClick={(event) => {
+          <label
+            className={`mc-due mc-task-due${due ? '' : ' is-empty'}${overdue ? ' is-late' : due === shortcuts.today ? ' is-today' : ''}`}
+          >
+            <span>{due ? dueLabel(due, now) : 'Due'}</span>
+            {overdue && <span className="mc-sr-only"> (overdue)</span>}
+            <input
+              ref={dueInputRef}
+              type="date"
+              className="mc-task-due-input"
+              value={due ?? ''}
+              aria-label={due ? `Due ${dueLabel(due, now)}. Change the due date for “${task.title}”` : `Set a due date for “${task.title}”`}
+              data-col="due"
+              onClick={(event) => {
+                try {
+                  event.currentTarget.showPicker?.();
+                } catch {
+                  // typing works instead
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
                   try {
                     event.currentTarget.showPicker?.();
                   } catch {
                     // typing works instead
                   }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    try {
-                      event.currentTarget.showPicker?.();
-                    } catch {
-                      // typing works instead
-                    }
-                  }
-                }}
-                onChange={(event) => {
-                  if (event.target.value) handlers.onSetDue(task, event.target.value);
-                }}
-              />
-            </label>
-          )
+                }
+              }}
+              onChange={(event) => {
+                if (event.target.value) handlers.onSetDue(task, event.target.value);
+              }}
+            />
+          </label>
         )}
-        {!pending && (
-          <Menu
-            label={`“${task.title}”`}
-            entries={entries}
-            trigger={(props) => (
-              <button {...props} type="button" className="mc-rb is-small mc-task-more" aria-label={`More for “${task.title}”`}>
-                <Ellipsis aria-hidden="true" />
-              </button>
-            )}
-          />
-        )}
+        {isUnsaved(task.save_state) && <SaveState table="tasks" id={task.id} state={task.save_state} compact />}
+        <Menu
+          label={`“${task.title}”`}
+          entries={entries}
+          trigger={(props) => (
+            <button {...props} type="button" className="mc-rb is-small mc-task-more" aria-label={`More for “${task.title}”`}>
+              <Ellipsis aria-hidden="true" />
+            </button>
+          )}
+        />
       </span>
     </li>
   );

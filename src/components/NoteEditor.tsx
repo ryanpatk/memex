@@ -1,18 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useBlocker } from 'react-router-dom';
 import { MarkdownText } from './ui';
 import type { MarkdownEditorHandle } from './ui/MarkdownEditor';
 import { type NoteWithTags, type UpdateNoteData, itemKey, relativeTime } from '@memex/core';
 import { MoreHorizontal, Plus, Trash2, X } from 'lucide-react';
-import { notices } from '../utils/notices';
+import { changes } from '../data/changes';
+import { useChangeState } from '../hooks/useRows';
 import { useCardLabels } from '../hooks/useCardLabels';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { FeedbackToast } from './ui';
 import Menu from './cards/Menu';
 import MoveSheet from './cards/MoveSheet';
-
-/** `error`: the last save failed. The draft stays in the editor (and unsaved) until a retry or the next edit lands. */
-type SaveStatus = 'saved' | 'saving' | 'error';
 
 const AUTOSAVE_DELAY_MS = 800;
 
@@ -24,7 +21,8 @@ interface NoteEditorProps {
   /** Where Back returns to ("Home", a space name). */
   backLabel?: string;
   onBack: () => void;
-  onSave: (id: string, updates: UpdateNoteData) => Promise<unknown>;
+  /** Keeps the edit (on this device at once, the server behind it). */
+  onSave: (id: string, updates: UpdateNoteData) => void;
   onDelete: (id: string) => void;
 }
 
@@ -39,16 +37,9 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
   const cardsToast = useFeedbackToast();
   const [title, setTitle] = useState(note.title ?? '');
   const [body, setBody] = useState(note.body);
-  const [status, setStatusState] = useState<SaveStatus>('saved');
-  // Read by the navigation blocker and the unload warning at the moment they fire
-  const statusRef = useRef<SaveStatus>('saved');
-  const setStatus = useCallback((next: SaveStatus) => {
-    statusRef.current = next;
-    setStatusState(next);
-  }, []);
-  const mountedRef = useRef(true);
-  /** Bumped per save; only the latest one's outcome sets the status. */
-  const attemptRef = useRef(0);
+  /** Typed, and about to be kept. */
+  const [typing, setTyping] = useState(false);
+  const change = useChangeState('notes', note.id);
 
   const lastSavedRef = useRef({ title: note.title ?? '', body: note.body });
   const draftRef = useRef({ title: note.title ?? '', body: note.body });
@@ -63,10 +54,9 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
     noteIdRef.current = note.id;
     setTitle(note.title ?? '');
     setBody(note.body);
-    setStatus('saved');
     lastSavedRef.current = { title: note.title ?? '', body: note.body };
     draftRef.current = { title: note.title ?? '', body: note.body };
-  }, [note, setStatus]);
+  }, [note]);
 
   const persist = useCallback(() => {
     const noteId = noteIdRef.current;
@@ -80,42 +70,14 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
     if (draft.body !== lastSaved.body) {
       updates.body = draft.body;
     }
-    if (Object.keys(updates).length === 0) {
-      setStatus('saved');
-      return;
-    }
-
-    const saved = { ...draft };
-    const attempt = ++attemptRef.current;
-    void onSave(noteId, updates)
-      .then(() => {
-        lastSavedRef.current = saved;
-        // Only settle if nothing changed while the request was in flight
-        if (
-          noteIdRef.current === noteId &&
-          draftRef.current.title === saved.title &&
-          draftRef.current.body === saved.body
-        ) {
-          setStatus('saved');
-        }
-      })
-      .catch((error) => {
-        console.error('Failed to save note:', error);
-        // lastSavedRef stays put, so the next try sends these edits again
-        if (!mountedRef.current) {
-          // Closed before the save failed: nothing on screen holds the draft any more
-          const label = saved.title.trim() || 'a note';
-          notices.publish(`Couldn’t save your last edits to “${label.length > 40 ? `${label.slice(0, 40)}…` : label}”.`);
-          return;
-        }
-        // A newer save (in flight or scheduled) will report for itself
-        if (attempt !== attemptRef.current || saveTimerRef.current || noteIdRef.current !== noteId) return;
-        setStatus('error');
-      });
-  }, [onSave, setStatus]);
+    setTyping(false);
+    if (Object.keys(updates).length === 0) return;
+    lastSavedRef.current = { ...draft };
+    onSave(noteId, updates);
+  }, [onSave]);
 
   const scheduleSave = useCallback(() => {
-    setStatus('saving');
+    setTyping(true);
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
     }
@@ -123,7 +85,7 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
       saveTimerRef.current = null;
       persist();
     }, AUTOSAVE_DELAY_MS);
-  }, [persist, setStatus]);
+  }, [persist]);
 
   const flush = useCallback(() => {
     if (saveTimerRef.current) {
@@ -139,41 +101,20 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
   useEffect(() => {
     flushRef.current = flush;
   });
-  useEffect(
-    () => () => {
-      mountedRef.current = false;
-      flushRef.current();
-    },
-    [],
-  );
-
-  const retry = () => {
-    setStatus('saving');
-    flush();
-  };
-
-  // Unsaved edits: closing or reloading the tab asks first
   useEffect(() => {
-    if (status === 'saved') return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
+    // Closing or leaving the tab keeps what's typed, too
+    const keep = () => flushRef.current();
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') keep();
     };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [status]);
-
-  // A save that failed: leaving the note (Back, the top bar, another page) asks first
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      statusRef.current === 'error' &&
-      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
-  );
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return;
-    if (window.confirm('Your latest edits to this note haven’t saved. Leave anyway and lose them?')) blocker.proceed();
-    else blocker.reset();
-  }, [blocker]);
+    window.addEventListener('pagehide', keep);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', keep);
+      document.removeEventListener('visibilitychange', onHide);
+      keep();
+    };
+  }, []);
 
   const handleTitleChange = (next: string) => {
     setTitle(next);
@@ -200,23 +141,25 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
       saveTimerRef.current = null;
     }
     lastSavedRef.current = { ...draftRef.current };
-    setStatus('saved');
+    setTyping(false);
     onDelete(noteIdRef.current);
   };
 
   const words = countWords(body);
 
   const statusText =
-    status === 'error' ? (
+    change === 'failed' ? (
       <>
         Couldn’t save
         <span aria-hidden="true">·</span>
-        <button type="button" className="mc-note-retry" onClick={retry}>
+        <button type="button" className="mc-note-retry" onClick={() => void changes.retry({ table: 'notes', key: note.id })}>
           Retry
         </button>
       </>
-    ) : status === 'saving' ? (
+    ) : typing ? (
       'Saving…'
+    ) : change === 'retrying' ? (
+      'Kept on this device'
     ) : (
       'Saved'
     );
@@ -271,12 +214,10 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
           {label.name ?? 'Unfiled'}
           {label.extra > 0 && ` +${label.extra}`}
         </span>
-        {!note.id.startsWith('temp-') && (
-          <button type="button" className="mc-note-addspace" onClick={() => setMoveOpen(true)}>
-            <Plus aria-hidden="true" /> Space
-          </button>
-        )}
-        <span className={`mc-note-status${status === 'error' ? ' is-error' : ''}`} role="status" aria-live="polite">
+        <button type="button" className="mc-note-addspace" onClick={() => setMoveOpen(true)}>
+          <Plus aria-hidden="true" /> Space
+        </button>
+        <span className={`mc-note-status${change === 'failed' ? ' is-error' : ''}`} role="status" aria-live="polite">
           {statusText}
         </span>
         <Menu

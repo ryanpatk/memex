@@ -1,6 +1,7 @@
 # Typecheck, lint, unit tests and production build on every push and PR,
 # plus memex-api's typecheck and the extension's typecheck + build (job:
-# check), and the Expo app in apps/mobile (job: mobile).
+# check), the instant-saving browser checks (job: instant), and the Expo app
+# in apps/mobile (job: mobile).
 # Runs alongside secret-scan.yml (gitleaks). Local equivalent:
 #   npm run typecheck && npm run lint && npm test && npm run build
 #   (cd api && npm ci && npx tsc --noEmit) && (cd extension && npm run typecheck && npm run build)
@@ -64,6 +65,33 @@ jobs:
       - name: Extension typecheck + build
         working-directory: extension
         run: npm ci && npm run typecheck && npm run build
+
+  instant:
+    # Everything you do shows at once and is never lost (docs/instant-save.md):
+    # the production build in headless Chrome against a stand-in Supabase with
+    # made-up data. No secrets, no network. The 50ms limit is for a real
+    # machine; shared runners get 250ms, still far under any request.
+    name: Instant saving (headless Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BUDGET: 250
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Every action, and everything that can go wrong
+        run: node scripts/check-instant.mjs
+
+      - name: Saving links
+        run: node scripts/check-capture.mjs
 
   mobile:
     # The Expo app (apps/mobile) is its own npm project with its own lockfile,

@@ -118,13 +118,15 @@ export interface Link {
   order_index: number
 }
 
+/**
+ * Client only, never stored: a row made here that isn't on the server yet.
+ * `saving`: on its way. `retrying`: a try failed (offline) and it will be
+ * tried again. `failed`: the server refused it; it needs Retry or Remove.
+ */
+export type SaveState = 'saving' | 'retrying' | 'failed'
+
 export interface LinkWithTag extends Link {
-  /**
-   * Client only, never stored: this link isn't on the server yet. `saving`:
-   * on its way. `retrying`: a try failed (offline) and it will be tried again.
-   * `failed`: the server refused it; it needs Retry or Remove.
-   */
-  save_state?: 'saving' | 'retrying' | 'failed'
+  save_state?: SaveState
   tag?: Tag
   link_tags?: LinkTagWithTag[]
   tags?: Tag[]
@@ -159,6 +161,7 @@ export interface NoteTagWithTag extends NoteTag {
 }
 
 export interface NoteWithTags extends Note {
+  save_state?: SaveState
   note_tags?: NoteTagWithTag[]
   tags?: Tag[]
 }
@@ -190,6 +193,7 @@ export interface TaskTagWithTag extends TaskTag {
 }
 
 export interface TaskWithTags extends Task {
+  save_state?: SaveState
   task_tags?: TaskTagWithTag[]
   tags?: Tag[]
 }
@@ -240,6 +244,8 @@ export interface SavedView {
 }
 
 export interface CreateSavedViewData {
+  /** Chosen by the client, so a retried save returns the view already made. */
+  id?: string
   name: string
   definition: Record<string, unknown>
   position?: number
@@ -253,6 +259,7 @@ export interface UpdateSavedViewData {
 
 /** One "Notes to Self" message. profile_id null = the Home (general) feed. */
 export interface SelfMessage {
+  save_state?: SaveState
   id: string
   user_id: string
   profile_id: string | null
@@ -344,6 +351,8 @@ export interface UpdateTagData {
 }
 
 export interface CreateProfileData {
+  /** Chosen by the client, so a retried save returns the space already made. */
+  id?: string
   name: string
   /** `#rrggbb`; omitted = automatic. Needs the `profiles.color` column. */
   color?: string | null

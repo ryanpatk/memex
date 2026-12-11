@@ -1,9 +1,9 @@
 /*
  * App-wide toast plumbing, kept out of React so it can be tested and called
- * from anywhere (the QueryClient's MutationCache lives outside the tree).
+ * from anywhere (the change log lives outside the tree).
  *
  * - `notices`: messages for the signed-in shell's own toast (MemexShell →
- *   ShellNotices), e.g. the fallback for a failed write nobody else reported.
+ *   ShellNotices), e.g. a change the server refused.
  * - `toastShown`: every useFeedbackToast announces when it shows a toast, and
  *   the others step aside, so only one toast is on screen at a time (they all
  *   sit in the same bottom-right corner).

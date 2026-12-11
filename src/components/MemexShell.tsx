@@ -13,7 +13,7 @@ import EditSpacesSheet from './cards/EditSpacesSheet';
  * The signed-in frame: the top bar over the current page (an Outlet, or the
  * Journal at `/`), one scrolling column. Also hosts what works on every
  * page: ⌘/Ctrl K (Go to), item drags (and the drop tray they open), Edit
- * spaces, the offline line and the fallback toast for failed writes
+ * spaces, the offline line, and what to say about changes that didn't save
  * (ShellNotices).
  */
 const MemexShell = ({ children }: { children?: ReactNode }) => {

@@ -77,10 +77,10 @@ const PROBE = `(() => {
 })()`;
 
 export const startChrome = async (api) => {
-  const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const CHROME = process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
   const profile = mkdtempSync(join(tmpdir(), 'memex-capture-'));
   const port = 9400 + Math.floor(Math.random() * 400);
-  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--window-size=1440,900', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--window-size=1440,900', '--no-first-run', '--no-default-browser-check', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
   let targets;
   for (let i = 0; i < 50; i++) {
     try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.length) break; } catch { /* starting */ }
@@ -124,6 +124,7 @@ export const startChrome = async (api) => {
     /** Puts text where the cursor is in one go, as a paste does. */
     paste: (text) => send('Input.insertText', { text }),
     go: async (url) => { await send('Page.navigate', { url }); },
+    key,
     /** Slow the network: ms of latency and kilobits per second (0: as fast as it goes; Chrome's throttling, on top of the stand-in's own delay). */
     throttle: (latency, kbps) => send('Network.emulateNetworkConditions', { offline: false, latency, downloadThroughput: kbps ? (kbps * 1024) / 8 : -1, uploadThroughput: kbps ? (kbps * 1024) / 8 : -1 }),
     offline: (offline) => send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),

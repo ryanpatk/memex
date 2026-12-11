@@ -42,18 +42,28 @@ const seed = ({ links, notes, tasks, jots, imageBase }) => {
     tasks: Array.from({ length: tasks }, (_, i) => ({ id: uuid(3, i + 1), user_id: USER.id, title: words(i + 9, 5), detail: null, is_done: i % 5 === 0, due_date: null, order_index: i + 1, created_at: iso(120 + i * 500), updated_at: iso(120 + i * 500), task_tags: [] })),
     self_messages: Array.from({ length: jots }, (_, i) => ({ id: uuid(4, i + 1), user_id: USER.id, profile_id: i % 4 ? null : profiles[i % profiles.length].id, body: words(i + 2, 12), created_at: iso(70 + i * 90), updated_at: iso(70 + i * 90) })),
     profile_links: linkRows.filter((_, i) => i % 4).map((link, i) => ({ id: uuid(6, i + 1), profile_id: profiles[i % profiles.length].id, link_id: link.id, order_index: i, is_super_favorite: false, pin_position: null })),
-    profile_notes: [], profile_tasks: [], tags: [], link_tags: [], note_tags: [], task_tags: [], saved_views: [], inbox_proposals: [], api_tokens: [], agent_tokens: [],
+    profile_notes: [], profile_tasks: [], tags: [], link_tags: [], note_tags: [], task_tags: [], saved_views: [],
+    inbox_proposals: [
+      { id: uuid(7, 1), user_id: USER.id, kind: 'edit', item_type: 'task', item_id: uuid(3, 2), space_id: null, changes: { title: 'A clearer title from an agent' }, reason: 'Made-up reason', client_name: 'Demo agent', status: 'pending', base_updated_at: null, created_at: iso(30) },
+      { id: uuid(7, 2), user_id: USER.id, kind: 'file', item_type: 'link', item_id: uuid(1, 1), space_id: profiles[0].id, changes: {}, reason: 'Made-up reason', client_name: 'Demo agent', status: 'pending', base_updated_at: null, created_at: iso(20) },
+    ],
+    api_tokens: [], agent_tokens: [],
   };
 };
 
 /**
  * Starts the stand-in. `latency`: ms added to every answer. `scrape`: ms the
- * page scraper takes. `failWrites`: true answers writes to links with 500;
- * `dropResponses`: n > 0 performs the next n link inserts but loses the
- * answer. All can be changed while it runs through `server.options`.
+ * page scraper takes. `failWrites`: true answers every write with 503,
+ * 'refused' with 403. `dropResponses`: n > 0 makes the next n writes but
+ * loses the answer. `flaky`: 0–1, how often a write fails one way or the
+ * other, by a fixed pattern. All can be changed while it runs through
+ * `server.options`.
  */
 export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape = 1500, links = 1200, notes = 120, tasks = 30, jots = 500 } = {}) => {
-  const options = { latency, scrape, failWrites: false, dropResponses: 0 };
+  const options = { latency, scrape, failWrites: false, dropResponses: 0, flaky: 0 };
+  let dice = 1;
+  /** The same “random” numbers every run. */
+  const roll = () => (dice = (dice * 16807) % 2147483647) / 2147483647;
   const log = [];
   let db;
   const http = createServer(async (req, res) => {
@@ -120,21 +130,29 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
       list = list.slice(from, from + limit);
       return send(list, 200, prefer.includes('count=exact') ? { 'content-range': `${list.length ? `${from}-${from + list.length - 1}` : '*'}/${total}` } : {});
     }
-    if (table === 'links' && req.method === 'POST' && options.failWrites) return reply(options.failWrites === 'refused' ? 403 : 500, { code: options.failWrites === 'refused' ? '42501' : 'XX000', message: 'made-up failure' });
+    if (options.failWrites) return reply(options.failWrites === 'refused' ? 403 : 503, { code: options.failWrites === 'refused' ? '42501' : 'XX000', message: 'made-up failure' });
+    const unlucky = options.flaky > 0 && roll() < options.flaky;
+    const loseAnswer = options.dropResponses > 0 || (unlucky && roll() < 0.5);
+    if (unlucky && !loseAnswer) return reply(503, { code: 'XX000', message: 'made-up failure' });
+    if (loseAnswer) {
+      if (options.dropResponses > 0) options.dropResponses -= 1;
+      res.writeHead = () => res;
+      res.end = () => req.socket.destroy();
+    }
+    /** What a row points at has to be there (the database's foreign keys). */
+    const pointsAt = { profile_id: 'profiles', link_id: 'links', note_id: 'notes', task_id: 'tasks' };
+    const dangling = (value) => Object.entries(pointsAt).find(([column, target]) => value[column] && !db[target].some((row) => row.id === value[column]));
     if (req.method === 'POST') {
       const added = [];
       for (const value of Array.isArray(body) ? body : [body]) {
-        const clash = rows.some((row) => (value.id && row.id === value.id) || (table === 'profile_links' && row.profile_id === value.profile_id && row.link_id === value.link_id));
+        const clash = rows.some((row) => (value.id && row.id === value.id) || (table.startsWith('profile_') && ['profile_id', 'link_id', 'note_id', 'task_id'].every((column) => row[column] === value[column])));
         if (clash && prefer.includes('resolution=ignore-duplicates')) continue;
+        if (dangling(value)) return reply(409, { code: '23503', message: `made-up: ${table} points at something that isn't there (${dangling(value)[0]})` });
         if (clash) return reply(409, { code: '23505', message: `duplicate key value violates unique constraint "${table}_pkey"` });
         const now = new Date().toISOString();
-        added.push({ id: randomUUID(), created_at: now, updated_at: now, ...(table === 'links' ? { is_super_favorite: false, pin_position: null, lists: [], link_tags: [], tag: null } : {}), ...(table === 'profile_links' ? { is_super_favorite: false, pin_position: null } : {}), ...value });
+        added.push({ id: randomUUID(), created_at: now, updated_at: now, ...(table === 'links' ? { is_super_favorite: false, pin_position: null, lists: [], link_tags: [], tag: null } : {}), ...(table === 'profile_links' ? { is_super_favorite: false, pin_position: null } : {}), ...(table === 'profiles' ? { color: null, position: null, hidden: false } : {}), ...(table === 'tasks' ? { is_done: false, due_date: null, detail: null } : {}), ...value });
       }
-      rows.push(...added);
-      if (table === 'links' && options.dropResponses > 0) {
-        options.dropResponses -= 1;
-        return req.socket.destroy();
-      }
+      db[table].push(...added);
       return prefer.includes('return=representation') ? send(added, 201) : reply(201);
     }
     if (req.method === 'PATCH') {
@@ -143,7 +161,15 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
       return prefer.includes('return=representation') ? send(changed) : reply(204);
     }
     if (req.method === 'DELETE') {
+      const gone = new Set(rows.filter(match).map((row) => row.id));
       db[table] = rows.filter((row) => !match(row));
+      // ON DELETE CASCADE
+      for (const [column, target] of Object.entries(pointsAt)) {
+        if (target !== table) continue;
+        for (const other of ['profile_links', 'profile_notes', 'profile_tasks', ...(table === 'profiles' ? ['self_messages'] : [])]) {
+          db[other] = db[other].filter((row) => !gone.has(row[column]));
+        }
+      }
       return reply(204);
     }
     return reply(405, { message: 'no' });

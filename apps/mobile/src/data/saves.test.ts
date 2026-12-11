@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { parseComposer, parseStoredOutbox, type LinkWithTag, type OutboxStorage, type SelfMessage } from '@memex/core';
 import { sequentialIds, withNetwork } from '../testing/network';
+import { createPhoneChanges } from './changes';
 import { createJournalActions, type Composed } from './actions';
 import { createFixtureRepository } from './fixtures/fixtureRepository';
 import { keys } from './keys';
@@ -40,7 +41,7 @@ const setup = async () => {
     queryClient.prefetchQuery({ queryKey: keys.links, queryFn: () => net.repository.links.getAll() }),
     queryClient.prefetchQuery({ queryKey: keys.taskMembership, queryFn: () => net.repository.spaceTasks.listMembership() }),
   ]);
-  const actions = createJournalActions({ queryClient, repository: net.repository, client: 'memex-ios/test', now: () => NOW });
+  const actions = createJournalActions({ queryClient, repository: net.repository, changes: createPhoneChanges({ queryClient, repository: net.repository, newId: () => 'c' }), client: 'memex-ios/test', now: () => NOW });
   const storage = memoryStorage();
   const saves = createSaves({ actions, newId: sequentialIds(), storage });
   saves.setOwner('demo-user');

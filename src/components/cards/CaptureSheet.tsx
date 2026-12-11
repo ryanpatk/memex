@@ -1,14 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { hostOf, parseComposer, type Profile } from '@memex/core';
 import { captureTitle, detectCaptureKind, type CaptureKind } from './captureKind';
-import { useCreateNote } from '../../hooks/useNotes';
-import { useCreateTask } from '../../hooks/useTasks';
-import { useCreateSelfMessage } from '../../hooks/useSelfMessages';
-import { useAddNotesToProfile } from '../../hooks/useProfileNotes';
-import { useAddTasksToProfile } from '../../hooks/useProfileTasks';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
-import { HANDLES_ERRORS } from '../../utils/mutationErrors';
-import { linkSaves } from '../../data/linkSaves';
+import { saveLink } from '../../data/linkSaves';
+import { createJot, createNote, createTask, fileIn } from '../../data/writes';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import { cue } from '../../utils/sound';
 import { ToggleGroup } from './Controls';
@@ -45,8 +40,8 @@ interface CaptureSheetProps {
  * space's colour. Enter saves (⌘Enter as a note), Esc closes. Same syntax
  * as the Journal composer: `[] ` makes a task, `@Space` files it.
  *
- * Saving a link never waits for anything (docs/instant-save.md): Enter hands
- * it to `linkSaves`, the sheet closes and the card is there, in one frame.
+ * Saving never waits for anything (docs/instant-save.md): on Enter the sheet
+ * closes and the card is there, in one frame.
  * Nor does opening: the sheet holds its own open state (opened through its
  * ref), so the page of cards behind it doesn't render again.
  */
@@ -58,15 +53,9 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
   const [text, setText] = useState('');
   const [kindOverride, setKindOverride] = useState<CaptureKind | null>(null);
   const [spaceId, setSpaceId] = useState<string | null>(defaultSpaceId);
-  const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const colors = useSpaceColors();
 
-  const createNote = useCreateNote(HANDLES_ERRORS);
-  const createTask = useCreateTask(HANDLES_ERRORS);
-  const createJot = useCreateSelfMessage(HANDLES_ERRORS);
-  const addNotes = useAddNotesToProfile(HANDLES_ERRORS);
-  const addTasks = useAddTasksToProfile(HANDLES_ERRORS);
 
   // Each opening starts from the page's text and space. Set while rendering,
   // so the sheet's first frame already shows them; the spaces list changing
@@ -77,7 +66,6 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
     if (initialText !== null) {
       setText(initialText);
       setKindOverride(null);
-      setBusy(false);
       // An @mention in the text picks the space; otherwise the page's choice
       setSpaceId(parseComposer(initialText, spaces).spaces[0]?.id ?? defaultSpaceId);
     }
@@ -107,54 +95,32 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
   const title = captureTitle(parsed, kind);
   const space = spaces.find((s) => s.id === spaceId) ?? null;
   const label = { name: space?.name ?? null, color: space ? (colors.get(space.id) ?? null) : null, extra: 0 };
-  const canSave = parsed.kind !== 'empty' && !busy;
+  const canSave = parsed.kind !== 'empty';
 
-  const save = async (asNote = false) => {
+  const save = (asNote = false) => {
     const finalKind: CaptureKind = asNote && kind !== 'link' ? 'note' : kind;
     const result = parseComposer(text, spaces, finalKind === 'note');
-    if (result.kind === 'empty' || busy || saved.current) return;
-    if (finalKind === 'link' && result.kind === 'link') {
-      try {
-        linkSaves.save(result.url, space ? [{ id: space.id, name: space.name }] : []);
-      } catch (error) {
-        console.error('Capture failed:', error);
-        cue('error');
-        onFeedback('Too many links are waiting to save. Your text is still here.');
-        return;
-      }
-      saved.current = true; // a second Enter in the same breath isn't a second link
-      justSaved.current = true;
-      close();
-      onFeedback(space ? `Saved to ${space.name}.` : 'Saved.');
-      cue('confirm');
-      return;
-    }
-    setBusy(true);
+    // A second Enter in the same breath isn't a second save
+    if (result.kind === 'empty' || saved.current) return;
+    saved.current = true;
     const where = space?.id ?? null;
-    try {
-      if (finalKind === 'note') {
-        const title = result.kind === 'note' ? result.title : captureTitle(result, 'note');
-        const body = result.kind === 'note' ? result.body : '';
-        const note = await createNote.mutateAsync({ title, body });
-        if (where) await addNotes.mutateAsync({ profileId: where, noteIds: [note.id] });
-      } else if (finalKind === 'task') {
-        const title = result.kind === 'task' ? result.title : captureTitle(result, 'task');
-        const task = await createTask.mutateAsync({ title });
-        if (where) await addTasks.mutateAsync({ profileId: where, taskIds: [task.id] });
-      } else {
-        const body = result.kind === 'jot' ? result.body : captureTitle(result, 'jot');
-        await createJot.mutateAsync({ body, profile_id: where, id: crypto.randomUUID() });
-      }
-      cue('confirm');
-      onFeedback(space ? `Saved to ${space.name}.` : 'Saved.');
-      justSaved.current = true;
-      close();
-    } catch (error) {
-      console.error('Capture failed:', error);
-      cue('error');
-      setBusy(false);
-      onFeedback('Couldn’t save that. Your text is still here.');
+    if (finalKind === 'link' && result.kind === 'link') saveLink(result.url, space ? [space] : []);
+    else if (finalKind === 'note') {
+      const note = createNote({
+        title: result.kind === 'note' ? result.title : captureTitle(result, 'note'),
+        body: result.kind === 'note' ? result.body : '',
+      });
+      if (where) fileIn(where, 'note', [note.id]);
+    } else if (finalKind === 'task') {
+      const task = createTask({ title: result.kind === 'task' ? result.title : captureTitle(result, 'task') });
+      if (where) fileIn(where, 'task', [task.id]);
+    } else {
+      createJot({ body: result.kind === 'jot' ? result.body : captureTitle(result, 'jot'), profile_id: where });
     }
+    justSaved.current = true;
+    close();
+    onFeedback(space ? `Saved to ${space.name}.` : 'Saved.');
+    cue('confirm');
   };
 
   const pictureLike = kind === 'link';
@@ -175,9 +141,8 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
           <button
             type="button"
             className="mc-btn is-primary"
-            onClick={() => void save()}
+            onClick={() => save()}
             disabled={!canSave}
-            aria-busy={busy || undefined}
           >
             Save
           </button>
@@ -201,7 +166,7 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 if (event.repeat) return; // still holding the Enter that opened the sheet
-                void save(event.metaKey || event.ctrlKey);
+                save(event.metaKey || event.ctrlKey);
               }
             }}
           />

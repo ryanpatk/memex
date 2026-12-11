@@ -79,7 +79,7 @@ export const createSpaceLinksRepository = (client: MemexSupabaseClient): SpaceLi
 
     getByProfile: async (profileId: string): Promise<ProfileLinkWithLink[]> => {
       try {
-        const { data, error } = await client
+        const { data, error, status } = await client
           .from('profile_links')
           .select(`
             *,
@@ -93,7 +93,7 @@ export const createSpaceLinksRepository = (client: MemexSupabaseClient): SpaceLi
           .eq('profile_id', profileId)
           .order('order_index', { ascending: true })
 
-        if (error) throw error
+        if (error) throw withStatus(error, status)
         return data || []
       } catch (error: unknown) {
         const message = getErrorMessage(error)
@@ -154,13 +154,13 @@ export const createSpaceLinksRepository = (client: MemexSupabaseClient): SpaceLi
     },
 
     removeLink: async (profileId: string, linkId: string): Promise<void> => {
-      const { error } = await client
+      const { error, status } = await client
         .from('profile_links')
         .delete()
         .eq('profile_id', profileId)
         .eq('link_id', linkId)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
   }
 

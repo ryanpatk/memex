@@ -1,18 +1,11 @@
 import { useCallback } from 'react';
 import { parseItemKey, undoMoves } from '@memex/core';
-import {
-  useAddLinksToProfile,
-  useProfileLinkMembership,
-  useRemoveLinkFromProfile,
-  useSetProfileLinkSuperFavorite,
-} from './useProfileLinks';
-import { useAddNotesToProfile, useRemoveNoteFromProfile } from './useProfileNotes';
-import { useAddTasksToProfile, useRemoveTaskFromProfile } from './useProfileTasks';
+import { useProfileLinkMembership } from './useProfileLinks';
 import { useProfiles } from './useProfiles';
 import { useMoveJots } from './useMoveJots';
 import type { ToastAction } from './useFeedbackToast';
+import { fileIn, setSpacePin, takeOut } from '../data/writes';
 import { cue } from '../utils/sound';
-import { HANDLES_ERRORS } from '../utils/mutationErrors';
 
 type Flash = (message: string, action?: ToastAction) => void;
 
@@ -25,23 +18,15 @@ type Flash = (message: string, action?: ToastAction) => void;
  */
 export function useRemoveFromSpace(flash: Flash) {
   const { data: profiles } = useProfiles();
-  // Every write below reports its own failure (and Undo's)
-  const removeLink = useRemoveLinkFromProfile(HANDLES_ERRORS);
-  const removeNote = useRemoveNoteFromProfile(HANDLES_ERRORS);
-  const removeTask = useRemoveTaskFromProfile(HANDLES_ERRORS);
-  const addLinks = useAddLinksToProfile(HANDLES_ERRORS);
-  const addNotes = useAddNotesToProfile(HANDLES_ERRORS);
-  const addTasks = useAddTasksToProfile(HANDLES_ERRORS);
   const { data: linkMembership } = useProfileLinkMembership();
-  const setPin = useSetProfileLinkSuperFavorite(HANDLES_ERRORS);
   const jots = useMoveJots();
 
   return useCallback(
-    async (spaceId: string, keys: string[], label?: string) => {
+    (spaceId: string, keys: string[], label?: string) => {
       const name = (profiles ?? []).find((space) => space.id === spaceId)?.name ?? 'space';
       const parsed = Array.from(new Set(keys))
         .map(parseItemKey)
-        .filter(({ type, id }) => (type === 'link' || type === 'note' || type === 'task') && !id.startsWith('temp-'));
+        .filter(({ type }) => type === 'link' || type === 'note' || type === 'task');
       // Only jots that are in this space leave it
       const jotMoves = jots.plan(keys, null).filter((move) => move.from === spaceId);
       if (parsed.length === 0 && jotMoves.length === 0) return;
@@ -56,53 +41,28 @@ export function useRemoveFromSpace(flash: Flash) {
       const count = parsed.length + jotMoves.length;
       const what = label ? `“${label.length > 40 ? `${label.slice(0, 40)}…` : label}”` : count === 1 ? 'it' : `${count} items`;
 
-      const write = Promise.all([
-        ...linkIds.map((linkId) => removeLink.mutateAsync({ profileId: spaceId, linkId })),
-        ...noteIds.map((noteId) => removeNote.mutateAsync({ profileId: spaceId, noteId })),
-        ...taskIds.map((taskId) => removeTask.mutateAsync({ profileId: spaceId, taskId })),
-        jotMoves.length ? jots.apply(jotMoves) : null,
-      ]);
+      takeOut(spaceId, 'link', linkIds);
+      takeOut(spaceId, 'note', noteIds);
+      takeOut(spaceId, 'task', taskIds);
+      jots.apply(jotMoves);
 
       let undone = false;
-      const undo = async () => {
+      const undo = () => {
         if (undone) return;
         undone = true;
-        try {
-          await write;
-        } catch {
-          return; // nothing was removed; the failure toast already said so
-        }
-        try {
-          await Promise.all([
-            linkIds.length ? addLinks.mutateAsync({ profileId: spaceId, linkIds }) : null,
-            noteIds.length ? addNotes.mutateAsync({ profileId: spaceId, noteIds }) : null,
-            taskIds.length ? addTasks.mutateAsync({ profileId: spaceId, taskIds }) : null,
-            jotMoves.length ? jots.apply(undoMoves(jotMoves)) : null,
-          ]);
-          await Promise.all(
-            pinned.map((row) =>
-              setPin.mutateAsync({ profileId: spaceId, linkId: row.link_id, isSuperFavorite: true, pinPosition: row.pin_position ?? null }),
-            ),
-          );
-          cue('confirm');
-          flash(`Put ${what} back in “${name}”.`);
-        } catch (error) {
-          console.error('Failed to undo taking out of a space:', error);
-          cue('error');
-          flash(`Couldn’t undo. ${what === 'it' ? 'It' : what} stays out of “${name}”.`);
-        }
+        const wasPinned = new Map(pinned.map((row) => [row.link_id, row.pin_position ?? null]));
+        fileIn(spaceId, 'link', linkIds.filter((id) => !wasPinned.has(id)));
+        wasPinned.forEach((position, linkId) => setSpacePin(spaceId, linkId, true, position, false));
+        fileIn(spaceId, 'note', noteIds);
+        fileIn(spaceId, 'task', taskIds);
+        jots.apply(undoMoves(jotMoves));
+        cue('confirm');
+        flash(`Put ${what} back in “${name}”.`);
       };
 
       cue('move');
-      flash(`Took ${what} out of “${name}”.`, { label: 'Undo', onClick: () => void undo() });
-      try {
-        await write;
-      } catch (error) {
-        console.error('Failed to take items out of a space:', error);
-        cue('error');
-        flash(`Couldn’t take that out of “${name}”. Try again.`);
-      }
+      flash(`Took ${what} out of “${name}”.`, { label: 'Undo', onClick: undo });
     },
-    [addLinks, addNotes, addTasks, flash, jots, linkMembership, profiles, removeLink, removeNote, removeTask, setPin],
+    [flash, jots, linkMembership, profiles],
   );
 }

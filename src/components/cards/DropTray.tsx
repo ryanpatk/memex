@@ -45,25 +45,18 @@ const DropTray = () => {
   }, [open]);
 
   const pinLinks = useCallback(
-    async (ids: string[]) => {
-      try {
-        const added = await pin(ids);
-        if (!added.length) {
-          flash(ids.length === 1 ? 'Already pinned.' : 'Those are already pinned.');
-          return;
-        }
-        cue('confirm');
-        const where = pinScopeName ? ` in ${pinScopeName}` : '';
-        flash(added.length === 1 ? `Pinned${where}.` : `Pinned ${added.length} sites${where}.`, {
-          label: 'Undo',
-          onClick: () => {
-            Promise.all(added.map((id) => unpin(id))).catch(() => flash('Couldn’t undo. Try again.'));
-          },
-        });
-      } catch {
-        cue('error');
-        flash('Couldn’t pin it. Try again.');
+    (ids: string[]) => {
+      const added = pin(ids);
+      if (!added.length) {
+        flash(ids.length === 1 ? 'Already pinned.' : 'Those are already pinned.');
+        return;
       }
+      cue('confirm');
+      const where = pinScopeName ? ` in ${pinScopeName}` : '';
+      flash(added.length === 1 ? `Pinned${where}.` : `Pinned ${added.length} sites${where}.`, {
+        label: 'Undo',
+        onClick: () => added.forEach((id) => unpin(id)),
+      });
     },
     [flash, pin, pinScopeName, unpin],
   );
@@ -92,8 +85,8 @@ const DropTray = () => {
         if (id === 'new') setNewSpaceKeys(dropped);
         else if (id === 'pin') {
           const ids = dropped.map((key) => parseItemKey(key)).filter((k) => k.type === 'link').map((k) => k.id);
-          void pinLinks(ids);
-        } else void addToSpace(id, dropped);
+          pinLinks(ids);
+        } else addToSpace(id, dropped);
       },
     };
   };
@@ -138,7 +131,7 @@ const DropTray = () => {
         onCreated={(spaceId, name) => {
           const pending = newSpaceKeys ?? [];
           setNewSpaceKeys(null);
-          if (pending.length) void addToSpace(spaceId, pending, name);
+          if (pending.length) addToSpace(spaceId, pending, name);
         }}
       />
       {toast !== null && (

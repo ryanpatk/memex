@@ -46,11 +46,11 @@ const MoveSheet = ({ open, onClose, itemKeys, onFeedback, title }: MoveSheetProp
 
   const press = (spaceId: string) => {
     const action = tileAction(keys, spacesOf, spaceId);
-    if (action === 'remove') void removeFromSpace(spaceId, keys);
-    else if (action === 'add') void addToSpace(spaceId, keys);
+    if (action === 'remove') removeFromSpace(spaceId, keys);
+    else if (action === 'add') addToSpace(spaceId, keys);
   };
 
-  const takeOutOfAll = () => spacesHoldingAny(keys, spacesOf).forEach((id) => void removeFromSpace(id, keys));
+  const takeOutOfAll = () => spacesHoldingAny(keys, spacesOf).forEach((id) => removeFromSpace(id, keys));
 
   return (
     <>
@@ -108,9 +108,9 @@ const MoveSheet = ({ open, onClose, itemKeys, onFeedback, title }: MoveSheetProp
       <NewSpaceSheet
         open={open && creating}
         onClose={() => setCreating(false)}
-        onCreated={(spaceId) => {
+        onCreated={(spaceId, name) => {
           setCreating(false);
-          if (keys.length) void addToSpace(spaceId, keys);
+          if (keys.length) addToSpace(spaceId, keys, name);
         }}
       />
     </>

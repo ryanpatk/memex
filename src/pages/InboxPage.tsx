@@ -5,7 +5,7 @@ import { getHostname, type Entry, type FileableEntry, type InboxProposal, type J
 import { useInbox } from '../hooks/useJournal';
 import { useAddToSpace } from '../hooks/useAddToSpace';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
-import { useDecideProposal } from '../hooks/useProposals';
+import { decideProposal } from '../hooks/useProposals';
 import { ago, proposalTarget, targetTitle } from '../components/journal/proposalTarget';
 import { AgentBadge } from '../components/cards/MemoryCard';
 import LabelStrip from '../components/cards/LabelStrip';
@@ -15,7 +15,6 @@ import { entryLabel } from '../components/cards/journal/entryLabel';
 import { useNotNow } from '../components/cards/journal/notNow';
 import { FeedbackToast } from '../components/ui';
 import LoadErrorState from '../components/LoadErrorState';
-import { HANDLES_ERRORS } from '../utils/mutationErrors';
 import { cue } from '../utils/sound';
 
 /*
@@ -38,8 +37,6 @@ const InboxPage = () => {
   const { isLoading, loadState, refetch, spaces, entries, inbox, proposals } = useInbox();
   const { toast, flash, handleAnimationEnd } = useFeedbackToast();
   const addToSpace = useAddToSpace(flash);
-  const decideProposal = useDecideProposal(HANDLES_ERRORS);
-  const [deciding, setDeciding] = useState<{ id: string; decision: 'apply' | 'reject' } | null>(null);
   const { notNow, putAway: hide, bringBack } = useNotNow();
   const entriesByKey = useMemo(() => new Map<string, Entry>(entries.map((e) => [e.id, e])), [entries]);
 
@@ -48,20 +45,17 @@ const InboxPage = () => {
 
   const handleDecide = useCallback(
     async (proposal: InboxProposal, decision: 'apply' | 'reject') => {
-      setDeciding({ id: proposal.id, decision });
       try {
-        await decideProposal.mutateAsync({ proposal, target: proposalTarget(proposal, entriesByKey), decision });
+        await decideProposal(proposal, proposalTarget(proposal, entriesByKey), decision);
         cue(decision === 'apply' ? 'confirm' : 'dismiss');
         flash(decision === 'apply' ? `Approved ${proposal.client_name}’s change.` : `Rejected ${proposal.client_name}’s proposal.`);
       } catch (error) {
-        console.error('Failed to decide a proposal:', error);
+        // The item it's about is gone
         cue('error');
-        flash(error instanceof Error && /no longer exists|already decided/.test(error.message) ? error.message : 'Couldn’t do that. Try again.');
-      } finally {
-        setDeciding(null);
+        flash(error instanceof Error ? error.message : 'Couldn’t do that.');
       }
     },
-    [decideProposal, entriesByKey, flash],
+    [entriesByKey, flash],
   );
 
   const putAway = useCallback(
@@ -125,7 +119,6 @@ const InboxPage = () => {
                   target={proposalTarget(proposal, entriesByKey)}
                   entry={entriesByKey.get(`${proposal.item_type}:${proposal.item_id}`)}
                   space={spaces.find((s) => s.id === proposal.space_id)}
-                  busy={deciding?.id === proposal.id ? deciding.decision : null}
                   onDecide={(decision) => void handleDecide(proposal, decision)}
                 />
               ))}
@@ -141,7 +134,7 @@ const InboxPage = () => {
                   key={entry.id}
                   entry={entry}
                   suggestion={suggestion}
-                  onFile={() => void addToSpace(suggestion.space.id, [entry.id])}
+                  onFile={() => addToSpace(suggestion.space.id, [entry.id])}
                   onNotNow={() => putAway(entry)}
                 />
               ))}
@@ -164,14 +157,12 @@ const ProposalCard = ({
   target,
   entry,
   space,
-  busy,
   onDecide,
 }: {
   proposal: InboxProposal;
   target: ProposalTarget | null;
   entry: Entry | undefined;
   space: JournalSpace | undefined;
-  busy: 'apply' | 'reject' | null;
   onDecide: (decision: 'apply' | 'reject') => void;
 }) => {
   const title = target ? targetTitle(target) : null;
@@ -187,7 +178,7 @@ const ProposalCard = ({
       : entryLabel(entry && entry.kind !== 'jot' ? entry.spaces : []);
 
   return (
-    <article className="mc-card mc-inbox-card mc-proposal" aria-busy={busy !== null} style={label.color ? ({ '--c': label.color } as CSSProperties) : undefined}>
+    <article className="mc-card mc-inbox-card mc-proposal" style={label.color ? ({ '--c': label.color } as CSSProperties) : undefined}>
       <div className="mc-inbox-who">
         <AgentBadge name={proposal.client_name} />
         <span className="mc-lab">
@@ -233,13 +224,12 @@ const ProposalCard = ({
         <button
           type="button"
           className="mc-btn is-primary"
-          aria-busy={busy === 'apply'}
-          disabled={busy !== null || !target || (proposal.kind === 'file' && !space)}
+          disabled={!target || (proposal.kind === 'file' && !space)}
           onClick={() => onDecide('apply')}
         >
           Approve
         </button>
-        <button type="button" className="mc-btn is-quiet" aria-busy={busy === 'reject'} disabled={busy !== null} onClick={() => onDecide('reject')}>
+        <button type="button" className="mc-btn is-quiet" onClick={() => onDecide('reject')}>
           Reject
         </button>
       </div>

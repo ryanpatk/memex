@@ -304,7 +304,9 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       getAll: () => wait(orderSpaces(db.spaces)),
       getById: (id) => wait(db.spaces.find((space) => space.id === id) ?? null),
       create: (data) => {
-        const space: Profile = { id: newId(), user_id: userId, name: data.name, color: data.color ?? null, created_at: now(), updated_at: now() };
+        const saved = data.id ? db.spaces.find((row) => row.id === data.id) : undefined;
+        if (saved) return wait(saved);
+        const space: Profile = { id: data.id ?? newId(), user_id: userId, name: data.name, color: data.color ?? null, created_at: now(), updated_at: now() };
         db.spaces.push(space);
         return wait(space);
       },
@@ -314,6 +316,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
         db.spaceLinks = db.spaceLinks.filter((row) => row.profile_id !== id);
         db.spaceNotes = db.spaceNotes.filter((row) => row.profile_id !== id);
         db.spaceTasks = db.spaceTasks.filter((row) => row.profile_id !== id);
+        db.jots = db.jots.filter((row) => row.profile_id !== id); // as the database does
         return wait(undefined);
       },
     },
@@ -458,9 +461,11 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
     views: {
       getAll: () =>
         wait([...db.views].sort((a, b) => a.position - b.position || (a.created_at < b.created_at ? -1 : 1))),
-      create: ({ name, definition, position }) => {
+      create: ({ id, name, definition, position }) => {
+        const saved = id ? db.views.find((row) => row.id === id) : undefined;
+        if (saved) return wait(saved);
         const view: SavedView = {
-          id: newId(),
+          id: id ?? newId(),
           user_id: userId,
           name,
           definition,

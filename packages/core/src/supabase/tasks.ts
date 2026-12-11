@@ -1,6 +1,6 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
-import { getErrorMessage, isUniqueViolation } from '../errors'
+import { getErrorMessage, isUniqueViolation, withStatus } from '../errors'
 import type { TasksRepository } from '../repository'
 import type { CreateTaskData, Task, TaskWithTags, UpdateTaskData } from '../types'
 import type { MemexSupabaseClient } from './client'
@@ -49,21 +49,24 @@ export const createTasksRepository = (client: MemexSupabaseClient): TasksReposit
     create: async (taskData: CreateTaskData): Promise<Task> => {
       const user = await requireUser(client)
 
-      // Place new tasks at the top of the order stack.
-      const { data: existing } = await client
-        .from('tasks')
-        .select('order_index')
-        .order('order_index', { ascending: true })
-        .limit(1)
+      // Place new tasks at the top of the order stack. A caller that knows the
+      // order (it has the tasks in memory) saves the round trip.
+      let orderIndex = taskData.order_index
+      if (orderIndex === undefined) {
+        const { data: first } = await client
+          .from('tasks')
+          .select('order_index')
+          .order('order_index', { ascending: true })
+          .limit(1)
+        orderIndex = (first?.[0]?.order_index ?? 1) - 1
+      }
 
-      const minOrder = existing?.[0]?.order_index ?? 1
-
-      const { data, error } = await client
+      const { data, error, status } = await client
         .from('tasks')
         .insert({
           ...taskData,
           user_id: user.id,
-          order_index: taskData.order_index ?? minOrder - 1,
+          order_index: orderIndex,
         })
         .select()
         .single()
@@ -74,30 +77,30 @@ export const createTasksRepository = (client: MemexSupabaseClient): TasksReposit
           const { data: existing } = await client.from('tasks').select('*').eq('id', taskData.id).maybeSingle()
           if (existing) return existing
         }
-        throw error
+        throw withStatus(error, status)
       }
       return data
     },
 
     update: async (id: string, updates: UpdateTaskData): Promise<Task> => {
-      const { data, error } = await client
+      const { data, error, status } = await client
         .from('tasks')
         .update(updates)
         .eq('id', id)
         .select()
         .single()
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
       return data
     },
 
     delete: async (id: string): Promise<void> => {
-      const { error } = await client
+      const { error, status } = await client
         .from('tasks')
         .delete()
         .eq('id', id)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
   }
 

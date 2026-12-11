@@ -18,8 +18,7 @@ export interface JournalComposerHandle {
 
 interface JournalComposerProps {
   spaces: JournalSpace[];
-  /** Resolves when saved; rejecting puts the text back. */
-  onSubmit: (result: Exclude<ComposerResult, { kind: 'empty' }>) => Promise<void>;
+  onSubmit: (result: Exclude<ComposerResult, { kind: 'empty' }>) => void;
   /** A space page's space: what you write files there unless it names another space. */
   defaultSpace?: JournalSpace;
 }
@@ -110,10 +109,9 @@ const JournalComposer = forwardRef<JournalComposerHandle, JournalComposerProps>(
   const submit = (asNote: boolean) => {
     const result = asNote ? withDefaultSpace(parseComposer(text, spaces, true), defaultSpace) : parsed;
     if (result.kind === 'empty') return;
-    const saved = text;
     setText('');
     setCaret(0);
-    onSubmit(result).catch(() => setText((current) => current || saved));
+    onSubmit(result);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {

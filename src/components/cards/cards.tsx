@@ -3,6 +3,7 @@ import { Check, ExternalLink } from 'lucide-react';
 import {
   type LinkWithTag,
   type NoteWithTags,
+  type SaveState as SaveStateValue,
   type SelfMessage,
   type TaskWithTags,
   dueLabel,
@@ -19,7 +20,8 @@ import { MC_MAX_PICTURE_RATIO } from '../../utils/memoryCardEstimates';
 import { useImageRatio } from '../../hooks/useImageRatio';
 import { useShownRatio } from '../../hooks/useShownRatio';
 import { handleBackgroundLinkClick } from '../../utils/openUrlInBackgroundTab';
-import LinkSaveState from './LinkSaveState';
+import SaveState from './SaveState';
+import { isUnsaved } from '../../utils/saveState';
 import MemoryCard from './MemoryCard';
 import { linkLabelMeta } from './cardMeta';
 import type { CardLabel } from './LabelStrip';
@@ -29,10 +31,22 @@ const agentOf = (row: { captured_by?: string | null; captured_client?: string | 
 
 const timeOf = (iso: string) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
+/** How long a card just made wears its “✓ Saved” stamp. */
+const NEW_CARD_MS = 1600;
+
+/** A card drops in when it's made; being confirmed a moment later doesn't cut that short. */
+const useJustSaved = (state: SaveStateValue | undefined) => {
+  const [justSaved, setJustSaved] = useState(() => state === 'saving');
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = window.setTimeout(() => setJustSaved(false), NEW_CARD_MS);
+    return () => window.clearTimeout(timer);
+  }, [justSaved]);
+  return justSaved && !isUnsaved(state);
+};
+
 /* ---------- Link ---------- */
 
-/** How long a link just saved wears its “✓ Saved” stamp. */
-const NEW_CARD_MS = 1600;
 
 interface LinkMemoryCardProps {
   link: LinkWithTag;
@@ -68,15 +82,7 @@ const LinkMemoryCardBase = ({
   pinned = false,
 }: LinkMemoryCardProps) => {
   const title = getLinkTitle(link);
-  // Drops in when it's saved; being confirmed a moment later doesn't cut that short
-  const [justSaved, setJustSaved] = useState(() => link.save_state === 'saving');
-  useEffect(() => {
-    if (!justSaved) return;
-    const timer = window.setTimeout(() => setJustSaved(false), NEW_CARD_MS);
-    return () => window.clearTimeout(timer);
-  }, [justSaved]);
-  const unsaved = link.save_state === 'retrying' || link.save_state === 'failed';
-  const isNew = justSaved && !unsaved;
+  const isNew = useJustSaved(link.save_state);
   const imageUrl = withPicture ? (link.preview_image_url ?? '') : '';
   const meta = useMemo(() => linkLabelMeta(link), [link]);
   const host = useMemo(() => hostOf(link.url), [link.url]);
@@ -135,7 +141,7 @@ const LinkMemoryCardBase = ({
       selected={selected}
       selectionMode={selectionMode}
       isNew={isNew}
-      below={unsaved ? <LinkSaveState link={link} onRemove={onRemove} /> : undefined}
+      below={isUnsaved(link.save_state) ? <SaveState table="links" id={link.id} state={link.save_state} onRemove={onRemove && (() => onRemove(link))} /> : undefined}
       pinned={pinned}
       agent={agentOf(link)}
       top={top}
@@ -188,7 +194,8 @@ const NoteMemoryCardBase = ({ note, label, onActivate, selected = false, selecti
       onActivate={() => onActivate(note)}
       selected={selected}
       selectionMode={selectionMode}
-      isNew={note.id.startsWith('temp-')}
+      isNew={useJustSaved(note.save_state)}
+      below={isUnsaved(note.save_state) ? <SaveState table="notes" id={note.id} state={note.save_state} /> : undefined}
       agent={agentOf(note)}
       ariaLabel={selectionMode ? `Select ${title}` : `Open note: ${title}`}
     />
@@ -234,7 +241,7 @@ const TaskMemoryCardBase = ({
     onActivate={onActivate ? () => onActivate(task) : undefined}
     selected={selected}
     selectionMode={selectionMode}
-    isNew={task.id.startsWith('temp-')}
+    isNew={useJustSaved(task.save_state)}
     agent={agentOf(task)}
     done={task.is_done}
     ariaLabel={selectionMode ? `Select ${task.title}` : undefined}
@@ -250,7 +257,12 @@ const TaskMemoryCardBase = ({
         <Check aria-hidden="true" />
       </button>
     }
-    below={<DueChip due={task.due_date} done={task.is_done} />}
+    below={
+      <>
+        <DueChip due={task.due_date} done={task.is_done} />
+        {isUnsaved(task.save_state) && <SaveState table="tasks" id={task.id} state={task.save_state} />}
+      </>
+    }
   />
 );
 
@@ -277,7 +289,8 @@ const JotMemoryCardBase = ({ jot, label, onActivate, selected = false, selection
     onActivate={onActivate ? () => onActivate(jot) : undefined}
     selected={selected}
     selectionMode={selectionMode}
-    isNew={jot.id.startsWith('temp-')}
+    isNew={useJustSaved(jot.save_state)}
+    below={isUnsaved(jot.save_state) ? <SaveState table="jots" id={jot.id} state={jot.save_state} /> : undefined}
     agent={agentOf(jot)}
   />
 );

@@ -19,6 +19,7 @@
  *
  *   node scripts/check-capture.mjs            (a few minutes)
  *   NO_BUILD=<dir> node scripts/check-capture.mjs   reuse a build
+ *   BUDGET=250 …                                   a slower machine (CI)
  *
  *   ONLY=speed,journal,ten,refetch,fail          some of it
  *
@@ -32,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { startFakeSupabase } from './lib/fake-supabase.mjs';
 import { API_PORT, buildApp, serveApp, sleep, startChrome } from './lib/capture-lab.mjs';
 
-const BUDGET_MS = 50;
+const BUDGET_MS = Number(process.env.BUDGET ?? 50);
 const SPACE = { id: '00000005-0000-4000-8000-000000000002', name: 'Design' };
 const here = fileURLToPath(new URL('.', import.meta.url));
 const SHOTS = process.env.SHOTS;

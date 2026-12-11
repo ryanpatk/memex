@@ -1,11 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '../theme/theme';
 import { useToast } from '../ui/Toast';
 import { useDismissed, useHiddenEntries, useRepository } from './DataProvider';
 import { toJournal } from './journal';
 import { refreshFailed } from './refreshFailed';
-import { keys } from './keys';
+import { useRows } from './useRows';
 
 /*
  * React Query over the Repository for the Journal. One query per resource
@@ -26,14 +25,14 @@ export const useJournal = () => {
   const hidden = useHiddenEntries();
   const dismissed = useDismissed();
   const toast = useToast();
-  const jots = useQuery({ queryKey: keys.jots, queryFn: () => repository.jots.getAll() });
-  const links = useQuery({ queryKey: keys.links, queryFn: () => repository.links.getAll() });
-  const notes = useQuery({ queryKey: keys.notes, queryFn: () => repository.notes.getAll() });
-  const tasks = useQuery({ queryKey: keys.tasks, queryFn: () => repository.tasks.getAll() });
-  const spaces = useQuery({ queryKey: keys.spaces, queryFn: () => repository.spaces.getAll() });
-  const linkRows = useQuery({ queryKey: keys.linkMembership, queryFn: () => repository.spaceLinks.listMembership() });
-  const noteRows = useQuery({ queryKey: keys.noteMembership, queryFn: () => repository.spaceNotes.listMembership() });
-  const taskRows = useQuery({ queryKey: keys.taskMembership, queryFn: () => repository.spaceTasks.listMembership() });
+  const jots = useRows('jots', () => repository.jots.getAll());
+  const links = useRows('links', () => repository.links.getAll());
+  const notes = useRows('notes', () => repository.notes.getAll());
+  const tasks = useRows('tasks', () => repository.tasks.getAll());
+  const spaces = useRows('spaces', () => repository.spaces.getAll());
+  const linkRows = useRows('spaceLinks', () => repository.spaceLinks.listMembership());
+  const noteRows = useRows('spaceNotes', () => repository.spaceNotes.listMembership());
+  const taskRows = useRows('spaceTasks', () => repository.spaceTasks.listMembership());
   const all = [jots, links, notes, tasks, spaces, linkRows, noteRows, taskRows];
   const [refreshing, setRefreshing] = useState(false);
 

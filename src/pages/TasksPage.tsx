@@ -8,7 +8,6 @@ import {
   type CSSProperties,
 } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   ChevronRight,
@@ -32,12 +31,9 @@ import {
   type TaskGrouping,
   type TaskWithTags,
 } from '@memex/core';
-import { useAllTasks, useCreateTask } from '../hooks/useTasks';
-import {
-  profileTaskKeys,
-  useAddTasksToProfile,
-  useProfileTaskMembership,
-} from '../hooks/useProfileTasks';
+import { createTask, fileIn } from '../data/writes';
+import { useAllTasks } from '../hooks/useTasks';
+import { useProfileTaskMembership } from '../hooks/useProfileTasks';
 import { useProfiles } from '../hooks/useProfiles';
 import { useSpaceColors } from '../hooks/useSpaceColors';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
@@ -46,7 +42,6 @@ import { focusTaskRow, nextFocusAfter, taskListKeyDown } from '../components/tas
 import TaskComposer, { type TaskComposerHandle } from '../components/tasks/TaskComposer';
 import { FeedbackToast } from '../components/ui';
 import LoadErrorState from '../components/LoadErrorState';
-import { HANDLES_ERRORS } from '../utils/mutationErrors';
 import { loadStateOf } from '../utils/loadState';
 import { DONE_PARAM, GROUP_PARAM, SPACE_PARAM, TASKS_PATH } from '../constants/modules';
 import { cue } from '../utils/sound';
@@ -85,7 +80,6 @@ const TasksPage = () => {
   );
   const showDone = searchParams.get(DONE_PARAM) === '1';
 
-  const queryClient = useQueryClient();
   const tasksQuery = useAllTasks();
   const tasks = tasksQuery.data;
   const loadState = loadStateOf([tasksQuery]);
@@ -93,9 +87,6 @@ const TasksPage = () => {
   const { data: profiles, isLoading: spacesLoading } = useProfiles();
   const colors = useSpaceColors();
   const { data: taskRows } = useProfileTaskMembership();
-  // handleCreate reports both steps' failures itself
-  const createTask = useCreateTask(HANDLES_ERRORS);
-  const addTasks = useAddTasksToProfile(HANDLES_ERRORS);
   const { toast, flash, dismiss: dismissToast, handleAnimationEnd } = useFeedbackToast();
 
   const spaces = useMemo(() => toJournalSpaces(profiles ?? [], colors), [colors, profiles]);
@@ -171,10 +162,7 @@ const TasksPage = () => {
 
   const { open, done, groups, counts } = useMemo(() => {
     const visible = (tasks ?? []).filter((t) => !hidden.has(t.id));
-    // Optimistic rows have no spaces yet; keep them on screen whatever the filter
-    const filtered = filterTasksBySpace(visible, membership, spaceFilter).concat(
-      spaceFilter.length ? visible.filter((t) => t.id.startsWith('temp-')) : [],
-    );
+    const filtered = filterTasksBySpace(visible, membership, spaceFilter);
     const openList = filtered.filter((t) => !t.is_done || settling.has(t.id)).sort(compareOpenTasks);
     const doneList = filtered.filter((t) => t.is_done && !settling.has(t.id)).sort(compareDoneTasks);
     const stillOpen = openList.filter((t) => !t.is_done);
@@ -205,43 +193,17 @@ const TasksPage = () => {
 
   /* ---------- Writes ---------- */
 
-  // Two steps: add, then file. Only a failed add rejects (the field gets the
-  // text back); once the task exists, a failed filing says so instead, so
-  // adding again can't make a duplicate.
   const handleCreate = useCallback(
-    async ({ title, spaces: filing }: { title: string; spaces: JournalSpace[] }) => {
-      let taskId: string;
-      try {
-        cue('confirm');
-        taskId = (await createTask.mutateAsync({ title })).id;
-      } catch (error) {
-        console.error('Failed to add task:', error);
-        cue('error');
-        flash('Couldn’t add that task. Your text is back in the box.');
-        throw error;
-      }
-      if (filing.length) {
-        // Show it in its spaces at once; the writes below confirm it (a failed
-        // one refetches the membership, which drops these rows again)
-        queryClient.setQueryData<{ profile_id: string; task_id: string }[]>(profileTaskKeys.membership(), (old = []) => [
-          ...old,
-          ...filing.map((space) => ({ profile_id: space.id, task_id: taskId })),
-        ]);
-        try {
-          await Promise.all(filing.map((space) => addTasks.mutateAsync({ profileId: space.id, taskIds: [taskId] })));
-        } catch (error) {
-          console.error('Failed to file a new task:', error);
-          cue('error');
-          flash(`Saved, but couldn’t file it in ${filing.map((space) => space.name).join(', ')}.`);
-          return;
-        }
-      }
+    ({ title, spaces: filing }: { title: string; spaces: JournalSpace[] }) => {
+      cue('confirm');
+      const { id } = createTask({ title });
+      filing.forEach((space) => fileIn(space.id, 'task', [id]));
       const shown =
         spaceFilter.length === 0 ||
         (filing.length ? filing.some((s) => spaceFilter.includes(s.id)) : spaceFilter.includes(UNFILED_TASKS));
       if (!shown) flash(`Added “${title}”. The Space filter hides it.`);
     },
-    [addTasks, createTask, flash, queryClient, spaceFilter],
+    [flash, spaceFilter],
   );
 
   /* ---------- Keyboard ---------- */

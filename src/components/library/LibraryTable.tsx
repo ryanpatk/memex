@@ -19,7 +19,8 @@ import {
   type TableColumn,
   type TaskWithTags,
 } from '@memex/core';
-import LinkSaveState from '../cards/LinkSaveState';
+import SaveState from '../cards/SaveState';
+import { isUnsaved } from '../../utils/saveState';
 import { handleBackgroundLinkClick } from '../../utils/openUrlInBackgroundTab';
 import { dragAttrs } from '../../utils/itemDrag';
 
@@ -237,8 +238,8 @@ const LibraryTable = ({
               onToggleTaskDone={onToggleTaskDone}
             />
             <span className="memex-table-title-text">{itemTitle(item)}</span>
-            {item.type === 'link' && (item.link.save_state === 'retrying' || item.link.save_state === 'failed') && (
-              <LinkSaveState link={item.link} onRemove={() => onDelete(item)} />
+            {item.type === 'link' && isUnsaved(item.link.save_state) && (
+              <SaveState table="links" id={item.id} state={item.link.save_state} onRemove={() => onDelete(item)} />
             )}
           </span>
         );

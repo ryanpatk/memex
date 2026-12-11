@@ -19,7 +19,7 @@ interface TaskComposerProps {
   /** Where a task without @Space goes (the Space filter's one space). */
   defaultSpace?: JournalSpace;
   /** Resolves when saved; rejecting puts the text back. */
-  onSubmit: (task: { title: string; spaces: JournalSpace[] }) => Promise<void>;
+  onSubmit: (task: { title: string; spaces: JournalSpace[] }) => void;
 }
 
 const TaskComposer = forwardRef<TaskComposerHandle, TaskComposerProps>(({ spaces, defaultSpace, onSubmit }, ref) => {
@@ -65,10 +65,9 @@ const TaskComposer = forwardRef<TaskComposerHandle, TaskComposerProps>(({ spaces
 
   const submit = () => {
     if (!parsed) return;
-    const saved = text;
     setText('');
     setCaret(0);
-    onSubmit({ title: parsed.title, spaces: filing }).catch(() => setText((current) => current || saved));
+    onSubmit({ title: parsed.title, spaces: filing });
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

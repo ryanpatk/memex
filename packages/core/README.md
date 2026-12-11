@@ -36,7 +36,8 @@ The logic every memex client shares: the web app today, the Expo app (Phase 6) a
 | `repository.ts` | The `Repository` interface and its parts (below), plus `AuthUser` / `AuthSession` |
 | `account.ts` | The account button's face: `accountAvatar(user)` → `{ url, initial, alt }` (the GitHub `avatar_url` or `picture` when it's https, else a letter), `accountAvatarUrl`, `sizedAvatarUrl` (GitHub's `s=` size) |
 | `capture/` | Capture rules shared by memex-api and the MCP write tools (below; also at `@memex/core/capture`) |
-| `outbox/` | The capture outbox (below): saves a device couldn't send yet |
+| `changes/` | The change log: every edit shown at once, kept on the device, sent behind it, rolled back if refused (`createChangeLog`, `applyChanges`, `createChangeSender`; `docs/instant-save.md`). Web and phone |
+| `outbox/` | The capture outbox (below): saves a device couldn't send yet. The phone's composer and share sheet |
 | `agent/` | The MCP read model, at `@memex/core/agent` only (below) |
 
 ### `@memex/core/agent`
