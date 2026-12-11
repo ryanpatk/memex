@@ -60,8 +60,10 @@
   cursor: pointer;
 }
 
-.jr-earlier:hover {
-  background: var(--option-badge-background);
+@media (hover: hover) and (pointer: fine) {
+  .jr-earlier:hover {
+    background: var(--option-badge-background);
+  }
 }
 
 .jr-earlier:focus-visible {
@@ -211,12 +213,17 @@
   transition: opacity var(--transition-fast);
 }
 
-.jr-entry:is(:hover, :focus-within) .jr-actions,
-.jr-actions:has([aria-expanded='true']) {
+.jr-actions:has([aria-expanded='true']),
+.jr-entry:focus-within .jr-actions {
   opacity: 1;
 }
+@media (hover: hover) and (pointer: fine) {
+  .jr-entry:is(:hover, :focus-within) .jr-actions {
+    opacity: 1;
+  }
+}
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .jr-actions {
     opacity: 1;
   }
@@ -423,8 +430,10 @@
   transition: filter var(--transition-fast);
 }
 
-.jr-gallery-item:hover .jr-tile {
-  filter: brightness(1.05) saturate(1.05);
+@media (hover: hover) and (pointer: fine) {
+  .jr-gallery-item:hover .jr-tile {
+    filter: brightness(1.05) saturate(1.05);
+  }
 }
 
 .jr-more {

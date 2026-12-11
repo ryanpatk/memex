@@ -4,6 +4,7 @@ import { TASKS_PATH } from '../constants/modules';
 import GoToPalette from './GoToPalette';
 import ShellNotices from './ShellNotices';
 import { useProfiles } from '../hooks/useProfiles';
+import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useItemDragSource } from '../hooks/useItemDragSource';
 import CardsTopBar from './cards/CardsTopBar';
 import DropTray from './cards/DropTray';
@@ -20,6 +21,7 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
   const { spaceId } = useParams<{ spaceId?: string }>();
   const { data: profiles } = useProfiles();
   useItemDragSource();
+  useKeyboardInset();
 
   const { pathname } = useLocation();
 

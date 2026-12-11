@@ -150,8 +150,10 @@
 .mc-task-due {
   cursor: pointer;
 }
-.mc-task-due:hover {
-  filter: brightness(0.97);
+@media (hover: hover) and (pointer: fine) {
+  .mc-task-due:hover {
+    filter: brightness(0.97);
+  }
 }
 .mc-task-due:focus-within {
   outline: 4px solid var(--mc-ring);
@@ -162,11 +164,15 @@
   box-shadow: 0 0 0 2px var(--mc-line) inset;
   opacity: 0;
 }
-.mc-task-row:hover .mc-task-due.is-empty,
 .mc-task-row:focus-within .mc-task-due.is-empty {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: hover) and (pointer: fine) {
+  .mc-task-row:hover .mc-task-due.is-empty {
+    opacity: 1;
+  }
+}
+@media (hover: none), (pointer: coarse) {
   .mc-task-due.is-empty {
     display: none;
   }
@@ -187,12 +193,16 @@
   background: transparent;
   opacity: 0.35;
 }
-.mc-task-row:hover .mc-task-more,
 .mc-task-row:focus-within .mc-task-more,
 .mc-task-more[aria-expanded='true'] {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: hover) and (pointer: fine) {
+  .mc-task-row:hover .mc-task-more {
+    opacity: 1;
+  }
+}
+@media (hover: none), (pointer: coarse) {
   .mc-task-more {
     opacity: 1;
   }

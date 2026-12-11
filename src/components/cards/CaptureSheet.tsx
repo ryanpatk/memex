@@ -156,6 +156,7 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
           </label>
           <textarea
             id="mc-capture-text"
+            enterKeyHint="done"
             ref={inputRef}
             className="mc-inp mc-capture-text"
             value={text}

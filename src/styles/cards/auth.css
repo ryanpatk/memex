@@ -50,9 +50,11 @@
 .mc-auth-link strong {
   color: var(--mc-pri-ink);
 }
-.mc-auth-link:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .mc-auth-link:hover strong {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .mc-auth-link:focus-visible {
   outline: 4px solid var(--mc-ring);

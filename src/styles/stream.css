@@ -55,10 +55,15 @@
   flex: none;
 }
 
-.memex-menu > button:hover,
 .memex-menu > button:focus-visible {
   background: var(--neutral-3);
   outline: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memex-menu > button:hover {
+    background: var(--neutral-3);
+    outline: none;
+  }
 }
 
 .memex-menu > button.is-danger {
@@ -198,8 +203,10 @@
   cursor: pointer;
 }
 
-.memex-row:hover {
-  background: var(--neutral-2);
+@media (hover: hover) and (pointer: fine) {
+  .memex-row:hover {
+    background: var(--neutral-2);
+  }
 }
 
 .memex-row:focus-visible {
@@ -303,12 +310,17 @@
   transition: opacity var(--transition-fast);
 }
 
-.memex-row:is(:hover, :focus-within) .memex-row-actions,
-.memex-row-wrap.is-expanded .memex-row-actions {
+.memex-row-wrap.is-expanded .memex-row-actions,
+.memex-row:focus-within .memex-row-actions {
   opacity: 1;
 }
+@media (hover: hover) and (pointer: fine) {
+  .memex-row:is(:hover, :focus-within) .memex-row-actions {
+    opacity: 1;
+  }
+}
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .memex-row-actions {
     opacity: 1;
   }

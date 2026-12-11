@@ -80,13 +80,15 @@
 }
 
 /* Flat at rest; under the pointer it becomes a small raised button */
-.memex-icon-button:hover {
-  --edge: var(--neutral-6-transparent);
-  background: var(--neutral-1) var(--control-raised-image);
-  box-shadow:
+@media (hover: hover) and (pointer: fine) {
+  .memex-icon-button:hover {
+    --edge: var(--neutral-6-transparent);
+    background: var(--neutral-1) var(--control-raised-image);
+    box-shadow:
     0 0 0 var(--border-s) var(--edge),
     var(--control-raised-bevel),
     var(--shadow-s);
+  }
 }
 
 /* The app's icon button: 32px square with a 16px glyph; .is-compact (28px)
@@ -163,8 +165,10 @@
   stroke-width: var(--icon-stroke-width);
 }
 
-.memex-task-check:hover {
-  --edge: var(--neutral-5);
+@media (hover: hover) and (pointer: fine) {
+  .memex-task-check:hover {
+    --edge: var(--neutral-5);
+  }
 }
 
 .memex-task-check[aria-checked='true'],
@@ -209,7 +213,7 @@
 
 /* Hover: controls swell a little (Wii-era “this is pressable”), cards lift.
    Rows you read down — list rows, menus — stay still. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
 
   :is( .memex-icon-button, .memex-task-check):hover:not(
       :disabled

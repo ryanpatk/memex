@@ -125,6 +125,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 
@@ -159,6 +160,7 @@ button,
 [type='submit'],
 [type='reset'],
 [role='button'] {
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -172,6 +174,7 @@ select {
 input,
 textarea,
 [contenteditable='true'] {
+  -webkit-user-select: text;
   user-select: text;
 }
 
@@ -230,8 +233,10 @@ select {
     background-color var(--transition-fast);
 }
 
-.card:hover {
-  --edge: var(--bookmark-border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    --edge: var(--bookmark-border-strong);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -514,12 +519,17 @@ a,
   }
 }
 
-/* Installed app: no rubber-band on the document (the stacks scroll inside),
-   and the canvas paints edge to edge behind everything */
+/* The page itself never scrolls (the shell does), so pulling it down past the
+   top shouldn't reload or stretch it */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* Installed app: the canvas paints edge to edge behind everything */
 @media (display-mode: standalone) {
   html,
   body {
-    overscroll-behavior: none;
     background: var(--bookmark-experiment-bg, var(--bookmark-bg));
   }
 }

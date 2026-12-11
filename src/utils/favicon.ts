@@ -17,7 +17,9 @@ export function updateThemeColorMeta(baseColor: string): void {
     meta.name = 'theme-color';
     document.head.appendChild(meta);
   }
-  meta.content = baseColor;
+  // The page's colour, not the swatch it's mixed from (--mc-bg in tokens.css)
+  const page = getComputedStyle(document.documentElement).backgroundColor;
+  meta.content = page && page !== 'rgba(0, 0, 0, 0)' ? page : baseColor;
 }
 
 export function updateThemedFavicon(

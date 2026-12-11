@@ -155,17 +155,21 @@ html[data-theme='dark'] .mc-sp-band .mc-tg button[aria-checked='true'] {
   opacity: 0;
   transition: opacity var(--mc-m-base) var(--mc-ease);
 }
-.mc-sp-cell:hover .mc-sp-pin-toggle,
 .mc-sp-cell:focus-within .mc-sp-pin-toggle,
 .mc-sp-pin-toggle.is-pinned {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-sp-cell:hover .mc-sp-pin-toggle {
+    opacity: 1;
+  }
 }
 .mc-sp-pin-toggle.is-pinned {
   background: var(--mc-gold);
   color: #5a4500;
   box-shadow: var(--mc-shade);
 }
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .mc-sp-pin-toggle {
     opacity: 1;
   }

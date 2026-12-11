@@ -102,13 +102,17 @@
   opacity: 0;
 }
 
-button.memex-table-sort:hover {
-  background: var(--neutral-2);
-  color: var(--neutral-10);
+@media (hover: hover) and (pointer: fine) {
+  button.memex-table-sort:hover {
+    background: var(--neutral-2);
+    color: var(--neutral-10);
+  }
 }
 
-button.memex-table-sort:hover svg.is-idle {
-  opacity: 0.45;
+@media (hover: hover) and (pointer: fine) {
+  button.memex-table-sort:hover svg.is-idle {
+    opacity: 0.45;
+  }
 }
 
 button.memex-table-sort:focus-visible {
@@ -184,8 +188,10 @@ button.memex-table-sort:focus-visible {
   cursor: pointer;
 }
 
-.memex-table-row:hover {
-  background: var(--neutral-2);
+@media (hover: hover) and (pointer: fine) {
+  .memex-table-row:hover {
+    background: var(--neutral-2);
+  }
 }
 
 .memex-table-row:focus-visible {
@@ -193,9 +199,13 @@ button.memex-table-sort:focus-visible {
   outline-offset: -2px;
 }
 
-.memex-table-row.is-selected,
-.memex-table-row.is-selected:hover {
+.memex-table-row.is-selected {
   background: var(--navigation-active-background);
+}
+@media (hover: hover) and (pointer: fine) {
+  .memex-table-row.is-selected:hover {
+    background: var(--navigation-active-background);
+  }
 }
 
 .memex-table-row.is-expanded {
@@ -367,12 +377,17 @@ button.memex-table-sort:focus-visible {
   outline-offset: 2px;
 }
 
-.memex-table-row:is(:hover, :focus-visible, :focus-within) .memex-table-check,
 .memex-table.is-selecting .memex-table-check,
 .memex-table-check.is-on,
 .memex-table-check.is-mixed,
-.memex-table thead:hover .memex-table-check {
+.memex-table-row:is(:focus-visible, :focus-within) .memex-table-check {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memex-table-row:is(:hover, :focus-visible, :focus-within) .memex-table-check,
+  .memex-table thead:hover .memex-table-check {
+    opacity: 1;
+  }
 }
 
 .memex-table-check.is-mixed {
@@ -395,16 +410,21 @@ button.memex-table-sort:focus-visible {
   transition: opacity var(--transition-fast);
 }
 
-.memex-table-row:is(:hover, :focus-visible, :focus-within) .memex-table-actions,
-.memex-table-row.is-expanded .memex-table-actions {
+.memex-table-row.is-expanded .memex-table-actions,
+.memex-table-row:is(:focus-visible, :focus-within) .memex-table-actions {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .memex-table-row:is(:hover, :focus-visible, :focus-within) .memex-table-actions {
+    opacity: 1;
+  }
 }
 
 .memex-table.is-selecting .memex-table-actions {
   visibility: hidden;
 }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .memex-table-actions,
   .memex-table-check {
     opacity: 1;

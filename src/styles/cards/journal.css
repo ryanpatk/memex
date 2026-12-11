@@ -69,8 +69,10 @@ html:root .jr-earlier {
   min-height: var(--mc-hit);
   padding: 0 16px;
 }
-html:root .jr-earlier:hover {
-  background: var(--mc-well);
+@media (hover: hover) and (pointer: fine) {
+  html:root .jr-earlier:hover {
+    background: var(--mc-well);
+  }
 }
 html:root .jr-earlier:focus-visible {
   outline: 4px solid var(--mc-ring);
@@ -191,8 +193,10 @@ html:root .mc-jr-filing {
 .mc-jr-strip::after {
   display: none;
 }
-html:root .mc-jr-filing .mc-strip.is-suggest:hover {
-  background: color-mix(in srgb, var(--c) 14%, var(--mc-paper));
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-jr-filing .mc-strip.is-suggest:hover {
+    background: color-mix(in srgb, var(--c) 14%, var(--mc-paper));
+  }
 }
 html:root .mc-jr-filing .mc-strip.is-suggest:focus-visible {
   outline: 4px solid var(--mc-ring);
@@ -220,9 +224,13 @@ html:root .jr-actions .memex-icon-button svg {
   width: 20px;
   height: 20px;
 }
-html:root .jr-actions .memex-icon-button:hover,
 html:root .jr-actions .memex-icon-button[aria-expanded='true'] {
   transform: translateY(-2px);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .jr-actions .memex-icon-button:hover {
+    transform: translateY(-2px);
+  }
 }
 html:root .jr-actions .memex-icon-button:active {
   transform: scale(0.94);
@@ -268,10 +276,14 @@ html:root .jr-menu.memex-menu > button svg {
   color: var(--mc-mut);
   flex: none;
 }
-html:root .jr-menu.memex-menu > button:hover,
-html:root .jr-picker.memex-menu > button:hover,
 html:root .jr-picker.memex-menu > button.is-active {
   background: var(--mc-well);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .jr-menu.memex-menu > button:hover,
+  html:root .jr-picker.memex-menu > button:hover {
+    background: var(--mc-well);
+  }
 }
 html:root .jr-menu.memex-menu > button:focus-visible {
   outline: none;
@@ -342,8 +354,10 @@ html:root .jr-more {
   color: var(--mc-pri-ink);
   font: 800 16px / 1.2 var(--mc-font-display);
 }
-html:root .jr-more:hover {
-  background: var(--mc-well);
+@media (hover: hover) and (pointer: fine) {
+  html:root .jr-more:hover {
+    background: var(--mc-well);
+  }
 }
 
 /* Reached from ⌘K: a wash in the primary colour */
@@ -391,8 +405,10 @@ html:root .mc-jr-composer .jr-composer-field.mc-field {
   background: var(--mc-paper);
   box-shadow: var(--mc-bevel), 0 0 0 2px var(--mc-well), var(--mc-sh2);
 }
-html:root .mc-jr-composer .jr-composer-field.mc-field:hover {
-  box-shadow: 0 0 0 2px var(--mc-line), var(--mc-sh2);
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-jr-composer .jr-composer-field.mc-field:hover {
+    box-shadow: 0 0 0 2px var(--mc-line), var(--mc-sh2);
+  }
 }
 html:root .mc-jr-composer .jr-composer-field.mc-field:focus-within {
   box-shadow: 0 0 0 4px var(--mc-ring), var(--mc-sh2);
@@ -483,7 +499,7 @@ html:root .mc-jr-composer .jr-hint-spaces {
 .mc-inbox-card.mc-card {
   cursor: auto;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-inbox-card.mc-card:hover {
     transform: none;
     box-shadow: var(--mc-bevel), var(--mc-sh2);

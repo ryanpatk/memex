@@ -248,8 +248,10 @@
   height: 16px;
   stroke-width: 3;
 }
-.mc-note-addspace:hover {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .mc-note-addspace:hover {
+    opacity: 1;
+  }
 }
 .mc-note-addspace:focus-visible,
 .mc-note-retry:focus-visible {

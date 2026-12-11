@@ -114,7 +114,7 @@
 .mc-view-panel {
   /* Placed by cards/Popover.tsx; --mc-pop-max-* is the room it found */
   width: min(600px, calc(100vw - 32px));
-  max-height: min(80vh, 820px, var(--mc-pop-max-h, 100vh));
+  max-height: min(80dvh, 820px, var(--mc-pop-max-h, 100vh));
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--mc-paper);
@@ -235,7 +235,7 @@
 /* ---------- Open card (d11) ---------- */
 
 dialog.mc-sheet.mc-open-card {
-  padding: 24px 24px 48px;
+  padding: 24px 24px calc(48px + env(safe-area-inset-bottom));
 }
 dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
   margin: 0;
@@ -253,7 +253,7 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 24px;
+  height: calc(24px + env(safe-area-inset-bottom));
   border-radius: 0 0 var(--mc-r-sheet) var(--mc-r-sheet);
   background: var(--c, var(--mc-line));
 }
@@ -326,6 +326,12 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
   padding: 24px 8px 8px;
   margin-inline: -8px;
   background: linear-gradient(to top, var(--mc-paper) 75%, transparent);
+}
+@media (max-width: 760px) {
+  /* Flush with the bottom of the screen */
+  .mc-open-edge {
+    border-radius: 0;
+  }
 }
 @media (max-width: 960px) {
   .mc-open {
@@ -470,8 +476,10 @@ html:root .mc-list .memex-row {
   gap: 24px;
   color: var(--mc-ink);
 }
-html:root .mc-list .memex-row:hover {
-  box-shadow: 0 0 0 2px var(--mc-line) inset, var(--mc-sh2);
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-list .memex-row:hover {
+    box-shadow: 0 0 0 2px var(--mc-line) inset, var(--mc-sh2);
+  }
 }
 html:root .mc-list .memex-row.is-selected {
   box-shadow: 0 0 0 4px var(--mc-pri), var(--mc-sh1);

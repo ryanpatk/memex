@@ -174,6 +174,7 @@ const JournalComposer = forwardRef<JournalComposerHandle, JournalComposerProps>(
         <textarea
           ref={fieldRef}
           className="jr-composer-input"
+          enterKeyHint="send"
           rows={1}
           value={text}
           placeholder={defaultSpace ? `Jot in ${defaultSpace.name}, paste a link…` : 'Write a jot, paste a link…'}

@@ -150,7 +150,7 @@ html[data-cards-font='plex'] .mc-h2 {
 /* A trigger whose menu is open (aria-expanded) keeps its hover look, and so
    does whatever lifts around it (cards, tiles, task rows): moving the pointer
    from it into the menu must not move it, or the menu anchored to it */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-btn:hover:not(:disabled, [aria-disabled='true'], [aria-busy='true']),
   .mc-btn[aria-expanded='true']:not(.is-quiet) {
     transform: translateY(-2px);
@@ -285,7 +285,7 @@ html[data-cards-font='plex'] .mc-h2 {
   color: #fff;
   box-shadow: var(--mc-shade);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-rb:hover:not(:disabled),
   .mc-rb[aria-expanded='true'] {
     transform: translateY(-2px) scale(1.05);
@@ -383,7 +383,7 @@ html[data-cards-font='plex'] .mc-h2 {
   color: var(--mc-paper);
   box-shadow: var(--mc-sh1);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-pill:hover:not(.is-on, .is-selected, :disabled),
   .mc-pill[aria-expanded='true']:not(.is-on, .is-selected) {
     transform: translateY(-2px);
@@ -411,10 +411,15 @@ html[data-cards-font='plex'] .mc-h2 {
   box-shadow: var(--mc-shade), 0 0 0 4px var(--mc-paper), 0 0 0 7px var(--c), 0 16px 30px -10px var(--c);
   z-index: 2;
 }
-.mc-pill.is-drop > .mc-pill-dot,
-.mc-pill.is-target:hover > .mc-pill-dot {
+.mc-pill.is-drop > .mc-pill-dot {
   background: var(--mc-paper);
   color: var(--mc-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-pill.is-target:hover > .mc-pill-dot {
+    background: var(--mc-paper);
+    color: var(--mc-ink);
+  }
 }
 .mc-pill.is-all-in {
   opacity: 0.55;
@@ -515,8 +520,10 @@ html[data-cards-font='plex'] .mc-h2 {
   min-width: 0;
   transition: box-shadow var(--mc-m-base) var(--mc-ease);
 }
-.mc-field:hover {
-  box-shadow: 0 0 0 2px var(--mc-line), var(--mc-sh2);
+@media (hover: hover) and (pointer: fine) {
+  .mc-field:hover {
+    box-shadow: 0 0 0 2px var(--mc-line), var(--mc-sh2);
+  }
 }
 .mc-field:focus-within {
   box-shadow: 0 0 0 4px var(--mc-ring), var(--mc-sh2);
@@ -584,7 +591,7 @@ html[data-cards-font='plex'] .mc-h2 {
   height: 30px;
   stroke-width: 3;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-plus:hover:not(:disabled) {
     transform: translateY(-2px) scale(1.04);
     box-shadow: var(--mc-shade), 0 12px 22px -10px rgba(80, 119, 255, 0.7);
@@ -818,7 +825,7 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
 }
 
 /* Card states */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-card:hover,
   .mc-card:has([aria-expanded='true']) {
     transform: translateY(-4px);
@@ -967,13 +974,18 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
     opacity var(--mc-m-base) var(--mc-ease),
     transform var(--mc-m-base) var(--mc-ease);
 }
-.mc-card:hover .mc-card-hover,
 .mc-card:focus-within .mc-card-hover,
 .mc-card:has([aria-expanded='true']) .mc-card-hover {
   opacity: 1;
   transform: none;
 }
-@media (hover: none) {
+@media (hover: hover) and (pointer: fine) {
+  .mc-card:hover .mc-card-hover {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (hover: none), (pointer: coarse) {
   .mc-card-hover {
     display: none;
   }
@@ -1038,7 +1050,7 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
   height: 48px;
   border-radius: 14px;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-chk:hover:not(:disabled) {
     box-shadow: 0 0 0 3px var(--mc-ok) inset;
   }
@@ -1191,8 +1203,10 @@ textarea.mc-inp {
 .mc-inp::placeholder {
   color: var(--mc-faint);
 }
-.mc-inp:hover {
-  box-shadow: 0 0 0 2px var(--mc-line) inset;
+@media (hover: hover) and (pointer: fine) {
+  .mc-inp:hover {
+    box-shadow: 0 0 0 2px var(--mc-line) inset;
+  }
 }
 .mc-inp:focus-visible,
 .mc-inp:focus {
@@ -1240,7 +1254,7 @@ textarea.mc-inp {
      is the room it found, so a long menu scrolls instead of leaving the window */
   position: absolute;
   color: var(--mc-ink);
-  max-height: min(70vh, 640px, var(--mc-pop-max-h, 100vh));
+  max-height: min(70dvh, 640px, var(--mc-pop-max-h, 100vh));
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -1294,9 +1308,13 @@ textarea.mc-inp {
   color: var(--mc-faint);
   white-space: nowrap;
 }
-.mc-mi:hover:not(:disabled),
 .mc-mi.is-active {
   background: var(--mc-well);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-mi:hover:not(:disabled) {
+    background: var(--mc-well);
+  }
 }
 .mc-mi:active:not(:disabled) {
   background: var(--mc-line);
@@ -1375,8 +1393,10 @@ textarea.mc-inp {
   cursor: pointer;
   flex: none;
 }
-.mc-toast button:hover {
-  background: rgba(255, 255, 255, 0.26);
+@media (hover: hover) and (pointer: fine) {
+  .mc-toast button:hover {
+    background: rgba(255, 255, 255, 0.26);
+  }
 }
 .mc-toast.is-error {
   background: var(--mc-err);
@@ -1494,15 +1514,22 @@ textarea.mc-inp {
     background-color var(--mc-m-base) var(--mc-ease),
     color var(--mc-m-base) var(--mc-ease);
 }
-.mc-seg a:hover,
-.mc-seg button:hover {
-  color: var(--mc-ink);
-  background: var(--mc-well);
+@media (hover: hover) and (pointer: fine) {
+  .mc-seg a:hover,
+  .mc-seg button:hover {
+    color: var(--mc-ink);
+    background: var(--mc-well);
+  }
 }
-.mc-seg .is-on,
-.mc-seg .is-on:hover {
+.mc-seg .is-on {
   background: var(--mc-ink);
   color: var(--mc-paper);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-seg .is-on:hover {
+    background: var(--mc-ink);
+    color: var(--mc-paper);
+  }
 }
 .mc-top-right {
   display: flex;
@@ -1522,7 +1549,7 @@ textarea.mc-inp {
 .mc-pins-btn svg {
   pointer-events: none;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-rb.mc-pins-btn:hover:not(:disabled),
   .mc-rb.mc-pins-btn[aria-expanded='true'] {
     box-shadow: var(--mc-lit), var(--mc-shade), 0 12px 22px -10px rgba(183, 121, 31, 0.7);
@@ -1570,7 +1597,7 @@ textarea.mc-inp {
 .mc-launcher {
   width: 432px;
   max-width: min(calc(100vw - 32px), var(--mc-pop-max-w, 100vw));
-  max-height: min(70vh, 640px, var(--mc-pop-max-h, 100vh));
+  max-height: min(70dvh, 640px, var(--mc-pop-max-h, 100vh));
   overflow: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
@@ -1679,7 +1706,7 @@ textarea.mc-inp {
   font: 500 16px / 1.35 var(--mc-font-ui);
   color: var(--mc-mut);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-launch-site:hover {
     background: var(--mc-well);
   }
@@ -1717,12 +1744,16 @@ textarea.mc-inp {
   cursor: pointer;
   white-space: nowrap;
 }
-.mc-tg button:hover:not([aria-pressed='true'], [aria-checked='true']) {
-  background: rgba(255, 255, 255, 0.5);
-  color: var(--mc-ink);
+@media (hover: hover) and (pointer: fine) {
+  .mc-tg button:hover:not([aria-pressed='true'], [aria-checked='true']) {
+    background: rgba(255, 255, 255, 0.5);
+    color: var(--mc-ink);
+  }
 }
-html[data-theme='dark'] .mc-tg button:hover:not([aria-pressed='true'], [aria-checked='true']) {
-  background: rgba(255, 255, 255, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme='dark'] .mc-tg button:hover:not([aria-pressed='true'], [aria-checked='true']) {
+    background: rgba(255, 255, 255, 0.06);
+  }
 }
 .mc-tg button[aria-pressed='true'],
 .mc-tg button[aria-checked='true'] {
@@ -1774,8 +1805,10 @@ html[data-theme='dark'] .mc-tg button:hover:not([aria-pressed='true'], [aria-che
 .mc-switch[aria-checked='true']::after {
   transform: translateX(28px);
 }
-.mc-switch:hover:not(:disabled)::after {
-  scale: 1.08;
+@media (hover: hover) and (pointer: fine) {
+  .mc-switch:hover:not(:disabled)::after {
+    scale: 1.08;
+  }
 }
 .mc-switch:focus-visible {
   outline: 4px solid var(--mc-ring);
@@ -1821,7 +1854,7 @@ html[data-theme='dark'] .mc-tg button:hover:not([aria-pressed='true'], [aria-che
   outline: 4px solid var(--mc-ring);
   outline-offset: 8px;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-sw:hover {
     transform: translateY(-2px);
   }
@@ -1879,8 +1912,10 @@ button.mc-setrow {
   padding: 0;
   border-radius: 0;
 }
-button.mc-setrow:hover {
-  color: var(--mc-pri-ink);
+@media (hover: hover) and (pointer: fine) {
+  button.mc-setrow:hover {
+    color: var(--mc-pri-ink);
+  }
 }
 button.mc-setrow:focus-visible {
   outline: 4px solid var(--mc-ring);
@@ -1948,7 +1983,7 @@ button.mc-setrow:focus-visible {
   align-items: center;
   justify-content: center;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-tile:hover,
   .mc-tile:has([aria-expanded='true']) {
     transform: translateY(-4px);
@@ -2010,7 +2045,7 @@ button.mc-setrow:focus-visible {
   color: var(--mc-faint);
   text-decoration: line-through;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-trow:hover,
   .mc-trow:has([aria-expanded='true']) {
     box-shadow: 0 0 0 2px var(--mc-line) inset, var(--mc-sh2);
@@ -2140,8 +2175,10 @@ html[data-theme='dark'] .mc-diff .is-ins {
   stroke-width: 3;
   flex: none;
 }
-.mc-chip:hover {
-  background: var(--mc-well);
+@media (hover: hover) and (pointer: fine) {
+  .mc-chip:hover {
+    background: var(--mc-well);
+  }
 }
 .mc-chip[aria-pressed='true'],
 .mc-chip[aria-checked='true'],
@@ -2186,8 +2223,10 @@ html[data-theme='dark'] .mc-diff .is-ins {
   font: 600 16px / 1.35 var(--mc-font-ui);
   color: var(--mc-mut);
 }
-.mc-choice:hover {
-  background: var(--mc-line);
+@media (hover: hover) and (pointer: fine) {
+  .mc-choice:hover {
+    background: var(--mc-line);
+  }
 }
 .mc-choice[aria-checked='true'],
 .mc-choice[aria-pressed='true'] {
@@ -2356,7 +2395,7 @@ html[data-theme='dark'] .mc-diff .is-ins {
   align-self: flex-start;
   margin-top: 8px;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .mc-stick-top:hover {
     transform: translateY(-2px);
   }
@@ -2413,7 +2452,7 @@ html[data-theme='dark'] .mc-diff .is-ins {
   right: 0;
   top: 0;
   z-index: var(--mc-z-tray);
-  max-height: 70vh;
+  max-height: 70dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
@@ -2588,11 +2627,15 @@ html[data-theme='dark'] .mc-diff .is-ins {
   flex: none;
   margin-left: auto;
 }
-.mc-es-row:hover .mc-es-moves,
 .mc-es-row:focus-within .mc-es-moves {
   opacity: 1;
 }
-@media (hover: none) {
+@media (hover: hover) and (pointer: fine) {
+  .mc-es-row:hover .mc-es-moves {
+    opacity: 1;
+  }
+}
+@media (hover: none), (pointer: coarse) {
   .mc-es-moves {
     opacity: 1;
   }
