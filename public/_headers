@@ -1,0 +1,4 @@
+# Cloudflare static assets (wrangler.jsonc). The signed iOS Shortcut
+# (docs/ios-shortcut.md) has an extension Cloudflare doesn't know.
+/shortcuts/*
+  Content-Type: application/octet-stream
