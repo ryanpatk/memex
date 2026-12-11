@@ -81,12 +81,15 @@ export const startChrome = async (api) => {
   const profile = mkdtempSync(join(tmpdir(), 'memex-capture-'));
   const port = 9400 + Math.floor(Math.random() * 400);
   const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--window-size=1440,900', '--no-first-run', '--no-default-browser-check', ...(process.env.CI ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
+  // A busy CI runner can take a while to start Chrome: up to 30 seconds, then say so
   let targets;
-  for (let i = 0; i < 50; i++) {
-    try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.length) break; } catch { /* starting */ }
+  for (let i = 0; i < 150; i++) {
+    try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.some((t) => t.type === 'page')) break; } catch { /* starting */ }
     await sleep(200);
   }
-  const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+  const page = targets?.find((t) => t.type === 'page');
+  if (!page) throw new Error(`Chrome didn't start (no page on port ${port} after 30s)`);
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r));
   let id = 0;
   const pending = new Map();
