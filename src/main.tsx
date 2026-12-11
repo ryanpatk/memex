@@ -30,6 +30,9 @@ initSound();
 bind();
 initCardsFont();
 
+// Dev with made-up data only: the “Demo data / Worst case” switch. Never in a build.
+if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES) void import('./dev/DataSwitch');
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {repositoryConfigError ? <MissingEnv missing={repositoryConfigError.missing} /> : <RouterProvider router={router} />}

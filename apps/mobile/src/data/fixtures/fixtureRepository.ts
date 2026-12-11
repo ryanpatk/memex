@@ -1,5 +1,5 @@
 import type { Repository } from '@memex/core';
-import { createMemoryRepository, type MemoryData } from '@memex/core/memory';
+import { createMemoryRepository, createWorstData, type MemoryData } from '@memex/core/memory';
 import { buildDemoData, type DemoData } from './demoData';
 
 /*
@@ -31,8 +31,8 @@ export const toMemoryData = (data: DemoData): MemoryData => ({
   proposals: data.proposals,
 });
 
-export const createFixtureRepository = ({ signedIn = true, now = new Date() } = {}): Repository => {
-  const base = createMemoryRepository(toMemoryData(buildDemoData(now)), { signedOut: !signedIn });
+export const createFixtureRepository = ({ signedIn = true, worst = false, now = new Date() } = {}): Repository => {
+  const base = createMemoryRepository(worst ? createWorstData() : toMemoryData(buildDemoData(now)), { signedOut: !signedIn });
   const signIn = () => base.auth.signInWithPassword({ email: DEMO_USER.email, password: 'demo' });
   return {
     ...base,

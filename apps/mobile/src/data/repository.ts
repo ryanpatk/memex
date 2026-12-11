@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { Repository } from '@memex/core';
 import { createMemexClient, createSupabaseRepository } from '@memex/core/supabase';
 import { createEncryptedStorage } from '../auth/encryptedStorage';
-import { FIXTURE_MODE, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
+import { FIXTURE_MODE, FIXTURES_WORST, SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 
 /*
  * The app's one Repository (decision 20): Supabase directly through
@@ -30,7 +30,7 @@ const createRepository = (): Repository => {
     // DEV-ONLY demo data; `__DEV__ &&` lets the release bundle drop this require.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { createFixtureRepository } = require('./fixtures/fixtureRepository') as typeof import('./fixtures/fixtureRepository');
-    return createFixtureRepository({ signedIn: FIXTURE_MODE === 'signed-in' });
+    return createFixtureRepository({ signedIn: FIXTURE_MODE === 'signed-in', worst: FIXTURES_WORST });
   }
   return createSupabaseRepository(
     createMemexClient({

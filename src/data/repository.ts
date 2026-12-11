@@ -1,4 +1,5 @@
 import { createAppRepository } from './createAppRepository';
+import { chosenData } from '../dev/chosenData';
 
 /**
  * Dev fixture mode: `VITE_MEMEX_FIXTURES=1 npm run dev` runs the whole app on
@@ -14,7 +15,8 @@ import { createAppRepository } from './createAppRepository';
 const FIXTURES =
   import.meta.env.DEV || import.meta.env.MODE === 'bench' ? import.meta.env.VITE_MEMEX_FIXTURES : undefined;
 
-const app = createAppRepository({ fixtures: FIXTURES, env: import.meta.env });
+// In dev, the “Demo data / Worst case” switch (src/dev/) can pick another set
+const app = createAppRepository({ fixtures: import.meta.env.DEV && FIXTURES ? chosenData(FIXTURES) : FIXTURES, env: import.meta.env });
 
 /**
  * The app's one Repository (see @memex/core). All data access goes through

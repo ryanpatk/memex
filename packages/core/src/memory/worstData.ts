@@ -1,0 +1,194 @@
+import type { InboxProposal, Link, Note, Profile, SavedView, SelfMessage, Task } from '../types';
+import type { MemoryData } from './repository';
+import { toDayKey } from '../time';
+
+/*
+ * The least flattering data a real account could hold, for trying to break
+ * the interface (dev only: src/dev/, the “Worst case” switch). Every value is
+ * plausible: names people have, pages that exist in kind, limits the forms
+ * and the database really allow (a space's name 80 characters, a task's
+ * title 200). All of it made up; every address is an example domain.
+ */
+
+const USER = 'demo-user';
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** A picture of any shape: panoramas and tall screenshots are what cards get wrong. */
+const picture = (w: number, h: number, hue: number) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="oklch(0.75 0.1 ${hue})"/><circle cx="${w / 2}" cy="${h / 2}" r="${Math.min(w, h) / 3}" fill="oklch(0.55 0.13 ${hue})"/></svg>`,
+  )}`;
+
+const LONG_TEXT = Array.from(
+  { length: 14 },
+  (_, i) =>
+    `Paragraph ${i + 1}. The installer measured the soffit at 30 cm, not 28, which moves the pendant, the outlet behind it and the shelf under that, so nothing downstream of it can be ordered until somebody measures again.`,
+).join('\n\n');
+
+export const createWorstData = (nowMs: number = Date.now()): MemoryData => {
+  const ago = (ms: number) => new Date(nowMs - ms).toISOString();
+  const stamp = (ms: number) => ({ created_at: ago(ms), updated_at: ago(ms) });
+  const dayKey = (days: number) => {
+    const date = new Date(nowMs);
+    date.setDate(date.getDate() + days);
+    return toDayKey(date);
+  };
+
+  const spaceNames = [
+    'Senior Product Design Engineer interviews, Platform Infrastructure (autumn)', // 73: the form allows 80
+    'J',
+    'Benachrichtigungseinstellungen',
+    '🦊 Đặng Thị Ngọc Hân & María José de la Cruz',
+    '王秀英的厨房装修',
+    'نور الهدى عبد الرحمن',
+    'customer-feedback-from-enterprise-onboarding-workshops-and-follow-ups',
+    '<b>Not bold</b> &amp; friends',
+    'kitchen',
+    'Kitchen',
+    'Q3',
+    'Paramètres de confidentialité et de sécurité',
+    'Travel',
+    'Wedding',
+  ];
+  const spaces: Profile[] = spaceNames.map((name, i) => ({ id: `ws-${i}`, user_id: USER, name, color: null, position: i + 1, hidden: i === 11, ...stamp((400 - i) * DAY) }));
+
+  type Seed = Pick<Link, 'url'> & Partial<Link>;
+  const seeds: Seed[] = [
+    { url: 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f?tab=comments&filter=unresolved', title: 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f?tab=comments&filter=unresolved' },
+    { url: 'https://a.example', title: 'J' },
+    { url: 'https://subdomain.department.region.very-long-company-name-holdings.example.com/a', title: 'The complete, annotated, illustrated and thoroughly cross-referenced guide to everything anyone has ever written about the maintenance of cast-iron cookware, revised second edition, part three of seven', description: LONG_TEXT, preview_image_url: picture(4000, 200, 30) },
+    { url: 'https://example.org/tall', title: 'A very tall screenshot', preview_image_url: picture(200, 4000, 200) },
+    { url: 'https://example.org/broken', title: 'Its picture is gone', preview_image_url: 'https://broken.example/nothing.jpg', favicon_url: 'https://broken.example/nothing.ico' },
+    { url: 'https://example.org/IMG_20250914_183022_HDR_portrait_edited_edited_FINAL_v12.HEIC', title: 'IMG_20250914_183022_HDR_portrait_edited_edited_FINAL_v12_approved-by-legal.HEIC' },
+    { url: 'https://example.org/script', title: '<script>alert(1)</script> &amp; **bold** [link](x)', description: '<img src=x onerror=alert(1)>' },
+    { url: 'https://example.org/rtl', title: 'كيف تصنع الخبز في المنزل دون عجن' },
+    { url: 'https://example.org/cjk', title: '日本の伝統的な木工技術：釘を使わずに家を支える継手と仕口の世界を巡る長い旅の記録' },
+    { url: 'https://example.org/vi', title: 'Đặng Thị Ngọc Hân: những điều cần biết trước khi sửa bếp' },
+    { url: 'https://example.org/blank', title: '   ' },
+    { url: 'https://example.org/newline', title: 'Line one\nLine two\n\n\nLine five' },
+    { url: 'https://x.com/example/status/1852', source: 'x:bookmark', title: 'No picture, no title worth having', description: 'lowercase thoughts', captured_by: 'agent', captured_client: 'Grok Bot: reading, summarising and filing (nightly run, staging)' },
+    { url: 'https://example.org/emoji', title: '👩🏽‍💻👩🏽‍💻👩🏽‍💻 Priya’s setup 🇺🇸🏳️‍🌈' },
+    { url: 'https://example.org/long-word', title: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft' },
+    { url: 'https://example.org/future', title: 'Saved by a phone whose clock is wrong', created_at: ago(-3 * DAY), updated_at: ago(-3 * DAY) },
+    { url: 'https://example.org/epoch', title: 'Saved at the beginning of time', created_at: '1970-01-01T00:00:00.000Z', updated_at: '1970-01-01T00:00:00.000Z' },
+  ];
+  // Twelve pins, and the rest of a page of ordinary ones so the odd ones have neighbours
+  const links: Link[] = [
+    ...seeds,
+    ...Array.from({ length: 24 }, (_, i): Seed => ({ url: `https://site${i}.example.com/page`, title: i % 3 ? `Page ${i}` : `Another perfectly ordinary page with a title of ordinary length, number ${i}`, ...(i % 4 === 0 ? { preview_image_url: picture(800, 500 + (i % 5) * 120, i * 14) } : {}) })),
+  ].map((seed, i) => ({
+    user_id: USER,
+    project_id: 'library',
+    order_index: i,
+    is_super_favorite: i < 12,
+    pin_position: i < 12 ? i + 1 : null,
+    lists: [],
+    ...stamp(i * 37 * MINUTE),
+    ...seed,
+    id: `wl-${i}`,
+  }));
+
+  const notes: Note[] = (
+    [
+      { title: 'Minutes of the third extraordinary meeting of the kitchen renovation working group, with the revised budget, the dissenting opinion and both appendices', body: LONG_TEXT },
+      { title: '', body: '' },
+      { title: undefined, body: '\n\n   \n\n' },
+      { title: 'J', body: 'J' },
+      { title: 'Everything Markdown can do', body: `# One\n## Two\n### Three\n\n- a\n  - b\n    - c\n      - d\n        - e\n\n1. first\n2. second\n\n- [ ] todo\n- [x] done\n\n| Column with quite a long heading | Another | Third | Fourth | Fifth | Sixth |\n| --- | --- | --- | --- | --- | --- |\n| ${'cell '.repeat(12)}| b | c | d | e | f |\n\n\`\`\`ts\nconst reallyLongLine = 'there is no reason for a line of code to be this long but there it is, all of it, on one line, with no place to break';\n\`\`\`\n\nhttps://example.com/${'a-very-long-path/'.repeat(8)}\n\n> ${'A quotation that goes on. '.repeat(10)}\n\n![gone](https://broken.example/x.png)` },
+      { title: 'ملاحظات', body: 'هذا نص طويل إلى حد ما باللغة العربية لمعرفة ما إذا كانت البطاقة تتعامل معه بشكل صحيح.' },
+      { title: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft', body: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft' },
+    ] as Pick<Note, 'title' | 'body'>[]
+  ).map((note, i) => ({ id: `wn-${i}`, user_id: USER, order_index: i, ...note, ...stamp((i * 53 + 5) * MINUTE) }));
+
+  const tasks: Task[] = [
+    { title: 'Call the electrician about the island outlet, the pendant circuit, the under-cabinet lighting, the dimmer that buzzes, the GFCI by the sink and whether the panel has room for an induction range at all (ask).', due_date: dayKey(-400) },
+    { title: 'J' },
+    { title: 'https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f', due_date: dayKey(0) },
+    { title: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft anrufen', due_date: dayKey(1) },
+    { title: 'اتصل بالسباك قبل يوم الخميس', due_date: dayKey(5) },
+    { title: '   ' },
+    { title: 'In eleven months', due_date: dayKey(330) },
+    { title: '👩🏽‍💻 pair with Priya' },
+    ...Array.from({ length: 14 }, (_, i) => ({ title: `Ordinary task ${i + 1}`, is_done: i % 2 === 0 })),
+  ].map((task, i) => ({ id: `wt-${i}`, user_id: USER, is_done: false, order_index: i, ...task, ...stamp((i * 71 + 3) * MINUTE) }));
+
+  const jots: SelfMessage[] = [
+    'J',
+    'A thought with no spaces: https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f',
+    LONG_TEXT,
+    'Line one\nLine two\n\n\n\nLine six',
+    'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft',
+    '😀',
+    'فكرة سريعة قبل النوم',
+    '<script>alert(1)</script> &amp; **bold**',
+    '   ',
+    ...Array.from({ length: 8 }, (_, i) => `quick one ${i + 1}`),
+  ].map((body, i) => ({ id: `wj-${i}`, user_id: USER, profile_id: i % 5 === 0 ? `ws-${i % 7}` : null, body, ...stamp((200 - i * 11) * MINUTE) }));
+
+  const client = 'Grok Bot: reading, summarising and filing (nightly run, staging)';
+  const proposal = (p: Pick<InboxProposal, 'id' | 'kind' | 'item_type' | 'item_id' | 'changes'> & Partial<InboxProposal>): InboxProposal => ({
+    user_id: USER, token_id: null, client_name: client, space_id: null, reason: null, base_updated_at: ago(400 * DAY), status: 'pending', decided_at: null, created_at: ago(2 * HOUR), ...p,
+  });
+  const proposals: InboxProposal[] = [
+    proposal({ id: 'wp-0', kind: 'edit', item_type: 'note', item_id: 'wn-0', changes: { title: 'A shorter title', text: LONG_TEXT.replace(/soffit/g, 'ceiling') }, reason: LONG_TEXT.slice(0, 480) }),
+    proposal({ id: 'wp-1', kind: 'file', item_type: 'link', item_id: 'wl-2', space_id: 'ws-0', changes: {} }),
+    proposal({ id: 'wp-2', kind: 'edit', item_type: 'task', item_id: 'gone', changes: { title: 'The task this is about was deleted' } }),
+    proposal({ id: 'wp-3', kind: 'append', item_type: 'note', item_id: 'wn-1', changes: { text: 'Donaudampfschifffahrtselektrizitätenhauptbetriebswerkbauunterbeamtengesellschaft' }, client_name: 'J' }),
+  ];
+
+  const views: SavedView[] = ['A saved view whose name says precisely what is in it and then some more', 'J', 'Benachrichtigungseinstellungen'].map((name, i) => ({
+    id: `wv-${i}`, user_id: USER, name, definition: { filters: { types: i === 0 ? ['note'] : i === 1 ? ['task'] : ['link'] } }, position: i, ...stamp(i * DAY),
+  }));
+
+  return {
+    user: { id: USER, email: 'bartholomew.fitzgerald+memex@northwind-industries-holdings.example.com', user_metadata: { full_name: 'Aleksandra Wiśniewska-Kowalczyk de la Cruz y Fernández III' } },
+    links,
+    notes,
+    tasks,
+    tags: [],
+    spaces,
+    jots,
+    linkTags: [],
+    noteTags: [],
+    taskTags: [],
+    // The first link is in every space; the longest-named space holds one of everything
+    spaceLinks: [
+      ...spaces.map((space) => ({ profile_id: space.id, link_id: 'wl-0' })),
+      ...[2, 3, 4, 5, 14, 20, 24].map((n) => ({ profile_id: 'ws-0', link_id: `wl-${n}`, is_super_favorite: n < 5, pin_position: n < 5 ? n : null })),
+      { profile_id: 'ws-4', link_id: 'wl-8' },
+      { profile_id: 'ws-5', link_id: 'wl-7' },
+      { profile_id: 'ws-6', link_id: 'wl-14' },
+    ],
+    spaceNotes: [{ profile_id: 'ws-0', note_id: 'wn-0' }, { profile_id: 'ws-2', note_id: 'wn-4' }, { profile_id: 'ws-0', note_id: 'wn-6' }, { profile_id: 'ws-6', note_id: 'wn-3' }],
+    spaceTasks: [{ profile_id: 'ws-0', task_id: 'wt-0' }, { profile_id: 'ws-6', task_id: 'wt-0' }, { profile_id: 'ws-0', task_id: 'wt-2' }, { profile_id: 'ws-6', task_id: 'wt-3' }, { profile_id: 'ws-5', task_id: 'wt-4' }, { profile_id: 'ws-1', task_id: 'wt-1' }],
+    views,
+    proposals,
+    agentTokens: [
+      { id: 'wat-0', client_name: client, scope: 'read_write', created_at: ago(3 * 365 * DAY), expires_at: ago(2 * DAY), revoked_at: null, last_used_at: null },
+      { id: 'wat-1', client_name: 'J', scope: 'read', created_at: ago(MINUTE), expires_at: null, revoked_at: null, last_used_at: ago(0) },
+    ],
+  };
+};
+
+/** A brand new account. */
+export const createEmptyData = (): MemoryData => ({
+  user: { id: USER, email: 'a@b.example', user_metadata: {} },
+  links: [], notes: [], tasks: [], tags: [], spaces: [], jots: [], linkTags: [], noteTags: [], taskTags: [], spaceLinks: [], spaceNotes: [], spaceTasks: [], views: [], proposals: [], agentTokens: [],
+});
+
+/** One of everything: where “1 cards” and lonely grids show up. */
+export const createOneData = (nowMs: number = Date.now()): MemoryData => {
+  const at = { created_at: new Date(nowMs - HOUR).toISOString(), updated_at: new Date(nowMs - HOUR).toISOString() };
+  return {
+    ...createEmptyData(),
+    user: { id: USER, email: 'jo@b.example', user_metadata: { full_name: 'Jo' } },
+    spaces: [{ id: 'os-0', user_id: USER, name: 'Home', color: null, position: 1, hidden: false, ...at }],
+    links: [{ id: 'ol-0', user_id: USER, project_id: 'library', url: 'https://a.example', title: 'One link', order_index: 0, is_super_favorite: true, pin_position: 1, lists: [], ...at }],
+    notes: [{ id: 'on-0', user_id: USER, title: 'One note', body: 'One.', order_index: 0, ...at }],
+    tasks: [{ id: 'ot-0', user_id: USER, title: 'One task', is_done: false, order_index: 0, ...at }],
+    jots: [{ id: 'oj-0', user_id: USER, profile_id: 'os-0', body: 'One jot', ...at }],
+    spaceLinks: [{ profile_id: 'os-0', link_id: 'ol-0' }],
+  };
+};

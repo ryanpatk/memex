@@ -296,6 +296,12 @@
   font: 900 48px / 1.1 var(--mc-font-display);
   letter-spacing: -0.015em;
   color: var(--mc-ink);
+  /* As tall as its words (NoteEditor sizes it where field-sizing isn't known) */
+  field-sizing: content;
+  padding-bottom: 0.12em;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 html[data-cards-font='plex'] .mc-note-doc .memex-note-title-input {
   font-weight: 700;

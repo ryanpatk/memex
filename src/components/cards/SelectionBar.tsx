@@ -16,7 +16,8 @@ interface CardsSelectionBarProps {
 const CardsSelectionBar = ({ count, hiddenCount, onMove, onDelete, onExit }: CardsSelectionBarProps) => (
   <div className="mc-selbar" role="toolbar" aria-label="Selection">
     <p className="mc-selbar-count" aria-live="polite">
-      <strong>{count}</strong> selected
+      <strong>{count}</strong>
+      <span className="mc-selbar-word"> selected</span>
       {hiddenCount > 0 && <span className="mc-lab"> · {hiddenCount} hidden by filters</span>}
     </p>
     <button type="button" className="mc-btn is-primary" onClick={onMove} disabled={count === 0}>

@@ -77,7 +77,7 @@ const Leading = ({ item, broken, onError, onToggleTaskDone }: {
           type="button"
           role="checkbox"
           aria-checked={task.is_done}
-          className="memex-task-check"
+          className="mc-chk"
           onClick={() => onToggleTaskDone(task)}
           aria-label={task.is_done ? `Mark “${task.title}” not done` : `Mark “${task.title}” done`}
           tabIndex={-1}

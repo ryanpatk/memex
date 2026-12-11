@@ -88,7 +88,7 @@ const CardsTopBar = () => {
           Inbox
           {inboxCount > 0 && (
             <span className="mc-badge" aria-hidden="true">
-              {inboxCount}
+              {inboxCount > 99 ? '99+' : inboxCount}
             </span>
           )}
         </NavLink>

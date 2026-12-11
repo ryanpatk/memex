@@ -297,8 +297,10 @@ html[data-cards-font='plex'] .mc-h2 {
 }
 .mc-badge {
   position: absolute;
-  right: -6px;
-  top: -6px;
+  /* From the corner outwards, so a longer count never covers the word */
+  left: calc(100% - 18px);
+  top: -8px;
+  z-index: 1;
   min-width: 28px;
   height: 28px;
   border-radius: 14px;
@@ -538,6 +540,9 @@ html[data-cards-font='plex'] .mc-h2 {
   color: var(--mc-ink);
   padding: 0;
 }
+.mc-field input:placeholder-shown {
+  text-overflow: ellipsis;
+}
 .mc-field input::placeholder,
 .mc-field textarea::placeholder {
   color: var(--mc-faint);
@@ -696,7 +701,8 @@ html[data-cards-font='plex'] .mc-h2 {
   padding: 0 24px;
   background: var(--c, var(--mc-line));
   color: var(--mc-on-c);
-  font: 800 16px / 1 var(--mc-font-display);
+  /* 1.4, not 1: the ellipsis clips, and g/y hang below a line of 1 */
+  font: 800 16px / 1.4 var(--mc-font-display);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
   white-space: nowrap;
   flex: none;
@@ -710,7 +716,7 @@ html[data-cards-font='plex'] .mc-h2 {
   max-width: 65%;
 }
 .mc-lb i {
-  font: 600 16px / 1 var(--mc-font-ui);
+  font: 600 16px / 1.4 var(--mc-font-ui);
   font-style: normal;
   opacity: 0.72;
   overflow: hidden;
@@ -876,6 +882,11 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
   color: #5a4500;
   box-shadow: var(--mc-shade);
 }
+/* A favicon card has no picture to sit on: the pin goes beside the icon */
+.mc-card.is-link .mc-pin {
+  left: 92px;
+  top: 30px;
+}
 .mc-pin svg {
   width: 20px;
   height: 20px;
@@ -891,12 +902,36 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
   color: var(--mc-agent);
   font: 800 16px / 32px var(--mc-font-display);
   white-space: nowrap;
+  max-width: 100%;
+  min-width: 0;
+}
+.mc-agent svg {
+  flex: none;
+}
+.mc-agent > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mc-card .mc-agent {
   position: absolute;
   left: 24px;
   top: 24px;
   z-index: 2;
+  max-width: calc(100% - 48px);
+}
+.mc-card .mc-pin ~ .mc-agent {
+  left: 76px;
+  top: 30px;
+  max-width: calc(100% - 100px);
+}
+.mc-card.is-link .mc-agent {
+  left: 92px;
+  top: 36px;
+  max-width: calc(100% - 116px);
+}
+.mc-card.is-link .mc-pin ~ .mc-agent {
+  left: 144px;
+  max-width: calc(100% - 168px);
 }
 .mc-card.is-jot .mc-agent,
 .mc-card.is-task .mc-agent,
@@ -904,6 +939,7 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
   position: static;
   margin-bottom: 12px;
   align-self: flex-start;
+  max-width: 100%;
 }
 .mc-card-hover {
   position: absolute;
@@ -1072,6 +1108,9 @@ dialog.mc-sheet::backdrop {
   }
 }
 dialog.mc-sheet[open] {
+  /* A column: the content scrolls, the footer always shows */
+  display: flex;
+  flex-direction: column;
   animation: mc-sheet-in var(--mc-m-base) var(--mc-ease) both;
 }
 /* Opened and shut dozens of times a day (saving): there at once, no fade */
@@ -1079,7 +1118,8 @@ dialog.mc-sheet.mc-sheet-quick[open] {
   animation: none;
 }
 .mc-sheet-scroll {
-  max-height: calc(100dvh - 160px);
+  flex: 0 1 auto;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   margin: -8px;
@@ -1093,11 +1133,13 @@ dialog.mc-sheet.mc-sheet-quick[open] {
 }
 .mc-sheet-title {
   margin: 0 0 24px;
+  overflow-wrap: anywhere;
 }
 .mc-sheet-foot {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex: none;
   margin-top: 40px;
   gap: 16px;
   flex-wrap: wrap;
@@ -1209,6 +1251,10 @@ textarea.mc-inp {
   cursor: pointer;
   text-align: left;
   text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.mc-mi > span:not(.mc-mi-icon, .mc-mi-dot) {
+  min-width: 0;
 }
 .mc-mi > .mc-mi-icon {
   width: 28px;
@@ -1378,7 +1424,8 @@ textarea.mc-inp {
   stroke-width: 3;
 }
 .mc-empty .mc-h2 {
-  max-width: 640px;
+  max-width: min(640px, 100%);
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .mc-empty .mc-body {
@@ -1396,6 +1443,9 @@ textarea.mc-inp {
   gap: 24px;
 }
 .mc-wm {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mc-hit);
   font: 900 34px / 1 var(--mc-font-display);
   color: var(--mc-pri-ink);
   letter-spacing: -0.01em;
@@ -1625,6 +1675,7 @@ textarea.mc-inp {
   }
 }
 .mc-inbox-btn {
+  flex: none;
   height: var(--mc-ctl-sm);
   padding: 0 22px;
   font-size: 18px;
@@ -1685,6 +1736,12 @@ html[data-theme='dark'] .mc-tg button:hover:not([aria-pressed='true'], [aria-che
   box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.08);
   cursor: pointer;
   transition: background-color var(--mc-m-base) var(--mc-ease);
+}
+/* Hit area ≥ 44px */
+.mc-switch::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 .mc-switch::after {
   content: '';
@@ -2058,6 +2115,7 @@ html[data-theme='dark'] .mc-diff .is-ins {
   text-overflow: ellipsis;
 }
 .mc-chip em {
+  flex: none;
   font: 700 16px var(--mc-font-ui);
   font-style: normal;
   color: var(--mc-mut);
@@ -2279,7 +2337,7 @@ html[data-theme='dark'] .mc-diff .is-ins {
   min-width: 0;
 }
 .mc-stick-top sup {
-  font: 700 15px / 1 var(--mc-font-ui);
+  font: 700 16px / 1 var(--mc-font-ui);
   color: var(--mc-mut);
   margin-left: -4px;
   align-self: flex-start;
@@ -2503,7 +2561,7 @@ html[data-theme='dark'] .mc-diff .is-ins {
   overflow-wrap: anywhere;
 }
 .mc-es-tag {
-  font: 700 15px / 1 var(--mc-font-ui);
+  font: 700 16px / 1 var(--mc-font-ui);
   color: var(--mc-mut);
   background: var(--mc-paper);
   border-radius: 999px;
@@ -2533,7 +2591,7 @@ html[data-theme='dark'] .mc-diff .is-ins {
   flex: none;
 }
 .mc-es-show-label {
-  font: 600 15px / 1 var(--mc-font-ui);
+  font: 600 16px / 1 var(--mc-font-ui);
   color: var(--mc-mut);
 }
 .mc-es-line {
@@ -2541,7 +2599,7 @@ html[data-theme='dark'] .mc-diff .is-ins {
   align-items: center;
   gap: 12px;
   margin: 6px 0;
-  font: 700 15px / 1 var(--mc-font-ui);
+  font: 700 16px / 1 var(--mc-font-ui);
   color: var(--mc-mut);
 }
 .mc-es-line::before,
@@ -2554,6 +2612,21 @@ html[data-theme='dark'] .mc-diff .is-ins {
 @media (max-width: 760px) {
   .mc-es-show-label {
     display: none;
+  }
+  /* The name gets its own line; ↑ ↓ and the switch go under it */
+  .mc-es-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+  .mc-es-name {
+    flex: 1 1 calc(100% - 110px);
+  }
+  .mc-es-moves {
+    margin-left: 52px;
+  }
+  .mc-es-show {
+    margin-left: auto;
   }
 }
 

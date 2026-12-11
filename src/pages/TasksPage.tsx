@@ -410,7 +410,7 @@ const TasksPage = () => {
                 aria-labelledby={`mc-tk-group-${group.key}`}
                 style={{ '--c': bandColor(group) } as CSSProperties}
               >
-                <h2 className="mc-band mc-task-band" id={`mc-tk-group-${group.key}`}>
+                <h2 className={`mc-band mc-task-band${bandColor(group) === 'var(--mc-line)' ? ' is-plain' : ''}`} id={`mc-tk-group-${group.key}`}>
                   <span className="mc-task-band-name" translate={group.space ? 'no' : undefined}>
                     {group.label}
                   </span>

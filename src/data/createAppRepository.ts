@@ -1,6 +1,6 @@
 import type { Repository } from '@memex/core';
 import { createMemexClient, createSupabaseRepository } from '@memex/core/supabase';
-import { bulkCountFor, createDemoData, createMemoryRepository, withBulkItems } from '@memex/core/memory';
+import { bulkCountFor, createDemoData, createEmptyData, createMemoryRepository, createOneData, createWorstData, withBulkItems } from '@memex/core/memory';
 import { MissingEnvError, readSupabaseConfig } from '../config';
 
 type EnvLike = Partial<Record<string, string | boolean | undefined>>;
@@ -17,9 +17,15 @@ export type AppRepositoryResult =
  */
 export const createAppRepository = ({ fixtures, env }: { fixtures: string | undefined; env: EnvLike }): AppRepositoryResult => {
   if (fixtures) {
-    // `large` / `large:<n>` pads the demo data with generated items for performance checks
+    // `large` / `large:<n>` pads the demo data with generated items for performance checks;
+    // `worst`, `one` and `empty` are the break-it data (src/dev/)
     const bulk = bulkCountFor(fixtures);
-    const data = bulk > 0 ? withBulkItems(createDemoData(), bulk) : createDemoData();
+    const data =
+      fixtures === 'worst' ? createWorstData()
+      : fixtures === 'one' ? createOneData()
+      : fixtures === 'empty' ? createEmptyData()
+      : bulk > 0 ? withBulkItems(createDemoData(), bulk)
+      : createDemoData();
     return { repository: createMemoryRepository(data, { signedOut: fixtures === 'signed-out' }), configError: null };
   }
   try {

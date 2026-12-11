@@ -321,7 +321,7 @@ html:root .jr-fav {
   border-radius: 8px;
   background: var(--mc-well);
   color: var(--mc-mut);
-  font: 900 12px / 1 var(--mc-font-display);
+  font: 900 16px / 1 var(--mc-font-display);
 }
 html:root .jr-gallery-grid {
   gap: 8px;
@@ -541,8 +541,13 @@ pre.mc-inbox-diff {
   margin: 20px 0;
   gap: 8px;
 }
+.mc-inbox-file {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
 .mc-inbox-file .mc-pill-name {
   max-width: 24ch;
+  min-width: 0;
 }
 .mc-inbox-file > .mc-pill-dot svg {
   stroke-width: 3.5;
@@ -670,9 +675,10 @@ pre.mc-inbox-diff {
 }
 
 /* Inbox: the agent badge sits in the row, not pinned to the corner; diff lines are blocks */
-.mc-inbox-card .mc-agent {
+.mc-inbox-card.mc-card .mc-agent {
   position: static;
   margin: 0;
+  max-width: 100%;
 }
 pre.mc-inbox-diff {
   white-space: normal;

@@ -1213,7 +1213,7 @@ const StreamPage = () => {
             type="button"
             role="checkbox"
             aria-checked={task.is_done}
-            className="memex-task-check"
+            className="mc-chk"
             onClick={() => handleToggleTaskDone(task)}
             aria-label={task.is_done ? `Mark “${task.title}” not done` : `Mark “${task.title}” done`}
           >
@@ -1512,7 +1512,7 @@ const StreamPage = () => {
   const mcLayoutNote =
     view !== 'grid' && (mcJots.length > 0 || doneTasks.length > 0)
       ? [
-          mcJots.length > 0 ? `${numberFormat.format(mcJots.length)} jot${mcJots.length === 1 ? '' : 's'} show in Grid` : '',
+          mcJots.length > 0 ? `${numberFormat.format(mcJots.length)} ${mcJots.length === 1 ? 'jot shows' : 'jots show'} in Grid` : '',
           doneTasks.length > 0 ? `${numberFormat.format(doneTasks.length)} done task${doneTasks.length === 1 ? '' : 's'} are listed here` : '',
         ]
           .filter(Boolean)

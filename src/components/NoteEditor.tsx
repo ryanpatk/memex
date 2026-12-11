@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MarkdownText } from './ui';
 import type { MarkdownEditorHandle } from './ui/MarkdownEditor';
 import { type NoteWithTags, type UpdateNoteData, itemKey, relativeTime } from '@memex/core';
@@ -116,6 +116,15 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
     };
   }, []);
 
+  // Safari before 26 and Firefox don't size a field to its words (field-sizing)
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const field = titleRef.current;
+    if (!field || CSS.supports('field-sizing', 'content')) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [title]);
+
   const handleTitleChange = (next: string) => {
     setTitle(next);
     draftRef.current = { ...draftRef.current, title: next };
@@ -165,15 +174,20 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
     );
 
   const titleInput = (className: string) => (
-    <input
-      type="text"
+    <textarea
+      ref={titleRef}
+      rows={1}
       className={className}
       value={title}
-      onChange={(event) => handleTitleChange(event.target.value)}
+      // One line of words, however many lines it wraps to: a pasted line break is a space
+      onChange={(event) => handleTitleChange(event.target.value.replace(/\s*\n\s*/g, ' '))}
       onKeyDown={(event) => {
-        // Enter / ↓ move from the title into the body
+        // Enter / ↓ move from the title into the body (↓ walks a wrapped title first)
         if (event.nativeEvent.isComposing) return;
-        if (event.key === 'Enter' || event.key === 'ArrowDown') {
+        const field = event.currentTarget;
+        const oneLine = field.scrollHeight < parseFloat(getComputedStyle(field).lineHeight) * 1.5;
+        const atEnd = field.selectionEnd === field.value.length;
+        if (event.key === 'Enter' || (event.key === 'ArrowDown' && (oneLine || atEnd))) {
           event.preventDefault();
           bodyRef.current?.focus('start');
         }

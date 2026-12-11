@@ -121,6 +121,7 @@
   max-width: 100%;
 }
 .mc-view-saved .mc-chip {
+  min-width: 0;
   text-decoration: none;
 }
 .mc-view-saved-more {
@@ -147,14 +148,7 @@
 }
 @media (max-width: 760px) {
   .mc-view-panel {
-    position: fixed;
-    left: 8px;
-    right: 8px;
-    top: auto;
-    bottom: calc(88px + env(safe-area-inset-bottom));
-    width: auto;
     padding: 24px;
-    max-height: 70vh;
   }
 }
 
@@ -211,29 +205,24 @@
 /* ---------- Open card (d11) ---------- */
 
 dialog.mc-sheet.mc-open-card {
-  padding: 24px;
-  overflow: visible;
+  padding: 24px 24px 48px;
 }
 dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
   margin: 0;
   padding: 0;
-  overflow: visible;
-  max-height: none;
 }
 .mc-open {
   display: grid;
   grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
   gap: 48px;
-  min-height: min(708px, calc(100dvh - 120px));
-  position: relative;
-  padding-bottom: 24px;
+  min-height: min(684px, calc(100dvh - 144px));
 }
-.mc-open::after {
-  content: '';
+/* The label edge along the sheet's foot */
+.mc-open-edge {
   position: absolute;
-  left: -24px;
-  right: -24px;
-  bottom: -24px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   height: 24px;
   border-radius: 0 0 var(--mc-r-sheet) var(--mc-r-sheet);
   background: var(--c, var(--mc-line));
@@ -241,11 +230,14 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
 .mc-open-pic {
   width: 100%;
   height: 100%;
-  max-height: calc(100dvh - 140px);
+  max-height: min(684px, calc(100dvh - 144px));
   object-fit: cover;
   border-radius: var(--mc-r-card);
   background: var(--mc-well);
   display: block;
+  /* Stays while a long title or description scrolls */
+  position: sticky;
+  top: 0;
 }
 .mc-open-pic.is-empty {
   display: grid;
@@ -274,6 +266,19 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+/* A title that would fill the sheet on its own steps down a size */
+.mc-open-title.is-long {
+  font-size: 36px;
+  line-height: 1.12;
+}
+.mc-open-title.is-very-long {
+  font-size: 26px;
+  line-height: 1.2;
+  text-wrap: wrap;
+}
+.mc-open-spaces .mc-pill {
+  max-width: 100%;
+}
 .mc-open-desc {
   color: var(--mc-mut);
   margin-top: 16px;
@@ -284,7 +289,13 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
   display: flex;
   gap: 12px;
   align-items: center;
-  padding-top: 24px;
+  /* Open and ••• are always in reach; the text scrolls under them */
+  position: sticky;
+  bottom: 0;
+  align-self: stretch;
+  padding: 24px 8px 8px;
+  margin-inline: -8px;
+  background: linear-gradient(to top, var(--mc-paper) 75%, transparent);
 }
 @media (max-width: 960px) {
   .mc-open {
@@ -293,10 +304,23 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
     min-height: 0;
   }
   .mc-open-pic {
+    position: static;
+    height: auto;
+    min-height: 180px;
     max-height: 40vh;
   }
-  .mc-open-title {
+  .mc-open-pic.is-empty {
+    min-height: 180px;
+  }
+  .mc-open-title,
+  .mc-open-title.is-long {
     font-size: 36px;
+  }
+  .mc-open-title.is-long {
+    font-size: 30px;
+  }
+  .mc-open-title.is-very-long {
+    font-size: 24px;
   }
   .mc-open-body {
     padding: 0;
@@ -307,9 +331,11 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
 
 .mc-selbar {
   position: fixed;
-  left: 50%;
+  /* Centred with margins, not a transform: the entry animates transform */
+  inset-inline: 16px;
+  width: fit-content;
+  margin-inline: auto;
   bottom: calc(32px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   z-index: var(--mc-z-selbar);
   display: flex;
   align-items: center;
@@ -350,6 +376,31 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
     display: none;
   }
 }
+@media (max-width: 440px) {
+  .mc-selbar {
+    inset-inline: 8px;
+    padding: 8px 8px 8px 16px;
+    max-width: calc(100vw - 16px);
+    gap: 6px;
+  }
+  .mc-selbar-count {
+    margin-right: 4px;
+  }
+  .mc-selbar-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .mc-selbar .mc-btn {
+    padding: 0 14px;
+  }
+  .mc-selbar .mc-rb {
+    width: 48px;
+    height: 48px;
+  }
+}
 
 /* ---------- List (d07) and Table (d08), on the classic components ---------- */
 
@@ -371,6 +422,11 @@ html:root .mc-list .memex-list-count {
   color: var(--mc-faint);
 }
 html:root .mc-list .memex-list-rows {
+  /* Each row is its own card; the classic list's white tray goes */
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -403,6 +459,13 @@ html:root .mc-list .memex-row-thumb {
   border-radius: 18px;
 }
 
+html:root .mc-list .memex-row-leading:has(.mc-chk) {
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  background: none;
+}
+
 html:root .mc-list {
   max-width: none;
 }
@@ -416,7 +479,59 @@ html:root .mc-table-wrap .memex-table-wrap {
 }
 html:root .mc-table-wrap .memex-table {
   color: var(--mc-ink);
-  table-layout: auto;
+}
+/* The title takes what's left; sized for this look's 16–20px text */
+html:root .mc-table-wrap .memex-table-col-check {
+  width: 52px;
+}
+html:root .mc-table-wrap .memex-table-col-type {
+  width: 104px;
+}
+html:root .mc-table-wrap .memex-table-col-source {
+  width: 140px;
+}
+html:root .mc-table-wrap .memex-table-col-spaces {
+  width: 220px;
+}
+html:root .mc-table-wrap :is(.memex-table-col-saved, .memex-table-col-updated) {
+  width: 140px;
+}
+html:root .mc-table-wrap .memex-table-col-actions {
+  width: 84px;
+}
+html:root .mc-table-wrap .memex-table-leading .mc-chk {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+html:root .mc-table-wrap .memex-table-leading .mc-chk::after {
+  inset: -6px;
+}
+@container (max-width: 860px) {
+  html:root .mc-table-wrap .memex-table-col-source {
+    display: none;
+  }
+  html:root .mc-table-wrap .memex-table-col-spaces {
+    width: 160px;
+  }
+}
+@container (max-width: 560px) {
+  html:root .mc-table-wrap .memex-table-col-spaces {
+    width: 56px;
+  }
+  html:root .mc-table-wrap .memex-table-col-check {
+    width: 44px;
+  }
+  html:root .mc-table-wrap .memex-table-col-saved {
+    display: none;
+  }
+  html:root .mc-table-wrap .memex-table-col-actions {
+    width: 72px;
+  }
+  html:root .mc-table-wrap .memex-table-title,
+  html:root .mc-table-wrap .memex-table-title * {
+    font-size: 18px;
+  }
 }
 html:root .mc-table-wrap .memex-table th {
   top: 0;
@@ -444,6 +559,22 @@ html:root .mc-table-wrap .memex-table tr.is-selected td {
 }
 
 @media (max-width: 760px) {
+  html:root .mc-list .memex-row {
+    gap: 12px;
+    padding-right: 12px;
+  }
+  html:root .mc-list .memex-row-title {
+    font-size: 20px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  html:root .mc-list .memex-row-thumb {
+    width: 60px;
+    height: 60px;
+  }
   .mc-cards-page .mc-field .mc-kb {
     display: none;
   }

@@ -59,6 +59,10 @@
   border-radius: 24px;
   font: 800 24px / 1.15 var(--mc-font-display);
 }
+/* No colour of its own (Unfiled, No date): grey, so the theme's ink */
+.mc-task-band.is-plain {
+  color: var(--mc-ink);
+}
 .mc-task-band-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -84,12 +88,20 @@
   gap: 12px;
 }
 
-/* A row */
+/* A row: the title keeps a readable width; spaces and the due date drop
+   under it when there isn't room for both */
 .mc-task-row {
+  flex-wrap: wrap;
+  row-gap: 8px;
   transition:
     transform var(--mc-m-press) var(--mc-ease),
     box-shadow var(--mc-m-base) var(--mc-ease),
     opacity var(--mc-m-base) var(--mc-ease);
+}
+.mc-trow .mc-task-title,
+.mc-trow .mc-task-rename {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 .mc-task-title {
   appearance: none;
@@ -108,7 +120,6 @@
   outline-offset: 2px;
 }
 .mc-task-rename {
-  flex: 1;
   min-height: 48px;
   font: 800 21px / 1.25 var(--mc-font-display);
   padding: 0 16px;
@@ -118,7 +129,8 @@
   align-items: center;
   gap: 8px;
   flex: none;
-  max-width: 60%;
+  max-width: calc(100% - 56px);
+  margin-left: auto;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -236,8 +248,33 @@
     font-size: 22px;
     min-height: 56px;
   }
-  .mc-task-meta {
-    max-width: 45%;
+  .mc-task-composer .mc-field .mc-kb {
+    display: none;
+  }
+  /* Check · title · •••, the due date on its own line under the title */
+  .mc-task-meta,
+  .mc-sp-side .mc-task-meta {
+    display: contents;
+  }
+  .mc-task-row {
+    column-gap: 12px;
+  }
+  .mc-trow .mc-task-title,
+  .mc-trow .mc-task-rename {
+    flex: 1 1 calc(100% - 120px);
+    max-width: calc(100% - 108px);
+    min-height: 44px;
+  }
+  .mc-task-more {
+    order: 1;
+  }
+  .mc-task-row .mc-due,
+  .mc-task-row .mc-unsaved {
+    order: 2;
+    margin-left: 52px;
+  }
+  .mc-task-row .mc-due + .mc-unsaved {
+    margin-left: 0;
   }
   .mc-task-strip {
     display: none;

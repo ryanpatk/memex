@@ -116,7 +116,7 @@ const OpenCardSheet = ({
   return (
     <>
       <Sheet open={!editing} onClose={onClose} label={title} width={1120} initialFocus={openRef} className="mc-open-card">
-        <div className="mc-open" style={edgeColor ? ({ '--c': edgeColor } as CSSProperties) : undefined}>
+        <div className="mc-open">
           {picture ? (
             <img className="mc-open-pic" src={picture} alt="" onError={() => setImageFailed(true)} />
           ) : (
@@ -141,7 +141,7 @@ const OpenCardSheet = ({
                 <Plus aria-hidden="true" width={18} height={18} /> Space
               </button>
             </div>
-            <h2 className="mc-h1 mc-open-title">{title}</h2>
+            <h2 className={`mc-h1 mc-open-title${title.length > 180 ? ' is-very-long' : title.length > 80 ? ' is-long' : ''}`}>{title}</h2>
             <p className="mc-lab">
               <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
             </p>
@@ -188,6 +188,7 @@ const OpenCardSheet = ({
             </div>
           </div>
         </div>
+        <span className="mc-open-edge" style={edgeColor ? ({ '--c': edgeColor } as CSSProperties) : undefined} aria-hidden="true" />
       </Sheet>
       <EditLinkSheet
         open={editing}

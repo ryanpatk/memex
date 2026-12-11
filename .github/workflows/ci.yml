@@ -58,6 +58,9 @@ jobs:
         # the browser, and the bundle is never deployed from CI.
         run: npm run build
 
+      - name: No made-up data in the build
+        run: node scripts/check-no-fixtures.mjs
+
       - name: memex-api typecheck
         working-directory: api
         run: npx tsc --noEmit
