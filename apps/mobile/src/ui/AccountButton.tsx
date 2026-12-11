@@ -7,6 +7,7 @@ import { FIXTURE_MODE } from '../data/config';
 import { useRepository } from '../data/DataProvider';
 import { AccountSheet } from '../cards/AccountSheet';
 import { useCards } from '../cards/useCards';
+import { Settle } from './Pressable';
 import { useToast } from './Toast';
 
 /**
@@ -60,7 +61,9 @@ export const AccountButton = () => {
     <>
       <Pressable onPress={() => setSheetOpen(true)} accessibilityRole="button" accessibilityLabel={`Account, ${email}`} hitSlop={6}>
         {({ pressed }) => (
-          <View
+          <Settle
+            pressed={pressed}
+            to={0.95}
             style={[
               styles.disc,
               {
@@ -68,13 +71,12 @@ export const AccountButton = () => {
                 boxShadow: pressed
                   ? `inset 0 3px 0 0 #0000001a, inset 0 0 0 2px ${c.colors.line}`
                   : `inset 0 0 0 2px ${c.colors.line}, inset 0 -4px 0 0 ${c.colors.line}`,
-                transform: pressed ? [{ scale: 0.94 }] : undefined,
               },
             ]}
           >
             <AvatarFace url={avatarUrl} alt={avatarAlt} size={44} letter={<RNText style={[c.type.title, { color: c.colors.ink }]}>{letter}</RNText>} />
             {avatarUrl ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: c.colors.line }]} /> : null}
-          </View>
+          </Settle>
         )}
       </Pressable>
       <AccountSheet

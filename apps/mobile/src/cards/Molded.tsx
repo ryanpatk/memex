@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text as RNText, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text as RNText, type StyleProp, type ViewStyle } from 'react-native';
+import { TEXT_SCALE } from '../theme/cards';
+import { Settle } from '../ui/Pressable';
 import { useCards } from './useCards';
 
 /*
@@ -25,7 +27,9 @@ export const CardsRoundButton = ({
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}>
       {({ pressed }) => (
-        <View
+        <Settle
+          pressed={pressed}
+          to={0.95}
           style={[
             styles.round,
             {
@@ -38,12 +42,11 @@ export const CardsRoundButton = ({
                 : pressed
                   ? `inset 0 3px 0 0 #0000001a, inset 0 0 0 2px ${c.colors.line}`
                   : `inset 0 0 0 2px ${c.colors.line}, inset 0 -4px 0 0 ${c.colors.line}`,
-              transform: pressed ? [{ scale: 0.94 }] : undefined,
             },
           ]}
         >
           {children}
-        </View>
+        </Settle>
       )}
     </Pressable>
   );
@@ -82,11 +85,13 @@ export const MoldedButton = ({
       testID={testID}
     >
       {({ pressed }) => (
-        <View
+        <Settle
+          pressed={pressed}
+          travel={quiet ? 0 : 2}
           style={[
             styles.pill,
+            wide && styles.widePill,
             {
-              height: 56,
               backgroundColor: primary ? c.colors.primary : quiet ? (pressed ? c.colors.well : 'transparent') : c.colors.paper,
               boxShadow: quiet
                 ? undefined
@@ -95,15 +100,21 @@ export const MoldedButton = ({
                   : pressed
                     ? `inset 0 3px 0 0 #0000001a, inset 0 0 0 2px ${c.colors.line}`
                     : `inset 0 0 0 2px ${c.colors.line}, inset 0 -4px 0 0 ${c.colors.line}`,
-              transform: pressed && !quiet ? [{ translateY: 2 }, { scale: 0.97 }] : undefined,
               opacity: disabled ? 0.38 : 1,
             },
           ]}
         >
-          <RNText style={[c.type.title, { fontSize: 19, color: primary ? '#ffffff' : quiet ? c.colors.muted : c.colors.ink }]} numberOfLines={1}>
+          {/* Wide ones sit two in a row on a narrow phone: the label shrinks a little before it's cut */}
+          <RNText
+            style={[c.type.title, wide && styles.wideLabel, { fontSize: 19, color: primary ? '#ffffff' : quiet ? c.colors.muted : c.colors.ink }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit={wide}
+            minimumFontScale={0.85}
+            maxFontSizeMultiplier={TEXT_SCALE.control}
+          >
             {label}
           </RNText>
-        </View>
+        </Settle>
       )}
     </Pressable>
   );
@@ -111,6 +122,8 @@ export const MoldedButton = ({
 
 const styles = StyleSheet.create({
   round: { alignItems: 'center', justifyContent: 'center' },
-  pill: { borderRadius: 9999, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
+  pill: { minHeight: 56, borderRadius: 9999, paddingHorizontal: 28, alignItems: 'center', justifyContent: 'center' },
   wide: { flexGrow: 1 },
+  widePill: { paddingHorizontal: 16 },
+  wideLabel: { alignSelf: 'stretch', textAlign: 'center' },
 });

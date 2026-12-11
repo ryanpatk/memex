@@ -85,6 +85,16 @@ export const CaptureSheet = ({
       onClose={onClose}
       title="Save something"
       testID="capture-sheet"
+      // Pinned under the content: many spaces scroll, and Save is never behind the keyboard
+      footer={
+        <MoldedButton
+          variant="primary"
+          label={saving ? 'Saving…' : 'Save'}
+          accessibilityLabel={result ? `Save ${result.kind}` : 'Save'}
+          onPress={() => void save()}
+          disabled={!result || saving}
+        />
+      }
     >
       <Segmented
         label="What to save"
@@ -128,14 +138,6 @@ export const CaptureSheet = ({
         </View>
       )}
       {hint ? <RNText style={[c.type.labelUi, { color: c.colors.muted }]}>{hint}</RNText> : null}
-      <MoldedButton
-        variant="primary"
-        label={saving ? 'Saving…' : 'Save'}
-        accessibilityLabel={result ? `Save ${result.kind}` : 'Save'}
-        onPress={() => void save()}
-        disabled={!result || saving}
-        wide
-      />
     </Sheet>
   );
 };
@@ -143,5 +145,5 @@ export const CaptureSheet = ({
 const styles = StyleSheet.create({
   field: { minHeight: 112, maxHeight: 220, borderRadius: 24, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16, textAlignVertical: 'top' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pillCell: { width: '48%', flexGrow: 1 },
+  pillCell: { width: '47%', flexGrow: 1 },
 });

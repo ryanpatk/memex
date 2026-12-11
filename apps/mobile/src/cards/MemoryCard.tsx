@@ -1,7 +1,8 @@
 import { memo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 import { Image } from 'expo-image';
-import { noteTint } from '../theme/cards';
+import { noteTint, TEXT_SCALE } from '../theme/cards';
+import { Settle } from '../ui/Pressable';
 import { useCards } from './useCards';
 
 /*
@@ -47,13 +48,20 @@ export const LabelStrip = ({ label, meta, onFill = false }: { label: CardLabel; 
   const bg = onFill ? '#1d21271a' : (label.color ?? c.colors.line);
   const ink = unfiled && !onFill ? c.colors.muted : c.colors.onColor;
   return (
-    <View style={[styles.strip, { height: c.size.label, backgroundColor: bg, boxShadow: onFill ? undefined : 'inset 0 2px 0 0 #ffffff66' }]}>
-      <RNText style={[c.type.label, styles.stripName, { color: ink }]} numberOfLines={1}>
-        {label.name ?? 'Unfiled'}
-        {label.extra ? ` +${label.extra}` : ''}
-      </RNText>
+    <View style={[styles.strip, { minHeight: c.size.label, backgroundColor: bg, boxShadow: onFill ? undefined : 'inset 0 2px 0 0 #ffffff66' }]}>
+      {/* A long name is cut before its “+2”, which says it's in more spaces */}
+      <View style={styles.stripSpace}>
+        <RNText style={[c.type.label, styles.stripName, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.control}>
+          {label.name ?? 'Unfiled'}
+        </RNText>
+        {label.extra ? (
+          <RNText style={[c.type.label, { color: ink }]} maxFontSizeMultiplier={TEXT_SCALE.control}>
+            +{label.extra}
+          </RNText>
+        ) : null}
+      </View>
       {meta ? (
-        <RNText style={[c.type.labelUi, styles.stripMeta, { color: ink }]} numberOfLines={1}>
+        <RNText style={[c.type.labelUi, styles.stripMeta, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.control}>
           {meta}
         </RNText>
       ) : null}
@@ -78,7 +86,8 @@ export const MemoryCard = memo(function MemoryCard({
   onPictureError,
 }: Props) {
   const c = useCards();
-  const [favFailed, setFavFailed] = useState(false);
+  // The URL that failed, not a flag: FlashList hands this card to another link
+  const [favFailed, setFavFailed] = useState<string | null>(null);
   const jot = kind === 'jot';
   const note = kind === 'note';
   const bg = jot ? (label.color ?? c.colors.notePaper) : note ? noteTint(label.color, c) : c.colors.paper;
@@ -100,7 +109,9 @@ export const MemoryCard = memo(function MemoryCard({
       testID={testID}
     >
       {({ pressed }) => (
-        <View
+        <Settle
+          pressed={pressed}
+          to={0.98}
           style={[
             styles.card,
             {
@@ -109,7 +120,6 @@ export const MemoryCard = memo(function MemoryCard({
               boxShadow: pressed ? c.softShadow : c.cardShadow,
               paddingTop: pad,
               paddingHorizontal: pad,
-              transform: pressed ? [{ scale: 0.98 }] : undefined,
             },
           ]}
         >
@@ -128,8 +138,14 @@ export const MemoryCard = memo(function MemoryCard({
           ) : null}
           {favicon && !picture ? (
             <View style={[styles.fav, { backgroundColor: c.colors.well }]}>
-              {favicon.uri && !favFailed ? (
-                <Image source={favicon.uri} style={styles.favImg} onError={() => setFavFailed(true)} accessibilityIgnoresInvertColors />
+              {favicon.uri && favFailed !== favicon.uri ? (
+                <Image
+                  source={favicon.uri}
+                  style={styles.favImg}
+                  recyclingKey={favicon.uri}
+                  onError={() => setFavFailed(favicon.uri ?? null)}
+                  accessibilityIgnoresInvertColors
+                />
               ) : (
                 <RNText style={[c.type.h3, { color: c.colors.muted }]}>{favicon.letter}</RNText>
               )}
@@ -139,7 +155,7 @@ export const MemoryCard = memo(function MemoryCard({
             {leading}
             <View style={styles.titleCol}>
               <RNText style={[titleStyle, { color: ink }]} numberOfLines={jot || note ? 6 : 4}>
-                {title}
+                {jot ? title : title.replace(/\s+/g, ' ')}
               </RNText>
               {excerpt ? (
                 <RNText style={[c.type.labelUi, { color: c.colors.muted, fontFamily: 'Inter_500Medium' }]} numberOfLines={3}>
@@ -152,7 +168,7 @@ export const MemoryCard = memo(function MemoryCard({
           <View style={{ marginHorizontal: -pad }}>
             <LabelStrip label={label} meta={meta} onFill={jot} />
           </View>
-        </View>
+        </Settle>
       )}
     </Pressable>
   );
@@ -167,6 +183,8 @@ const styles = StyleSheet.create({
   taskBody: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingTop: 2 },
   titleCol: { flex: 1, minWidth: 0, gap: 8, alignItems: 'flex-start' },
   strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 22 },
+  stripSpace: { flexShrink: 1, flexDirection: 'row', gap: 5 },
   stripName: { flexShrink: 1 },
-  stripMeta: { opacity: 0.72, flexShrink: 1, textAlign: 'right' },
+  // At most half: a long host never squeezes out the space's name
+  stripMeta: { opacity: 0.72, flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
 });

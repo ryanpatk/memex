@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { RoundButton } from './RoundButton';
+import { TEXT_SCALE } from '../theme/cards';
 import { useTheme } from '../theme/theme';
 
 const countFmt = new Intl.NumberFormat();
@@ -53,11 +54,13 @@ export const StackHeader = ({
       {title ? (
         <View style={styles.text}>
           <View style={styles.titleRow} accessible accessibilityRole="header" accessibilityLabel={count !== undefined ? `${title}, ${count}` : title}>
-            <RNText style={[cards.type.h1, styles.title, { color: ink }]} numberOfLines={2}>
+            <RNText style={[cards.type.h1, styles.title, { color: ink }]} numberOfLines={2} maxFontSizeMultiplier={TEXT_SCALE.display}>
               {title}
             </RNText>
             {count !== undefined ? (
-              <RNText style={[cards.type.labelUi, styles.sup, { color: band ? ink : cards.colors.muted }]}>{countFmt.format(count)}</RNText>
+              <RNText style={[cards.type.labelUi, styles.sup, { color: band ? ink : cards.colors.muted }]} maxFontSizeMultiplier={TEXT_SCALE.display}>
+                {countFmt.format(count)}
+              </RNText>
             ) : null}
           </View>
           {subtitle ? (

@@ -1,5 +1,5 @@
 import { createContext, memo, useContext, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text as RNText, View, type AccessibilityActionEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Check } from 'lucide-react-native';
@@ -18,7 +18,8 @@ import { MemoryCard, type CardLabel } from '../cards/MemoryCard';
 import { SuggestPill } from '../cards/Pills';
 import { useCards } from '../cards/useCards';
 import { pictureRatio } from '../data/library';
-import { usePressSettle } from '../ui/Pressable';
+import { TEXT_SCALE } from '../theme/cards';
+import { Settle, usePressSettle } from '../ui/Pressable';
 import { SpaceChip } from '../ui/SpaceChip';
 import { Text } from '../ui/Text';
 import { entryLabel, type EntryActions } from './useEntryActions';
@@ -113,14 +114,15 @@ const Jot = ({ entry }: { entry: Extract<Entry, { kind: 'jot' }> }) => {
     <View style={styles.block}>
       <Pressable {...menu} accessibilityLabel={`Jot at ${time(entry.at)}: ${entry.jot.body}`} style={styles.bubbleHit}>
         {({ pressed }) => (
-          <View
+          <Settle
+            pressed={pressed}
+            to={0.98}
             style={[
               styles.bubble,
               {
                 backgroundColor: c.colors.paper,
                 boxShadow: pressed ? c.softShadow : c.cardShadow,
                 opacity: pending ? 0.7 : 1,
-                transform: pressed ? [{ scale: 0.98 }] : undefined,
               },
             ]}
           >
@@ -131,7 +133,7 @@ const Jot = ({ entry }: { entry: Extract<Entry, { kind: 'jot' }> }) => {
                 {pending ? 'Sending…' : time(entry.at)}
               </Text>
             </Text>
-          </View>
+          </Settle>
         )}
       </Pressable>
       <Filing entry={entry} />
@@ -176,17 +178,27 @@ const Picture = ({ entry, width, height }: { entry: Extract<Entry, { kind: 'link
   const { actions } = useFeed();
   const menu = useEntryMenu(entry);
   const link = entry.link;
+  const [failed, setFailed] = useState(false);
   return (
     <Pressable onPress={() => actions.openLink(link.id)} {...menu} accessibilityRole="link" accessibilityLabel={getLinkTitle(link)}>
       {({ pressed }) => (
-        <View
-          style={[
-            styles.tile,
-            { width, height, backgroundColor: c.colors.well, boxShadow: c.softShadow, transform: pressed ? [{ scale: 0.97 }] : undefined },
-          ]}
-        >
-          <Image source={link.preview_image_url} style={StyleSheet.absoluteFill} contentFit="cover" transition={160} accessibilityIgnoresInvertColors />
-        </View>
+        <Settle pressed={pressed} style={[styles.tile, { width, height, backgroundColor: c.colors.well, boxShadow: c.softShadow }]}>
+          {failed || !link.preview_image_url ? (
+            // Its picture is gone: say which save this is instead of showing a blank tile
+            <RNText style={[c.type.label, styles.tileTitle, { color: c.colors.muted }]} numberOfLines={4}>
+              {getLinkTitle(link)}
+            </RNText>
+          ) : (
+            <Image
+              source={link.preview_image_url}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              transition={160}
+              onError={() => setFailed(true)}
+              accessibilityIgnoresInvertColors
+            />
+          )}
+        </Settle>
       )}
     </Pressable>
   );
@@ -201,7 +213,7 @@ const Gallery = ({ run }: { run: Run }) => {
       <Text size="xs" weight="heavy" tone="muted" numeric style={styles.galleryHead}>
         {run.entries.length} {run.source.many} from {run.source.label} · {time(run.at)}
       </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.galleryRow} style={styles.galleryScroll}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollsToTop={false} contentContainerStyle={styles.galleryRow} style={styles.galleryScroll}>
         {run.entries.map((e) => (
           <Picture key={e.id} entry={e} {...size} />
         ))}
@@ -282,10 +294,10 @@ const TaskLine = ({ entry }: { entry: Extract<Entry, { kind: 'task' }> }) => {
         <TaskCheck done={done} label={entry.task.title} onPress={() => void actions.toggleTask(entry.task)} />
         <Pressable {...menu} accessibilityLabel={`Task: ${entry.task.title}`} style={styles.taskText}>
           <Text size="m" weight="heavy" tone={done ? 'faint' : 'ink'} style={done && styles.struck}>
-            {entry.task.title}
+            {entry.task.title.trim() || 'Untitled task'}
           </Text>
         </Pressable>
-        <Text size="xxs" tone="faint" numeric>
+        <Text size="xxs" tone="faint" numeric maxFontSizeMultiplier={TEXT_SCALE.control}>
           {time(entry.at)}
         </Text>
       </View>
@@ -320,7 +332,8 @@ const styles = StyleSheet.create({
   bubble: { paddingHorizontal: 22, paddingVertical: 14, borderRadius: 28 },
   jotText: { fontSize: 20, lineHeight: 28, fontFamily: 'Inter_600SemiBold' },
   cardWrap: { alignSelf: 'stretch', gap: 10 },
-  tile: { borderRadius: 16, overflow: 'hidden' },
+  tile: { borderRadius: 16, overflow: 'hidden', justifyContent: 'center' },
+  tileTitle: { padding: 14 },
   galleryHead: { paddingLeft: 2 },
   galleryScroll: { marginHorizontal: -20, alignSelf: 'stretch' },
   galleryRow: { gap: 10, paddingHorizontal: 20, paddingVertical: 6 },

@@ -5,15 +5,29 @@ import { useCards } from '../cards/useCards';
 import { Button } from './Pressable';
 import { Placeholder } from './Placeholder';
 
-/** Loading (m09): blank memory cards (a picture box, two bars, an empty label strip), so nothing jumps when data lands. */
-export const FeedSkeleton = () => {
+/**
+ * Loading (m09), in the shape of what's coming so nothing jumps when data
+ * lands: blank memory cards (a picture box, two bars, an empty label strip),
+ * Tasks' rows, or the Spaces tab's tiles.
+ */
+export const FeedSkeleton = ({ shape = 'cards' }: { shape?: 'cards' | 'rows' | 'tiles' }) => {
   const c = useCards();
+  if (shape !== 'cards') {
+    const blank = { backgroundColor: c.colors.paper, boxShadow: c.softShadow };
+    return (
+      <View style={[styles.skeleton, shape === 'rows' ? styles.rows : styles.tiles]} accessibilityLabel="Loading…" accessibilityRole="progressbar">
+        {shape === 'rows'
+          ? [0, 1, 2, 3, 4].map((i) => <View key={i} style={[styles.row, blank]} />)
+          : [0, 1, 2, 3, 4].map((i) => <View key={i} style={[i ? styles.tile : styles.wideTile, blank]} />)}
+      </View>
+    );
+  }
   const bar = (width: `${number}%`) => <View style={[styles.bar, { width, backgroundColor: c.colors.well }]} />;
   return (
     <View style={styles.skeleton} accessibilityLabel="Loading…" accessibilityRole="progressbar">
       {[0, 1].map((i) => (
         <View key={i} style={[styles.card, { backgroundColor: c.colors.paper, boxShadow: c.cardShadow }]}>
-          <View style={[styles.picture, { backgroundColor: c.colors.well, height: i ? 64 : 96 }]} />
+          <View style={[styles.picture, { backgroundColor: c.colors.well, height: i ? 64 : 200 }]} />
           <View style={styles.lines}>
             {bar('70%')}
             {bar('45%')}
@@ -73,7 +87,12 @@ export const FeedEmpty = () => (
 );
 
 const styles = StyleSheet.create({
-  skeleton: { flex: 1, gap: 18, paddingHorizontal: 20, paddingTop: 10 },
+  skeleton: { flex: 1, overflow: 'hidden', gap: 18, paddingHorizontal: 20, paddingTop: 10 },
+  rows: { gap: 12 },
+  row: { height: 76, borderRadius: 24 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: 14, paddingTop: 4 },
+  wideTile: { width: '100%', height: 100, borderRadius: 28 },
+  tile: { width: '46%', flexGrow: 1, height: 152, borderRadius: 28 },
   card: { borderRadius: 28, paddingTop: 12, paddingHorizontal: 12, overflow: 'hidden' },
   picture: { borderRadius: 16 },
   lines: { gap: 12, paddingHorizontal: 12, paddingTop: 16, paddingBottom: 22 },

@@ -140,7 +140,6 @@ export const useEntryActions = () => {
 
       /** Hide the filer's suggestion for this entry on this phone (it stays unfiled), with Undo. */
       dismissSuggestion(entry: FileableEntry) {
-        void Haptics.selectionAsync();
         dismissals.dismiss(entry.id);
         toast.show(`Left “${entryLabel(entry)}” unfiled.`, {
           action: { label: 'Undo', onPress: () => dismissals.restore(entry.id) },

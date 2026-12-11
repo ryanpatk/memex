@@ -7,6 +7,7 @@ import type { TaskWithTags } from '@memex/core';
 import { taskTotals } from '../data/tasks';
 import { useTheme } from '../theme/theme';
 import { usePressSettle } from '../ui/Pressable';
+import { TEXT_SCALE } from '../theme/cards';
 import { Text } from '../ui/Text';
 
 const countFmt = new Intl.NumberFormat();
@@ -43,7 +44,7 @@ export const TasksButton = ({ tasks, space }: { tasks: readonly TaskWithTags[]; 
         ]}
       >
         <ListChecks size={20} color={palette.ink} strokeWidth={2.5} />
-        <Text size="xs" weight="heavy" numeric>
+        <Text size="xs" weight="heavy" numeric maxFontSizeMultiplier={TEXT_SCALE.control}>
           {countFmt.format(open)}
         </Text>
         {overdue > 0 && <View style={[styles.dot, { backgroundColor: palette.error, borderColor: palette.paper }]} />}
@@ -53,6 +54,6 @@ export const TasksButton = ({ tasks, space }: { tasks: readonly TaskWithTags[]; 
 };
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 14, borderRadius: 22 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22 },
   dot: { position: 'absolute', top: -1, right: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
 });

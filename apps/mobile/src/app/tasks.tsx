@@ -69,7 +69,7 @@ export default function TasksScreen() {
   useFocusEffect(
     useCallback(() => {
       toast.setInset(insets.bottom + 16);
-      return () => toast.setInset(96);
+      return () => toast.setInset(null);
     }, [insets.bottom, toast]),
   );
 
@@ -151,7 +151,7 @@ export default function TasksScreen() {
               setShowDone(!showDone);
               sync({ done: !showDone });
             }}
-            style={styles.groupHead}
+            style={({ pressed }) => [styles.groupHead, pressed && styles.dimmed]}
             hitSlop={8}
           >
             {showDone ? <ChevronDown size={22} color={c.colors.muted} strokeWidth={2.75} /> : <ChevronRight size={22} color={c.colors.muted} strokeWidth={2.75} />}
@@ -236,10 +236,10 @@ export default function TasksScreen() {
 
   return (
     <Canvas>
-      <StackHeader title="Tasks" count={totals && !unavailable ? totals.open : undefined} trailing={journal && view ? grouping : undefined} />
+      <StackHeader title="Tasks" count={totals && !unavailable ? totals.open : undefined} trailing={unavailable ? undefined : grouping} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
         {isLoading ? (
-          <FeedSkeleton />
+          <FeedSkeleton shape="rows" />
         ) : unavailable ? (
           <FeedError error={error} onRetry={refresh} title="Couldn’t load your tasks" retrying={refreshing} />
         ) : (
@@ -296,7 +296,8 @@ const styles = StyleSheet.create({
   pills: { marginHorizontal: -20 },
   group: { gap: 12 },
   rows: { gap: 12 },
-  band: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, height: 56, borderRadius: 24, paddingHorizontal: 20 },
+  band: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 56, borderRadius: 24, paddingHorizontal: 20 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, minHeight: 44 },
+  dimmed: { opacity: 0.5 },
   shrink: { flexShrink: 1 },
 });

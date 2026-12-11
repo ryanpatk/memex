@@ -6,7 +6,8 @@ import { getHostname, sourceOf, type FileableEntry, type Suggestion } from '@mem
 import { LabelStrip } from '../cards/MemoryCard';
 import { useCards } from '../cards/useCards';
 import { entryTitle } from '../journal/useEntryActions';
-import { Button } from '../ui/Pressable';
+import { TEXT_SCALE } from '../theme/cards';
+import { Button, Settle } from '../ui/Pressable';
 
 /*
  * A filing suggestion in the Inbox (decision 13; s10, m03): a recent unfiled
@@ -47,7 +48,7 @@ export const SuggestionCard = ({
         disabled={!onOpen}
         accessibilityRole={onOpen ? 'link' : undefined}
         accessibilityLabel={`${KIND[entry.kind]}: ${title}`}
-        style={styles.item}
+        style={({ pressed }) => [styles.item, pressed && styles.dimmed]}
       >
         <View style={[styles.thumb, { backgroundColor: c.colors.well }]}>
           {picture ? (
@@ -68,14 +69,14 @@ export const SuggestionCard = ({
       <View style={styles.actions}>
         <Pressable onPress={onFile} accessibilityRole="button" accessibilityLabel={`File in ${space.name}`} style={styles.fileCell}>
           {({ pressed }) => (
-            <View style={[styles.file, { backgroundColor: space.color, boxShadow: c.molded(pressed), transform: pressed ? [{ scale: 0.96 }] : undefined }]}>
+            <Settle pressed={pressed} style={[styles.file, { backgroundColor: space.color, boxShadow: c.molded(pressed) }]}>
               <View style={[styles.fileDisc, { backgroundColor: c.colors.paper }]}>
                 <Check size={18} color={c.colors.ink} strokeWidth={3.25} />
               </View>
-              <RNText style={[c.type.label, styles.fileLabel, { color: c.colors.onColor }]} numberOfLines={1}>
+              <RNText style={[c.type.label, styles.fileLabel, { color: c.colors.onColor }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.control}>
                 File in {space.name}
               </RNText>
-            </View>
+            </Settle>
           )}
         </Pressable>
         <Button compact variant="ghost" label="Not now" onPress={onDismiss} />
@@ -93,11 +94,12 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 6 },
   strip: { marginHorizontal: -20, marginTop: 6 },
   suggestionStrip: { marginHorizontal: -16 },
+  dimmed: { opacity: 0.7 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   thumb: { width: 88, height: 72, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   itemText: { flex: 1, minWidth: 0, gap: 4 },
   fileCell: { flexShrink: 1 },
-  file: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, borderRadius: 24, paddingLeft: 8, paddingRight: 18 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, borderRadius: 24, paddingLeft: 8, paddingRight: 18 },
   fileDisc: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   fileLabel: { flexShrink: 1 },
 });

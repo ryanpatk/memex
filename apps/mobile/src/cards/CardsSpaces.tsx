@@ -44,7 +44,7 @@ export const CardsSpaces = () => {
     <Canvas>
       <ScreenHeader title="Spaces" trailing={<AccountButton />} />
       {isLoading ? (
-        <FeedSkeleton />
+        <FeedSkeleton shape="tiles" />
       ) : unavailable ? (
         <FeedError error={error} onRetry={refresh} title="Couldn’t load your spaces" retrying={refreshing} />
       ) : (

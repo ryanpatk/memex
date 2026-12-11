@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { ArrowUp, FileText, Plus } from 'lucide-react-native';
@@ -39,6 +39,8 @@ const systemNow = () => new Date();
 const MIN_INPUT = 56;
 const MAX_INPUT = 132;
 const INPUT_PAD = 22;
+/** The field's line height (styles.input), before the phone's text size. */
+const LINE = 24;
 
 export const Composer = ({ spaces, filer, onSubmit, draft, onTop, space, now = systemNow }: ComposerProps) => {
   const c = useCards();
@@ -49,10 +51,14 @@ export const Composer = ({ spaces, filer, onSubmit, draft, onTop, space, now = s
   // iOS doesn't shrink a multiline field when its text is cleared in code, so
   // the height follows the content explicitly.
   const [contentHeight, setContentHeight] = useState(0);
-  const inputHeight = text ? Math.min(MAX_INPUT, Math.max(MIN_INPUT, Math.ceil(contentHeight) + INPUT_PAD)) : MIN_INPUT;
+  const { fontScale } = useWindowDimensions();
+  const minInput = Math.max(MIN_INPUT, Math.ceil(LINE * fontScale) + 32);
+  const maxInput = Math.max(MAX_INPUT, Math.ceil(2 * LINE * fontScale) + 32);
+  const inputHeight = text ? Math.min(maxInput, Math.max(minInput, Math.ceil(contentHeight) + INPUT_PAD)) : minInput;
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const dock = useRef<ComponentRef<typeof View>>(null);
   const send = usePressSettle();
+  const page = usePressSettle();
 
   // A new ?draft= replaces the text (adjusting state during render, not in an effect).
   const [seenDraft, setSeenDraft] = useState(draft);
@@ -101,6 +107,7 @@ export const Composer = ({ spaces, filer, onSubmit, draft, onTop, space, now = s
           <ScrollView
             horizontal
             keyboardShouldPersistTaps="always"
+            scrollsToTop={false}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chips}
             accessibilityLabel={picker ? 'Spaces' : undefined}
@@ -152,9 +159,14 @@ export const Composer = ({ spaces, filer, onSubmit, draft, onTop, space, now = s
             setAsNote((v) => !v);
             field.current?.focus();
           }}
-          style={[styles.side, { backgroundColor: asNote ? c.colors.ink : c.colors.paper, boxShadow: asNote ? undefined : c.softShadow }]}
+          onPressIn={page.onPressIn}
+          onPressOut={page.onPressOut}
         >
-          <FileText size={22} color={asNote ? c.colors.paper : c.colors.muted} strokeWidth={2.5} />
+          <Animated.View
+            style={[styles.side, { backgroundColor: asNote ? c.colors.ink : c.colors.paper, boxShadow: asNote ? undefined : c.softShadow }, page.style]}
+          >
+            <FileText size={22} color={asNote ? c.colors.paper : c.colors.muted} strokeWidth={2.5} />
+          </Animated.View>
         </Pressable>
 
         <TextInput
@@ -170,7 +182,8 @@ export const Composer = ({ spaces, filer, onSubmit, draft, onTop, space, now = s
           onSelectionChange={(e) => setCaret(e.nativeEvent.selection.start)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder={asNote ? 'Title on the first line…' : space ? `Jot in ${space.name}, paste a link…` : 'Jot, paste a link, [] task…'}
+          // One line at 375pt: a placeholder that wraps is cut by the pill (the hint below says the rest)
+          placeholder={asNote ? 'Write a note…' : space ? 'Jot in this space…' : 'Jot, link or [] task…'}
           placeholderTextColor={c.colors.faint}
           selectionColor={c.colors.primary}
           autoCorrect
@@ -181,7 +194,7 @@ export const Composer = ({ spaces, filer, onSubmit, draft, onTop, space, now = s
             styles.input,
             {
               // s04: the save field is a paper pill, ring on focus
-              height: Math.max(56, inputHeight),
+              height: inputHeight,
               color: c.colors.ink,
               backgroundColor: c.colors.paper,
               boxShadow: focused ? `0 0 0 4px ${c.colors.ring}, ${c.cardShadow}` : c.cardShadow,
@@ -195,10 +208,8 @@ export const Composer = ({ spaces, filer, onSubmit, draft, onTop, space, now = s
           accessibilityState={{ disabled: empty }}
           onPressIn={send.onPressIn}
           onPressOut={send.onPressOut}
-          onPress={() => {
-            if (!empty) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            submit();
-          }}
+          // Saving ticks (useEntryActions.compose), as it does from Return: one haptic, not two
+          onPress={submit}
           hitSlop={4}
           testID="composer-send"
         >

@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text as RNText, View, type AccessibilityRole } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Check, Plus } from 'lucide-react-native';
+import { TEXT_SCALE } from '../theme/cards';
+import { Settle } from '../ui/Pressable';
 import { useCards } from './useCards';
 
 /*
@@ -44,14 +46,14 @@ export const SpaceToggle = ({
       style={grow ? styles.grow : undefined}
     >
       {({ pressed }) => (
-        <View
+        <Settle
+          pressed={pressed}
           style={[
             styles.pill,
             {
               backgroundColor: fill,
               paddingLeft: color ? 6 : 16,
               boxShadow: on ? c.molded(pressed) : `inset 0 2px 0 0 #ffffffcc, ${c.softShadow}`,
-              transform: pressed ? [{ scale: 0.96 }] : undefined,
             },
           ]}
         >
@@ -60,10 +62,10 @@ export const SpaceToggle = ({
               {on ? <Check size={16} color={c.colors.ink} strokeWidth={3.25} /> : null}
             </View>
           ) : null}
-          <RNText style={[c.type.label, styles.name, { color: ink }]} numberOfLines={1}>
+          <RNText style={[c.type.label, styles.name, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.control}>
             {name}
           </RNText>
-        </View>
+        </Settle>
       )}
     </Pressable>
   );
@@ -75,10 +77,12 @@ export const AddPill = ({ label, onPress, accessibilityLabel }: { label: string;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}>
       {({ pressed }) => (
-        <View style={[styles.pill, styles.add, { boxShadow: `inset 0 0 0 2px ${c.colors.line}`, backgroundColor: pressed ? c.colors.well : 'transparent' }]}>
+        <Settle pressed={pressed} style={[styles.pill, styles.add, { boxShadow: `inset 0 0 0 2px ${c.colors.line}`, backgroundColor: pressed ? c.colors.well : 'transparent' }]}>
           <Plus size={16} color={c.colors.muted} strokeWidth={3} />
-          <RNText style={[c.type.label, { color: c.colors.muted }]}>{label}</RNText>
-        </View>
+          <RNText style={[c.type.label, { color: c.colors.muted }]} maxFontSizeMultiplier={TEXT_SCALE.control}>
+            {label}
+          </RNText>
+        </Settle>
       )}
     </Pressable>
   );
@@ -102,19 +106,19 @@ export const SuggestPill = ({
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? `File in ${name}`} accessibilityHint={hint}>
       {({ pressed }) => (
-        <View style={[styles.pill, styles.suggest, { borderColor: color, transform: pressed ? [{ scale: 0.96 }] : undefined }]}>
+        <Settle pressed={pressed} style={[styles.pill, styles.suggest, { borderColor: color }]}>
           <View style={[styles.smallDot, { backgroundColor: color }]} />
-          <RNText style={[c.type.label, styles.name, { color: c.colors.ink }]} numberOfLines={1}>
+          <RNText style={[c.type.label, styles.name, { color: c.colors.ink }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.control}>
             File in {name}?
           </RNText>
-        </View>
+        </Settle>
       )}
     </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, paddingRight: 16, maxWidth: 260 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 22, paddingRight: 16, maxWidth: 260 },
   grow: { flexGrow: 1 },
   dot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   smallDot: { width: 24, height: 24, borderRadius: 12 },

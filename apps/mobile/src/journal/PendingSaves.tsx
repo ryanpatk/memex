@@ -1,7 +1,6 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text as RNText, View } from 'react-native';
 import { LabelStrip } from '../cards/MemoryCard';
-import * as Haptics from 'expo-haptics';
 import { getHostname, type OutboxItem } from '@memex/core';
 import { useOutboxItems, useOutboxOwner, useSaves } from '../data/DataProvider';
 import { draftText } from '../data/saves';
@@ -67,7 +66,6 @@ const PendingRow = ({ item }: { item: OutboxItem }) => {
   const discard = () => {
     const removed = saves.discard(item.id);
     if (!removed) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     toast.show(`Discarded “${label}” from this phone.`, { action: { label: 'Undo', onPress: () => saves.restore(removed) } });
   };
 

@@ -1,5 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { TEXT_SCALE } from '../theme/cards';
+import { Settle } from '../ui/Pressable';
 import { useCards } from './useCards';
 
 /*
@@ -48,6 +50,8 @@ export const SpacePills = ({
         accessibilityRole="tablist"
         accessibilityLabel={label}
         keyboardShouldPersistTaps="handled"
+        // Tapping the status bar scrolls the page only while it's the one scroll view that answers
+        scrollsToTop={false}
       >
         <Pill label="All" count={allCount} on={selected === null} onPress={() => onSelect(null)} />
         {spaces.map((space) => (
@@ -107,14 +111,14 @@ const Pill = ({
       accessibilityLabel={count === undefined ? label : `${label}, ${countFmt.format(count)}`}
     >
       {({ pressed }) => (
-        <View
+        <Settle
+          pressed={pressed}
           style={[
             styles.pill,
             {
               backgroundColor: bg,
               paddingLeft: color ? 8 : 18,
               boxShadow: selected ? c.molded(pressed) : `inset 0 2px 0 0 #ffffffcc, ${c.softShadow}`,
-              transform: pressed ? [{ scale: 0.96 }] : undefined,
             },
           ]}
         >
@@ -126,23 +130,30 @@ const Pill = ({
               ]}
             />
           ) : null}
-          <RNText style={[c.type.title, styles.name, { fontSize: 18, color: ink }]} numberOfLines={1}>
+          <RNText style={[c.type.title, styles.name, { fontSize: 18, color: ink }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.control}>
             {label}
           </RNText>
           {count !== undefined ? (
-            <RNText style={[c.type.labelUi, { color: on ? c.colors.faint : selected ? c.colors.onColor : c.colors.muted, opacity: selected ? 0.7 : 1, fontVariant: ['tabular-nums'] }]}>
+            <RNText
+              maxFontSizeMultiplier={TEXT_SCALE.control}
+              style={[c.type.labelUi, { color: on ? c.colors.faint : selected ? c.colors.onColor : c.colors.muted, opacity: selected ? 0.7 : 1, fontVariant: ['tabular-nums'] }]}
+            >
               {countFmt.format(count)}
             </RNText>
           ) : null}
-        </View>
+        </Settle>
       )}
     </Pressable>
   );
 };
 
+/** The row's height before text grows: what Cards keeps free while the spaces load. */
+export const PILL_ROW_HEIGHT = 60;
+
 const styles = StyleSheet.create({
-  row: { gap: 10, paddingHorizontal: 20, paddingVertical: 6 },
-  pill: { height: 48, borderRadius: 9999, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 18, maxWidth: 260 },
+  // The end clears the fade, so the last pill isn't washed out once you reach it
+  row: { gap: 10, paddingLeft: 20, paddingRight: 48, paddingVertical: 6 },
+  pill: { minHeight: 48, borderRadius: 9999, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 18, maxWidth: 260 },
   dot: { width: 32, height: 32, borderRadius: 16 },
   name: { flexShrink: 1 },
   fade: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48 },

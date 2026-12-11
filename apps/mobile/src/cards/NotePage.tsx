@@ -1,8 +1,10 @@
+import { useRef, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, TextInput, View } from 'react-native';
 import { ChevronLeft, MoreHorizontal } from 'lucide-react-native';
 import type { JournalSpace } from '@memex/core';
 import { MarkdownView } from '../notes/MarkdownView';
 import { MoldedButton, CardsRoundButton } from './Molded';
+import { TEXT_SCALE } from '../theme/cards';
 import { useCards } from './useCards';
 
 /*
@@ -55,6 +57,7 @@ export const NotePage = ({
   onChange: (draft: NoteDraft) => void;
 }) => {
   const c = useCards();
+  const bodyField = useRef<ComponentRef<typeof TextInput>>(null);
   const first = spaces[0];
   const strip = first?.color ?? c.colors.line;
   const stripInk = first ? c.colors.onColor : c.colors.muted;
@@ -65,9 +68,9 @@ export const NotePage = ({
         <View style={styles.bandRow}>
           <RNText style={[c.type.label, styles.bandName, { fontSize: 18, color: stripInk }]} numberOfLines={1}>
             {first ? first.name : 'Unfiled'}
-            {spaces.length > 1 ? ` +${spaces.length - 1}` : ''}
           </RNText>
-          <RNText style={[c.type.labelUi, { color: stripInk, opacity: 0.72 }]} accessibilityLiveRegion="polite">
+          {spaces.length > 1 ? <RNText style={[c.type.label, { fontSize: 18, color: stripInk }]}>+{spaces.length - 1}</RNText> : null}
+          <RNText style={[c.type.labelUi, styles.status, { color: stripInk }]} maxFontSizeMultiplier={TEXT_SCALE.control} accessibilityLiveRegion="polite">
             {status}
           </RNText>
           {!draft && (
@@ -83,8 +86,9 @@ export const NotePage = ({
         </CardsRoundButton>
         {draft ? (
           <View style={styles.editActions}>
-            <MoldedButton label="Cancel" variant="quiet" onPress={onCancel} />
-            <MoldedButton label={saving ? 'Saving…' : 'Save'} variant="primary" onPress={onSave} disabled={saving} />
+            <MoldedButton label="Cancel" variant="quiet" onPress={onCancel} style={styles.shrink} />
+            {/* Its label stays: the strip above says “Saving…”, and Cancel doesn't move */}
+            <MoldedButton label="Save" variant="primary" onPress={onSave} disabled={saving} style={styles.shrink} />
           </View>
         ) : (
           <MoldedButton label="Edit" onPress={onEdit} />
@@ -106,9 +110,12 @@ export const NotePage = ({
                 selectionColor={c.colors.primary}
                 accessibilityLabel="Note title"
                 returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => bodyField.current?.focus()}
                 style={[c.type.h1, styles.titleInput, { color: c.colors.ink }]}
               />
               <TextInput
+                ref={bodyField}
                 value={draft.body}
                 onChangeText={(value) => onChange({ ...draft, body: value })}
                 multiline
@@ -134,7 +141,7 @@ export const NotePage = ({
               {body?.trim() ? (
                 <MarkdownView source={body} />
               ) : (
-                <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Add text to this note">
+                <Pressable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Add text to this note" style={({ pressed }) => [styles.write, pressed && styles.dimmed]}>
                   <RNText style={[c.type.body, { color: c.colors.faint }]}>No text yet. Tap to write.</RNText>
                 </Pressable>
               )}
@@ -150,9 +157,13 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   band: { paddingHorizontal: 20, paddingRight: 12 },
   bandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60 },
-  bandName: { flex: 1, minWidth: 0 },
+  bandName: { flexShrink: 1, minWidth: 0 },
+  status: { flexGrow: 1, textAlign: 'right', opacity: 0.72 },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 8 },
-  editActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  shrink: { flexShrink: 1 },
+  dimmed: { opacity: 0.5 },
+  write: { minHeight: 44, justifyContent: 'center' },
+  editActions: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   scroll: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
   head: { gap: 6 },
   titleInput: { paddingVertical: 4 },

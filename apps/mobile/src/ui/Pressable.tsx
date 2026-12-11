@@ -1,15 +1,16 @@
 import { type ReactNode } from 'react';
-import { ActivityIndicator, Pressable as RNPressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable as RNPressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { DEPTH } from '@memex/core';
 import { useTheme } from '../theme/theme';
+import { EASE_OUT, MOTION } from './motion';
 import { Text } from './Text';
 
 /*
  * Objects: things you press (Memory Cards s02). A molded pill (primary
  * blue with a darker lip; secondary paper with a line ring; ghost flat and
- * quiet), a settle on press (0.97 over 80ms) and a soft spring back, a light
+ * quiet), a settle on press (0.97 over 120ms) and a soft spring back, a light
  * haptic tick. Reduced motion keeps the press and drops the travel.
  */
 
@@ -32,12 +33,33 @@ export const usePressSettle = () => {
   return {
     style,
     onPressIn: () => {
-      if (!reduced) scale.set(withTiming(DEPTH.pressSettle, { duration: 80 }));
+      if (!reduced) scale.set(withTiming(DEPTH.pressSettle, { duration: MOTION.press, easing: EASE_OUT }));
     },
     onPressOut: () => {
       if (!reduced) scale.set(withSpring(1, { damping: 14, stiffness: 320, mass: 0.6 }));
     },
   };
+};
+
+/**
+ * The settle for a `({ pressed }) => …` face: the same press, without
+ * handlers (it runs on the UI thread and turns round mid-press). With Reduce
+ * Motion it dims instead of moving.
+ */
+export const Settle = ({
+  pressed,
+  to = DEPTH.pressSettle,
+  travel = 0,
+  style,
+  ...rest
+}: ViewProps & { pressed: boolean; to?: number; /** Points it sinks while pressed. */ travel?: number }) => {
+  const reduced = useReducedMotion();
+  const down = pressed && !reduced;
+  const settle = useAnimatedStyle(() => {
+    const timing = { duration: down ? MOTION.press : MOTION.release, easing: EASE_OUT };
+    return { transform: [{ translateY: withTiming(down ? travel : 0, timing) }, { scale: withTiming(down ? to : 1, timing) }] };
+  }, [down, to, travel]);
+  return <Animated.View {...rest} style={[style, settle, pressed && reduced && styles.dimmed]} />;
 };
 
 export const Button = ({ label, variant = 'secondary', icon, loading, compact, disabled, style, onPress, ...rest }: Props) => {
@@ -47,6 +69,7 @@ export const Button = ({ label, variant = 'secondary', icon, loading, compact, d
   const ghost = variant === 'ghost';
   const fill = primary ? palette.accent : ghost ? 'transparent' : palette.paper;
   const inactive = disabled || loading;
+  const spinner = <ActivityIndicator size="small" color={primary ? palette.onAccent : palette.ink} style={compact && styles.smallSpinner} />;
 
   return (
     <RNPressable
@@ -84,10 +107,14 @@ export const Button = ({ label, variant = 'secondary', icon, loading, compact, d
         ]}
       >
         <View style={[styles.content, compact && styles.compactContent]}>
-          {loading ? <ActivityIndicator size="small" color={primary ? palette.onAccent : palette.ink} /> : icon}
-          <Text size={compact ? 's' : 'm'} weight="heavy" tone={primary ? 'onAccent' : ghost ? 'muted' : 'ink'}>
-            {label}
-          </Text>
+          {icon ? <View style={styles.icon}>{loading ? spinner : icon}</View> : null}
+          <View style={styles.label}>
+            {/* Without an icon the spinner hangs off the label's left, so the label (and the button's width) stays put */}
+            {loading && !icon ? <View style={styles.spinner}>{spinner}</View> : null}
+            <Text size={compact ? 's' : 'm'} weight="heavy" tone={primary ? 'onAccent' : ghost ? 'muted' : 'ink'} style={styles.text}>
+              {label}
+            </Text>
+          </View>
         </View>
       </Animated.View>
     </RNPressable>
@@ -95,8 +122,14 @@ export const Button = ({ label, variant = 'secondary', icon, loading, compact, d
 };
 
 const styles = StyleSheet.create({
-  button: { justifyContent: 'center' },
+  button: { justifyContent: 'center', paddingVertical: 8 },
   compact: {},
   content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   compactContent: { gap: 6 },
+  icon: { width: 20, alignItems: 'center' },
+  label: { flexShrink: 1 },
+  text: { textAlign: 'center' },
+  spinner: { position: 'absolute', right: '100%', top: 0, bottom: 0, justifyContent: 'center', marginRight: 2 },
+  smallSpinner: { transform: [{ scale: 0.8 }], marginRight: -2 },
+  dimmed: { opacity: 0.8 },
 });

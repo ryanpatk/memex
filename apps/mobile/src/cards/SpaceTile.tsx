@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, Text as RNText, View, type AccessibilityActionEvent } from 'react-native';
+import { TEXT_SCALE } from '../theme/cards';
+import { Settle } from '../ui/Pressable';
 import { useCards } from './useCards';
 
 const countFmt = new Intl.NumberFormat();
@@ -48,14 +50,14 @@ export const SpaceTile = ({
       style={wide ? styles.wideCell : styles.cell}
     >
       {({ pressed }) => (
-        <View
+        <Settle
+          pressed={pressed}
           style={[
             wide ? styles.wide : styles.tile,
             {
               backgroundColor: bg,
               borderRadius: c.radius.card,
               boxShadow: `${c.molded(pressed)}, ${c.softShadow}`,
-              transform: pressed ? [{ scale: 0.97 }] : undefined,
             },
           ]}
         >
@@ -66,7 +68,15 @@ export const SpaceTile = ({
             </>
           ) : (
             <>
-              <RNText style={[c.type.hero, { fontSize: 48, lineHeight: 50, color: fg, fontVariant: ['tabular-nums'] }]}>{countFmt.format(count)}</RNText>
+              <RNText
+                style={[c.type.hero, { fontSize: 48, lineHeight: 50, color: fg, fontVariant: ['tabular-nums'] }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.5}
+                maxFontSizeMultiplier={TEXT_SCALE.display}
+              >
+                {countFmt.format(count)}
+              </RNText>
               <View>
                 <RNText style={[c.type.title, { color: fg }]} numberOfLines={2}>
                   {name}
@@ -75,15 +85,16 @@ export const SpaceTile = ({
               </View>
             </>
           )}
-        </View>
+        </Settle>
       )}
     </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  cell: { width: '48%', flexGrow: 1 },
+  // Two across with the 14pt gap on every phone (48% fell to one column at 375pt)
+  cell: { width: '46%', flexGrow: 1 },
   wideCell: { width: '100%' },
-  tile: { minHeight: 152, padding: 22, justifyContent: 'space-between' },
+  tile: { minHeight: 152, padding: 22, gap: 8, justifyContent: 'space-between' },
   wide: { minHeight: 100, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

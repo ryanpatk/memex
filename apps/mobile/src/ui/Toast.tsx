@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCards } from '../cards/useCards';
+import { EASE_OUT, MOTION } from './motion';
 
 /*
  * The toast (web: FeedbackToast; Memory Cards s08, m08): one short message
@@ -29,17 +31,20 @@ interface ToastState {
 interface ToastApi {
   show: (message: string, options?: { action?: ToastAction; tone?: 'info' | 'error'; durationMs?: number; accent?: string }) => void;
   hide: () => void;
-  /** How far above the screen's bottom edge toasts sit (screens with a composer lift them over it). */
-  setInset: (bottom: number) => void;
+  /** How far above the screen's bottom edge toasts sit (screens with a composer lift them over it); null: clear of the tab bar. */
+  setInset: (bottom: number | null) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
 
 export const TOAST_MS = 6000;
+/** The tab bar over the home indicator, with its + standing 20pt proud, and a gap. */
+const TAB_BAR = 94;
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [inset, setInset] = useState(96);
+  const [inset, setInset] = useState<number | null>(null);
+  const tabBar = TAB_BAR + Math.max(useSafeAreaInsets().bottom, 10);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
 
@@ -65,7 +70,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <ToastHost toast={toast} bottom={inset} onAction={hide} />
+      <ToastHost toast={toast} bottom={inset ?? tabBar} onAction={hide} />
     </ToastContext.Provider>
   );
 };
@@ -85,13 +90,15 @@ const ToastHost = ({ toast, bottom, onAction }: { toast: ToastState | null; bott
  */
 const CardsToast = ({ toast, bottom, onAction }: { toast: ToastState; bottom: number; onAction: () => void }) => {
   const c = useCards();
+  const reduced = useReducedMotion();
   const error = toast.tone === 'error';
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.host, { paddingBottom: bottom }]}>
       <Animated.View
         key={toast.id}
-        entering={FadeInDown.duration(180)}
-        exiting={FadeOutDown.duration(140)}
+        // Reduce Motion keeps the fade and drops the travel
+        entering={reduced ? FadeIn.duration(MOTION.toastIn).reduceMotion(ReduceMotion.Never) : FadeInDown.duration(MOTION.toastIn).easing(EASE_OUT)}
+        exiting={reduced ? FadeOut.duration(MOTION.toastOut).reduceMotion(ReduceMotion.Never) : FadeOutDown.duration(MOTION.toastOut).easing(EASE_OUT)}
         style={[styles.cardsToast, { backgroundColor: error ? c.colors.error : c.colors.toast, boxShadow: c.menuShadow }]}
         accessibilityLiveRegion="polite"
         testID="toast"
@@ -103,7 +110,9 @@ const CardsToast = ({ toast, bottom, onAction }: { toast: ToastState; bottom: nu
             <Check size={18} color={toast.accent ? c.colors.onColor : '#ffffff'} strokeWidth={3.25} />
           )}
         </View>
-        <RNText style={[c.type.title, styles.message, { fontSize: 17, lineHeight: 22, color: '#ffffff' }]}>{toast.message}</RNText>
+        <RNText style={[c.type.title, styles.message, { fontSize: 17, lineHeight: 22, color: '#ffffff' }]} numberOfLines={4}>
+          {toast.message}
+        </RNText>
         {toast.action && (
           <Pressable
             accessibilityRole="button"

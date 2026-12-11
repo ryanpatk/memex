@@ -4,6 +4,8 @@ import { dueLabel, isOverdue, daysUntilDue, type JournalSpace, type TaskWithTags
 import type { MenuItem } from '../journal/entryMenu';
 import { TaskCheck } from '../journal/parts';
 import { useTheme } from '../theme/theme';
+import { TEXT_SCALE } from '../theme/cards';
+import { Settle } from '../ui/Pressable';
 import { SpaceChip } from '../ui/SpaceChip';
 import { useCards } from '../cards/useCards';
 
@@ -51,7 +53,7 @@ export const TaskRow = ({
         style={styles.text}
       >
         <RNText style={[c.type.title, { color: checked ? c.colors.faint : c.colors.ink }, checked && styles.struck]} numberOfLines={3}>
-          {task.title}
+          {task.title.trim() || 'Untitled task'}
         </RNText>
         {chips.length > 0 && (
           <View style={styles.chips}>
@@ -82,8 +84,10 @@ export const DueChip = ({ task, now = new Date(), onPress }: { task: TaskWithTag
     >
       {({ pressed }) =>
         label ? (
-          <View style={[styles.due, { backgroundColor: overdue ? c.colors.errorBg : soon ? c.extra.todayBg : c.colors.well, transform: pressed ? [{ scale: 0.94 }] : undefined }]}>
+          <Settle pressed={pressed} style={[styles.due, { backgroundColor: overdue ? c.colors.errorBg : soon ? c.extra.todayBg : c.colors.well }]}>
             <RNText
+              numberOfLines={1}
+              maxFontSizeMultiplier={TEXT_SCALE.control}
               style={[
                 c.type.labelUi,
                 { fontFamily: 'Inter_600SemiBold', color: overdue ? c.colors.error : soon ? c.extra.todayInk : c.colors.muted, fontVariant: ['tabular-nums'] },
@@ -91,11 +95,11 @@ export const DueChip = ({ task, now = new Date(), onPress }: { task: TaskWithTag
             >
               {label}
             </RNText>
-          </View>
+          </Settle>
         ) : (
-          <View style={[styles.addDue, { transform: pressed ? [{ scale: 0.94 }] : undefined }]}>
+          <Settle pressed={pressed} to={0.95} style={styles.addDue}>
             <CalendarPlus size={22} color={c.colors.faint} strokeWidth={2.25} />
-          </View>
+          </Settle>
         )
       }
     </Pressable>
@@ -108,6 +112,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 8 },
   struck: { textDecorationLine: 'line-through' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  due: { height: 36, borderRadius: 18, paddingHorizontal: 12, justifyContent: 'center' },
+  due: { minHeight: 36, borderRadius: 18, paddingHorizontal: 12, justifyContent: 'center' },
   addDue: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

@@ -26,7 +26,17 @@ export const DueDateSheet = ({
   const { cards: c, palette } = useTheme();
   const [day, setDay] = useState(() => dueDayKey(due) ?? toDayKey(new Date()));
   return (
-    <Sheet open onClose={onClose} title="Pick a date">
+    <Sheet
+      open
+      onClose={onClose}
+      title="Pick a date"
+      footer={
+        <View style={styles.actions}>
+          <MoldedButton label="Cancel" variant="quiet" onPress={onClose} style={styles.flex} wide />
+          <MoldedButton label="Set due date" variant="primary" onPress={() => onSet(day)} style={styles.flex} wide />
+        </View>
+      }
+    >
       <RNText style={[c.type.labelUi, { color: c.colors.muted }]} numberOfLines={2}>
         {title}
       </RNText>
@@ -39,10 +49,6 @@ export const DueDateSheet = ({
         onValueChange={(_event, date) => setDay(toDayKey(date))}
         testID="due-date-picker"
       />
-      <View style={styles.actions}>
-        <MoldedButton label="Cancel" variant="quiet" onPress={onClose} style={styles.flex} />
-        <MoldedButton label="Set due date" variant="primary" onPress={() => onSet(day)} style={styles.flex} />
-      </View>
     </Sheet>
   );
 };

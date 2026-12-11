@@ -129,6 +129,7 @@ export const ShareSheet = ({ content, spaces, signedIn, onSave, onClose, onSignI
               <ScrollView
                 horizontal
                 keyboardShouldPersistTaps="always"
+                scrollsToTop={false}
                 showsHorizontalScrollIndicator={false}
                 style={styles.rail}
                 contentContainerStyle={styles.pills}

@@ -4,6 +4,7 @@ import { compactDiff, type DiffLine } from '@memex/core/agent';
 import { relativeTime } from '@memex/core';
 import { LabelStrip } from '../cards/MemoryCard';
 import { useCards } from '../cards/useCards';
+import { TEXT_SCALE } from '../theme/cards';
 import type { ProposalView } from '../data/inbox';
 import { Button } from '../ui/Pressable';
 import { SpaceChip } from '../ui/SpaceChip';
@@ -52,7 +53,7 @@ const Diff = ({ lines }: { lines: DiffLine[] }) => {
         ),
       )}
       {compact.length > DIFF_LINES && (
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll((v) => !v)} hitSlop={10}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll((v) => !v)} hitSlop={10} style={({ pressed }) => pressed && styles.dimmed}>
           <RNText style={[c.type.label, styles.more, { color: c.colors.primaryInk }]}>{all ? 'Show less' : `Show all ${compact.length} lines`}</RNText>
         </Pressable>
       )}
@@ -78,7 +79,7 @@ export const ProposalCard = ({
     <View style={[styles.card, { backgroundColor: c.colors.paper, boxShadow: c.cardShadow }]} testID={`proposal-${proposal.id}`}>
       <View style={styles.who}>
         <View style={[styles.agent, { backgroundColor: c.colors.agentBg }]}>
-          <RNText style={[c.type.label, { color: c.colors.agent }]} numberOfLines={1}>
+          <RNText style={[c.type.label, { color: c.colors.agent }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.control}>
             ✦ {proposal.client_name}
           </RNText>
         </View>
@@ -144,11 +145,12 @@ export const ProposalCard = ({
 const styles = StyleSheet.create({
   card: { borderRadius: 28, paddingTop: 20, paddingHorizontal: 20, gap: 14, overflow: 'hidden' },
   who: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  agent: { height: 32, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center', maxWidth: '100%' },
+  agent: { minHeight: 32, borderRadius: 16, paddingHorizontal: 12, justifyContent: 'center', maxWidth: '100%' },
   what: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   diff: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   diffLine: { fontSize: 17, lineHeight: 26 },
   more: { paddingTop: 8 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 6 },
+  dimmed: { opacity: 0.5 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 6 },
   strip: { marginHorizontal: -20, marginTop: 6 },
 });

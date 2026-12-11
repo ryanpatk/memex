@@ -18,7 +18,7 @@ export const useComposerToasts = () => {
   useFocusEffect(
     useCallback(() => {
       placeToasts(composerTop.current);
-      return () => toast.setInset(96);
+      return () => toast.setInset(null);
     }, [placeToasts, toast]),
   );
   return placeToasts;

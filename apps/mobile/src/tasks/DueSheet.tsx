@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, Text as RNText, View } from 'react-native';
 import type { TaskWithTags } from '@memex/core';
 import { MoldedButton } from '../cards/Molded';
@@ -11,7 +12,7 @@ import { dueChoices, type DueOption } from '../data/tasks';
  * when one is set. Choosing closes the sheet.
  */
 export const DueSheet = ({
-  task,
+  task: open,
   now,
   onChoose,
   onClose,
@@ -22,9 +23,12 @@ export const DueSheet = ({
   onClose: () => void;
 }) => {
   const c = useCards();
+  // The last task's buttons stay while the sheet goes away (it would shrink on its way out)
+  const [task, setTask] = useState(open);
+  if (open && open !== task) setTask(open);
   const choices = task ? dueChoices(task, now) : [];
   return (
-    <Sheet open={Boolean(task)} onClose={onClose} title="Due" testID="due-sheet">
+    <Sheet open={Boolean(open)} onClose={onClose} title="Due" testID="due-sheet">
       {task ? (
         <RNText style={[c.type.labelUi, { color: c.colors.muted }]} numberOfLines={2}>
           {task.title}
@@ -38,7 +42,7 @@ export const DueSheet = ({
               variant={choice.current ? 'primary' : choice.value === 'pick' || choice.value === null ? 'quiet' : 'secondary'}
               accessibilityLabel={choice.current ? `${choice.label}, the current due date` : choice.label}
               onPress={() => {
-                if (!task) return;
+                if (!open || !task) return;
                 if (choice.current) return onClose();
                 onChoose(task, choice);
               }}

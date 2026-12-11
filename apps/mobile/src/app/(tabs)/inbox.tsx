@@ -44,7 +44,6 @@ export default function InboxScreen() {
     setDeciding({ id: view.proposal.id, decision });
     try {
       await actions.decideProposal(view.proposal, view.target, decision);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       toast.show(decision === 'apply' ? `Approved ${view.proposal.client_name}’s change.` : `Rejected ${view.proposal.client_name}’s proposal.`);
     } catch (e) {
       console.warn('Deciding a proposal failed:', e);

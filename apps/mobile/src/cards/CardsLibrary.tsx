@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text as RNText, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { BookOpen, Search, SearchX, X } from 'lucide-react-native';
@@ -16,7 +16,7 @@ import { Placeholder } from '../ui/Placeholder';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { MemoryCard, type CardLabel } from './MemoryCard';
 import { MoldedButton, CardsRoundButton } from './Molded';
-import { SpacePills } from './SpacePills';
+import { PILL_ROW_HEIGHT, SpacePills } from './SpacePills';
 import { useCards } from './useCards';
 import { captureStore } from './capture';
 
@@ -33,6 +33,7 @@ type LinkEntry = Extract<Entry, { kind: 'link' }>;
 
 const UNFILED: CardLabel = { name: null, color: null };
 const countFmt = new Intl.NumberFormat();
+const clip = (text: string, max = 40) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 const LinkCard = ({
   item,
@@ -45,12 +46,13 @@ const LinkCard = ({
   onOpen: (id: string) => void;
   onMenu?: (id: string) => void;
 }) => {
-  const [failed, setFailed] = useState(false);
   const link = item.link;
+  // Which picture failed, not a flag: FlashList reuses this card for other links
+  const [failed, setFailed] = useState<string | null>(null);
   const title = getLinkTitle(link);
   const source = sourceOf(link);
   const host = getHostname(link.url).replace(/^www\./, '');
-  const ratio = failed ? null : pictureRatio(link);
+  const ratio = failed !== null && failed === link.preview_image_url ? null : pictureRatio(link);
   return (
     <View style={styles.cell}>
       <MemoryCard
@@ -62,7 +64,7 @@ const LinkCard = ({
         favicon={{ uri: link.favicon_url, letter: host.slice(0, 1).toUpperCase() }}
         onPress={() => onOpen(link.id)}
         onLongPress={onMenu ? () => onMenu(link.id) : undefined}
-        onPictureError={() => setFailed(true)}
+        onPictureError={() => setFailed(link.preview_image_url ?? null)}
         accessibilityLabel={`${title}, ${label.name ?? 'Unfiled'}, ${source.key === 'web' ? host : source.label}`}
         testID={`library-card-${link.id}`}
       />
@@ -180,7 +182,7 @@ export const CardsLibrary = () => {
               style={[c.type.body, styles.searchInput, { color: c.colors.ink }]}
             />
             {search ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={12} onPress={() => setSearch('')}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={12} onPress={() => setSearch('')} style={({ pressed }) => pressed && styles.dimmed}>
                 <X size={20} color={c.colors.muted} strokeWidth={2.5} />
               </Pressable>
             ) : null}
@@ -191,60 +193,66 @@ export const CardsLibrary = () => {
             </RNText>
           ) : null}
         </View>
+      ) : journal ? (
+        journal.spaces.length > 0 && <SpacePills spaces={journal.spaces.filter((s) => !s.hidden || s.id === space)} selected={space} onSelect={setSpace} />
       ) : (
-        journal && journal.spaces.length > 0 && <SpacePills spaces={journal.spaces.filter((s) => !s.hidden || s.id === space)} selected={space} onSelect={setSpace} />
+        // The links can land before the spaces do; the cards don't jump when the pills arrive
+        <View style={styles.pillsToCome} />
       )}
 
-      {library.isLoading ? (
-        <FeedSkeleton />
-      ) : library.unavailable ? (
-        <FeedError error={library.error} onRetry={library.refresh} title="Couldn’t load your cards" retrying={library.refreshing} />
-      ) : library.total === 0 ? (
-        <View style={styles.center}>
-          <Placeholder
-            icon={<BookOpen size={26} color="#ffffff" strokeWidth={2.5} />}
-            title="Your first card goes here"
-            body="Links you save with +, the extension, or from X, Pinterest and YouTube become cards."
-          >
-            <MoldedButton variant="primary" label="Save something" onPress={() => captureStore.open()} />
-          </Placeholder>
-        </View>
-      ) : library.matching === 0 ? (
-        <View style={styles.center}>
-          <Placeholder
-            icon={<SearchX size={26} color="#ffffff" strokeWidth={2.5} />}
-            title={typed ? `Nothing matches “${typed}”` : `Nothing in ${chosen?.name ?? 'this space'} yet`}
-            body={typed ? 'Try another word, or keep it as a jot.' : 'Try another space, or show every card.'}
-          >
-            {typed ? (
-              <MoldedButton variant="primary" label={`Save “${typed}” as a jot`} onPress={saveTyped} />
-            ) : (
-              <MoldedButton label="Show everything" onPress={() => setSpace(null)} />
-            )}
-          </Placeholder>
-        </View>
-      ) : (
-        <FlashList
-          data={library.items}
-          renderItem={renderItem}
-          keyExtractor={(item) => item.key}
-          onEndReached={library.loadMore}
-          onEndReachedThreshold={0.6}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={library.refreshing} onRefresh={library.refresh} tintColor={c.colors.muted} />}
-          ListFooterComponent={
-            library.hasMore ? (
-              <ActivityIndicator style={styles.more} color={c.colors.muted} accessibilityLabel="Loading more…" />
-            ) : searching && saveAsJot ? (
-              <View style={styles.footer}>{saveAsJot}</View>
-            ) : null
-          }
-          accessibilityLabel="Cards"
-          testID="library-grid"
-        />
-      )}
+      {/* “Nothing matches” and its button sit above the keyboard (the list doesn't need it: dragging puts the keyboard away) */}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Boolean(typed) && library.matching === 0} style={styles.fill}>
+        {library.isLoading ? (
+          <FeedSkeleton />
+        ) : library.unavailable ? (
+          <FeedError error={library.error} onRetry={library.refresh} title="Couldn’t load your cards" retrying={library.refreshing} />
+        ) : library.total === 0 ? (
+          <View style={styles.center}>
+            <Placeholder
+              icon={<BookOpen size={26} color="#ffffff" strokeWidth={2.5} />}
+              title="Your first card goes here"
+              body="Links you save with +, the extension, or from X, Pinterest and YouTube become cards."
+            >
+              <MoldedButton variant="primary" label="Save something" onPress={() => captureStore.open()} />
+            </Placeholder>
+          </View>
+        ) : library.matching === 0 ? (
+          <ScrollView contentContainerStyle={styles.noMatch} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+            <Placeholder
+              icon={<SearchX size={26} color="#ffffff" strokeWidth={2.5} />}
+              title={typed ? `Nothing matches “${clip(typed)}”` : `Nothing in ${clip(chosen?.name ?? 'this space')} yet`}
+              body={typed ? 'Try another word, or keep it as a jot.' : 'Try another space, or show every card.'}
+            >
+              {typed ? (
+                <MoldedButton variant="primary" label={`Save “${typed}” as a jot`} onPress={saveTyped} />
+              ) : (
+                <MoldedButton label="Show everything" onPress={() => setSpace(null)} />
+              )}
+            </Placeholder>
+          </ScrollView>
+        ) : (
+          <FlashList
+            data={library.items}
+            renderItem={renderItem}
+            keyExtractor={(item) => item.key}
+            onEndReached={library.loadMore}
+            onEndReachedThreshold={0.6}
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.list}
+            refreshControl={<RefreshControl refreshing={library.refreshing} onRefresh={library.refresh} tintColor={c.colors.muted} />}
+            ListFooterComponent={
+              library.hasMore ? (
+                <ActivityIndicator style={styles.more} color={c.colors.muted} accessibilityLabel="Loading more…" />
+              ) : searching && saveAsJot ? (
+                <View style={styles.footer}>{saveAsJot}</View>
+              ) : null
+            }
+            accessibilityLabel="Cards"
+            testID="library-grid"
+          />
+        )}
+      </KeyboardAvoidingView>
     </Canvas>
   );
 };
@@ -252,12 +260,16 @@ export const CardsLibrary = () => {
 const styles = StyleSheet.create({
   trailing: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchBlock: { paddingHorizontal: 20, paddingTop: 6, gap: 10 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, height: 60, borderRadius: 30 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, minHeight: 60, borderRadius: 30 },
   searchInput: { flex: 1, paddingVertical: 10 },
   matches: { paddingHorizontal: 4 },
   cell: { paddingBottom: 18 },
   list: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40 },
   more: { marginVertical: 17 },
   footer: { paddingTop: 6 },
+  fill: { flex: 1 },
+  dimmed: { opacity: 0.5 },
+  pillsToCome: { height: PILL_ROW_HEIGHT },
+  noMatch: { flexGrow: 1, justifyContent: 'center', paddingBottom: 24 },
   center: { flex: 1, justifyContent: 'center', paddingBottom: 60 },
 });

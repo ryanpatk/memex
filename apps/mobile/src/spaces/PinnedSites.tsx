@@ -39,6 +39,7 @@ export const PinnedSites = ({
   <ScrollView
     horizontal
     showsHorizontalScrollIndicator={false}
+    scrollsToTop={false}
     contentContainerStyle={[styles.row, { paddingHorizontal: inset }]}
     style={styles.scroll}
     accessibilityLabel="Pinned sites"

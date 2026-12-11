@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
 import { Plus } from 'lucide-react-native';
 import { parseTaskInput, type JournalSpace } from '@memex/core';
 import { pickerFor, insertMention } from '../journal/composerModel';
@@ -44,7 +43,6 @@ export const TaskAdd = ({
     const saved = text;
     setText('');
     setCaret(0);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onAdd(parsed.title, filed).catch(() => setText((current) => current || saved));
   };
 

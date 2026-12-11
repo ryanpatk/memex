@@ -47,7 +47,7 @@ export default function LinkDetailScreen() {
   useFocusEffect(
     useCallback(() => {
       toast.setInset(insets.bottom + 16);
-      return () => toast.setInset(96);
+      return () => toast.setInset(null);
     }, [insets.bottom, toast]),
   );
 

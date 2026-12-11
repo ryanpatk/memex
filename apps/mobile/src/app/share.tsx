@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useShareIntentContext } from 'expo-share-intent';
 import { useSession } from '../auth/SessionProvider';
@@ -22,6 +22,9 @@ import { Text } from '../ui/Text';
 export default function ShareScreen() {
   const router = useRouter();
   const { palette } = useTheme();
+  // A page sheet starts below the status bar, which the keyboard's height doesn't know: without this, Save sits behind it.
+  const { height: windowHeight } = useWindowDimensions();
+  const [sheetTop, setSheetTop] = useState(0);
   const { session, ready } = useSession();
   const params = useLocalSearchParams<{ url?: string; text?: string; title?: string; send?: string }>();
   const intent = useShareIntentContext();
@@ -91,7 +94,12 @@ export default function ShareScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.fill, { backgroundColor: palette.canvas }]}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      keyboardVerticalOffset={sheetTop}
+      onLayout={(e) => setSheetTop(Math.max(0, windowHeight - e.nativeEvent.layout.height))}
+      style={[styles.fill, { backgroundColor: palette.canvas }]}
+    >
       <ShareSheet
         // A new share replaces the sheet's fields.
         key={`${draft?.url ?? ''}|${draft?.text ?? ''}`}

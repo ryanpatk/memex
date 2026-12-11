@@ -2,6 +2,8 @@ import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import * as Haptics from 'expo-haptics';
 import { BookOpen, Inbox, MessageSquareText, Plus, Shapes, type LucideIcon } from 'lucide-react-native';
+import { TEXT_SCALE } from '../theme/cards';
+import { Settle } from '../ui/Pressable';
 import { useCards } from './useCards';
 import { captureStore } from './capture';
 
@@ -33,17 +35,21 @@ export const CardsTabBar = ({ state, navigateToTab, insets, waiting }: BottomTab
       <Pressable
         key={route.key}
         onPress={() => {
+          if (focused) return;
           void Haptics.selectionAsync();
-          if (!focused) navigateToTab(route.key);
+          navigateToTab(route.key);
         }}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
         accessibilityLabel={badge ? `${meta.title}, ${badge} waiting` : meta.title}
+        // Like a system tab bar: the label doesn't grow with large text; holding the tab shows it big
+        accessibilityShowsLargeContentViewer
+        accessibilityLargeContentTitle={meta.title}
         style={styles.tab}
         testID={`tab-${route.name}`}
       >
         {({ pressed }) => (
-          <View style={[styles.tabInner, pressed && { transform: [{ scale: 0.92 }] }]}>
+          <Settle pressed={pressed} to={0.95} style={styles.tabInner}>
             <View
               style={[
                 styles.iconTile,
@@ -52,15 +58,17 @@ export const CardsTabBar = ({ state, navigateToTab, insets, waiting }: BottomTab
             >
               <Icon size={16} color={focused ? c.colors.paper : c.colors.faint} strokeWidth={2.5} />
             </View>
-            <RNText style={[c.type.label, { color: focused ? c.colors.ink : c.colors.faint }]} numberOfLines={1}>
+            <RNText style={[c.type.label, { color: focused ? c.colors.ink : c.colors.faint }]} numberOfLines={1} maxFontSizeMultiplier={TEXT_SCALE.tab}>
               {meta.title}
             </RNText>
             {badge ? (
               <View style={[styles.badge, { backgroundColor: '#ff5a6f' }]}>
-                <RNText style={[c.type.labelUi, styles.badgeText, { color: c.colors.onColor }]}>{badge}</RNText>
+                <RNText style={[c.type.labelUi, styles.badgeText, { color: c.colors.onColor }]} maxFontSizeMultiplier={1}>
+                  {badge > 99 ? '99+' : badge}
+                </RNText>
               </View>
             ) : null}
-          </View>
+          </Settle>
         )}
       </Pressable>
     );
@@ -90,18 +98,19 @@ export const CardsTabBar = ({ state, navigateToTab, insets, waiting }: BottomTab
         testID="tab-plus"
       >
         {({ pressed }) => (
-          <View
+          <Settle
+            pressed={pressed}
+            to={0.95}
             style={[
               styles.plus,
               {
                 backgroundColor: c.colors.primary,
                 boxShadow: `0 10px 24px -8px #5077ffb3, ${c.molded(pressed)}`,
-                transform: pressed ? [{ scale: 0.92 }] : undefined,
               },
             ]}
           >
             <Plus size={34} color="#ffffff" strokeWidth={3} />
-          </View>
+          </Settle>
         )}
       </Pressable>
       {routes.slice(half).map(tab)}
@@ -115,7 +124,7 @@ const styles = StyleSheet.create({
   tabInner: { alignItems: 'center', gap: 4 },
   iconTile: { width: 30, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', right: -10, top: -10, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { lineHeight: 22 },
+  badgeText: { lineHeight: 22, fontVariant: ['tabular-nums'] },
   plusCell: { flex: 1, alignItems: 'center' },
   plus: { width: 68, height: 68, borderRadius: 34, marginTop: -30, alignItems: 'center', justifyContent: 'center' },
 });

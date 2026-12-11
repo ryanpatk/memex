@@ -46,6 +46,7 @@ export const LinkPage = ({
   const actions = useEntryActions();
   const toast = useToast();
   const [imageFailed, setImageFailed] = useState(false);
+  const [favFailed, setFavFailed] = useState(false);
   const source = sourceOf(link);
   const host = getHostname(link.url).replace(/^www\./, '');
   const title = getLinkTitle(link);
@@ -98,8 +99,18 @@ export const LinkPage = ({
             />
           </View>
         ) : (
-          <View style={[styles.picture, styles.noPicture, { backgroundColor: hue ? mix(hue, c.colors.paper, 0.35) : c.colors.well }]}>
-            {link.favicon_url ? <Image source={link.favicon_url} style={styles.bigFav} accessibilityIgnoresInvertColors /> : null}
+          // A picture that failed keeps its box, so the page under it doesn't jump
+          <View
+            style={[
+              styles.picture,
+              styles.noPicture,
+              imageFailed ? { aspectRatio: ratioFor(source.key) } : styles.noPictureHeight,
+              { backgroundColor: hue ? mix(hue, c.colors.paper, 0.35) : c.colors.well },
+            ]}
+          >
+            {link.favicon_url && !favFailed ? (
+              <Image source={link.favicon_url} style={styles.bigFav} onError={() => setFavFailed(true)} accessibilityIgnoresInvertColors />
+            ) : null}
             <RNText style={[c.type.h2, { color: c.colors.ink }]} numberOfLines={1}>
               {host}
             </RNText>
@@ -130,7 +141,7 @@ export const LinkPage = ({
           </View>
         )}
         <RNText style={[c.type.h2, { color: c.colors.ink }]} selectable accessibilityRole="header">
-          {title}
+          {title.replace(/\s+/g, ' ')}
         </RNText>
         <RNText style={[c.type.labelUi, { color: c.colors.muted, fontFamily: 'Inter_600SemiBold' }]} numberOfLines={1}>
           {from} · saved {relativeTime(link.created_at)}
@@ -165,7 +176,8 @@ export const LinkPage = ({
 const styles = StyleSheet.create({
   pictureWrap: { marginHorizontal: 12 },
   picture: { width: '100%', maxHeight: 420, borderRadius: 32, overflow: 'hidden' },
-  noPicture: { height: 200, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
+  noPictureHeight: { height: 200 },
+  noPicture: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 24 },
   bigFav: { width: 48, height: 48, borderRadius: 12 },
   back: { position: 'absolute', top: 12, left: 12 },
   body: { paddingHorizontal: 20, paddingTop: 20, gap: 12 },

@@ -41,6 +41,20 @@ export const CARDS_TYPE: Readonly<Record<CardsRole, { fontFamily: string; fontSi
   labelUi: { fontFamily: CARDS_FONTS.uiHeavy, fontSize: MC_TYPE.label, lineHeight: 21, letterSpacing: 0 },
 };
 
+/**
+ * How far Dynamic Type may enlarge text that shares a row with other
+ * controls (`maxFontSizeMultiplier`). Titles, body text and labels on their
+ * own line have no cap.
+ */
+export const TEXT_SCALE = {
+  /** The tab bar, which on iOS doesn't grow (hold a tab for its large label). */
+  tab: 1.15,
+  /** Hero and page titles: already huge. */
+  display: 1.35,
+  /** Buttons, pills, chips and label strips. */
+  control: 1.5,
+} as const;
+
 export interface CardsTheme {
   colors: MemoryCardsColors;
   type: typeof CARDS_TYPE;

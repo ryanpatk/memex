@@ -9,6 +9,7 @@ export const Wordmark = ({ size = 30 }: { size?: number }) => {
     <Text
       accessibilityRole="header"
       accessibilityLabel="memex"
+      maxFontSizeMultiplier={1.2}
       style={{
         fontFamily: FONTS.wordmark,
         fontSize: size,

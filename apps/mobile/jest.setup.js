@@ -8,7 +8,7 @@ require('@shopify/flash-list/jestSetup');
 jest.mock('react-native-reanimated', () => {
   const { View } = require('react-native');
   const layout = () => {
-    const builder = { duration: () => builder, delay: () => builder, springify: () => builder };
+    const builder = { duration: () => builder, delay: () => builder, springify: () => builder, easing: () => builder, reduceMotion: () => builder };
     return builder;
   };
   return {
@@ -19,6 +19,8 @@ jest.mock('react-native-reanimated', () => {
     useReducedMotion: () => false,
     withTiming: (v) => v,
     withSpring: (v) => v,
+    Easing: { bezier: () => (t) => t },
+    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
     FadeIn: layout(),
     FadeOut: layout(),
     FadeInDown: layout(),
