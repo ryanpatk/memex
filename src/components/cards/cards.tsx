@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Check, ExternalLink } from 'lucide-react';
 import {
   type LinkWithTag,
@@ -19,6 +19,7 @@ import { MC_MAX_PICTURE_RATIO } from '../../utils/memoryCardEstimates';
 import { useImageRatio } from '../../hooks/useImageRatio';
 import { useShownRatio } from '../../hooks/useShownRatio';
 import { handleBackgroundLinkClick } from '../../utils/openUrlInBackgroundTab';
+import LinkSaveState from './LinkSaveState';
 import MemoryCard from './MemoryCard';
 import { linkLabelMeta } from './cardMeta';
 import type { CardLabel } from './LabelStrip';
@@ -30,12 +31,17 @@ const timeOf = (iso: string) => new Intl.DateTimeFormat(undefined, { hour: 'nume
 
 /* ---------- Link ---------- */
 
+/** How long a link just saved wears its “✓ Saved” stamp. */
+const NEW_CARD_MS = 1600;
+
 interface LinkMemoryCardProps {
   link: LinkWithTag;
   label: CardLabel;
   onActivate: (link: LinkWithTag) => void;
   /** The picture failed: the page shows the link without a picture instead. */
   onImageError?: (linkId: string) => void;
+  /** Give up on a link that couldn't be saved (with Undo). */
+  onRemove?: (link: LinkWithTag) => void;
   /** Show the picture (the page passes false once it has failed). */
   withPicture?: boolean;
   selected?: boolean;
@@ -55,12 +61,22 @@ const LinkMemoryCardBase = ({
   label,
   onActivate,
   onImageError,
+  onRemove,
   withPicture = true,
   selected = false,
   selectionMode = false,
   pinned = false,
 }: LinkMemoryCardProps) => {
   const title = getLinkTitle(link);
+  // Drops in when it's saved; being confirmed a moment later doesn't cut that short
+  const [justSaved, setJustSaved] = useState(() => link.save_state === 'saving');
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = window.setTimeout(() => setJustSaved(false), NEW_CARD_MS);
+    return () => window.clearTimeout(timer);
+  }, [justSaved]);
+  const unsaved = link.save_state === 'retrying' || link.save_state === 'failed';
+  const isNew = justSaved && !unsaved;
   const imageUrl = withPicture ? (link.preview_image_url ?? '') : '';
   const meta = useMemo(() => linkLabelMeta(link), [link]);
   const host = useMemo(() => hostOf(link.url), [link.url]);
@@ -118,7 +134,8 @@ const LinkMemoryCardBase = ({
       onActivate={() => onActivate(link)}
       selected={selected}
       selectionMode={selectionMode}
-      isNew={link.id.startsWith('temp-')}
+      isNew={isNew}
+      below={unsaved ? <LinkSaveState link={link} onRemove={onRemove} /> : undefined}
       pinned={pinned}
       agent={agentOf(link)}
       top={top}

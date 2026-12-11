@@ -2,7 +2,7 @@ import { useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Keyboard, LogOut, Settings } from 'lucide-react';
 import { INBOX_PATH, JOURNAL_PATH, LIBRARY_PATH, SPACES_PATH, TASKS_PATH } from '../../constants/modules';
-import { useJournal } from '../../hooks/useJournal';
+import { useInboxSummary } from '../../hooks/useJournal';
 import { useSession } from '../../context/SessionContext';
 import { repository } from '../../data/repository';
 import { userDisplayName } from '../../utils/userDisplay';
@@ -26,7 +26,7 @@ import { useNotNow } from './journal/notNow';
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { inbox, proposals } = useJournal();
+  const { inbox, proposals } = useInboxSummary();
   const { notNow } = useNotNow();
   // Suggestions put away with “Not now” leave the count, as on the Inbox page
   const inboxCount = proposals.length + inbox.filter((item) => !notNow.has(item.entry.id)).length;

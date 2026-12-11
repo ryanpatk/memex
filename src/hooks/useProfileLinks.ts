@@ -1,5 +1,10 @@
+import { useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { repository } from '../data/repository'
+import { linkSaves } from '../data/linkSaves'
+import { withPendingMembership } from '../data/createLinkSaves'
+import { usePendingLinks } from './useLinks'
+import { shareRows } from '../utils/shareRows'
 import { ProfileLinkMembership } from '@memex/core'
 import { errorMeta, type MutationHookOptions } from '../utils/mutationErrors'
 
@@ -21,10 +26,16 @@ export const useProfileLinks = (profileId: string) => {
   })
 }
 
+const shareMembership = shareRows<ProfileLinkMembership>((row) => `${row.profile_id} ${row.link_id}`)
+
+/** Which spaces hold which links, counting links still being saved. */
 export const useProfileLinkMembership = () => {
+  const pending = usePendingLinks()
   return useQuery({
     queryKey: profileLinkKeys.membership(),
-    queryFn: () => profileLinksApi.listMembership(),
+    queryFn: () => linkSaves.fetchMembership(() => profileLinksApi.listMembership()),
+    select: useCallback((rows: ProfileLinkMembership[]) => withPendingMembership(rows, pending), [pending]),
+    structuralSharing: shareMembership,
   })
 }
 

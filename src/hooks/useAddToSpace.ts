@@ -20,6 +20,7 @@ import type { ToastAction } from './useFeedbackToast';
 import { parseItemKey, undoMoves } from '@memex/core';
 import { cue } from '../utils/sound';
 import { HANDLES_ERRORS } from '../utils/mutationErrors';
+import { linkSaves } from '../data/linkSaves';
 
 type Flash = (message: string, action?: ToastAction) => void;
 
@@ -55,7 +56,7 @@ export function useAddToSpace(flash: Flash) {
       const unique = Array.from(new Set(keys));
       const usable = unique.filter((key) => {
         const { type, id } = parseItemKey(key);
-        return (type === 'link' || type === 'note' || type === 'task') && !id.startsWith('temp-');
+        return (type === 'link' || type === 'note' || type === 'task') && !id.startsWith('temp-') && !linkSaves.isPending(id);
       });
       // Jots: the ones that would move, and the ones already here
       const jotMoves = jots.plan(unique, spaceId);

@@ -1031,6 +1031,20 @@ html[data-theme='dark'] .mc-lb.is-unfiled {
   color: var(--mc-today-ink);
 }
 
+/* A link that isn't on the server yet (LinkSaveState) */
+.mc-unsaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font: 700 16px / 1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+.mc-unsaved.is-failed > span {
+  color: var(--mc-err);
+}
+
 /* ---------- Sheets (s07) ---------- */
 
 dialog.mc-sheet {
@@ -1059,6 +1073,10 @@ dialog.mc-sheet::backdrop {
 }
 dialog.mc-sheet[open] {
   animation: mc-sheet-in var(--mc-m-base) var(--mc-ease) both;
+}
+/* Opened and shut dozens of times a day (saving): there at once, no fade */
+dialog.mc-sheet.mc-sheet-quick[open] {
+  animation: none;
 }
 .mc-sheet-scroll {
   max-height: calc(100dvh - 160px);
@@ -2132,11 +2150,9 @@ html[data-theme='dark'] .mc-diff .is-ins {
 /* The card write (s14): a blank card drops in, then settles */
 @keyframes mc-card-write {
   0% {
-    opacity: 0;
     transform: translateY(-12px) scale(0.96);
   }
   60% {
-    opacity: 1;
     transform: translateY(2px) scale(1.01);
   }
   100% {

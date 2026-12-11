@@ -40,7 +40,25 @@ export const mergeTags = (
   return Array.from(map.values());
 };
 
-export const linkToItem = (link: LinkWithTag): StreamItem => {
+/*
+ * One item per row object: a list that changed by one row gives every other
+ * row the very item it had before, so memoized cards (and anything worked
+ * out per note) stay put when something is saved. Rows are never mutated;
+ * a changed row is a new object, so it gets a new item.
+ */
+const once = <Row extends object>(make: (row: Row) => StreamItem) => {
+  const made = new WeakMap<Row, StreamItem>();
+  return (row: Row): StreamItem => {
+    let item = made.get(row);
+    if (!item) {
+      item = make(row);
+      made.set(row, item);
+    }
+    return item;
+  };
+};
+
+export const linkToItem = once((link: LinkWithTag): StreamItem => {
   const tags = mergeTags(link.link_tags, link.tags, link.tag);
   return {
     type: 'link',
@@ -50,9 +68,9 @@ export const linkToItem = (link: LinkWithTag): StreamItem => {
     tags,
     link: { ...link, tags },
   };
-};
+});
 
-export const noteToItem = (note: NoteWithTags): StreamItem => {
+export const noteToItem = once((note: NoteWithTags): StreamItem => {
   const tags = mergeTags(note.note_tags, note.tags);
   return {
     type: 'note',
@@ -62,9 +80,9 @@ export const noteToItem = (note: NoteWithTags): StreamItem => {
     tags,
     note: { ...note, tags },
   };
-};
+});
 
-export const taskToItem = (task: TaskWithTags): StreamItem => {
+export const taskToItem = once((task: TaskWithTags): StreamItem => {
   const tags = mergeTags(task.task_tags, task.tags);
   return {
     type: 'task',
@@ -74,7 +92,7 @@ export const taskToItem = (task: TaskWithTags): StreamItem => {
     tags,
     task: { ...task, tags },
   };
-};
+});
 
 export const buildStreamItems = (
   links: LinkWithTag[] | undefined,
@@ -86,8 +104,9 @@ export const buildStreamItems = (
   ...(tasks ?? []).map(taskToItem),
 ];
 
-/** Items still being created optimistically carry a temp id. */
-export const isPendingItem = (item: StreamItem) => item.id.startsWith('temp-');
+/** Items not on the server yet: created optimistically (a temp id), or a link still being saved. */
+export const isPendingItem = (item: StreamItem) =>
+  item.id.startsWith('temp-') || (item.type === 'link' && Boolean(item.link.save_state));
 
 export const itemMatchesSearch = (item: StreamItem, query: string): boolean => {
   const needle = query.trim().toLowerCase();

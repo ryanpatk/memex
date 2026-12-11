@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { Check, FileText, Square } from 'lucide-react';
 import { changedSinceProposed, compactDiff, proposalFields, type ProposalTarget } from '@memex/core/agent';
 import { getHostname, type Entry, type FileableEntry, type InboxProposal, type JournalSpace, type Suggestion, getLinkTitle } from '@memex/core';
-import { useJournal } from '../hooks/useJournal';
+import { useInbox } from '../hooks/useJournal';
 import { useAddToSpace } from '../hooks/useAddToSpace';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { useDecideProposal } from '../hooks/useProposals';
@@ -35,7 +35,7 @@ const titleOf = (entry: FileableEntry) =>
   entry.kind === 'link' ? getLinkTitle(entry.link) : entry.kind === 'note' ? entry.note.title || 'Untitled' : entry.task.title;
 
 const InboxPage = () => {
-  const { isLoading, loadState, refetch, spaces, entries, inbox, proposals } = useJournal();
+  const { isLoading, loadState, refetch, spaces, entries, inbox, proposals } = useInbox();
   const { toast, flash, handleAnimationEnd } = useFeedbackToast();
   const addToSpace = useAddToSpace(flash);
   const decideProposal = useDecideProposal(HANDLES_ERRORS);

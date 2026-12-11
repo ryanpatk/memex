@@ -202,9 +202,6 @@ button.memex-table-sort:focus-visible {
   background: var(--neutral-2);
 }
 
-.memex-table-row.is-new {
-  animation: memex-pop-in var(--motion-duration) var(--motion-easing);
-}
 
 .memex-table-expanded > td {
   height: auto;
@@ -455,12 +452,5 @@ button.memex-table-sort:focus-visible {
 
   .memex-table-col-actions {
     width: 40px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .memex-table-row.is-new {
-    animation: none;
-    transition: none;
   }
 }

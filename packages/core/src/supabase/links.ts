@@ -1,6 +1,6 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
-import { getErrorMessage } from '../errors'
+import { getErrorMessage, isUniqueViolation, withStatus } from '../errors'
 import type { LinksRepository } from '../repository'
 import type { CreateLinkData, Link, LinkWithTag, UpdateLinkData } from '../types'
 import type { MemexSupabaseClient } from './client'
@@ -9,6 +9,9 @@ import { selectAllPages } from './paging'
 
 
 export const createLinksRepository = (client: MemexSupabaseClient): LinksRepository => {
+  /** The hidden Library project's id, per user: looked up once, not on every save. */
+  const libraryIds = new Map<string, string>()
+
   const linksApi = {
     isMissingRelationError: (error: unknown, relation: string) => {
       const message = getErrorMessage(error)
@@ -16,7 +19,13 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
     },
     getDefaultProjectId: async (): Promise<string> => {
       const user = await requireUser(client)
-
+      const known = libraryIds.get(user.id)
+      if (known) return known
+      const id = await linksApi.findDefaultProjectId(user)
+      libraryIds.set(user.id, id)
+      return id
+    },
+    findDefaultProjectId: async (user: { id: string }): Promise<string> => {
       const { data: existing, error: existingError } = await client
         .from('projects')
         .select('id')
@@ -221,28 +230,40 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
 
       const projectId = linkData.project_id || await linksApi.getDefaultProjectId()
 
-      // Place new links at the top of the project's order stack.
-      const { data: existingLinks } = await client
-        .from('links')
-        .select('order_index')
-        .eq('project_id', projectId)
-        .order('order_index', { ascending: true })
-        .limit(1)
+      // Place new links at the top of the project's order stack. A caller
+      // that knows the order (it has the links in memory) saves the round trip.
+      let orderIndex = linkData.order_index
+      if (orderIndex === undefined) {
+        const { data: existingLinks } = await client
+          .from('links')
+          .select('order_index')
+          .eq('project_id', projectId)
+          .order('order_index', { ascending: true })
+          .limit(1)
+        orderIndex = (existingLinks?.[0]?.order_index ?? 1) - 1
+      }
 
-      const minOrder = existingLinks?.[0]?.order_index ?? 1
-
-      const { data, error } = await client
+      const { data, error, status } = await client
         .from('links')
         .insert({
           ...linkData,
           user_id: user.id,
           project_id: projectId,
-          order_index: linkData.order_index ?? minOrder - 1,
+          order_index: orderIndex,
         })
         .select()
         .single()
 
-      if (error) throw error
+      if (error) {
+        // A retried save with the id it was first sent with: it's already there.
+        if (linkData.id && isUniqueViolation(error)) {
+          const { data: existing } = await client.from('links').select('*').eq('id', linkData.id).maybeSingle()
+          if (existing) return existing
+        }
+        // The remembered Library may be gone: look it up again next time
+        libraryIds.delete(user.id)
+        throw withStatus(error, status)
+      }
       return data
     },
 

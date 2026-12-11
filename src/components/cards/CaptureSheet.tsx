@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { hostOf, parseComposer, type Profile } from '@memex/core';
 import { captureTitle, detectCaptureKind, type CaptureKind } from './captureKind';
-import { useCreateLink } from '../../hooks/useLinks';
 import { useCreateNote } from '../../hooks/useNotes';
 import { useCreateTask } from '../../hooks/useTasks';
 import { useCreateSelfMessage } from '../../hooks/useSelfMessages';
-import { useAddLinksToProfile } from '../../hooks/useProfileLinks';
 import { useAddNotesToProfile } from '../../hooks/useProfileNotes';
 import { useAddTasksToProfile } from '../../hooks/useProfileTasks';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
 import { HANDLES_ERRORS } from '../../utils/mutationErrors';
+import { linkSaves } from '../../data/linkSaves';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import { cue } from '../../utils/sound';
 import { ToggleGroup } from './Controls';
@@ -23,17 +22,20 @@ const KIND_OPTIONS = [
   { value: 'task', label: 'Task' },
 ] as const;
 
+export interface CaptureSheetHandle {
+  /** Open on what was typed in the page's field. */
+  open: (text: string) => void;
+}
+
 interface CaptureSheetProps {
-  open: boolean;
+  /** It closed: saved, or put away. */
   onClose: () => void;
-  /** What was typed in the field when the sheet opened. */
-  initialText: string;
+  /** It closed because something was saved; runs once focus is back on the page. */
+  onSaved?: () => void;
   spaces: Profile[];
   /** The space chosen on the page (the filled pill), pre-selected here. */
   defaultSpaceId: string | null;
   onFeedback: (message: string, action?: ToastAction) => void;
-  /** The capture didn't save: the page puts the text back. */
-  onFailed?: (text: string) => void;
 }
 
 /**
@@ -42,38 +44,62 @@ interface CaptureSheetProps {
  * preview of the card about to be written, whose label takes the chosen
  * space's colour. Enter saves (⌘Enter as a note), Esc closes. Same syntax
  * as the Journal composer: `[] ` makes a task, `@Space` files it.
+ *
+ * Saving a link never waits for anything (docs/instant-save.md): Enter hands
+ * it to `linkSaves`, the sheet closes and the card is there, in one frame.
+ * Nor does opening: the sheet holds its own open state (opened through its
+ * ref), so the page of cards behind it doesn't render again.
  */
-const CaptureSheet = ({ open, onClose, initialText, spaces, defaultSpaceId, onFeedback, onFailed }: CaptureSheetProps) => {
-  const [text, setText] = useState(initialText);
+const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClose, onSaved, spaces, defaultSpaceId, onFeedback }, ref) => {
+  /** What it opened with; null while closed. */
+  const [initialText, setInitialText] = useState<string | null>(null);
+  const open = initialText !== null;
+  useImperativeHandle(ref, () => ({ open: setInitialText }), []);
+  const [text, setText] = useState('');
   const [kindOverride, setKindOverride] = useState<CaptureKind | null>(null);
   const [spaceId, setSpaceId] = useState<string | null>(defaultSpaceId);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const colors = useSpaceColors();
 
-  const createLink = useCreateLink(HANDLES_ERRORS);
   const createNote = useCreateNote(HANDLES_ERRORS);
   const createTask = useCreateTask(HANDLES_ERRORS);
   const createJot = useCreateSelfMessage(HANDLES_ERRORS);
-  const addLinks = useAddLinksToProfile(HANDLES_ERRORS);
   const addNotes = useAddNotesToProfile(HANDLES_ERRORS);
   const addTasks = useAddTasksToProfile(HANDLES_ERRORS);
 
+  // Each opening starts from the page's text and space. Set while rendering,
+  // so the sheet's first frame already shows them; the spaces list changing
+  // behind an open sheet doesn't start it over
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (initialText !== null) {
+      setText(initialText);
+      setKindOverride(null);
+      setBusy(false);
+      // An @mention in the text picks the space; otherwise the page's choice
+      setSpaceId(parseComposer(initialText, spaces).spaces[0]?.id ?? defaultSpaceId);
+    }
+  }
+  const saved = useRef(false);
+  useLayoutEffect(() => {
+    saved.current = false;
+    const el = inputRef.current;
+    if (open && el) el.setSelectionRange(el.value.length, el.value.length);
+  }, [open]);
+
+  const close = () => {
+    setInitialText(null);
+    onClose();
+  };
+  // After the sheet has closed and the browser has put focus back
+  const justSaved = useRef(false);
   useEffect(() => {
-    if (!open) return;
-    setText(initialText);
-    setKindOverride(null);
-    setBusy(false);
-    // An @mention in the text picks the space; otherwise the page's choice
-    const mentioned = parseComposer(initialText, spaces).spaces[0]?.id;
-    setSpaceId(mentioned ?? defaultSpaceId);
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-    });
-  }, [defaultSpaceId, initialText, open, spaces]);
+    if (open || !justSaved.current) return;
+    justSaved.current = false;
+    onSaved?.();
+  }, [onSaved, open]);
 
   const detected = useMemo(() => detectCaptureKind(text, spaces), [spaces, text]);
   const kind: CaptureKind = detected === 'link' ? 'link' : (kindOverride ?? detected);
@@ -86,15 +112,27 @@ const CaptureSheet = ({ open, onClose, initialText, spaces, defaultSpaceId, onFe
   const save = async (asNote = false) => {
     const finalKind: CaptureKind = asNote && kind !== 'link' ? 'note' : kind;
     const result = parseComposer(text, spaces, finalKind === 'note');
-    if (result.kind === 'empty' || busy) return;
+    if (result.kind === 'empty' || busy || saved.current) return;
+    if (finalKind === 'link' && result.kind === 'link') {
+      try {
+        linkSaves.save(result.url, space ? [{ id: space.id, name: space.name }] : []);
+      } catch (error) {
+        console.error('Capture failed:', error);
+        cue('error');
+        onFeedback('Too many links are waiting to save. Your text is still here.');
+        return;
+      }
+      saved.current = true; // a second Enter in the same breath isn't a second link
+      justSaved.current = true;
+      close();
+      onFeedback(space ? `Saved to ${space.name}.` : 'Saved.');
+      cue('confirm');
+      return;
+    }
     setBusy(true);
     const where = space?.id ?? null;
-    const typed = text;
     try {
-      if (finalKind === 'link' && result.kind === 'link') {
-        const link = await createLink.mutateAsync({ url: result.url });
-        if (where) await addLinks.mutateAsync({ profileId: where, linkIds: [link.id] });
-      } else if (finalKind === 'note') {
+      if (finalKind === 'note') {
         const title = result.kind === 'note' ? result.title : captureTitle(result, 'note');
         const body = result.kind === 'note' ? result.body : '';
         const note = await createNote.mutateAsync({ title, body });
@@ -109,13 +147,13 @@ const CaptureSheet = ({ open, onClose, initialText, spaces, defaultSpaceId, onFe
       }
       cue('confirm');
       onFeedback(space ? `Saved to ${space.name}.` : 'Saved.');
-      onClose();
+      justSaved.current = true;
+      close();
     } catch (error) {
       console.error('Capture failed:', error);
       cue('error');
       setBusy(false);
       onFeedback('Couldn’t save that. Your text is still here.');
-      onFailed?.(typed);
     }
   };
 
@@ -124,7 +162,8 @@ const CaptureSheet = ({ open, onClose, initialText, spaces, defaultSpaceId, onFe
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
+      className="mc-sheet-quick"
       title="Save something"
       width={1040}
       initialFocus={inputRef}
@@ -161,6 +200,7 @@ const CaptureSheet = ({ open, onClose, initialText, spaces, defaultSpaceId, onFe
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
+                if (event.repeat) return; // still holding the Enter that opened the sheet
                 void save(event.metaKey || event.ctrlKey);
               }
             }}
@@ -230,6 +270,8 @@ const CaptureSheet = ({ open, onClose, initialText, spaces, defaultSpaceId, onFe
       </div>
     </Sheet>
   );
-};
+});
+
+CaptureSheet.displayName = 'CaptureSheet';
 
 export default CaptureSheet;

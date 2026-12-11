@@ -14,7 +14,8 @@ import { useAddToSpace } from '../../hooks/useAddToSpace';
 import { useRemoveFromSpace } from '../../hooks/useRemoveFromSpace';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import { useCreateSelfMessage, useDeleteSelfMessage, useUpdateSelfMessage } from '../../hooks/useSelfMessages';
-import { useAllLinks, useCreateLink } from '../../hooks/useLinks';
+import { useAllLinks } from '../../hooks/useLinks';
+import { linkSaves } from '../../data/linkSaves';
 import { useCreateNote } from '../../hooks/useNotes';
 import { useCreateTask, useUpdateTask } from '../../hooks/useTasks';
 import { useAddLinksToProfile } from '../../hooks/useProfileLinks';
@@ -83,7 +84,6 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
     const createJot = useCreateSelfMessage(HANDLES_ERRORS);
     const deleteJot = useDeleteSelfMessage();
     const updateJot = useUpdateSelfMessage(HANDLES_ERRORS);
-    const createLink = useCreateLink(HANDLES_ERRORS);
     const createNote = useCreateNote(HANDLES_ERRORS);
     const createTask = useCreateTask(HANDLES_ERRORS);
     const updateTask = useUpdateTask();
@@ -261,7 +261,7 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
         const fileSaved = async (kind: 'link' | 'note' | 'task', id: string) =>
           spaceIds.length === 0 || (await fileIn(kind, id, spaceIds));
         if (result.kind === 'link') {
-          const existing = (allLinks ?? []).find((l) => l.url === result.url && !l.id.startsWith('temp-'));
+          const existing = (allLinks ?? []).find((l) => l.url === result.url && !l.save_state);
           if (existing) {
             if (!(await fileSaved('link', existing.id))) {
               cue('error');
@@ -271,15 +271,19 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
             flash(spaceIds.length ? 'Already saved. Filed it.' : 'Already saved.');
             return;
           }
+          // On screen now; sent, filed and filled in behind it (docs/instant-save.md)
+          linkSaves.save(result.url, result.spaces.map(({ id, name }) => ({ id, name })));
+          cue('confirm');
+          requestAnimationFrame(() => scrollToBottom(true));
+          if (elsewhere) flash(`Saved to ${elsewhere}.`);
+          return;
         }
-        let saved: { kind: 'jot' } | { kind: 'link' | 'task' | 'note'; id: string };
+        let saved: { kind: 'jot' } | { kind: 'task' | 'note'; id: string };
         try {
           cue('confirm');
           if (result.kind === 'jot') {
             await createJot.mutateAsync({ profile_id: spaceIds[0] ?? null, body: result.body });
             saved = { kind: 'jot' };
-          } else if (result.kind === 'link') {
-            saved = { kind: 'link', id: (await createLink.mutateAsync({ url: result.url })).id };
           } else if (result.kind === 'task') {
             saved = { kind: 'task', id: (await createTask.mutateAsync({ title: result.title })).id };
           } else {
@@ -303,11 +307,10 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
           reportUnfiled(spaceIds, open);
           return;
         }
-        if (kind === 'link' && elsewhere) flash(`Saved to ${elsewhere}.`);
-        else if (kind === 'task' && elsewhere) flash(`Added to ${elsewhere}.`);
+        if (kind === 'task' && elsewhere) flash(`Added to ${elsewhere}.`);
         else if (kind === 'note') flash(elsewhere ? `Note saved to ${elsewhere}.` : 'Note saved.', open);
       },
-      [allLinks, createJot, createLink, createNote, createTask, fileIn, filedElsewhere, flash, openNote, reportUnfiled, scrollToBottom, spaceNames],
+      [allLinks, createJot, createNote, createTask, fileIn, filedElsewhere, flash, openNote, reportUnfiled, scrollToBottom, spaceNames],
     );
 
     const handleFile = useCallback(

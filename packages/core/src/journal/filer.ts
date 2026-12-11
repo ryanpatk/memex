@@ -31,6 +31,24 @@ const words = (text: string) => [
   ),
 ];
 
+/** The row behind an entry: entries are rebuilt on every change, rows aren't. */
+const rowOf = (entry: Entry): object =>
+  entry.kind === 'jot' ? entry.jot : entry.kind === 'link' ? entry.link : entry.kind === 'note' ? entry.note : entry.task;
+
+// A row's text and words, worked out once (a note's Markdown is stripped for
+// it): the suggester is rebuilt whenever anything is saved
+const textCache = new WeakMap<object, { text: string; words: string[] }>();
+const readEntry = (entry: Entry) => {
+  const row = rowOf(entry);
+  let read = textCache.get(row);
+  if (!read) {
+    const text = entryText(entry);
+    read = { text, words: words(text) };
+    textCache.set(row, read);
+  }
+  return read;
+};
+
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export interface Filer {
@@ -93,7 +111,7 @@ export const createFiler = (entries: Entry[], spaces: JournalSpace[]): Filer => 
   // Title words: tf-idf vectors over filed items, nearest three vote
   const docs = filed
     .filter((e) => e.kind !== 'jot')
-    .map((e) => ({ e, w: words(entryText(e)) }))
+    .map((e) => ({ e, w: readEntry(e).words }))
     .filter((d) => d.w.length > 0);
   const df = new Map<string, number>();
   docs.forEach((d) => d.w.forEach((w) => df.set(w, (df.get(w) ?? 0) + 1)));
@@ -105,7 +123,7 @@ export const createFiler = (entries: Entry[], spaces: JournalSpace[]): Filer => 
     return { e: d.e, v, n: norm(v) };
   });
   const similar = (entry: Entry) => {
-    const v = vec(words(entryText(entry)));
+    const v = vec(readEntry(entry).words);
     const n = norm(v);
     if (!n) return undefined;
     const sims = vectors
@@ -136,7 +154,7 @@ export const createFiler = (entries: Entry[], spaces: JournalSpace[]): Filer => 
   const compute = (entry: Entry): Suggestion | undefined => {
     if (entry.kind === 'jot' || entry.spaces.length) return undefined;
 
-    const named = namePatterns.find(({ re }) => re.test(entryText(entry)));
+    const named = namePatterns.find(({ re }) => re.test(readEntry(entry).text));
     if (named) return { space: named.s, reason: `Mentions “${named.s.name}”` };
 
     if (entry.kind === 'link') {

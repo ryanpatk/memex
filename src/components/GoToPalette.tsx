@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import { useNavigate } from 'react-router-dom';
 import { PenLine, Search, Star } from 'lucide-react';
 import { INBOX_PATH, JOT_PARAM, JOURNAL_PATH, LIBRARY_PATH, TASKS_PATH, spacePath } from '../constants/modules';
-import { useJournal } from '../hooks/useJournal';
+import { useInboxSummary } from '../hooks/useJournal';
 import { useAllTasks } from '../hooks/useTasks';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
 import { useAllLinks } from '../hooks/useLinks';
@@ -90,7 +90,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const { spaces, inboxCount } = useJournal();
+  const { spaces, inboxCount } = useInboxSummary();
   const { data: tasks } = useAllTasks();
   const { data: jots } = useAllSelfMessages();
   const { data: links } = useAllLinks();

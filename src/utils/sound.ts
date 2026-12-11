@@ -64,8 +64,13 @@ export const subscribeSound = (listener: () => void) => {
   }
 }
 
-/** Play the sound for a mechanic. No-op while muted or when audio is blocked. */
+/**
+ * Play the sound for a mechanic, right after the next frame is on screen:
+ * starting the browser's audio (the first sound in a tab) can take 50–100ms,
+ * and what you did should show before that. No-op while muted or when audio
+ * is blocked.
+ */
 export const cue = (mechanic: SoundCue) => {
   if (!enabled) return
-  play(CUE_SOUNDS[mechanic])
+  requestAnimationFrame(() => setTimeout(() => play(CUE_SOUNDS[mechanic])))
 }

@@ -1,0 +1,165 @@
+/* eslint-env node */
+/*
+ * A stand-in for Supabase and the link scraper, for measuring the real
+ * production bundle (real @memex/core Supabase adapter, real supabase-js)
+ * without an account or a network: in-memory tables of made-up rows, the
+ * PostgREST and Auth routes the app calls, a delay on every answer, and
+ * switches to make writes fail. Used by scripts/check-capture.mjs.
+ *
+ * It isn't a PostgREST: it knows equality and `in` filters, ordering,
+ * offset/limit (with the 1,000-row cap), exact counts, and returning rows.
+ */
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+
+const USER = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'demo@example.com', app_metadata: {}, user_metadata: { name: 'Demo' }, created_at: '2026-01-01T00:00:00Z' };
+const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const EXPIRES = 4102444800; // 2100
+const SESSION = {
+  access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: USER.id, role: 'authenticated', exp: EXPIRES })}.fake`,
+  refresh_token: 'fake', token_type: 'bearer', expires_in: 3600000, expires_at: EXPIRES, user: USER,
+};
+
+const uuid = (kind, n) => `${String(kind).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const iso = (minutesAgo) => new Date(Date.now() - minutesAgo * 60000).toISOString();
+const WORDS = 'paper light river garden signal quiet engine harbor copper lantern meadow orbit pixel walnut summit canvas ribbon timber cobalt ember'.split(' ');
+const words = (seed, n) => Array.from({ length: n }, (_, i) => WORDS[(seed * 7 + i * 13) % WORDS.length]).join(' ');
+const SPACES = ['Reading', 'Design', 'Workshop', 'Recipes', 'Garden', 'Travel', 'Music', 'Research', 'Kitchen', 'Finance notes'];
+
+const seed = ({ links, notes, tasks, jots, imageBase }) => {
+  const project = { id: uuid(9, 1), user_id: USER.id, name: 'Library', description: '', created_at: iso(900000), updated_at: iso(900000) };
+  const profiles = SPACES.map((name, i) => ({ id: uuid(5, i + 1), user_id: USER.id, name, description: null, color: null, position: i + 1, hidden: false, created_at: iso(800000 - i), updated_at: iso(800000 - i) }));
+  const linkRows = Array.from({ length: links }, (_, i) => ({
+    id: uuid(1, i + 1), user_id: USER.id, project_id: project.id, url: `https://site${i % 60}.example.com/${words(i, 3).replaceAll(' ', '-')}-${i}`,
+    title: `${words(i, 5)} ${i}`, description: words(i + 3, 18), favicon_url: null,
+    preview_image_url: i % 3 ? `${imageBase}/photo?n=${i}` : null, tag_id: null, order_index: i + 1,
+    is_super_favorite: i < 4, pin_position: i < 4 ? i + 1 : null, source: null, source_id: null, lists: [], captured_by: 'app', captured_client: 'fake', url_key: null,
+    created_at: iso(60 + i * 47), updated_at: iso(60 + i * 47), tag: null, link_tags: [], project: { id: project.id, name: project.name },
+  }));
+  return {
+    projects: [project], profiles, links: linkRows,
+    notes: Array.from({ length: notes }, (_, i) => ({ id: uuid(2, i + 1), user_id: USER.id, title: words(i + 5, 4), body: `# ${words(i, 4)}\n\n${words(i, 260)}`, created_at: iso(90 + i * 310), updated_at: iso(90 + i * 310), note_tags: [] })),
+    tasks: Array.from({ length: tasks }, (_, i) => ({ id: uuid(3, i + 1), user_id: USER.id, title: words(i + 9, 5), detail: null, is_done: i % 5 === 0, due_date: null, order_index: i + 1, created_at: iso(120 + i * 500), updated_at: iso(120 + i * 500), task_tags: [] })),
+    self_messages: Array.from({ length: jots }, (_, i) => ({ id: uuid(4, i + 1), user_id: USER.id, profile_id: i % 4 ? null : profiles[i % profiles.length].id, body: words(i + 2, 12), created_at: iso(70 + i * 90), updated_at: iso(70 + i * 90) })),
+    profile_links: linkRows.filter((_, i) => i % 4).map((link, i) => ({ id: uuid(6, i + 1), profile_id: profiles[i % profiles.length].id, link_id: link.id, order_index: i, is_super_favorite: false, pin_position: null })),
+    profile_notes: [], profile_tasks: [], tags: [], link_tags: [], note_tags: [], task_tags: [], saved_views: [], inbox_proposals: [], api_tokens: [], agent_tokens: [],
+  };
+};
+
+/**
+ * Starts the stand-in. `latency`: ms added to every answer. `scrape`: ms the
+ * page scraper takes. `failWrites`: true answers writes to links with 500;
+ * `dropResponses`: n > 0 performs the next n link inserts but loses the
+ * answer. All can be changed while it runs through `server.options`.
+ */
+export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape = 1500, links = 1200, notes = 120, tasks = 30, jots = 500 } = {}) => {
+  const options = { latency, scrape, failWrites: false, dropResponses: 0 };
+  const log = [];
+  let db;
+  const http = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const cors = {
+      'Access-Control-Allow-Origin': req.headers.origin ?? '*',
+      'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] ?? '*',
+      'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,HEAD,OPTIONS',
+      'Access-Control-Expose-Headers': 'content-range',
+      'Access-Control-Max-Age': '7200',
+    };
+    const reply = (status, body, headers = {}) => {
+      res.writeHead(status, { ...cors, 'Content-Type': 'application/json', ...headers });
+      res.end(req.method === 'HEAD' || body === undefined ? undefined : JSON.stringify(body));
+    };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString() || 'null') : null;
+
+    if (req.method === 'OPTIONS') return res.writeHead(204, cors).end();
+    if (url.pathname === '/photo') {
+      res.writeHead(200, { ...cors, 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=3600' });
+      return res.end(image);
+    }
+    log.push({ at: Date.now(), method: req.method, path: url.pathname, query: url.search, body });
+    if (url.pathname === '/api/scrape') {
+      const target = url.searchParams.get('url');
+      await wait(options.scrape);
+      return reply(200, { success: true, data: { title: `Scraped: ${new URL(target).pathname.slice(1)}`, description: 'A made-up page.', image: null, logo: `http://localhost:${address.port}/photo?fav=1` } });
+    }
+    await wait(options.latency);
+    if (url.pathname.startsWith('/auth/v1/user')) return reply(200, USER);
+    if (url.pathname.startsWith('/auth/v1/token')) return reply(200, SESSION);
+    if (url.pathname.startsWith('/auth/')) return reply(204);
+
+    const table = url.pathname.match(/^\/rest\/v1\/(\w+)$/)?.[1];
+    const rows = table && db[table];
+    if (!rows) return reply(404, { code: '42P01', message: `relation "${table}" does not exist` });
+    const filters = [...url.searchParams].filter(([key]) => !['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(key));
+    const match = (row) => filters.every(([key, value]) => {
+      if (value.startsWith('eq.')) return String(row[key]) === value.slice(3);
+      if (value.startsWith('in.(')) return value.slice(4, -1).split(',').includes(String(row[key]));
+      if (value === 'is.null') return row[key] == null;
+      return true;
+    });
+    const single = (req.headers.accept ?? '').includes('pgrst.object');
+    const prefer = req.headers.prefer ?? '';
+    const send = (list, status = 200, headers = {}) => {
+      if (single) return list.length === 1 ? reply(status, list[0], headers) : reply(406, { code: 'PGRST116', message: 'not exactly one row', details: `${list.length} rows` });
+      return reply(status, list, headers);
+    };
+
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      let list = rows.filter(match);
+      const total = list.length;
+      const orders = url.searchParams.getAll('order').flatMap((o) => o.split(',')).reverse();
+      for (const order of orders) {
+        const [col, dir] = order.split('.');
+        list = [...list].sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * (dir === 'desc' ? -1 : 1));
+      }
+      const from = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Math.min(1000, Number(url.searchParams.get('limit') ?? 1000));
+      list = list.slice(from, from + limit);
+      return send(list, 200, prefer.includes('count=exact') ? { 'content-range': `${list.length ? `${from}-${from + list.length - 1}` : '*'}/${total}` } : {});
+    }
+    if (table === 'links' && req.method === 'POST' && options.failWrites) return reply(options.failWrites === 'refused' ? 403 : 500, { code: options.failWrites === 'refused' ? '42501' : 'XX000', message: 'made-up failure' });
+    if (req.method === 'POST') {
+      const added = [];
+      for (const value of Array.isArray(body) ? body : [body]) {
+        const clash = rows.some((row) => (value.id && row.id === value.id) || (table === 'profile_links' && row.profile_id === value.profile_id && row.link_id === value.link_id));
+        if (clash && prefer.includes('resolution=ignore-duplicates')) continue;
+        if (clash) return reply(409, { code: '23505', message: `duplicate key value violates unique constraint "${table}_pkey"` });
+        const now = new Date().toISOString();
+        added.push({ id: randomUUID(), created_at: now, updated_at: now, ...(table === 'links' ? { is_super_favorite: false, pin_position: null, lists: [], link_tags: [], tag: null } : {}), ...(table === 'profile_links' ? { is_super_favorite: false, pin_position: null } : {}), ...value });
+      }
+      rows.push(...added);
+      if (table === 'links' && options.dropResponses > 0) {
+        options.dropResponses -= 1;
+        return req.socket.destroy();
+      }
+      return prefer.includes('return=representation') ? send(added, 201) : reply(201);
+    }
+    if (req.method === 'PATCH') {
+      const changed = rows.filter(match);
+      changed.forEach((row) => Object.assign(row, body, 'updated_at' in row ? { updated_at: new Date().toISOString() } : {}));
+      return prefer.includes('return=representation') ? send(changed) : reply(204);
+    }
+    if (req.method === 'DELETE') {
+      db[table] = rows.filter((row) => !match(row));
+      return reply(204);
+    }
+    return reply(405, { message: 'no' });
+  });
+  await new Promise((resolve) => http.listen(port, resolve));
+  const address = http.address();
+  db = seed({ links, notes, tasks, jots, imageBase: `http://localhost:${address.port}` });
+  return {
+    url: `http://localhost:${address.port}`,
+    port: address.port,
+    options,
+    log,
+    session: SESSION,
+    /** The stored-session key supabase-js uses for this URL. */
+    sessionKey: 'sb-localhost-auth-token',
+    rows: (table) => db[table],
+    close: () => new Promise((resolve) => { http.closeAllConnections(); http.close(resolve); }),
+  };
+};

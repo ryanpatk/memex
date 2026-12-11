@@ -1,8 +1,9 @@
-import { Fragment, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Check, ExternalLink, Link as LinkIcon, StickyNote, Square, X } from 'lucide-react';
 import {
   ariaSortFor,
   getHostname,
+  isPendingItem,
   itemSavedAt,
   itemSourceLabel,
   itemTitle,
@@ -18,6 +19,7 @@ import {
   type TableColumn,
   type TaskWithTags,
 } from '@memex/core';
+import LinkSaveState from '../cards/LinkSaveState';
 import { handleBackgroundLinkClick } from '../../utils/openUrlInBackgroundTab';
 import { dragAttrs } from '../../utils/itemDrag';
 
@@ -28,6 +30,10 @@ export interface TableSpace {
 }
 
 interface LibraryTableProps {
+  /** How many of the rows to render (useShownCount); the rest arrive as you scroll. */
+  shown: number;
+  /** Render down to this many rows: a key moved to one that isn't there yet. */
+  onShowAtLeast: (count: number) => void;
   items: StreamItem[];
   columns: TableColumn[];
   sort: LibrarySort;
@@ -54,7 +60,7 @@ interface LibraryTableProps {
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const MAX_SPACE_CHIPS = 2;
 
-const isPending = (item: StreamItem) => item.id.startsWith('temp-');
+const isPending = isPendingItem;
 
 const Leading = ({ item, broken, onError, onToggleTaskDone }: {
   item: StreamItem;
@@ -142,6 +148,8 @@ const LibraryTable = ({
   onDelete,
   brokenPreviews,
   onPreviewError,
+  shown,
+  onShowAtLeast,
 }: LibraryTableProps) => {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
@@ -164,9 +172,21 @@ const LibraryTable = ({
   };
 
   const focusRow = (index: number) => {
+    if (index >= shown) {
+      focusWhenShown.current = index;
+      onShowAtLeast(index + 1);
+      return;
+    }
     const rows = bodyRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-item-key]');
     rows?.[index]?.focus();
   };
+  const focusWhenShown = useRef<number | null>(null);
+  useEffect(() => {
+    const index = focusWhenShown.current;
+    if (index === null || index >= shown) return;
+    focusWhenShown.current = null;
+    bodyRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-item-key]')[index]?.focus();
+  }, [shown]);
 
   const onRowKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, item: StreamItem, index: number) => {
     if (event.target !== event.currentTarget) return;
@@ -217,6 +237,9 @@ const LibraryTable = ({
               onToggleTaskDone={onToggleTaskDone}
             />
             <span className="memex-table-title-text">{itemTitle(item)}</span>
+            {item.type === 'link' && (item.link.save_state === 'retrying' || item.link.save_state === 'failed') && (
+              <LinkSaveState link={item.link} onRemove={() => onDelete(item)} />
+            )}
           </span>
         );
       case 'type':
@@ -331,7 +354,7 @@ const LibraryTable = ({
           </tr>
         </thead>
         <tbody ref={bodyRef}>
-          {items.map((item, index) => {
+          {items.slice(0, shown).map((item, index) => {
             const selected = selectedKeys.has(item.key);
             const expanded = item.type === 'link' && expandedLinkId === item.id;
             const done = item.type === 'task' && item.task.is_done;

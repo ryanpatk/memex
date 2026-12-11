@@ -1,6 +1,6 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
-import { getErrorMessage } from '../errors'
+import { getErrorMessage, withStatus } from '../errors'
 import type { SpaceLinksRepository } from '../repository'
 import type { ProfileLinkMembership, ProfileLinkWithLink } from '../types'
 import type { MemexSupabaseClient } from './client'
@@ -146,11 +146,11 @@ export const createSpaceLinksRepository = (client: MemexSupabaseClient): SpaceLi
         order_index: maxOrder + index + 1,
       }))
 
-      const { error } = await client
+      const { error, status } = await client
         .from('profile_links')
         .insert(inserts)
 
-      if (error) throw error
+      if (error) throw withStatus(error, status)
     },
 
     removeLink: async (profileId: string, linkId: string): Promise<void> => {

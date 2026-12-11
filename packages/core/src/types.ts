@@ -119,6 +119,12 @@ export interface Link {
 }
 
 export interface LinkWithTag extends Link {
+  /**
+   * Client only, never stored: this link isn't on the server yet. `saving`:
+   * on its way. `retrying`: a try failed (offline) and it will be tried again.
+   * `failed`: the server refused it; it needs Retry or Remove.
+   */
+  save_state?: 'saving' | 'retrying' | 'failed'
   tag?: Tag
   link_tags?: LinkTagWithTag[]
   tags?: Tag[]
@@ -354,6 +360,10 @@ export interface UpdateProfileData {
 }
 
 export interface CreateLinkData {
+  /** Chosen by the client, so a retried save returns the row already saved instead of making a second one. */
+  id?: string
+  /** When it was saved; left out, the server's clock. A save that waited (offline) keeps its own time. */
+  created_at?: string
   project_id?: string
   url: string
   source?: string | null

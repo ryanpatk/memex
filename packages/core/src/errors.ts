@@ -40,3 +40,11 @@ export function isTransientError(error: unknown): boolean {
   const details = typeof e.details === 'string' ? e.details : '';
   return UNREACHABLE.test(getErrorMessage(error)) || UNREACHABLE.test(details.split('\n')[0] ?? '');
 }
+
+/**
+ * A PostgREST error with its HTTP status on it (supabase-js returns the two
+ * side by side), so `isTransientError` can tell a passing 5xx from a refusal.
+ */
+export function withStatus<E extends object>(error: E, status: number | undefined): E & { status?: number } {
+  return status ? Object.assign(error, { status }) : error;
+}

@@ -164,8 +164,10 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       getByProject: () => wait([]),
       getByProjects: () => wait(db.links.map(withLinkTags)),
       create: (data) => {
+        const saved = data.id ? db.links.find((row) => row.id === data.id) : undefined;
+        if (saved) return wait(saved);
         const link: Link = {
-          id: newId(),
+          id: data.id ?? newId(),
           user_id: userId,
           project_id: data.project_id ?? 'library',
           url: data.url,
@@ -179,8 +181,8 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
           captured_by: data.captured_by ?? null,
           captured_client: data.captured_client ?? null,
           url_key: data.url_key ?? null,
-          order_index: 0,
-          created_at: now(),
+          order_index: data.order_index ?? 0,
+          created_at: data.created_at ?? now(),
           updated_at: now(),
         };
         db.links.push(link);

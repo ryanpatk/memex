@@ -211,10 +211,6 @@
   background: var(--navigation-active-background);
 }
 
-.memex-row.is-new {
-  animation: memex-pop-in var(--motion-duration) var(--motion-easing);
-}
-
 .memex-row-leading {
   display: inline-grid;
   place-items: center;

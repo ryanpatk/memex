@@ -6,6 +6,8 @@ import '../styles/cards/kitpage.css';
 import { JOURNAL_PATH } from '../constants/modules';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { setCardsFont, useCardsFont } from '../utils/cardsFont';
+import type { LinkWithTag } from '@memex/core';
+import LinkSaveState from '../components/cards/LinkSaveState';
 import MemoryCard, { AgentBadge } from '../components/cards/MemoryCard';
 import LabelStrip, { type CardLabel } from '../components/cards/LabelStrip';
 import SpacePill from '../components/cards/SpacePill';
@@ -41,6 +43,7 @@ const stateProps = (state: State) => ({
 });
 
 const noop = () => {};
+const UNSAVED: LinkWithTag = { id: 'styleguide', project_id: '', user_id: '', url: 'https://seat61.example', created_at: '', updated_at: '', order_index: 0 };
 
 const Art = ({ g, h = 180 }: { g: number; h?: number }) => (
   <span className={`mc-kit-art mc-kit-g${g}`} style={{ height: h }} aria-hidden="true" />
@@ -546,6 +549,12 @@ const StyleguidePage = () => {
           </Cell>
           <Cell name="Written by an agent">
             <MemoryCard kind="note" title="Ryokan shortlist: two near the river, one in the hills" label={KYOTO} meta="note" agent="Research agent" onActivate={noop} />
+          </Cell>
+          <Cell name="Not on the server yet (offline)">
+            <MemoryCard kind="link" title="Night trains of Europe" label={KYOTO} meta="seat61.example" below={<LinkSaveState link={{ ...UNSAVED, save_state: 'retrying' }} />} onActivate={noop} />
+          </Cell>
+          <Cell name="The server refused it">
+            <MemoryCard kind="link" title="Night trains of Europe" label={KYOTO} meta="seat61.example" below={<LinkSaveState link={{ ...UNSAVED, save_state: 'failed' }} onRemove={noop} />} onActivate={noop} />
           </Cell>
         </div>
       </Section>

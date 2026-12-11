@@ -2,8 +2,10 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { Link as RouterLink, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useCardLabels } from '../hooks/useCardLabels';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
+import LinkSaveState from '../components/cards/LinkSaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
-import CaptureSheet from '../components/cards/CaptureSheet';
+import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
+import { linkSaves } from '../data/linkSaves';
 import OpenCardSheet, { type RescrapeResult } from '../components/cards/OpenCardSheet';
 import ViewPanel, { type ViewPanelTab } from '../components/cards/ViewPanel';
 import SpacePillRow from '../components/cards/SpacePillRow';
@@ -31,6 +33,7 @@ import {
   type ItemType,
   LinkWithTag,
   NoteWithTags,
+  type Profile,
   SelfMessage,
   TaskWithTags,
   UpdateNoteData,
@@ -74,6 +77,7 @@ import {
   type LibraryView,
   type SortField,
   isPendingItem,
+  isUrlLike,
   itemKey,
   itemMatchesSearch,
   cardsCount,
@@ -116,6 +120,7 @@ import { cue } from '../utils/sound';
 import { HANDLES_ERRORS } from '../utils/mutationErrors';
 import { loadStateOf } from '../utils/loadState';
 import { useSpaceColors } from '../hooks/useSpaceColors';
+import { useShownCount } from '../hooks/useShownCount';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { getImageRatio, getShownRatio, layoutRatio, prefetchImageRatios, subscribeImageRatios } from '../utils/imageRatios';
@@ -157,6 +162,7 @@ const storeView = (next: StreamView) => {
 };
 
 const numberFormat = new Intl.NumberFormat();
+const NO_SPACES: Profile[] = [];
 const MC_TYPE_KEYS: readonly ItemType[] = ['link', 'note', 'task'];
 
 /** When an item was first saved (the Saved sort), for weaving jots into the grid. */
@@ -196,7 +202,7 @@ const StreamPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   // The input stays instant; the grid follows once typing pauses, rendered
   // at low priority so a keystroke never waits on it
-  const gridSearch = useDeferredValue(useDebouncedValue(searchQuery, 120));
+  const typedSearch = useDeferredValue(useDebouncedValue(searchQuery, 120));
   const navigationType = useNavigationType();
   const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(() => new Set());
   const [brokenPreviews, setBrokenPreviews] = useState<Set<string>>(() => new Set());
@@ -374,6 +380,21 @@ const StreamPage = () => {
     () => buildStreamItems(allLinks, allNotes, allTasks).filter((item) => !hiddenKeys.has(item.key)),
     [allLinks, allNotes, allTasks, hiddenKeys],
   );
+
+  // A URL that's in none of your cards isn't a search, it's about to be
+  // saved: the cards stay as they are. (Emptying the grid for it meant laying
+  // it all out again the moment you saved.)
+  const gridSearch = useMemo(() => {
+    if (!searchQuery) return ''; // cleared: at once, not a pause later
+    const url = typedSearch.trim().toLowerCase();
+    if (!url || !isUrlLike(url)) return typedSearch;
+    const known = allItems.some((item) =>
+      item.type === 'link'
+        ? item.link.url.toLowerCase().includes(url)
+        : (item.type === 'note' ? `${item.note.title} ${item.note.body}` : `${item.task.title} ${item.task.detail ?? ''}`).toLowerCase().includes(url),
+    );
+    return known ? typedSearch : '';
+  }, [allItems, searchQuery, typedSearch]);
 
   const itemsByKey = useMemo(() => {
     const map = new Map<string, StreamItem>();
@@ -665,7 +686,7 @@ const StreamPage = () => {
 
   const handleOpenLinkDetails = useCallback(
     (link: LinkWithTag) => {
-      if (link.id.startsWith('temp-')) return;
+      if (link.save_state) return; // not on the server yet
       clearItemSelection();
       setSelectionMode(false);
       setExpandedLinkId(expandedLinkId === link.id ? null : link.id);
@@ -715,9 +736,11 @@ const StreamPage = () => {
 
   const handleDeleteLink = useCallback(
     (link: LinkWithTag) => {
-      if (link.id.startsWith('temp-')) return;
       if (expandedLinkId === link.id) setExpandedLinkId(null);
-      scheduleDelete(itemKey('link', link.id), getLinkTitle(link), () => deleteLink.mutate(link.id));
+      scheduleDelete(itemKey('link', link.id), getLinkTitle(link), () => {
+        // Never reached the server: there's only this device's copy to drop
+        if (!linkSaves.discard(link.id)) deleteLink.mutate(link.id);
+      });
     },
     [deleteLink, expandedLinkId, scheduleDelete, setExpandedLinkId],
   );
@@ -737,22 +760,14 @@ const StreamPage = () => {
     selectionAnchorRef.current = null;
   }, [clearItemSelection, setSelectionMode]);
 
-  /** Grid card keys in display order: the grid mounts only the cards near the viewport. */
-  const gridKeysRef = useRef<string[]>([]);
+  /** Every item's key in display order, mounted or not: each layout mounts only what's near the screen. */
+  const orderRef = useRef<string[]>([]);
 
-  /** Keys of the selectable items on screen, in display order. */
-  const renderedKeys = useCallback(() => {
-    const keys: string[] = [];
-    let gridAdded = false;
-    pageRef.current?.querySelectorAll<HTMLElement>('.memex-stream-body [data-item-key]').forEach((el) => {
-      if (el.closest('.memex-masonry')) {
-        // Every card in the grid, mounted or not, in place of the mounted few
-        if (!gridAdded) keys.push(...gridKeysRef.current);
-        gridAdded = true;
-      } else keys.push(el.dataset.itemKey as string);
-    });
-    return keys.filter((key) => !key.includes(':temp-'));
-  }, []);
+  /** Keys of the selectable items shown, in display order. */
+  const renderedKeys = useCallback(
+    () => orderRef.current.filter((key) => !key.includes(':temp-') && !linkSaves.isPending(key.slice(key.indexOf(':') + 1))),
+    [],
+  );
 
   const handleBulkDelete = useCallback(() => {
     const items = selectedItemKeys
@@ -1106,6 +1121,7 @@ const StreamPage = () => {
     if (item) handleToggleSelect(item);
   });
   const previewBroken = useStableCallback(markPreviewBroken);
+  const removeLinkCard = useStableCallback(handleDeleteLink);
 
   /** What the stream shows: a new value is a new query (scroll to top, crossfade). */
   const gridQueryKey = useMemo(
@@ -1179,7 +1195,7 @@ const StreamPage = () => {
               <>
                 <span translate="no">{getHostname(link.url)}</span>
                 <span aria-hidden="true"> · </span>
-                {relativeTime(item.updatedAt)}
+                {link.save_state && link.save_state !== 'saving' ? 'Not saved yet' : relativeTime(item.updatedAt)}
               </>
             }
             thumbnail={brokenPreviews.has(link.id) ? null : link.preview_image_url}
@@ -1188,12 +1204,14 @@ const StreamPage = () => {
             }
             selectionMode={selectionMode}
             isSelected={isSelected}
-            isNew={link.id.startsWith('temp-')}
+            isNew={link.save_state === 'saving'}
             ariaLabel={
               selectionMode ? `Select ${getLinkTitle(link)}` : `Details for ${getLinkTitle(link)}`
             }
             actions={
-              <a
+              link.save_state && link.save_state !== 'saving' ? (
+                <LinkSaveState link={link} onRemove={handleDeleteLink} compact />
+              ) : <a
                 className="memex-icon-button"
                 href={link.url}
                 target="_blank"
@@ -1346,7 +1364,12 @@ const StreamPage = () => {
   const mcSpaceId = captureSpaceId;
   const { labelFor } = useCardLabels(mcSpaceId);
   const { data: allJots } = useAllSelfMessages();
-  const [captureText, setCaptureText] = useState<string | null>(null);
+  const captureRef = useRef<CaptureSheetHandle>(null);
+  const closeCapture = useCallback(() => setSearchQuery(''), []);
+  /** Ready for the next paste (not on touch: it would pop the keyboard up). */
+  const afterCapture = useCallback(() => {
+    if (window.matchMedia('(hover: hover)').matches) fieldRef.current?.focus();
+  }, []);
   const [viewPanelOpen, setViewPanelOpen] = useState(false);
   const [moveKeys, setMoveKeys] = useState<string[] | null>(null);
   const [newSpaceOpen, setNewSpaceOpen] = useState(false);
@@ -1386,9 +1409,20 @@ const StreamPage = () => {
 
   const mcMasonryItems = useMemo<MasonryItem[]>(() => mcGridKeys.map((key) => ({ key })), [mcGridKeys]);
 
+  const displayOrder = useMemo(() => {
+    if (view === 'grid') return mcGridKeys;
+    const items = view === 'list' ? listGroups.flatMap((group) => group.items) : filteredItems;
+    return items.map((item) => item.key);
+  }, [filteredItems, listGroups, mcGridKeys, view]);
   useLayoutEffect(() => {
-    gridKeysRef.current = mcGridKeys;
-  }, [mcGridKeys]);
+    orderRef.current = displayOrder;
+  }, [displayOrder]);
+
+  // List and Table render a page of rows, then more as you scroll
+  const { count: rowsShown, endRef: rowsEndRef, showAtLeast: showRows } = useShownCount(
+    view === 'grid' ? 0 : displayOrder.length,
+    `${view} ${gridQueryKey}`,
+  );
 
   const mcEstimate = useCallback(
     (key: string, width: number) => {
@@ -1417,7 +1451,7 @@ const StreamPage = () => {
       if (item.type === 'task') return `mc|t|${item.task.updated_at}|${labelToken}`;
       if (item.type === 'note') return `mc|n|${item.note.updated_at}|${labelToken}`;
       const url = previewUrlOf(item);
-      if (!url) return `mc|l|${item.link.updated_at}|${labelToken}`;
+      if (!url) return `mc|l|${item.link.updated_at}|${labelToken}|${item.link.save_state ?? ''}`;
       return `mc|p|${item.link.updated_at}|${getShownRatio(url) ?? getImageRatio(url) ?? '?'}|${labelToken}`;
     },
     [itemsByKey, labelFor, mcJotsById, previewUrlOf],
@@ -1456,6 +1490,7 @@ const StreamPage = () => {
           withPicture={Boolean(item.link.preview_image_url) && !brokenPreviews.has(item.id)}
           onActivate={activateLink}
           onImageError={previewBroken}
+          onRemove={removeLinkCard}
           selected={isSelected}
           selectionMode={selectionMode}
           pinned={pinsApi.isPinned(item.link.id)}
@@ -1567,7 +1602,7 @@ const StreamPage = () => {
           title="Your first card goes here"
           body="Paste a link or write a thought in the field above, then press Enter."
           action={
-            <button type="button" className="mc-btn is-primary" onClick={() => setCaptureText(searchQuery)}>
+            <button type="button" className="mc-btn is-primary" onClick={() => captureRef.current?.open(searchQuery)}>
               Save something
             </button>
           }
@@ -1603,6 +1638,8 @@ const StreamPage = () => {
         <div className="mc-table-wrap">
           <LibraryTable
             items={filteredItems}
+            shown={rowsShown}
+            onShowAtLeast={showRows}
             columns={columns}
             sort={sort}
             onSort={sortBy}
@@ -1622,20 +1659,27 @@ const StreamPage = () => {
             brokenPreviews={brokenPreviews}
             onPreviewError={markPreviewBroken}
           />
+          <div ref={rowsEndRef} aria-hidden="true" />
         </div>
       );
     } else if (view === 'list') {
+      let left = rowsShown;
       body = (
         <div className="memex-list mc-list">
-          {listGroups.map((group) => (
-            <section key={group.label} className="memex-list-group" aria-label={group.label}>
-              <h2 className="memex-list-label">
-                {group.label}
-                <span className="memex-list-count">{group.items.length}</span>
-              </h2>
-              <div className="memex-list-rows">{group.items.map(renderRow)}</div>
-            </section>
-          ))}
+          {listGroups.map((group) => {
+            const rows = group.items.slice(0, left);
+            left -= rows.length;
+            return rows.length === 0 ? null : (
+              <section key={group.label} className="memex-list-group" aria-label={group.label}>
+                <h2 className="memex-list-label">
+                  {group.label}
+                  <span className="memex-list-count">{group.items.length}</span>
+                </h2>
+                <div className="memex-list-rows">{rows.map(renderRow)}</div>
+              </section>
+            );
+          })}
+          <div ref={rowsEndRef} aria-hidden="true" />
         </div>
       );
     } else {
@@ -1695,7 +1739,7 @@ const StreamPage = () => {
                   role="search"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    setCaptureText(searchQuery);
+                    captureRef.current?.open(searchQuery);
                   }}
                 >
                   <span className="mc-field-glyph" aria-hidden="true">
@@ -1714,6 +1758,8 @@ const StreamPage = () => {
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                     onKeyDown={(event) => {
+                      // Holding Enter down doesn't reopen the sheet it just closed
+                      if (event.key === 'Enter' && event.repeat) event.preventDefault();
                       if (event.key === 'Escape' && searchQuery) {
                         event.preventDefault();
                         setSearchQuery('');
@@ -1826,13 +1872,10 @@ const StreamPage = () => {
         )}
 
         <CaptureSheet
-          open={captureText !== null}
-          onClose={() => {
-            setCaptureText(null);
-            setSearchQuery('');
-          }}
-          initialText={captureText ?? ''}
-          spaces={profiles ?? []}
+          ref={captureRef}
+          onClose={closeCapture}
+          onSaved={afterCapture}
+          spaces={profiles ?? NO_SPACES}
           defaultSpaceId={mcSpaceId}
           onFeedback={flash}
         />

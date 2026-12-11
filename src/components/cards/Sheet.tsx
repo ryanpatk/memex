@@ -48,9 +48,10 @@ const Sheet = ({
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
-      // The content mounts with `open`; focus once it is there (showModal
-      // alone would land on the ✕)
-      if (initialFocus) requestAnimationFrame(() => initialFocus.current?.focus());
+      // The content mounts with `open`, so it's here already; showModal alone
+      // would land on the ✕. Now rather than next frame: keys typed right
+      // after opening must reach the field
+      initialFocus?.current?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }

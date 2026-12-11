@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createJotsRepository } from './jots'
+import { createLinksRepository } from './links'
 import { createNotesRepository } from './notes'
 import { createTasksRepository } from './tasks'
 import type { MemexSupabaseClient } from './client'
@@ -7,7 +8,8 @@ import type { MemexSupabaseClient } from './client'
 /*
  * Creates with a client-chosen id (the phone's outbox): the id is inserted,
  * and if a retry hits the primary key (23505), the row already saved is
- * returned instead of an error. Offline, the auth server's own error comes
+ * returned instead of an error. The user comes from the session already on
+ * the device (no round trip per save). Offline, the auth server's own error comes
  * through (not "User not authenticated"), so the caller knows to retry.
  */
 
@@ -41,10 +43,13 @@ const stubClient = ({
     }),
   }
   const client = {
-    auth: { getUser: vi.fn(async () => ({ data: { user }, error: authError })) },
+    auth: {
+      getSession: vi.fn(async () => ({ data: { session: user ? { user } : null }, error: authError })),
+      getUser: vi.fn(async () => ({ data: { user }, error: authError })),
+    },
     from: vi.fn(() => builder),
   } as unknown as MemexSupabaseClient
-  return { client, inserted, lookedUp }
+  return { client, inserted, lookedUp, builder }
 }
 
 describe('Supabase creates with a client id', () => {
@@ -100,5 +105,25 @@ describe('Supabase creates with a client id', () => {
     await expect(createJotsRepository(client).create({ profile_id: null, body: 'x' })).rejects.toBe(offline)
     const signedOut = stubClient({ insert: { data: null, error: null }, user: null })
     await expect(createJotsRepository(signedOut.client).create({ profile_id: null, body: 'x' })).rejects.toThrow('User not authenticated')
+  })
+
+  it('asks the auth server who you are only when there is no session on the device', async () => {
+    const held = stubClient({ insert: { data: { id: ID }, error: null } })
+    await createJotsRepository(held.client).create({ profile_id: null, body: 'x' })
+    expect(held.client.auth.getUser).not.toHaveBeenCalled()
+  })
+
+  it('links: one round trip when the project and order are known; a retry returns the saved row', async () => {
+    const saved = { id: ID, url: 'https://a.test/' }
+    const first = stubClient({ insert: { data: saved, error: null } })
+    const input = { id: ID, url: 'https://a.test/', project_id: 'p', order_index: -3, created_at: '2026-11-01T08:15:00.000Z' }
+    expect(await createLinksRepository(first.client).create(input)).toBe(saved)
+    expect(first.inserted).toEqual([{ ...input, user_id: 'u1' }])
+    expect(first.builder.select).not.toHaveBeenCalled()
+
+    const retry = stubClient({ insert: { data: null, error: duplicate }, existing: saved })
+    expect(await createLinksRepository(retry.client).create(input)).toBe(saved)
+    const plain = stubClient({ insert: { data: null, error: duplicate } })
+    await expect(createLinksRepository(plain.client).create({ ...input, id: undefined })).rejects.toMatchObject(duplicate)
   })
 })
