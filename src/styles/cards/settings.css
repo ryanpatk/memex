@@ -394,6 +394,11 @@ html[data-cards-font='plex'] .mc-note-doc .memex-note-title-input {
   }
   .mc-note-band {
     padding: 0 12px 0 24px;
+    gap: 6px;
+  }
+  /* The space's name needs the room more than “Saving…” does */
+  .mc-note-status {
+    min-width: 0;
   }
   .mc-note-doc.memex-note-doc {
     padding: 32px 24px 64px;

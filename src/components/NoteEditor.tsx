@@ -116,6 +116,12 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
     };
   }, []);
 
+  // A note opens at its top, not as far down as the cards were scrolled
+  // (they come back to where they were: MasonryLayout's scroll memory)
+  useLayoutEffect(() => {
+    document.querySelector('.mc-shell-main')?.scrollTo(0, 0);
+  }, [note.id]);
+
   // Safari before 26 and Firefox don't size a field to its words (field-sizing)
   const titleRef = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -247,7 +253,11 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
           <X aria-hidden="true" />
         </button>
       </header>
-      <div className="memex-note-doc mc-note-doc">
+      <div
+        className="memex-note-doc mc-note-doc"
+        // The paper below the last line writes there too
+        onClick={(event) => event.target === event.currentTarget && bodyRef.current?.focus('end')}
+      >
         {titleInput('memex-note-title-input')}
         <p className="memex-note-meta">
           <span>

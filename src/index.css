@@ -240,6 +240,7 @@ select {
 }
 
 /* Touching, not tabbing (utils/touchFocus): no keyboard rings */
+html.is-touching .mc-trow:not(:has(input:focus)),
 html.is-touching :is(a, button, [role='button'], [tabindex], dialog):focus-visible {
   outline: none !important;
 }

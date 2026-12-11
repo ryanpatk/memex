@@ -231,9 +231,10 @@ html:root .memex-offline-notice {
   }
   .mc-top {
     padding: calc(12px + env(safe-area-inset-top)) 16px 0;
+    gap: 12px;
   }
   .mc-top-right {
-    gap: 12px;
+    gap: 10px;
   }
   .mc-page {
     --mc-page-x: 16px;
@@ -321,9 +322,10 @@ html:root .memex-offline-notice {
     height: 60px;
     box-shadow: var(--mc-shade), inset 0 2px 0 rgba(255, 255, 255, 0.25), var(--mc-sh3);
   }
-  /* The Cards field's own + makes room for Paste until there's something to save */
+  /* A field's own + makes room for Paste until there's something to save */
   @media (hover: none) and (pointer: coarse) {
-    .mc-cards-page .mc-field.is-empty:has(.mc-paste) .mc-plus {
+    .mc-cards-page .mc-field.is-empty:has(.mc-paste) .mc-plus,
+    .mc-jr-composer:not(.has-text) .mc-field:has(.mc-paste) .mc-plus {
       display: none;
     }
   }
@@ -545,6 +547,26 @@ a.mc-pill {
     display: inline-grid;
     width: 48px;
     height: 48px;
+  }
+  /* Small controls, 44px to a finger */
+  .memex-table-check,
+  .mc-launch-x {
+    position: relative;
+  }
+  .mc-launch-x {
+    position: absolute;
+  }
+  .memex-table-check::after,
+  .mc-launch-x::after {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
+  .mc-launch-x::after {
+    inset: -4px;
+  }
+  button.memex-table-sort {
+    min-height: 44px;
   }
   .mc-keyhint,
   .mc-field .mc-kb {

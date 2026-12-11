@@ -8,7 +8,9 @@ const showField = (bottom: number) => {
   const selection = field.matches('[contenteditable="true"]') ? window.getSelection() : null;
   const caret = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
   const at = caret?.height ? caret : field.getBoundingClientRect();
-  if (at.bottom > bottom - 16) page.scrollBy(0, at.bottom - bottom * 0.6);
+  // Under the keyboard, or above the window (iOS scrolls for it too). Set, not
+  // scrollBy: while the keyboard moves, iOS applies a relative scroll twice
+  if (at.bottom > bottom - 16 || at.top < 96) page.scrollTop += at.bottom - bottom * 0.6;
 };
 
 /**
@@ -29,6 +31,7 @@ export const useKeyboardInset = () => {
     // (an installed iOS app shrinks `innerHeight` along with the keyboard)
     let width = view.width;
     let full = view.height;
+    let settle = 0;
     const measure = () => {
       // Pinched in, the visual viewport is smaller for another reason
       if (view.scale > 1.01) return;
@@ -41,11 +44,15 @@ export const useKeyboardInset = () => {
       root.classList.toggle('has-keyboard', up);
       if (!up) return;
       if (view.offsetTop > 0 || window.scrollY > 0) window.scrollTo(0, 0);
+      // Now, and once iOS has finished moving things itself
+      window.clearTimeout(settle);
       requestAnimationFrame(() => showField(view.height));
+      settle = window.setTimeout(() => showField(view.height), 400);
     };
     view.addEventListener('resize', measure);
     view.addEventListener('scroll', measure);
     return () => {
+      window.clearTimeout(settle);
       view.removeEventListener('resize', measure);
       view.removeEventListener('scroll', measure);
       root.style.removeProperty('--mc-kb');
