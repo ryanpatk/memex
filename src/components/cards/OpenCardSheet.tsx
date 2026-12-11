@@ -54,7 +54,7 @@ interface OpenCardSheetProps {
  * along the sheet's foot.
  */
 const OpenCardSheet = ({
-  link,
+  link: current,
   onClose,
   isPinned,
   pinSpaceName = null,
@@ -68,6 +68,10 @@ const OpenCardSheet = ({
   const { data: profiles } = useProfiles();
   const colors = useSpaceColors();
   const { data: membership } = useProfileLinkMembership();
+  // The last one stays while its sheet slides away
+  const [last, setLast] = useState(current);
+  if (current && current !== last) setLast(current);
+  const link = current ?? last;
   const [editing, setEditing] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const openRef = useRef<HTMLAnchorElement>(null);
@@ -84,6 +88,7 @@ const OpenCardSheet = ({
   }, [link, membership, profiles]);
 
   if (!link) return null;
+  const open = current !== null;
   const title = getLinkTitle(link);
   const host = hostOf(link.url);
   const picture = link.preview_image_url && !imageFailed ? link.preview_image_url : null;
@@ -115,7 +120,7 @@ const OpenCardSheet = ({
 
   return (
     <>
-      <Sheet open={!editing} onClose={onClose} label={title} width={1120} initialFocus={openRef} className="mc-open-card">
+      <Sheet open={open && !editing} onClose={onClose} label={title} width={1120} initialFocus={openRef} className="mc-open-card">
         <div className="mc-open">
           {picture ? (
             <img className="mc-open-pic" src={picture} alt="" onError={() => setImageFailed(true)} />
@@ -191,7 +196,7 @@ const OpenCardSheet = ({
         <span className="mc-open-edge" style={edgeColor ? ({ '--c': edgeColor } as CSSProperties) : undefined} aria-hidden="true" />
       </Sheet>
       <EditLinkSheet
-        open={editing}
+        open={open && editing}
         link={link}
         onClose={() => setEditing(false)}
         onSaved={() => {

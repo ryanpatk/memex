@@ -239,6 +239,11 @@ select {
   }
 }
 
+/* Touching, not tabbing (utils/touchFocus): no keyboard rings */
+html.is-touching :is(a, button, [role='button'], [tabindex], dialog):focus-visible {
+  outline: none !important;
+}
+
 /* Switching the theme (useDarkMode) */
 html.is-theming,
 html.is-theming *,
@@ -525,6 +530,14 @@ body {
 
 /* Installed app: the canvas paints edge to edge behind everything */
 @media (display-mode: standalone) {
+  /* iOS measures an installed app without the strip behind the status bar,
+     which leaves one that tall, dead, along the bottom of the screen. A page
+     as tall as the screen (100vh; dvh is the short one) gets it back. */
+  html,
+  body,
+  #root {
+    height: 100vh;
+  }
   html,
   body {
     background: var(--bookmark-experiment-bg, var(--bookmark-bg));

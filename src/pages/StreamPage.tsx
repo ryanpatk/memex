@@ -4,8 +4,10 @@ import { useCardLabels } from '../hooks/useCardLabels';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
 import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
+import PasteButton from '../components/cards/PasteButton';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
-import { createView, deleteLink, deleteNote, deleteTask, deleteView, updateLink, updateNote, updateTask, updateView } from '../data/writes';
+import { saveLink } from '../data/linkSaves';
+import { createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import OpenCardSheet, { type RescrapeResult } from '../components/cards/OpenCardSheet';
 import ViewPanel, { type ViewPanelTab } from '../components/cards/ViewPanel';
 import SpacePillRow from '../components/cards/SpacePillRow';
@@ -79,6 +81,7 @@ import {
   isUrlLike,
   itemKey,
   itemMatchesSearch,
+  parseComposer,
   cardsCount,
   isDoneTask,
   matchesTagFilter,
@@ -116,6 +119,7 @@ import { urlScraperApi } from '../hooks/useUrlScraper';
 import { useAppStore } from '../store';
 import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 import { cue } from '../utils/sound';
+import { useFitHero } from '../hooks/useFitHero';
 import { useArriving } from '../hooks/useArriving';
 import { loadStateOf } from '../utils/loadState';
 import { useSpaceColors } from '../hooks/useSpaceColors';
@@ -1315,6 +1319,34 @@ const StreamPage = () => {
   const afterCapture = useCallback(() => {
     if (window.matchMedia('(hover: hover)').matches) fieldRef.current?.focus();
   }, []);
+  /** Save `text` as it is: a link as a link, anything else as a jot, into the chosen space. */
+  const saveNow = (text: string) => {
+    const result = parseComposer(text, []);
+    const space = mcSpaceId ? spaceById.get(mcSpaceId) : undefined;
+    let undo: () => void;
+    if (result.kind === 'link') {
+      const existing = allLinks?.find((link) => link.url === result.url);
+      if (existing) {
+        flash('Already saved.', { label: 'Open', onClick: () => setExpandedLinkId(existing.id) });
+        return;
+      }
+      const { id } = saveLink(result.url, space ? [space] : []);
+      undo = () => deleteLink(id);
+    } else {
+      const { id } = createJot({ body: text.trim(), profile_id: mcSpaceId });
+      undo = () => deleteJot(id);
+    }
+    cue('confirm');
+    flash(space ? `Saved to ${space.name}.` : 'Saved.', { label: 'Undo', onClick: undo });
+  };
+  /** The field's Paste: a link is saved there and then, anything else opens the sheet. */
+  const saveClipboard = (text: string) => (parseComposer(text, []).kind === 'link' ? saveNow(text) : captureRef.current?.open(text));
+  /** “Save as a jot”, when a search found nothing. */
+  const typedIsLink = parseComposer(gridSearch, []).kind === 'link';
+  const saveTyped = () => {
+    saveNow(searchQuery);
+    setSearchQuery('');
+  };
   const [viewPanelOpen, setViewPanelOpen] = useState(false);
   const [moveKeys, setMoveKeys] = useState<string[] | null>(null);
   const [newSpaceOpen, setNewSpaceOpen] = useState(false);
@@ -1504,6 +1536,7 @@ const StreamPage = () => {
   const mcSpace = mcSpaceId ? spaceById.get(mcSpaceId) : undefined;
   const mcHeroName =
     activeView && activeView.id !== 'everything' ? activeView.name : mcSpace ? mcSpace.name : 'Everything';
+  const heroRef = useFitHero(mcHeroName);
   // The hero's count: the same in every layout and on every device (core
   // stream/cardsCount.ts). Exact database totals when nothing is filtered.
   const { data: itemCounts } = useItemCounts();
@@ -1559,6 +1592,7 @@ const StreamPage = () => {
     } else if ((view === 'grid' ? mcGridKeys.length === 0 : filteredItems.length === 0)) {
       body = (
         <EmptySlot
+          className={gridSearch.trim() ? 'is-search' : undefined}
           glyph={<Search />}
           title={gridSearch.trim() ? `Nothing matches “${gridSearch.trim()}”` : hasActiveFilters ? emptyTitle : 'All clear'}
           body={
@@ -1570,9 +1604,14 @@ const StreamPage = () => {
           }
           action={
             gridSearch.trim() ? (
-              <button type="button" className="mc-btn is-quiet" onClick={() => setSearchQuery('')}>
-                Clear search
-              </button>
+              <div className="mc-empty-actions">
+                <button type="button" className="mc-btn is-primary mc-save-typed" onClick={saveTyped}>
+                  {typedIsLink ? 'Save this link' : 'Save as a jot'}
+                </button>
+                <button type="button" className="mc-btn is-quiet" onClick={() => setSearchQuery('')}>
+                  Clear search
+                </button>
+              </div>
             ) : hasActiveFilters ? (
               <RouterLink className="mc-btn is-quiet" to={LIBRARY_PATH}>
                 Show everything
@@ -1677,13 +1716,13 @@ const StreamPage = () => {
               }
             />
             <div className="mc-page-head">
-              <h1 className="mc-hero" tabIndex={-1}>
+              <h1 ref={heroRef} className="mc-hero" tabIndex={-1}>
                 <span translate={mcSpace ? 'no' : undefined}>{mcHeroName}</span>
                 {loadState === 'ready' && !arriving && <sup aria-label={`${mcShownCount} cards`}>{numberFormat.format(mcShownCount)}</sup>}
               </h1>
               <div className="mc-page-tools">
                 <form
-                  className="mc-field"
+                  className={`mc-field${searchQuery.trim() ? '' : ' is-empty'}`}
                   role="search"
                   onSubmit={(event) => {
                     event.preventDefault();
@@ -1727,6 +1766,7 @@ const StreamPage = () => {
                       /
                     </kbd>
                   )}
+                  {!searchQuery && <PasteButton onPaste={saveClipboard} label="Paste and save" />}
                   <button type="submit" className="mc-plus" aria-label="Save something">
                     <Plus aria-hidden="true" />
                   </button>

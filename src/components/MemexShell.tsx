@@ -9,6 +9,8 @@ import { useItemDragSource } from '../hooks/useItemDragSource';
 import CardsTopBar from './cards/CardsTopBar';
 import DropTray from './cards/DropTray';
 import EditSpacesSheet from './cards/EditSpacesSheet';
+import PhoneCapture from './cards/PhoneCapture';
+import { usePhone } from '../hooks/usePhone';
 
 /**
  * The signed-in frame: the top bar over the current page (an Outlet, or the
@@ -24,6 +26,7 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
   useKeyboardInset();
 
   const { pathname } = useLocation();
+  const phone = usePhone();
 
   useEffect(() => {
     const space = spaceId ? profiles?.find((p) => p.id === spaceId) : undefined;
@@ -44,6 +47,7 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
       <GoToPalette />
       <DropTray />
       <EditSpacesSheet />
+      {phone && <PhoneCapture />}
     </div>
   );
 };

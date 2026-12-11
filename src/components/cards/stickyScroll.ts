@@ -30,3 +30,23 @@ export const scrollShellToTop = (from: Element | null) => {
   // Keyboard and screen reader users land on the page's heading
   scroller.querySelector<HTMLElement>('.mc-page h1')?.focus({ preventScroll: true });
 };
+
+/**
+ * Back to where the page starts: its top, or the Journal's newest entry.
+ * False when it's already there.
+ */
+export const scrollPageHome = (from: Element | null): boolean => {
+  const feed = document.querySelector<HTMLElement>('.mc-jr-page .jr-scroll');
+  if (feed) {
+    const bottom = feed.scrollHeight - feed.clientHeight;
+    if (bottom - feed.scrollTop < 2) return false;
+    const far = bottom - feed.scrollTop > feed.clientHeight * 3;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    feed.scrollTo({ top: feed.scrollHeight, behavior: reduce || far ? 'auto' : 'smooth' });
+    return true;
+  }
+  const scroller = (from?.closest('.mc-shell-main') ?? document.querySelector('.mc-shell-main')) as HTMLElement | null;
+  if (!scroller || scroller.scrollTop < 2) return false;
+  scrollShellToTop(from);
+  return true;
+};

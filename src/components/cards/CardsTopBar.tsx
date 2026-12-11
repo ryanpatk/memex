@@ -10,7 +10,7 @@ import Wordmark from '../ui/Wordmark';
 import AccountAvatar from '../AccountAvatar';
 import Menu from './Menu';
 import PinnedButton from './PinnedButton';
-import { scrollShellToTop } from './stickyScroll';
+import { scrollPageHome } from './stickyScroll';
 import SettingsSheet from './SettingsSheet';
 import ShortcutsSheet from './ShortcutsSheet';
 import { useShortcutsKey } from './useShortcutsKey';
@@ -39,13 +39,11 @@ const CardsTopBar = () => {
   const name = userDisplayName(user);
   const cardsActive = pathname === LIBRARY_PATH || pathname.startsWith(`${SPACES_PATH}/`);
 
-  // Pressing the page you're on (scrolled down) takes you back to its top, as a tab bar does
+  // Pressing the page you're on takes you back to its top, as a tab bar does;
+  // the Journal's is its newest entry. Already there, it drops any filter.
   const toTopIfHere = (path: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-    const scroller = event.currentTarget.closest('.mc-shell-main');
-    if (pathname === path && !search && scroller && scroller.scrollTop > 0) {
-      event.preventDefault();
-      scrollShellToTop(event.currentTarget);
-    }
+    if (pathname !== path || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (scrollPageHome(event.currentTarget) || !search) event.preventDefault();
   };
 
   const signOut = async () => {

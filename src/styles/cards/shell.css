@@ -308,6 +308,63 @@ html:root .memex-offline-notice {
     justify-content: space-around;
     box-shadow: var(--mc-bevel), var(--mc-sh3);
   }
+  /* …with the + beside it (PhoneCapture) */
+  .mc-shell:has(.mc-phone-plus) .mc-top .mc-seg {
+    right: calc(12px + 60px + 8px);
+  }
+  .mc-plus.mc-phone-plus {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: var(--mc-z-bar);
+    width: 60px;
+    height: 60px;
+    box-shadow: var(--mc-shade), inset 0 2px 0 rgba(255, 255, 255, 0.25), var(--mc-sh3);
+  }
+  /* The Cards field's own + makes room for Paste until there's something to save */
+  @media (hover: none) and (pointer: coarse) {
+    .mc-cards-page .mc-field.is-empty:has(.mc-paste) .mc-plus {
+      display: none;
+    }
+  }
+  /* Writing: the page ends where the keyboard begins (useKeyboardInset) */
+  html.has-keyboard .mc-shell {
+    height: calc(100dvh - var(--mc-kb, 0px));
+  }
+  html.has-keyboard .mc-page {
+    padding-bottom: 24px;
+  }
+  html.has-keyboard .mc-toast-host {
+    bottom: calc(16px + var(--mc-kb, 0px));
+  }
+  /* …and the bar would only be in the way */
+  html.has-keyboard .mc-top .mc-seg,
+  html.has-keyboard .mc-phone-plus {
+    visibility: hidden;
+  }
+  /* A search that finds nothing: what you typed, and saving it, right under
+     the field, clear of the keyboard */
+  .mc-empty.is-search {
+    padding: 8px 0;
+    gap: 12px;
+  }
+  .mc-empty.is-search .mc-slot,
+  .mc-empty.is-search .mc-body {
+    display: none;
+  }
+  .mc-empty.is-search .mc-h2 {
+    font-size: 20px;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .mc-empty.is-search .mc-empty-actions {
+    width: 100%;
+  }
+  .mc-empty.is-search .mc-save-typed {
+    flex: 1;
+  }
   .mc-top .mc-seg a,
   .mc-top .mc-seg button {
     flex: 1;
@@ -315,10 +372,102 @@ html:root .memex-offline-notice {
     padding: 0 8px;
     font-size: 18px;
   }
+  /* Transitions, so a finger can catch it on its way (useSheetDrag). Up from
+     the bottom edge (the capture sheet is there at once), and back down */
   @media (prefers-reduced-motion: no-preference) {
-    dialog.mc-sheet[open]:not(.mc-sheet-quick) {
-      animation: mc-sheet-up var(--mc-m-sheet) var(--mc-ease-sheet) both;
+    dialog.mc-sheet[open] {
+      animation: none;
+      transition: transform var(--mc-m-sheet) var(--mc-ease-sheet);
     }
+    dialog.mc-sheet[open].is-leaving {
+      transform: translateY(100%);
+      transition-duration: var(--mc-m-sheet-out);
+    }
+    @starting-style {
+      dialog.mc-sheet[open]:not(.mc-sheet-quick) {
+        transform: translateY(100%);
+      }
+    }
+    dialog.mc-sheet[open].is-dragging {
+      transition: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.mc-sheet[open].is-leaving {
+      animation: none;
+      opacity: 0;
+      transition: opacity 160ms linear;
+    }
+  }
+  dialog.mc-sheet::backdrop {
+    opacity: var(--mc-sheet-shade, 1);
+    transition: opacity var(--mc-m-sheet-out) linear;
+  }
+  dialog.mc-sheet.is-dragging::backdrop {
+    transition: none;
+  }
+  dialog.mc-sheet.is-leaving::backdrop {
+    opacity: 0;
+  }
+  /* Over the keyboard there's no home bar to clear, and little room */
+  html.has-keyboard dialog.mc-sheet {
+    padding: 28px 24px 16px;
+  }
+  html.has-keyboard .mc-sheet-title {
+    margin-bottom: 12px;
+  }
+  html.has-keyboard .mc-sheet-foot {
+    margin-top: 12px;
+  }
+  /* Save something: the field, what it is, where it goes and Save, all above
+     the keyboard */
+  html.has-keyboard .mc-capture-text {
+    min-height: 0;
+    max-height: 128px;
+    field-sizing: content;
+    padding-block: 16px;
+    padding-right: 68px;
+  }
+  html.has-keyboard .mc-capture-kind {
+    margin-top: 12px;
+  }
+  html.has-keyboard #mc-capture-where {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  html.has-keyboard .mc-capture-spaces {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Out to the sheet's edges, so it reads as a row that goes on */
+    margin: 12px -32px 0;
+    padding: 4px 32px 12px;
+  }
+  html.has-keyboard .mc-capture-spaces .mc-pill {
+    width: auto;
+  }
+  .mc-sheet-foot > .mc-btn.is-primary:last-child {
+    flex: 1;
+  }
+  .mc-capture-field .mc-paste {
+    right: 8px;
+    top: 8px;
+  }
+  .mc-sheet-grab {
+    display: block;
+    position: absolute;
+    top: 12px;
+    left: calc(50% - 24px);
+    width: 48px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--mc-line);
+    z-index: 2;
   }
   dialog.mc-sheet {
     padding: 32px 24px;
@@ -390,8 +539,13 @@ html:root .memex-offline-notice {
 a.mc-pill {
   -webkit-touch-callout: none;
 }
-/* Key hints are about a keyboard */
+/* Key hints are about a keyboard; Paste is about not having one */
 @media (hover: none) and (pointer: coarse) {
+  .mc-paste {
+    display: inline-grid;
+    width: 48px;
+    height: 48px;
+  }
   .mc-keyhint,
   .mc-field .mc-kb {
     display: none;

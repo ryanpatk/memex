@@ -1,5 +1,6 @@
 import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
+import PasteButton from '../cards/PasteButton';
 import Popover from '../cards/Popover';
 import { mentionQuery, parseComposer, withDefaultSpace, type ComposerResult, type JournalSpace } from '@memex/core';
 
@@ -114,6 +115,15 @@ const JournalComposer = forwardRef<JournalComposerHandle, JournalComposerProps>(
     onSubmit(result);
   };
 
+  // A link saves at once: one press and the phone's “Paste”. Anything else is yours to finish
+  const paste = (pasted: string) => {
+    const result = withDefaultSpace(parseComposer(pasted, spaces), defaultSpace);
+    if (result.kind === 'link') return onSubmit(result);
+    setText(pasted);
+    setCaret(pasted.length);
+    fieldRef.current?.focus();
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (pickerOpen) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -196,6 +206,7 @@ const JournalComposer = forwardRef<JournalComposerHandle, JournalComposerProps>(
           onSelect={syncCaret}
           onClick={syncCaret}
         />
+        {!text && <PasteButton onPaste={paste} onEmpty={() => fieldRef.current?.focus()} label="Paste a link or a thought" />}
         <button
           type="button"
           className="mc-plus jr-send"

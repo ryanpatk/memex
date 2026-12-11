@@ -188,6 +188,7 @@ html:root {
   /* Leaving is quicker than arriving; a phone's sheet rides iOS's curve */
   --mc-m-exit: 140ms;
   --mc-m-sheet: 320ms;
+  --mc-m-sheet-out: 220ms; /* Sheet.tsx waits for it */
   --mc-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* Stacking layers, lowest first. Sheets are <dialog>s in the browser's top

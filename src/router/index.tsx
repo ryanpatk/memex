@@ -8,6 +8,7 @@ import TasksPage from "../pages/TasksPage.tsx";
 import SpacePage from "../pages/SpacePage.tsx";
 import NotFoundPage from "../pages/404Page.tsx";
 import AuthProtectedRoute from "./AuthProtectedRoute.tsx";
+import HomeRedirect from "./HomeRedirect.tsx";
 import LegacyModuleRedirect from "./LegacyModuleRedirect.tsx";
 import OAuthLanding from "./OAuthLanding.tsx";
 import MemexShell from "../components/MemexShell.tsx";
@@ -81,7 +82,7 @@ const router = createBrowserRouter([
           // /tasks became the Tasks view on 2026-11-01)
           {
             path: LEGACY_HOME_PATH,
-            element: <LegacyModuleRedirect />,
+            element: <HomeRedirect />,
           },
           {
             path: "/links",

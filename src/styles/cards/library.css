@@ -224,7 +224,7 @@
 }
 @media (max-width: 860px) {
   .mc-capture {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .mc-capture-preview {
     display: none;

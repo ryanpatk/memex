@@ -8,6 +8,7 @@ import type { ToastAction } from '../../hooks/useFeedbackToast';
 import { cue } from '../../utils/sound';
 import { ToggleGroup } from './Controls';
 import LabelStrip from './LabelStrip';
+import PasteButton from './PasteButton';
 import Sheet from './Sheet';
 import SpacePill from './SpacePill';
 
@@ -154,6 +155,7 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
           <label className="mc-sr-only" htmlFor="mc-capture-text">
             What to save
           </label>
+          <div className="mc-capture-field">
           <textarea
             id="mc-capture-text"
             enterKeyHint="done"
@@ -171,6 +173,16 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
               }
             }}
           />
+          {!text && (
+            <PasteButton
+              onPaste={(pasted) => {
+                setText(pasted);
+                inputRef.current?.focus();
+              }}
+              onEmpty={() => inputRef.current?.focus()}
+            />
+          )}
+          </div>
           {kind === 'link' ? (
             <p className="mc-lab mc-capture-kind">A link — saved with its picture and title.</p>
           ) : (

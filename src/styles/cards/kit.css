@@ -30,6 +30,24 @@
   top: 8px;
   font-variant-numeric: tabular-nums;
 }
+/* Too long even at the smallest size (useFitHero): two lines, then “…”, the
+   count beside them */
+.mc-hero.is-clamped {
+  display: flex;
+  line-height: 1.1;
+}
+.mc-hero.is-clamped > :first-child {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* Room under g and y, which the clip would cut */
+  padding-bottom: 0.08em;
+}
+.mc-hero.is-clamped > sup {
+  flex: none;
+}
 .mc-h1 sup {
   font-size: 22px;
   top: 4px;
@@ -632,6 +650,19 @@ html[data-cards-font='plex'] .mc-h2 {
   cursor: not-allowed;
 }
 
+/* Paste, beside the + (PasteButton): fingers only, see shell.css */
+.mc-paste {
+  display: none;
+}
+.mc-capture-field {
+  position: relative;
+}
+.mc-capture-field .mc-paste {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+}
+
 /* Key caps (s04 small, d34 big) */
 .mc-kb {
   display: inline-block;
@@ -1164,7 +1195,7 @@ dialog.mc-sheet::backdrop {
   backdrop-filter: blur(6px);
 }
 dialog.mc-sheet[open]::backdrop {
-  animation: mc-fade-in var(--mc-m-base) var(--mc-ease) both;
+  animation: mc-fade-in var(--mc-m-base) var(--mc-ease) backwards;
 }
 @media (prefers-reduced-transparency: reduce) {
   dialog.mc-sheet::backdrop {
@@ -1190,6 +1221,10 @@ dialog.mc-sheet.mc-sheet-quick[open]::backdrop {
   overscroll-behavior: contain;
   margin: -8px;
   padding: 8px;
+}
+/* Phones: swipe here, or anywhere on the sheet, to close it (shell.css) */
+.mc-sheet-grab {
+  display: none;
 }
 .mc-sheet-x {
   position: absolute !important;
@@ -1535,6 +1570,12 @@ textarea.mc-inp {
 .mc-empty .mc-body {
   color: var(--mc-mut);
   max-width: 560px;
+}
+.mc-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 /* ---------- Top bar (desktop shell) ---------- */
@@ -2331,12 +2372,6 @@ html[data-theme='dark'] .mc-diff .is-ins {
   from {
     opacity: 0;
     transform: scale(0.96);
-  }
-}
-/* A phone's sheet comes up from the bottom edge */
-@keyframes mc-sheet-up {
-  from {
-    transform: translateY(100%);
   }
 }
 @keyframes mc-sheet-in {

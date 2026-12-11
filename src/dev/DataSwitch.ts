@@ -12,7 +12,7 @@ bar.id = 'memex-data-switch';
 bar.setAttribute('role', 'group');
 bar.setAttribute('aria-label', 'Data (dev only)');
 bar.style.cssText =
-  'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:2147483647;display:flex;gap:2px;padding:3px;border-radius:9px;background:#d8d8dc;font:500 12px system-ui;box-shadow:0 1px 4px rgb(0 0 0/.25)';
+  `position:fixed;left:50%;${window.innerWidth > 760 ? 'bottom:8px' : 'top:0;opacity:.55;zoom:.7'};transform:translateX(-50%);z-index:2147483647;display:flex;gap:2px;padding:3px;border-radius:9px;background:#d8d8dc;font:500 12px system-ui;box-shadow:0 1px 4px rgb(0 0 0/.25)`;
 
 const on = chosenSet()?.id ?? 'demo';
 for (const set of DATA_SETS) {
@@ -33,4 +33,5 @@ for (const set of DATA_SETS) {
   };
   bar.append(button);
 }
-document.body.append(bar);
+// Not over the installed app
+if (!window.matchMedia('(display-mode: standalone)').matches) document.body.append(bar);

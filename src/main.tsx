@@ -19,6 +19,7 @@ import { initCanvasColor } from './utils/canvasColor';
 import { initSound } from './utils/sound';
 import { installChunkReloadHandler } from './utils/chunkReload';
 import { initCardsFont } from './utils/cardsFont';
+import { initTouchFocus } from './utils/touchFocus';
 import { forgetRetiredSettings } from './utils/retiredSettings';
 
 // First, so a stale tab after a deploy reloads instead of going blank
@@ -27,6 +28,7 @@ installChunkReloadHandler();
 forgetRetiredSettings();
 initCanvasColor();
 initSound();
+initTouchFocus();
 bind();
 initCardsFont();
 

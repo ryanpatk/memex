@@ -648,7 +648,7 @@ pre.mc-inbox-diff {
 @media (max-width: 760px) {
   .mc-jr-page {
     /* Top bar (12px + 56px avatar) above; the tab bar floats over the bottom */
-    height: calc(100dvh - 68px - env(safe-area-inset-top));
+    height: calc(100dvh - 68px - env(safe-area-inset-top) - var(--mc-kb, 0px));
     padding: 12px 0 0;
     min-height: 0;
   }
@@ -670,6 +670,9 @@ pre.mc-inbox-diff {
   html:root .mc-jr-composer {
     /* Clear the floating tab bar */
     padding: 12px 0 calc(96px + env(safe-area-inset-bottom));
+  }
+  html.has-keyboard .mc-jr-composer.jr-composer {
+    padding-bottom: 12px;
   }
   html:root .mc-jr-composer .jr-composer-field.mc-field {
     min-height: 60px;

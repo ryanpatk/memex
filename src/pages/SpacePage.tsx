@@ -16,6 +16,7 @@ import { useJournal } from '../hooks/useJournal';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { useProfiles } from '../hooks/useProfiles';
 import { useProfileLinkMembership } from '../hooks/useProfileLinks';
+import { useFitHero } from '../hooks/useFitHero';
 import { usePins } from '../hooks/usePins';
 import { useProfileTaskMembership } from '../hooks/useProfileTasks';
 import { useTaskActions } from '../hooks/useTaskActions';
@@ -72,6 +73,7 @@ const SpacePage = () => {
 
   const profile = profiles?.find((p) => p.id === spaceId);
   const space = spaces.find((s) => s.id === spaceId);
+  const heroRef = useFitHero(space?.name);
 
   // A foreign space id goes back to the Journal once spaces have loaded; one deleted while it was open, to Cards
   const wasHere = useRef(false);
@@ -190,7 +192,7 @@ const SpacePage = () => {
       )}
       <header className="mc-band mc-sp-band" ref={bandRef}>
         <div className="mc-sp-band-text">
-          <h1 className="mc-hero mc-sp-hero" tabIndex={-1}>
+          <h1 ref={heroRef} className="mc-hero mc-sp-hero" tabIndex={-1}>
             <span translate="no">{space.name}</span>
             {loadState === 'ready' && <sup aria-label={`${cardCount} cards`}>{cardCount}</sup>}
           </h1>

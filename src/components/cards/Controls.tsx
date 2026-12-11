@@ -100,13 +100,14 @@ interface EmptySlotProps {
   color?: string;
   action?: ReactNode;
   headingLevel?: 'h1' | 'h2';
+  className?: string;
 }
 
 /** Empty states (s08): a full-size empty card slot saying “your first card goes here”. */
-export const EmptySlot = ({ title, body, glyph, color, action, headingLevel = 'h2' }: EmptySlotProps) => {
+export const EmptySlot = ({ title, body, glyph, color, action, headingLevel = 'h2', className }: EmptySlotProps) => {
   const Heading = headingLevel;
   return (
-    <div className="mc-empty" role="status">
+    <div className={`mc-empty${className ? ` ${className}` : ''}`} role="status">
       <div className="mc-slot" style={color ? ({ '--c': color } as CSSProperties) : undefined} aria-hidden="true">
         <span>{glyph}</span>
       </div>

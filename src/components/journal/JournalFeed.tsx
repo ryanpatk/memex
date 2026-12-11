@@ -119,6 +119,17 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
       if (stickToBottom.current) el.scrollTop = el.scrollHeight;
     }, [parts]);
 
+    // The newest entry stays in view when the room changes (a phone's keyboard)
+    useEffect(() => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const observer = new ResizeObserver(() => {
+        if (stickToBottom.current) el.scrollTop = el.scrollHeight;
+      });
+      observer.observe(el);
+      return () => observer.disconnect();
+    }, []);
+
     // A new scope (another space) starts at its bottom with the first page
     useLayoutEffect(() => {
       stickToBottom.current = true;
