@@ -64,7 +64,7 @@ export const SpaceTile = ({
           {wide ? (
             <>
               <RNText style={[c.type.title, { color: fg }]}>{name}</RNText>
-              <RNText style={[c.type.h1, { color: fg, fontVariant: ['tabular-nums'] }]}>{countFmt.format(count)}</RNText>
+              <RNText style={[c.type.h1, { color: fg, fontVariant: ['tabular-nums'] }]} maxFontSizeMultiplier={TEXT_SCALE.display}>{countFmt.format(count)}</RNText>
             </>
           ) : (
             <>

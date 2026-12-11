@@ -9,6 +9,7 @@ import { Segmented } from '../ui/Segmented';
 import { MemoryCard } from '../cards/MemoryCard';
 import { MoldedButton } from '../cards/Molded';
 import { SpaceToggle } from '../cards/Pills';
+import { TEXT_SCALE } from '../theme/cards';
 import { useCards } from '../cards/useCards';
 
 export interface ShareSheetProps {
@@ -67,7 +68,7 @@ export const ShareSheet = ({ content, spaces, signedIn, onSave, onClose, onSignI
   return (
     <View style={styles.root} testID="share-sheet">
       <View style={[styles.header, { paddingTop: top }]}>
-        <RNText style={[c.type.h2, styles.flex, { color: c.colors.ink }]} accessibilityRole="header">
+        <RNText style={[c.type.h2, styles.flex, { color: c.colors.ink }]} accessibilityRole="header" maxFontSizeMultiplier={TEXT_SCALE.display}>
           Save to memex
         </RNText>
         <MoldedButton label="Cancel" variant="quiet" onPress={onClose} />

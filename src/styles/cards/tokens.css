@@ -13,6 +13,55 @@
  * The heading font switches with html[data-cards-font="plex"].
  */
 
+/* Stand-ins with the same widths and line heights, for the moment before the
+   real fonts are here: the letters change, nothing moves. Measured, not
+   guessed (Arial against each file in Chrome). */
+@font-face {
+  font-family: 'Nunito Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 700;
+  size-adjust: 97.4%;
+  ascent-override: 103.8%;
+  descent-override: 36.24%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Nunito Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 800;
+  size-adjust: 99.37%;
+  ascent-override: 101.74%;
+  descent-override: 35.52%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Nunito Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 900;
+  size-adjust: 101.4%;
+  ascent-override: 99.7%;
+  descent-override: 34.81%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT');
+  font-weight: 100 600;
+  size-adjust: 107.65%;
+  ascent-override: 90.01%;
+  descent-override: 22.39%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 700 900;
+  size-adjust: 102.32%;
+  ascent-override: 94.7%;
+  descent-override: 23.55%;
+  line-gap-override: 0%;
+}
+
 @font-face {
   font-family: 'IBM Plex Sans';
   font-style: normal;
@@ -44,8 +93,8 @@
 
 html:root {
   /* Type families: display (Nunito, rounded black) and UI (Inter) */
-  --mc-font-display: 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
-  --mc-font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mc-font-display: 'Nunito', 'Nunito Fallback', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  --mc-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Type scale (nothing under 16px) */
   --mc-t-hero: 80px;

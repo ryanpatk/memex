@@ -74,7 +74,7 @@ export const AccountButton = () => {
               },
             ]}
           >
-            <AvatarFace url={avatarUrl} alt={avatarAlt} size={44} letter={<RNText style={[c.type.title, { color: c.colors.ink }]}>{letter}</RNText>} />
+            <AvatarFace url={avatarUrl} alt={avatarAlt} size={44} letter={<RNText style={[c.type.title, { color: c.colors.ink }]} maxFontSizeMultiplier={1}>{letter}</RNText>} />
             {avatarUrl ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: c.colors.line }]} /> : null}
           </Settle>
         )}

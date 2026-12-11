@@ -10,6 +10,7 @@ import { mix } from '../theme/palette';
 import { useToast } from '../ui/Toast';
 import { MoldedButton, CardsRoundButton } from './Molded';
 import { AddPill, SpaceToggle, SuggestPill } from './Pills';
+import { TEXT_SCALE } from '../theme/cards';
 import { useCards } from './useCards';
 
 /*
@@ -140,7 +141,7 @@ export const LinkPage = ({
             {canFile && <AddPill label="Space" accessibilityLabel="Add to a space" onPress={fileIn} />}
           </View>
         )}
-        <RNText style={[c.type.h2, { color: c.colors.ink }]} selectable accessibilityRole="header">
+        <RNText style={[c.type.h2, { color: c.colors.ink }]} selectable accessibilityRole="header" maxFontSizeMultiplier={TEXT_SCALE.control}>
           {title.replace(/\s+/g, ' ')}
         </RNText>
         <RNText style={[c.type.labelUi, { color: c.colors.muted, fontFamily: 'Inter_600SemiBold' }]} numberOfLines={1}>

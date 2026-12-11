@@ -74,7 +74,7 @@
   /* The wordmark is its own face: Nunito Black, a rounded humanist sans
      (self-hosted via @fontsource/nunito). Treatment lives in components.css
      → “Wordmark”; the classes below only size and place it. */
-  --font-wordmark: 'Nunito', 'Varela Round', system-ui, sans-serif;
+  --font-wordmark: 'Nunito', 'Nunito Fallback', 'Varela Round', system-ui, sans-serif;
   --font-code:
     ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 

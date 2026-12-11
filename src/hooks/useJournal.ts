@@ -9,8 +9,9 @@ import { useProfileNoteMembership } from './useProfileNotes';
 import { useProfileTaskMembership } from './useProfileTasks';
 import { useSpaceColors } from './useSpaceColors';
 import { usePendingProposals } from './useProposals';
-import { buildEntries, createFiler, inboxOf, toJournalSpaces } from '@memex/core';
+import { buildEntries, createFiler, inboxOf, toJournalSpaces, type Entry } from '@memex/core';
 import { loadStateOf } from '../utils/loadState';
+import { useArriving } from './useArriving';
 import { useSettled } from './useSettled';
 
 /** Everything the Journal is made of, as loaded (React Query dedupes the fetches). */
@@ -25,7 +26,9 @@ const useJournalData = () => {
   const { data: taskRows } = useProfileTaskMembership();
   const colors = useSpaceColors();
 
-  const loadState = loadStateOf([links, notes, tasks, jots]);
+  const loaded = loadStateOf([links, notes, tasks, jots]);
+  const arriving = useArriving();
+  const loadState = loaded === 'ready' && arriving ? 'loading' : loaded;
   const { refetch: refetchLinks } = links;
   const { refetch: refetchNotes } = notes;
   const { refetch: refetchTasks } = tasks;
@@ -48,8 +51,10 @@ const useJournalData = () => {
     }),
     [jots.data, linkRows, links.data, noteRows, notes.data, spaces, taskRows, tasks.data],
   );
-  return { loadState, refetch, spaces, source };
+  return { loadState, arriving: arriving && loadState === 'loading', refetch, spaces, source };
 };
+
+const NO_ENTRIES: Entry[] = [];
 
 /**
  * The Journal's data: every entry (jots + links + notes + tasks, oldest
@@ -62,9 +67,10 @@ const useJournalData = () => {
  * save never waits for it. It can judge entries newer than itself.
  */
 export const useJournal = () => {
-  const { loadState, refetch, spaces, source } = useJournalData();
+  const { loadState, arriving, refetch, spaces, source } = useJournalData();
   const isLoading = loadState === 'loading';
-  const entries = useMemo(() => buildEntries(source), [source]);
+  // All at once: half the entries would be pushed aside by the other half
+  const entries = useMemo(() => (arriving ? NO_ENTRIES : buildEntries(source)), [arriving, source]);
   const learnt = useMemo(() => ({ entries, spaces }), [entries, spaces]);
   const settled = useSettled(learnt, loadState === 'ready');
   const filer = useMemo(() => createFiler(settled.entries, settled.spaces), [settled]);
@@ -105,13 +111,15 @@ export const useInbox = () => {
  * while you're saving; proposals count at once.
  */
 export const useInboxSummary = () => {
-  const { loadState, spaces, source } = useJournalData();
+  const { loadState, arriving, spaces, source } = useJournalData();
   const { data: proposalRows } = usePendingProposals();
   const settled = useSettled(source, loadState === 'ready');
   const inbox = useMemo(() => {
+    // No count until there's one to keep
+    if (arriving) return [];
     const entries = buildEntries(settled);
     return inboxOf(entries, createFiler(entries, settled.spaces));
-  }, [settled]);
-  const proposals = proposalRows ?? [];
+  }, [arriving, settled]);
+  const proposals = (!arriving && proposalRows) || [];
   return { spaces, inbox, proposals, inboxCount: inbox.length + proposals.length };
 };

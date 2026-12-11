@@ -133,7 +133,8 @@ export const TaskRow = ({
             <span translate="no">{space.name}</span>
           </span>
         ))}
-        {task.is_done ? (
+        {/* Just ticked: the due date stays for the beat before the row leaves, so nothing jumps */}
+        {task.is_done && !settling ? (
           <span className="mc-due" title={new Date(task.updated_at).toLocaleString()}>
             Done {relativeTime(task.updated_at, now.getTime())}
           </span>

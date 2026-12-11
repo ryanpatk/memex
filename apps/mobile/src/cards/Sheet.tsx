@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TEXT_SCALE } from '../theme/cards';
@@ -48,13 +48,19 @@ export const Sheet = ({
   useEffect(() => {
     y.set(withTiming(open ? 0 : TRAVEL, { duration: open ? MOTION.sheetIn : MOTION.sheetOut, easing: EASE_SHEET }));
   }, [open, y]);
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: reduced ? 0 : y.get() }] }), [reduced]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: reduced ? 0 : y.get() }] }));
+  // Over the keyboard there's no home indicator to clear: the room goes to the content
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const subs = [Keyboard.addListener('keyboardWillShow', () => setTyping(true)), Keyboard.addListener('keyboardWillHide', () => setTyping(false))];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.extra.scrim }]} onPress={onClose} accessibilityRole="button" accessibilityLabel={closeLabel} />
         <Animated.View
-          style={[styles.sheet, { backgroundColor: c.colors.paper, marginTop: insets.top + 8, paddingBottom: insets.bottom + 24 }, slide]}
+          style={[styles.sheet, { backgroundColor: c.colors.paper, marginTop: insets.top + 8, paddingBottom: typing ? 16 : insets.bottom + 24 }, slide]}
           accessibilityViewIsModal
           // VoiceOver's escape gesture closes it (the scrim is outside the modal view)
           onAccessibilityEscape={onClose}

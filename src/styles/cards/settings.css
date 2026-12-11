@@ -262,7 +262,10 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
+  justify-content: flex-end;
   white-space: nowrap;
+  /* “Saving…”, so the word doesn't move when it turns back to “Saved” */
+  min-width: 4.6em;
 }
 .mc-note-status.is-error {
   opacity: 1;

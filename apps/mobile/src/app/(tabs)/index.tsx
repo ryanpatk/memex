@@ -15,12 +15,12 @@ import { FeedEmpty, FeedError, FeedSkeleton } from '../../ui/FeedStates';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 
 
-/** Entries above the first day separator of a newest-first feed, if that day is today. */
+/** Entries of a newest-first feed above today's separator (and below the one before it: a phone whose clock was wrong saved "tomorrow"). */
 const countToday = (feed: Part[]) => {
-  const sep = feed.findIndex((p) => p.kind === 'day');
-  const first = feed[sep];
-  if (!first || first.kind !== 'day' || first.label !== 'Today') return 0;
-  return feed.slice(0, sep).reduce((n, p) => n + (p.kind === 'run' ? p.entries.length : 1), 0);
+  const sep = feed.findIndex((p) => p.kind === 'day' && p.label === 'Today');
+  if (sep < 0) return 0;
+  const above = feed.slice(0, sep);
+  return above.slice(above.findLastIndex((p) => p.kind === 'day') + 1).reduce((n, p) => n + (p.kind === 'run' ? p.entries.length : 1), 0);
 };
 
 /**
@@ -34,7 +34,7 @@ export default function JournalScreen() {
   const placeToasts = useComposerToasts();
   const pending = usePendingSaves();
   const params = useLocalSearchParams<{ draft?: string; send?: string }>();
-  const today = journal ? countToday(journal.feed) : 0;
+  const today = journal ? countToday(journal.feed) : undefined;
 
   // DEV-ONLY, demo data only: `?draft=…&send=1` sends the draft, so the
   // simulator (which can't be tapped from scripts) can prove the save path.

@@ -250,11 +250,11 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
       <div className="memex-note-doc mc-note-doc">
         {titleInput('memex-note-title-input')}
         <p className="memex-note-meta">
-          <span>Edited {relativeTime(note.updated_at)}</span>
-          <span aria-hidden="true">·</span>
           <span>
             {words} word{words === 1 ? '' : 's'}
           </span>
+          <span aria-hidden="true">·</span>
+          <span>Edited {relativeTime(note.updated_at)}</span>
         </p>
         {editorBody}
       </div>

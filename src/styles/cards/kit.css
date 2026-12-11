@@ -200,6 +200,19 @@ html[data-cards-font='plex'] .mc-h2 {
   border-right-color: transparent;
   animation: mc-spin 0.8s linear infinite;
 }
+/* In the padding, so the button keeps its width and its label stays put */
+.mc-btn[aria-busy='true']::before {
+  position: absolute;
+  left: 7px;
+  top: calc(50% - 10px);
+}
+.mc-btn.is-small[aria-busy='true']::before {
+  left: 4px;
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  border-width: 3px;
+}
 .mc-btn.is-error {
   background: var(--mc-err-bg);
   box-shadow: 0 0 0 3px var(--mc-err) inset;
@@ -2634,6 +2647,9 @@ html[data-theme='dark'] .mc-diff .is-ins {
 .mc-layout-note {
   margin: 0 0 12px;
   color: var(--mc-mut);
+}
+.mc-layout-note.is-arriving {
+  visibility: hidden;
 }
 
 /* “memex has been updated · Reload” (ShellNotices, hooks/useNewerDeploy) */

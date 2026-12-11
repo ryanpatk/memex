@@ -80,7 +80,7 @@ const Pin = ({ link, onPress, onLongPress, rows }: { link: LinkWithTag; onPress:
         {link.favicon_url && !failed ? (
           <Image source={link.favicon_url} style={styles.fav} onError={() => setFailed(true)} accessibilityIgnoresInvertColors />
         ) : (
-          <RNText style={[c.type.title, { color: c.colors.ink }]}>{host.slice(0, 1).toUpperCase()}</RNText>
+          <RNText style={[c.type.title, { color: c.colors.ink }]} maxFontSizeMultiplier={1}>{host.slice(0, 1).toUpperCase()}</RNText>
         )}
       </Animated.View>
     </Pressable>

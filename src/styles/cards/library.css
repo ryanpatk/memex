@@ -79,6 +79,36 @@
   }
 }
 
+.mc-skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mc-skeleton-rows > div {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 108px;
+  padding: 16px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-bevel), var(--mc-sh1);
+}
+.mc-skeleton-rows.is-table {
+  gap: 0;
+  padding-top: 60px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-well);
+  overflow: hidden;
+}
+.mc-skeleton-rows.is-table > div {
+  min-height: 76px;
+  padding: 0 16px 0 52px;
+  border-radius: 0;
+  border-bottom: 2px solid var(--mc-well);
+  box-shadow: none;
+}
+
 /* ---------- View panel (d06) ---------- */
 
 .mc-view-panel {

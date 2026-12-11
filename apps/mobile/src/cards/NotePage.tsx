@@ -113,6 +113,7 @@ export const NotePage = ({
                 submitBehavior="submit"
                 onSubmitEditing={() => bodyField.current?.focus()}
                 style={[c.type.h1, styles.titleInput, { color: c.colors.ink }]}
+                maxFontSizeMultiplier={TEXT_SCALE.display}
               />
               <TextInput
                 ref={bodyField}
@@ -133,7 +134,7 @@ export const NotePage = ({
           ) : (
             <>
               <View style={styles.head}>
-                <RNText style={[c.type.h1, { color: c.colors.ink }]} selectable accessibilityRole="header">
+                <RNText style={[c.type.h1, { color: c.colors.ink }]} selectable accessibilityRole="header" maxFontSizeMultiplier={TEXT_SCALE.display}>
                   {title}
                 </RNText>
                 <RNText style={[c.type.labelUi, { color: c.colors.muted, fontFamily: 'Inter_600SemiBold' }]}>{meta}</RNText>

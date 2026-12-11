@@ -27,6 +27,7 @@ import LoadErrorState from '../components/LoadErrorState';
 import { loadStateOf } from '../utils/loadState';
 import { JOURNAL_PATH, LIBRARY_PATH, LINK_PARAM, NOTE_PARAM, SPACE_PARAM, TASKS_PATH, spacePath } from '../constants/modules';
 import { cue } from '../utils/sound';
+import CardsSkeleton from '../components/cards/CardsSkeleton';
 import SpaceBoard from '../components/space/SpaceBoard';
 import StickyBar from '../components/cards/StickyBar';
 import SpacePillRow from '../components/cards/SpacePillRow';
@@ -254,6 +255,8 @@ const SpacePage = () => {
         </div>
       ) : loadState === 'failed' ? (
         <LoadErrorState what="this space" onRetry={refetch} />
+      ) : isLoading && entries.length === 0 ? (
+        <CardsSkeleton />
       ) : (
         <SpaceBoard
           space={space}

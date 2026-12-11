@@ -19,6 +19,6 @@ export const SpaceChip = ({ space }: { space: JournalSpace }) => {
 
 const styles = StyleSheet.create({
   label: { flexShrink: 1 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, borderRadius: 20, paddingLeft: 8, paddingRight: 16, maxWidth: 260 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, borderRadius: 20, paddingLeft: 8, paddingRight: 16, maxWidth: 260, flexShrink: 1 },
   dot: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#ffffff8c' },
 });

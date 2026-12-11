@@ -64,6 +64,15 @@ interface JournalFeedProps {
   dismiss: () => void;
 }
 
+/** The feed while it loads: where the last few entries will sit. */
+const FeedSkeleton = () => (
+  <div className="mc-jr-sk" role="status" aria-label="Loading your Journal…">
+    {[60, 44, 72].map((w) => (
+      <span key={w} className="mc-sk" style={{ width: `${w}%` }} aria-hidden="true" />
+    ))}
+  </div>
+);
+
 const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
   ({ entries, spaces, filer, isLoading, scope, empty, failure, label, flash, dismiss }, ref) => {
     const navigate = useNavigate();
@@ -368,7 +377,7 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
                 Show earlier
               </button>
             )}
-            {failure ?? (!isLoading && parts.length === 0 && empty)}
+            {failure ?? (parts.length === 0 && (isLoading ? <FeedSkeleton /> : empty))}
             {!failure && rows.map(({ part, cont, held }) => (
               <PartView
                 key={part.id}

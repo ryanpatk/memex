@@ -116,6 +116,7 @@ import { urlScraperApi } from '../hooks/useUrlScraper';
 import { useAppStore } from '../store';
 import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 import { cue } from '../utils/sound';
+import { useArriving } from '../hooks/useArriving';
 import { loadStateOf } from '../utils/loadState';
 import { useSpaceColors } from '../hooks/useSpaceColors';
 import { useShownCount } from '../hooks/useShownCount';
@@ -223,6 +224,7 @@ const StreamPage = () => {
   const loadState = loadStateOf([linksQuery, notesQuery, tasksQuery]);
   /** First load with nothing cached yet: the grid shows its skeleton, never the empty state. */
   const itemsPending = loadState === 'loading';
+  const arriving = useArriving();
   const { refetch: refetchLinks } = linksQuery;
   const { refetch: refetchNotes } = notesQuery;
   const { refetch: refetchTasks } = tasksQuery;
@@ -1510,7 +1512,7 @@ const StreamPage = () => {
   const mcShownCount = cardsCount({ plain: mcPlain, openItems: openItems.length, jots: mcJots.length, counts: itemCounts });
   // List and Table list done tasks and leave jots to the grid; say so when that changes the number
   const mcLayoutNote =
-    view !== 'grid' && (mcJots.length > 0 || doneTasks.length > 0)
+    view !== 'grid' && !arriving && (mcJots.length > 0 || doneTasks.length > 0)
       ? [
           mcJots.length > 0 ? `${numberFormat.format(mcJots.length)} ${mcJots.length === 1 ? 'jot shows' : 'jots show'} in Grid` : '',
           doneTasks.length > 0 ? `${numberFormat.format(doneTasks.length)} done task${doneTasks.length === 1 ? '' : 's'} are listed here` : '',
@@ -1538,8 +1540,8 @@ const StreamPage = () => {
           }
         />
       );
-    } else if (itemsPending && nothingToShow) {
-      body = <CardsSkeleton />;
+    } else if (arriving || (itemsPending && nothingToShow)) {
+      body = <CardsSkeleton view={view} />;
     } else if (emptyLibrary) {
       body = (
         <EmptySlot
@@ -1677,7 +1679,7 @@ const StreamPage = () => {
             <div className="mc-page-head">
               <h1 className="mc-hero" tabIndex={-1}>
                 <span translate={mcSpace ? 'no' : undefined}>{mcHeroName}</span>
-                {loadState === 'ready' && <sup aria-label={`${mcShownCount} cards`}>{numberFormat.format(mcShownCount)}</sup>}
+                {loadState === 'ready' && !arriving && <sup aria-label={`${mcShownCount} cards`}>{numberFormat.format(mcShownCount)}</sup>}
               </h1>
               <div className="mc-page-tools">
                 <form
@@ -1810,7 +1812,16 @@ const StreamPage = () => {
               />
             </div>
 
-            {mcLayoutNote && <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>}
+            {mcLayoutNote ? (
+              <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>
+            ) : (
+              // Its room, until the counts are in (two lines on a phone)
+              arriving && view !== 'grid' && (
+                <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
+                  00 jots show in Grid · 00 done tasks are listed here.
+                </p>
+              )
+            )}
             <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream is-${view}`}>
               {body}
             </div>

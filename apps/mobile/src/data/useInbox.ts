@@ -32,7 +32,8 @@ export const useInbox = () => {
     journal,
     proposals: views,
     suggestions,
-    count: suggestions.length + (proposals.data?.length ?? 0),
+    // None until it's the whole count: it would show the agents' few, then jump
+    count: isLoading || proposals.isPending ? 0 : suggestions.length + (proposals.data?.length ?? 0),
     isLoading: isLoading || proposals.isPending,
     unavailable,
     error,

@@ -147,7 +147,7 @@ export const MemoryCard = memo(function MemoryCard({
                   accessibilityIgnoresInvertColors
                 />
               ) : (
-                <RNText style={[c.type.h3, { color: c.colors.muted }]}>{favicon.letter}</RNText>
+                <RNText style={[c.type.h3, { color: c.colors.muted }]} maxFontSizeMultiplier={1}>{favicon.letter}</RNText>
               )}
             </View>
           ) : null}

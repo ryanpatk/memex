@@ -37,33 +37,37 @@ export const TaskRow = ({
 }) => {
   const { cards: c, palette } = useTheme();
   const pending = task.id.startsWith('temp-');
+  const dueBelow = !checked && chips.length > 0 && Boolean(task.due_date);
   return (
     <View
       style={[styles.row, { backgroundColor: c.colors.paper, boxShadow: `inset 0 2px 0 0 ${palette.lit}, ${c.softShadow}` }, pending && styles.pending]}
       testID={`task-row-${task.id}`}
     >
       <TaskCheck done={checked} label={task.title} onPress={onToggle} />
-      <Pressable
-        onLongPress={onMenu}
-        delayLongPress={350}
-        accessibilityLabel={`Task: ${task.title}${checked ? ', done' : ''}`}
-        accessibilityHint="Long-press for more"
-        accessibilityActions={menu.map((i) => ({ name: i.name, label: i.label }))}
-        onAccessibilityAction={(e: AccessibilityActionEvent) => menu.find((i) => i.name === e.nativeEvent.actionName)?.run()}
-        style={styles.text}
-      >
-        <RNText style={[c.type.title, { color: checked ? c.colors.faint : c.colors.ink }, checked && styles.struck]} numberOfLines={3}>
-          {task.title.trim() || 'Untitled task'}
-        </RNText>
+      <View style={styles.text}>
+        <Pressable
+          onLongPress={onMenu}
+          delayLongPress={350}
+          accessibilityLabel={`Task: ${task.title}${checked ? ', done' : ''}`}
+          accessibilityHint="Long-press for more"
+          accessibilityActions={menu.map((i) => ({ name: i.name, label: i.label }))}
+          onAccessibilityAction={(e: AccessibilityActionEvent) => menu.find((i) => i.name === e.nativeEvent.actionName)?.run()}
+        >
+          <RNText style={[c.type.title, { color: checked ? c.colors.faint : c.colors.ink }, checked && styles.struck]} numberOfLines={3}>
+            {task.title.trim() || 'Untitled task'}
+          </RNText>
+        </Pressable>
         {chips.length > 0 && (
           <View style={styles.chips}>
             {chips.map((s) => (
               <SpaceChip key={s.id} space={s} />
             ))}
+            {/* Beside the spaces, so the title keeps its width */}
+            {dueBelow && <DueChip task={task} now={now} onPress={onDue} />}
           </View>
         )}
-      </Pressable>
-      {!checked && <DueChip task={task} now={now} onPress={onDue} />}
+      </View>
+      {!checked && !dueBelow && <DueChip task={task} now={now} onPress={onDue} />}
     </View>
   );
 };
@@ -111,7 +115,7 @@ const styles = StyleSheet.create({
   pending: { opacity: 0.6 },
   text: { flex: 1, minWidth: 0, gap: 8 },
   struck: { textDecorationLine: 'line-through' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   due: { minHeight: 36, borderRadius: 18, paddingHorizontal: 12, justifyContent: 'center' },
   addDue: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

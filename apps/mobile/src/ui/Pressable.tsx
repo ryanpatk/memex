@@ -58,7 +58,7 @@ export const Settle = ({
   const settle = useAnimatedStyle(() => {
     const timing = { duration: down ? MOTION.press : MOTION.release, easing: EASE_OUT };
     return { transform: [{ translateY: withTiming(down ? travel : 0, timing) }, { scale: withTiming(down ? to : 1, timing) }] };
-  }, [down, to, travel]);
+  });
   return <Animated.View {...rest} style={[style, settle, pressed && reduced && styles.dimmed]} />;
 };
 

@@ -42,6 +42,7 @@ import { focusTaskRow, nextFocusAfter, taskListKeyDown } from '../components/tas
 import TaskComposer, { type TaskComposerHandle } from '../components/tasks/TaskComposer';
 import { FeedbackToast } from '../components/ui';
 import LoadErrorState from '../components/LoadErrorState';
+import { useArriving } from '../hooks/useArriving';
 import { loadStateOf } from '../utils/loadState';
 import { DONE_PARAM, GROUP_PARAM, SPACE_PARAM, TASKS_PATH } from '../constants/modules';
 import { cue } from '../utils/sound';
@@ -71,6 +72,9 @@ const isEditingTarget = (target: EventTarget | null) => {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 };
 
+/** What has to be in before tasks can be put under their spaces. */
+const TASK_LISTS = ['tasks', 'spaces', 'spaceTasks'] as const;
+
 const TasksPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const grouping = parseTaskGrouping(searchParams.get(GROUP_PARAM));
@@ -82,7 +86,10 @@ const TasksPage = () => {
 
   const tasksQuery = useAllTasks();
   const tasks = tasksQuery.data;
-  const loadState = loadStateOf([tasksQuery]);
+  const loaded = loadStateOf([tasksQuery]);
+  // Which space a task is in comes separately: grouped once, not twice
+  const arriving = useArriving(TASK_LISTS);
+  const loadState = loaded === 'ready' && arriving ? 'loading' : loaded;
   const isLoading = loadState === 'loading';
   const { data: profiles, isLoading: spacesLoading } = useProfiles();
   const colors = useSpaceColors();
@@ -401,7 +408,7 @@ const TasksPage = () => {
             <EmptySlot glyph={<Check />} color="var(--mc-green)" title="All clear" body={`Every task is done. ${done.length} so far.`} />
           ))}
 
-        {groups.length > 0 && (
+        {!isLoading && groups.length > 0 && (
           <div className="mc-task-groups">
             {groups.map((group) => (
               <section
@@ -424,7 +431,7 @@ const TasksPage = () => {
           </div>
         )}
 
-        {done.length > 0 && (
+        {!isLoading && done.length > 0 && (
           <section className="mc-task-done" aria-label="Done">
             <button
               type="button"
