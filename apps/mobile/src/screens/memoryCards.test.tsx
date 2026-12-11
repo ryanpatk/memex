@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Text } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { MC_COLORS_LIGHT } from '@memex/core';
+import { MC_COLORS_LIGHT, cardsTotal } from '@memex/core';
 import { CaptureHost } from '../cards/CaptureSheet';
 import { captureStore } from '../cards/capture';
 import { AccountButton } from '../ui/AccountButton';
@@ -90,16 +90,18 @@ describe('the tabs', () => {
 
 describe('Cards', () => {
   it('the hero carries the count, cards carry their space label, pills filter', async () => {
-    await renderWithData(<LibraryScreen />);
+    const { repository } = await renderWithData(<LibraryScreen />);
     await flush();
-    expect(screen.getByRole('header', { name: 'Cards, 24' })).toBeTruthy();
+    // The web's count: links, notes, open tasks and jots, not only the links listed
+    const total = cardsTotal(await repository.counts.get());
+    expect(screen.getByRole('header', { name: `Cards, ${total}` })).toBeTruthy();
     expect(screen.getByLabelText('Notes on a personal library, for the reading pile, Unfiled, are.na')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Studio' }));
     await flush();
     expect(screen.getByRole('header', { name: /^Studio, \d+$/ })).toBeTruthy();
     expect(screen.queryByLabelText(/are\.na$/)).toBeNull();
     await fireEvent.press(screen.getByRole('tab', { name: 'All' }));
-    expect(screen.getByRole('header', { name: 'Cards, 24' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: `Cards, ${total}` })).toBeTruthy();
   });
 
   it('opens a card; long-press files it from the menu, with Undo (m08)', async () => {

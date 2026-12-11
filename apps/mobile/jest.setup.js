@@ -17,6 +17,7 @@ jest.mock('react-native-reanimated', () => {
     useSharedValue: (value) => ({ value, get: () => value, set: () => {} }),
     useAnimatedStyle: () => ({}),
     useReducedMotion: () => false,
+    cancelAnimation: () => {},
     withTiming: (v) => v,
     withSpring: (v) => v,
     Easing: { bezier: () => (t) => t },
@@ -26,6 +27,14 @@ jest.mock('react-native-reanimated', () => {
     FadeInDown: layout(),
     FadeOutDown: layout(),
   };
+});
+
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: (fn, ...args) => fn(...args) }));
+
+// Sheets are swiped shut (cards/Sheet.tsx): the swipe itself is for a phone
+jest.mock('react-native-gesture-handler', () => {
+  const { View } = require('react-native');
+  return { GestureDetector: ({ children }) => children, GestureHandlerRootView: View, useNativeGesture: () => ({}), usePanGesture: () => ({}) };
 });
 
 jest.mock('expo-haptics', () => ({

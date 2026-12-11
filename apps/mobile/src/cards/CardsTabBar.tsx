@@ -6,6 +6,7 @@ import { TEXT_SCALE } from '../theme/cards';
 import { Settle } from '../ui/Pressable';
 import { useCards } from './useCards';
 import { captureStore } from './capture';
+import { tabAgain } from './tabAgain';
 
 /*
  * The Memory Cards tab bar (s11, m01; decision 9: the centre +): Journal,
@@ -35,7 +36,7 @@ export const CardsTabBar = ({ state, navigateToTab, insets, waiting }: BottomTab
       <Pressable
         key={route.key}
         onPress={() => {
-          if (focused) return;
+          if (focused) return tabAgain.press(route.name);
           void Haptics.selectionAsync();
           navigateToTab(route.key);
         }}

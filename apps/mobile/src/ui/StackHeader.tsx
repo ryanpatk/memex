@@ -1,9 +1,10 @@
 import { type ReactNode } from 'react';
-import { StyleSheet, Text as RNText, View } from 'react-native';
+import { StyleSheet, Text as RNText, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { RoundButton } from './RoundButton';
+import { fitTitle } from './fitTitle';
 import { TEXT_SCALE } from '../theme/cards';
 import { useTheme } from '../theme/theme';
 
@@ -37,6 +38,7 @@ export const StackHeader = ({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { cards } = useTheme();
+  const { width } = useWindowDimensions();
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
   const ink = band ? cards.colors.onColor : cards.colors.ink;
   return (
@@ -54,7 +56,7 @@ export const StackHeader = ({
       {title ? (
         <View style={styles.text}>
           <View style={styles.titleRow} accessible accessibilityRole="header" accessibilityLabel={count !== undefined ? `${title}, ${count}` : title}>
-            <RNText style={[cards.type.h1, styles.title, { color: ink }]} numberOfLines={2} maxFontSizeMultiplier={TEXT_SCALE.display}>
+            <RNText style={[cards.type.h1, styles.title, fitTitle(title, width - 40 - (count === undefined ? 0 : 50), 40), { color: ink }]} numberOfLines={2} maxFontSizeMultiplier={TEXT_SCALE.display}>
               {title}
             </RNText>
             {count !== undefined ? (
@@ -80,6 +82,6 @@ const styles = StyleSheet.create({
   trailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   text: { gap: 4 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  title: { fontSize: 40, lineHeight: 44, flexShrink: 1 },
+  title: { flexShrink: 1 },
   sup: { fontSize: 20, lineHeight: 22, fontFamily: 'Inter_600SemiBold', alignSelf: 'flex-start', marginTop: 2, fontVariant: ['tabular-nums'] },
 });

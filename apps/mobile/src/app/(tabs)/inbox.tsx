@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, type ListRenderItem } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { CloudOff, Inbox as InboxIcon } from 'lucide-react-native';
@@ -9,6 +9,7 @@ import { useInbox } from '../../data/useInbox';
 import { ProposalCard } from '../../inbox/ProposalCard';
 import { SuggestionCard } from '../../inbox/SuggestionCard';
 import { useEntryActions } from '../../journal/useEntryActions';
+import { useTabAgain } from '../../cards/tabAgain';
 import { useTheme } from '../../theme/theme';
 import { Canvas } from '../../ui/Canvas';
 import { FeedError, FeedSkeleton } from '../../ui/FeedStates';
@@ -38,6 +39,8 @@ export default function InboxScreen() {
   const actions = useActions();
   const entryActions = useEntryActions();
   const { journal, proposals, suggestions, count, isLoading, unavailable, error, proposalsFailed, retryingProposals, refreshing, refresh, retryProposals } = useInbox();
+  const listRef = useRef<FlatList<Item>>(null);
+  useTabAgain('inbox', () => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
   const [deciding, setDeciding] = useState<{ id: string; decision: 'apply' | 'reject' } | null>(null);
 
   const decide = async (view: ProposalView, decision: 'apply' | 'reject') => {
@@ -108,6 +111,7 @@ export default function InboxScreen() {
         <FeedError error={error} onRetry={() => void refresh()} title="Couldn’t load your Inbox" retrying={refreshing} />
       ) : (
         <FlatList
+          ref={listRef}
           data={items}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}

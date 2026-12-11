@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text as RNText, View, type AccessibilityActionEvent } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text as RNText, TextInput, View, type AccessibilityActionEvent } from 'react-native';
 import { CalendarPlus } from 'lucide-react-native';
 import { dueLabel, isOverdue, daysUntilDue, type JournalSpace, type TaskWithTags } from '@memex/core';
 import type { MenuItem } from '../journal/entryMenu';
@@ -11,7 +12,7 @@ import { useCards } from '../cards/useCards';
 
 /*
  * One task (s09 task row, m03; web: .tk-row): its own paper row with the big
- * check, the title, the other spaces it's in, and its due date as a chip you
+ * check, the title (press to rename it in place), the other spaces it's in, and its due date as a chip you
  * press to change. Long-press for the menu (also VoiceOver actions).
  */
 export const TaskRow = ({
@@ -23,6 +24,9 @@ export const TaskRow = ({
   onToggle,
   onDue,
   onMenu,
+  renaming = false,
+  onRename,
+  onRenamed,
 }: {
   task: TaskWithTags;
   /** Ticked, including a task that's holding in its group for a beat. */
@@ -34,6 +38,12 @@ export const TaskRow = ({
   onToggle: () => void;
   onDue: () => void;
   onMenu: () => void;
+  /** The title is a field. */
+  renaming?: boolean;
+  /** Press on the title. */
+  onRename?: () => void;
+  /** Done renaming, with what it says now (null: leave it as it was). */
+  onRenamed?: (title: string | null) => void;
 }) => {
   const { cards: c, palette } = useTheme();
   const pending = task.id.startsWith('temp-');
@@ -45,11 +55,15 @@ export const TaskRow = ({
     >
       <TaskCheck done={checked} label={task.title} onPress={onToggle} />
       <View style={styles.text}>
+        {renaming && onRenamed ? (
+          <RenameField task={task} onDone={onRenamed} />
+        ) : (
         <Pressable
+          onPress={pending ? undefined : onRename}
           onLongPress={onMenu}
           delayLongPress={350}
           accessibilityLabel={`Task: ${task.title}${checked ? ', done' : ''}`}
-          accessibilityHint="Long-press for more"
+          accessibilityHint={onRename ? 'Renames it. Long-press for more' : 'Long-press for more'}
           accessibilityActions={menu.map((i) => ({ name: i.name, label: i.label }))}
           onAccessibilityAction={(e: AccessibilityActionEvent) => menu.find((i) => i.name === e.nativeEvent.actionName)?.run()}
         >
@@ -57,6 +71,7 @@ export const TaskRow = ({
             {task.title.trim() || 'Untitled task'}
           </RNText>
         </Pressable>
+        )}
         {chips.length > 0 && (
           <View style={styles.chips}>
             {chips.map((s) => (
@@ -69,6 +84,29 @@ export const TaskRow = ({
       </View>
       {!checked && !dueBelow && <DueChip task={task} now={now} onPress={onDue} />}
     </View>
+  );
+};
+
+/** The title as a field, on one wrapped line as it was: Done or a tap elsewhere keeps it, emptied leaves it alone. */
+const RenameField = ({ task, onDone }: { task: TaskWithTags; onDone: (title: string | null) => void }) => {
+  const c = useCards();
+  const [title, setTitle] = useState(task.title);
+  return (
+    <TextInput
+      value={title}
+      onChangeText={(next) => setTitle(next.replace(/\n/g, ' '))}
+      autoFocus
+      selectTextOnFocus
+      multiline
+      submitBehavior="blurAndSubmit"
+      returnKeyType="done"
+      maxLength={200}
+      onBlur={() => onDone(title.trim() ? title : null)}
+      accessibilityLabel={`Rename “${task.title}”`}
+      selectionColor={c.colors.primary}
+      style={[c.type.title, styles.field, { color: c.colors.ink, backgroundColor: c.colors.well }]}
+      testID={`task-rename-${task.id}`}
+    />
   );
 };
 
@@ -114,6 +152,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, borderRadius: 24, paddingLeft: 16, paddingRight: 14, paddingVertical: 12 },
   pending: { opacity: 0.6 },
   text: { flex: 1, minWidth: 0, gap: 8 },
+  field: { minHeight: 44, borderRadius: 14, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8, marginVertical: -4, marginLeft: -8 },
   struck: { textDecorationLine: 'line-through' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   due: { minHeight: 36, borderRadius: 18, paddingHorizontal: 12, justifyContent: 'center' },

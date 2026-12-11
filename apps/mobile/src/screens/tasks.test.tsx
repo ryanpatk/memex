@@ -28,6 +28,12 @@ const choose = async (label: string) => fireEvent.press(within(screen.getByTestI
 const row = (id: string) => within(screen.getByTestId(`task-row-${id}`));
 const task = async (repository: Awaited<ReturnType<typeof mount>>['repository'], id: string) => (await repository.tasks.getAll()).find((t) => t.id === id);
 
+/** A closed sheet is on its way down for a moment (cards/Sheet.tsx). */
+const slidAway = () =>
+  act(async () => {
+    jest.advanceTimersByTime(400);
+  });
+
 describe('Tasks', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW, doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
@@ -109,6 +115,7 @@ describe('Tasks', () => {
     expect(within(screen.getByTestId('due-sheet')).getByText('Renew passport photos')).toBeTruthy();
     await choose('Tomorrow');
     await flush();
+    await slidAway();
     expect(screen.queryByTestId('due-sheet')).toBeNull();
     expect((await task(repository, 't3'))?.due_date).toBe('2026-11-02');
     expect(row('t3').getByRole('button', { name: 'Due Tomorrow. Change due date' })).toBeTruthy();
@@ -134,7 +141,25 @@ describe('Tasks', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Set due date' }));
     await flush();
     expect((await task(repository, 't6'))?.due_date).toBe('2026-11-20');
+    await slidAway();
     expect(screen.queryByTestId('due-date-picker')).toBeNull();
+  });
+
+  it('renames a task in place: press its title, type, Done', async () => {
+    const { repository } = await mount();
+    await fireEvent.press(row('t3').getByLabelText('Task: Renew passport photos'));
+    const field = screen.getByTestId('task-rename-t3');
+    await fireEvent.changeText(field, 'Renew passport photos at the pharmacy');
+    await fireEvent(field, 'blur');
+    await flush();
+    expect(screen.queryByTestId('task-rename-t3')).toBeNull();
+    expect(row('t3').getByText('Renew passport photos at the pharmacy')).toBeTruthy();
+    expect((await task(repository, 't3'))?.title).toBe('Renew passport photos at the pharmacy');
+    // Emptied: it keeps the name it had
+    await fireEvent.press(row('t3').getByLabelText('Task: Renew passport photos at the pharmacy'));
+    await fireEvent.changeText(screen.getByTestId('task-rename-t3'), '  ');
+    await fireEvent(screen.getByTestId('task-rename-t3'), 'blur');
+    expect(row('t3').getByText('Renew passport photos at the pharmacy')).toBeTruthy();
   });
 
   it('offers the menu as VoiceOver actions: due date, spaces, delete', async () => {

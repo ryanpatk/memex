@@ -1,8 +1,9 @@
 import { type ReactNode } from 'react';
-import { StyleSheet, Text as RNText, View } from 'react-native';
+import { StyleSheet, Text as RNText, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TEXT_SCALE } from '../theme/cards';
 import { useTheme } from '../theme/theme';
+import { fitTitle } from './fitTitle';
 
 const countFmt = new Intl.NumberFormat();
 
@@ -25,7 +26,9 @@ export const ScreenHeader = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { cards } = useTheme();
+  const { width } = useWindowDimensions();
   const word = hero ?? title;
+  const long = /\s/.test(word) && word.length > 10;
   return (
     <View style={[styles.root, { paddingTop: insets.top + 12 }]}>
       <View
@@ -35,9 +38,10 @@ export const ScreenHeader = ({
         accessibilityLabel={count !== undefined ? `${word}, ${countFmt.format(count)}` : word}
       >
         <RNText
-          style={[cards.type.hero, styles.word, { color: cards.colors.ink }]}
-          numberOfLines={1}
-          adjustsFontSizeToFit
+          // One word shrinks to its line; a long space name steps down to two
+          style={[cards.type.hero, styles.word, long && fitTitle(word, width - 200, 40), { color: cards.colors.ink }]}
+          numberOfLines={long ? 2 : 1}
+          adjustsFontSizeToFit={!long}
           minimumFontScale={0.6}
           maxFontSizeMultiplier={TEXT_SCALE.display}
         >

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, View, type ListRenderItem } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View, type ListRenderItem } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCheck, ChevronDown, ChevronRight, ListChecks } from 'lucide-react-native';
@@ -63,6 +63,7 @@ export default function TasksScreen() {
   const [showDone, setShowDone] = useState(params.done === '1');
   const [donePage, setDonePage] = useState(1);
   const [picking, setPicking] = useState<TaskWithTags | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   // The Due sheet (m03)
   const [dueFor, setDueFor] = useState<TaskWithTags | null>(null);
 
@@ -127,6 +128,12 @@ export default function TasksScreen() {
           onToggle={() => void taskActions.toggle(task)}
           onDue={() => openDue(task)}
           onMenu={() => entry && showMenu(entryLabel(entry), menu)}
+          renaming={renaming === task.id}
+          onRename={() => setRenaming(task.id)}
+          onRenamed={(title) => {
+            setRenaming((current) => (current === task.id ? null : current));
+            if (title) void taskActions.rename(task, title);
+          }}
         />
       );
     });
@@ -237,7 +244,7 @@ export default function TasksScreen() {
   return (
     <Canvas>
       <StackHeader title="Tasks" count={totals && !unavailable ? totals.open : undefined} trailing={unavailable ? undefined : grouping} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.fill}>
+      <View style={styles.fill}>
         {isLoading ? (
           <FeedSkeleton shape="rows" />
         ) : unavailable ? (
@@ -251,25 +258,23 @@ export default function TasksScreen() {
             contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 33 }]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            // Makes room for the keyboard and brings the title you're renaming above it
+            automaticallyAdjustKeyboardInsets
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.colors.muted} />}
             accessibilityLabel="Tasks"
             testID="tasks-list"
           />
         )}
-      </KeyboardAvoidingView>
+      </View>
       <DueSheet task={dueFor} onChoose={chooseDue} onClose={() => setDueFor(null)} />
-      {picking && (
-        <DueDateSheet
-          title={picking.title}
-          due={picking.due_date}
-          onClose={() => setPicking(null)}
-          onSet={(day) => {
-            const task = picking;
-            setPicking(null);
-            void taskActions.setDue(task, day);
-          }}
-        />
-      )}
+      <DueDateSheet
+        task={picking}
+        onClose={() => setPicking(null)}
+        onSet={(task, day) => {
+          setPicking(null);
+          void taskActions.setDue(task, day);
+        }}
+      />
     </Canvas>
   );
 }

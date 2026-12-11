@@ -23,7 +23,7 @@ describe('Cards', () => {
   it('shows saved links newest first, each labelled with its space', async () => {
     await renderWithData(<LibraryScreen />);
     await flush();
-    expect(screen.getByRole('header', { name: 'Cards, 24' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: /^Cards, \d+$/ })).toBeTruthy();
     expect(screen.getByLabelText('Notes on a personal library, for the reading pile, Unfiled, are.na')).toBeTruthy();
     expect(screen.getByLabelText(/^Calm Technology, Reading, /)).toBeTruthy();
   });

@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text as RNText, View } from 'react-native';
+import { useMemo, useRef } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, type ScrollViewInstance, Text as RNText, View } from 'react-native';
 import { globalPins, type LinkWithTag, type PinPosition } from '@memex/core';
 import { useRouter } from 'expo-router';
 import { Shapes } from 'lucide-react-native';
@@ -15,7 +15,8 @@ import { Canvas } from '../ui/Canvas';
 import { FeedError, FeedSkeleton } from '../ui/FeedStates';
 import { Placeholder } from '../ui/Placeholder';
 import { ScreenHeader } from '../ui/ScreenHeader';
-import { SpaceTile } from './SpaceTile';
+import { SpaceTile, TILE_GAP } from './SpaceTile';
+import { useTabAgain } from './tabAgain';
 import { useCards } from './useCards';
 
 /*
@@ -39,6 +40,8 @@ export const CardsSpaces = () => {
   const positions = useMemo(() => new Map<string, PinPosition>(pins.map((p) => [p.id, p.pin_position ?? null])), [pins]);
   const pinMenu = usePinMenu({ pins, spaceId: null, positions, onOpen: actions.openLink });
   const spaceMenu = useSpaceMenu();
+  const listRef = useRef<ScrollViewInstance>(null);
+  useTabAgain('spaces', () => listRef.current?.scrollTo({ y: 0, animated: true }));
 
   return (
     <Canvas>
@@ -49,6 +52,7 @@ export const CardsSpaces = () => {
         <FeedError error={error} onRetry={refresh} title="Couldn’t load your spaces" retrying={refreshing} />
       ) : (
         <ScrollView
+          ref={listRef}
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.colors.muted} />}
           accessibilityLabel="Spaces"
@@ -101,7 +105,7 @@ export const CardsSpaces = () => {
 
 const styles = StyleSheet.create({
   scroll: { paddingTop: 4, paddingBottom: 40, paddingHorizontal: 20, gap: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -TILE_GAP / 2 },
   // The row scrolls edge to edge; its own padding lines the pins up with the tiles
   pins: { marginHorizontal: -20, marginBottom: -6 },
   pinsLabel: { paddingHorizontal: 20, marginBottom: 6 },

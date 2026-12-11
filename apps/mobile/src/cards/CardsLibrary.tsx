@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text as RNText, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItem } from '@shopify/flash-list';
 import { BookOpen, Search, SearchX, X } from 'lucide-react-native';
-import { getHostname, getLinkTitle, sourceOf, type Entry } from '@memex/core';
+import { cardsTotal, getHostname, getLinkTitle, sourceOf, type Entry } from '@memex/core';
 import { pictureRatio, type LinkItem } from '../data/library';
 import { useJournal } from '../data/useJournal';
 import { useLibrary } from '../data/useLibrary';
@@ -19,6 +19,7 @@ import { MoldedButton, CardsRoundButton } from './Molded';
 import { PILL_ROW_HEIGHT, SpacePills } from './SpacePills';
 import { useCards } from './useCards';
 import { captureStore } from './capture';
+import { useTabAgain } from './tabAgain';
 
 /*
  * Cards (the Library renamed, m01): one column of memory cards, newest saved
@@ -126,9 +127,27 @@ export const CardsLibrary = () => {
     [entryByLink, labelFor, menu, open],
   );
 
+  const listRef = useRef<FlashListRef<LinkItem>>(null);
+  useTabAgain('library', () => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
+
+  // The hero's count is the web's (core stream/cardsCount.ts): links, notes,
+  // open tasks and jots, whatever this screen lists. Every row is loaded
+  // (lists page past the 1,000-row cap), so the rows are the exact count.
+  const cardCount = useMemo(() => {
+    if (!journal) return undefined;
+    const here = journal.entries.filter((entry) => !space || entry.spaces.some((s) => s.id === space));
+    const of = (kind: Entry['kind']) => here.filter((entry) => entry.kind === kind).length;
+    return cardsTotal({
+      links: of('link'),
+      notes: of('note'),
+      tasks: of('task'),
+      openTasks: here.filter((entry) => entry.kind === 'task' && !entry.task.is_done).length,
+      jots: of('jot'),
+    });
+  }, [journal, space]);
+
   const chosen = journal?.spaces.find((s) => s.id === space);
   const typed = search.trim();
-  const filtered = Boolean(space || typed);
   const closeSearch = () => {
     setSearch('');
     setSearching(false);
@@ -141,7 +160,7 @@ export const CardsLibrary = () => {
       <ScreenHeader
         title="Cards"
         hero={chosen?.name ?? 'Cards'}
-        count={searching || library.isLoading || library.unavailable ? undefined : filtered ? library.matching : library.total}
+        count={searching || library.unavailable ? undefined : cardCount}
         trailing={
           searching ? (
             <CardsRoundButton label="Close search" onPress={closeSearch}>
@@ -217,21 +236,28 @@ export const CardsLibrary = () => {
             </Placeholder>
           </View>
         ) : library.matching === 0 ? (
-          <ScrollView contentContainerStyle={styles.noMatch} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            <Placeholder
-              icon={<SearchX size={26} color="#ffffff" strokeWidth={2.5} />}
-              title={typed ? `Nothing matches “${clip(typed)}”` : `Nothing in ${clip(chosen?.name ?? 'this space')} yet`}
-              body={typed ? 'Try another word, or keep it as a jot.' : 'Try another space, or show every card.'}
-            >
-              {typed ? (
-                <MoldedButton variant="primary" label={`Save “${typed}” as a jot`} onPress={saveTyped} />
-              ) : (
+          <ScrollView contentContainerStyle={typed ? undefined : styles.noMatch} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+            {typed ? (
+              // Right under the field, in reach and clear of the keyboard: no picture
+              <View style={styles.noMatchTyped}>
+                <RNText style={[c.type.title, styles.noMatchTitle, { color: c.colors.ink }]} accessibilityRole="header" numberOfLines={2}>
+                  {`Nothing matches “${clip(typed)}”`}
+                </RNText>
+                <MoldedButton variant="primary" label="Save as a jot" accessibilityLabel={`Save “${typed}” as a jot`} onPress={saveTyped} wide />
+              </View>
+            ) : (
+              <Placeholder
+                icon={<SearchX size={26} color="#ffffff" strokeWidth={2.5} />}
+                title={`Nothing in ${clip(chosen?.name ?? 'this space')} yet`}
+                body="Try another space, or show every card."
+              >
                 <MoldedButton label="Show everything" onPress={() => setSpace(null)} />
-              )}
-            </Placeholder>
+              </Placeholder>
+            )}
           </ScrollView>
         ) : (
           <FlashList
+            ref={listRef}
             data={library.items}
             renderItem={renderItem}
             keyExtractor={(item) => item.key}
@@ -270,6 +296,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   dimmed: { opacity: 0.5 },
   pillsToCome: { height: PILL_ROW_HEIGHT },
+  noMatchTyped: { paddingHorizontal: 20, paddingTop: 14, gap: 14 },
+  noMatchTitle: { textAlign: 'center' },
   noMatch: { flexGrow: 1, justifyContent: 'center', paddingBottom: 24 },
   center: { flex: 1, justifyContent: 'center', paddingBottom: 60 },
 });

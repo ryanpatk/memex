@@ -5,6 +5,9 @@ import { useCards } from './useCards';
 
 const countFmt = new Intl.NumberFormat();
 
+/** Between tiles; CardsSpaces' grid takes it back round the edges. */
+export const TILE_GAP = 14;
+
 /*
  * A space as a colour tile (x03, m02): the count big, the name at the
  * bottom, ink on the space's colour, molded. `wide` + ink is the Tasks tile.
@@ -92,8 +95,9 @@ export const SpaceTile = ({
 };
 
 const styles = StyleSheet.create({
-  // Two across with the 14pt gap on every phone (48% fell to one column at 375pt)
-  cell: { width: '46%', flexGrow: 1 },
+  // Two across on every phone, each half the row less half the 14pt gap; a
+  // last odd one keeps that width
+  cell: { width: '50%', padding: TILE_GAP / 2 },
   wideCell: { width: '100%' },
   tile: { minHeight: 152, padding: 22, gap: 8, justifyContent: 'space-between' },
   wide: { minHeight: 100, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

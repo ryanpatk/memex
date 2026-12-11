@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View, type ListRenderItem } from 'react-native';
 import type { Filer, JournalSpace, OutboxItem, Part } from '@memex/core';
+import { useTabAgain } from '../cards/tabAgain';
 import { useTheme } from '../theme/theme';
 import { FeedContext, FeedPart } from './parts';
 import { PendingSaves } from './PendingSaves';
@@ -30,11 +31,15 @@ export const JournalFeed = ({
 }) => {
   const { palette } = useTheme();
   const actions = useEntryActions();
+  const listRef = useRef<FlatList<Part>>(null);
+  // Where the Journal starts: its newest entry (the list is upside down)
+  useTabAgain('index', () => listRef.current?.scrollToOffset({ offset: 0, animated: true }));
   const context = useMemo(() => ({ actions, filer, spaces }), [actions, filer, spaces]);
   const renderItem: ListRenderItem<Part> = useCallback(({ item }) => <FeedPart part={item} />, []);
   return (
     <FeedContext.Provider value={context}>
       <FlatList
+        ref={listRef}
         inverted
         data={parts}
         keyExtractor={(p) => p.id}

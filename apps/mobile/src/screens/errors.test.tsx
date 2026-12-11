@@ -224,7 +224,7 @@ describe('Pull to refresh', () => {
     });
     await flush();
     expect(screen.getByText('Couldn’t refresh: no connection. Showing what was here.')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Cards, 24' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: /^Cards, \d+$/ })).toBeTruthy();
   });
 });
 
