@@ -233,6 +233,10 @@ html:root .memex-offline-notice {
     padding: calc(12px + env(safe-area-inset-top)) 16px 0;
     gap: 12px;
   }
+  /* The clock covers the top of the page (StreamPage's queryTop reads it) */
+  .mc-shell-main {
+    scroll-padding-top: env(safe-area-inset-top);
+  }
   .mc-top-right {
     gap: 10px;
   }
@@ -493,6 +497,13 @@ html:root .memex-offline-notice {
   }
   .mc-toast-host {
     bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  /* Over the Cards field */
+  .mc-shell:has(.mc-cards-page:not(.has-selection-bar) .mc-page-tools > .mc-field) .mc-toast-host {
+    bottom: calc(96px + 72px + env(safe-area-inset-bottom));
+  }
+  html.has-keyboard .mc-shell:has(.mc-cards-page:not(.has-selection-bar) .mc-page-tools > .mc-field) .mc-toast-host {
+    bottom: calc(16px + 72px + var(--mc-kb, 0px));
   }
   .mc-toast {
     font-size: 18px;

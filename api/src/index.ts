@@ -5,6 +5,10 @@
  * `Authorization: Bearer mx_…`. Only the SHA-256 hash is stored server-side.
  *
  * Routes:
+ *   POST   /api/share              { text?, url?, title?, client? } → what the iOS Shortcut
+ *                                    shared: a link (captured as above; 201 new, 200 already
+ *                                    saved) or text (a jot); always a one-line `message`
+ *                                    (src/share.ts, docs/ios-shortcut.md)
  *   POST   /api/capture            { url, title?, description?, image?, favicon?, note?,
  *                                    source?, sourceId?, list?, lists?, capturedBy?, client?,
  *                                    spaceId?, tagIds? } → created (201) or existing
@@ -32,6 +36,7 @@ import { createDb, userScope, type Db, type DbEnv } from './db';
 import { BodyTooLargeError, clientIp, overLimit, readBodyLimited, type RateLimiter } from './limits';
 import { handleMcp } from './mcp/handler';
 import { tryScrape } from './scraper';
+import { handleShare } from './share';
 import { createPostgrestCaptureStore } from './store';
 
 export interface Env extends DbEnv {
@@ -141,7 +146,12 @@ export default {
     } catch {
       return error('Auth backend unavailable', 502);
     }
-    if (!auth) return error('Missing or invalid token', 401);
+    if (!auth) {
+      // The Shortcut shows `message` as it is
+      return pathname === '/api/share'
+        ? json({ success: false, error: 'Missing or invalid token', message: 'Not saved: memex didn’t accept the token. Make a new one in memex → Settings → Access tokens.' }, 401)
+        : error('Missing or invalid token', 401);
+    }
 
     if (await overLimit(env.RATE_LIMITER, auth.id)) return error('Too many requests, slow down', 429);
 
@@ -151,6 +161,11 @@ export default {
     });
 
     try {
+      if (request.method === 'POST' && pathname === '/api/share') {
+        const answer = await handleShare(await readJson(request), capture, user);
+        return json(answer.body, answer.status);
+      }
+
       if (request.method === 'POST' && pathname === '/api/capture') {
         const parsed = parseCaptureInput(await readJson(request), {
           defaultCapturedBy: 'api',
@@ -186,10 +201,13 @@ export default {
 
       return error('Not found', 404);
     } catch (err) {
-      if (err instanceof BodyTooLargeError) return error(err.message, 413);
-      if (err instanceof CaptureError) return error(err.message, err.status);
+      // /api/share's answers always carry a `message` for the Shortcut to show
+      const fail = (message: string, status: number) =>
+        pathname === '/api/share' ? json({ success: false, error: message, message: `Not saved: ${message}` }, status) : error(message, status);
+      if (err instanceof BodyTooLargeError) return fail(err.message, 413);
+      if (err instanceof CaptureError) return fail(err.message, err.status);
       console.error('memex-api error', err instanceof Error ? err.message : err);
-      return error('memex couldn’t complete that request', 502);
+      return fail('memex couldn’t complete that request', 502);
     }
   },
 };

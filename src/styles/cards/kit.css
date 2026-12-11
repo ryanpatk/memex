@@ -2863,6 +2863,9 @@ html[data-theme='dark'] .mc-diff .is-ins {
     bottom: calc(184px + env(safe-area-inset-bottom));
     align-items: stretch;
   }
+  .mc-shell:has(.mc-cards-page .mc-page-tools > .mc-field) .mc-shell-notes {
+    bottom: calc(184px + 72px + env(safe-area-inset-bottom));
+  }
   .mc-update {
     flex-wrap: wrap;
     justify-content: space-between;

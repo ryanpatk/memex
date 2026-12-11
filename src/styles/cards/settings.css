@@ -180,7 +180,89 @@
   color: rgba(255, 255, 255, 0.85);
 }
 
+/* Settings → iOS Shortcut: numbered steps, then the build-it-yourself guide */
+.mc-steps {
+  list-style: none;
+  counter-reset: mc-step;
+  margin: 24px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mc-steps > li {
+  counter-increment: mc-step;
+  position: relative;
+  padding: 20px 20px 20px 76px;
+  border-radius: 24px;
+  background: var(--mc-paper);
+  box-shadow: var(--mc-bevel), var(--mc-sh1), 0 0 0 2px var(--mc-well) inset;
+}
+.mc-steps > li::before {
+  content: counter(mc-step);
+  position: absolute;
+  left: 20px;
+  top: 18px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mc-pri);
+  color: #fff;
+  font: 900 20px / 1 var(--mc-font-display);
+}
+.mc-steps .mc-body {
+  margin: 0 0 12px;
+}
+.mc-steps .mc-body:last-child {
+  margin-bottom: 0;
+}
+.mc-step-title {
+  margin: 6px 0 8px;
+  font: 800 22px / 1.2 var(--mc-font-display);
+}
+.mc-shortcut-diy {
+  border-radius: 24px;
+  background: var(--mc-well);
+  padding: 4px 20px;
+}
+.mc-shortcut-diy summary {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  font: 700 18px / 1.3 var(--mc-font-ui);
+  cursor: pointer;
+}
+.mc-shortcut-diy summary:focus-visible {
+  outline: 4px solid var(--mc-ring);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.mc-shortcut-diy ol {
+  margin: 0 0 16px;
+  padding-left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font: 500 17px / 1.5 var(--mc-font-ui);
+}
+.mc-shortcut-diy code {
+  font: 600 15px / 1.4 var(--font-code, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 760px) {
+  .mc-steps > li {
+    padding: 16px 16px 16px 64px;
+  }
+  .mc-steps > li::before {
+    left: 14px;
+    top: 14px;
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
   .mc-settings-tiles,
   .mc-token-scope {
     grid-template-columns: 1fr;

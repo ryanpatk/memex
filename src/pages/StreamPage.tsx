@@ -119,6 +119,7 @@ import { urlScraperApi } from '../hooks/useUrlScraper';
 import { useAppStore } from '../store';
 import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 import { cue } from '../utils/sound';
+import { isPhone, prefersReducedMotion } from '../utils/phone';
 import { useFitHero } from '../hooks/useFitHero';
 import { useArriving } from '../hooks/useArriving';
 import { loadStateOf } from '../utils/loadState';
@@ -1083,16 +1084,42 @@ const StreamPage = () => {
   const streamBodyRef = useRef<HTMLDivElement>(null);
   // The sticky bar (StickyBar) slides in once the space pills scroll away
   const pillsRef = useRef<HTMLDivElement | null>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  /**
+   * Where a new query starts. On a phone the field sits at the bottom, so
+   * while you type in it the results start under the hero, the space pills
+   * at the top: from the top of the page they'd be behind the field and the
+   * keyboard. Otherwise the top (0).
+   */
+  const queryTop = useCallback((): number => {
+    const pills = pillsRef.current;
+    const scroller = pills?.closest('.mc-shell-main');
+    if (!pills || !scroller || !isPhone() || document.activeElement !== fieldRef.current) return 0;
+    const clock = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
+    return Math.max(0, Math.round(pills.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - clock - 12));
+  }, []);
+  /** Focusing the field on a phone brings the results up to where they'll show. */
+  const showResultsArea = useCallback(() => {
+    requestAnimationFrame(() => {
+      const scroller = pillsRef.current?.closest('.mc-shell-main');
+      const top = queryTop();
+      if (scroller && top > scroller.scrollTop) scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    });
+  }, [queryTop]);
   const shownQueryKey = useRef(gridQueryKey);
   useLayoutEffect(() => {
     if (shownQueryKey.current === gridQueryKey) return;
     shownQueryKey.current = gridQueryKey;
+    // Nothing matched (no grid to start the query itself): the same place
+    const typingAt = queryTop();
+    const page = pillsRef.current?.closest('.mc-shell-main');
+    if (typingAt && page) page.scrollTop = typingAt;
     const body = streamBodyRef.current;
     if (!body) return;
     if (view !== 'grid') body.scrollTop = 0; // the grid keeps its own scroll memory
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     body.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-  }, [gridQueryKey, view]);
+  }, [gridQueryKey, queryTop, view]);
 
   /** Whether a link card is image-first (a preview that hasn't failed). */
   const previewUrlOf = useCallback(
@@ -1351,7 +1378,6 @@ const StreamPage = () => {
   const [moveKeys, setMoveKeys] = useState<string[] | null>(null);
   const [newSpaceOpen, setNewSpaceOpen] = useState(false);
   const viewButtonRef = useRef<HTMLButtonElement>(null);
-  const fieldRef = useRef<HTMLInputElement>(null);
 
   // Jots join the grid only in the plain, date-ordered view (cardsGrid.ts)
   const mcJotsEligible = gridShowsJots({
@@ -1682,6 +1708,7 @@ const StreamPage = () => {
           onPrefetch={prefetchCards}
           scrollKey={`mc|${gridQueryKey}`}
           restoreOnKeyChange={navigationType === 'POP'}
+          queryTop={queryTop}
           minColumnWidth={340}
         />
       );
@@ -1744,6 +1771,7 @@ const StreamPage = () => {
                     placeholder="Search or save a link, a thought…"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
+                    onFocus={showResultsArea}
                     onKeyDown={(event) => {
                       // Holding Enter down doesn't reopen the sheet it just closed
                       if (event.key === 'Enter' && event.repeat) event.preventDefault();

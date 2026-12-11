@@ -615,7 +615,49 @@ html:root .mc-table-wrap .memex-table tr.is-selected td {
   .mc-cards-page .mc-field .mc-kb {
     display: none;
   }
+  /* Phones: the save/search field and its ••• sit at the bottom, under a
+     thumb, just above the tab bar and its + (as the Journal's composer
+     does); with the keyboard up, on top of it (useKeyboardInset). The hero
+     keeps the whole width it had. */
   .mc-cards-page .mc-page-tools {
-    flex-basis: 100%;
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(12px + 60px + 12px + env(safe-area-inset-bottom));
+    z-index: var(--mc-z-bar);
+    max-width: none;
+    gap: 12px;
+  }
+  .mc-cards-page .mc-page-tools > .mc-field {
+    box-shadow: var(--mc-bevel), 0 0 0 2px var(--mc-well), var(--mc-sh3);
+  }
+  html.has-keyboard .mc-cards-page .mc-page-tools {
+    bottom: calc(8px + var(--mc-kb, 0px));
+  }
+  /* The last card scrolls clear of the field and the bar */
+  .mc-page.mc-cards-page {
+    padding-bottom: calc(132px + 72px + env(safe-area-inset-bottom));
+  }
+  html.has-keyboard .mc-page.mc-cards-page {
+    padding-bottom: 84px;
+  }
+  /* Typing in it: room to bring the results up under the top, however few
+     there are (StreamPage's queryTop) */
+  .mc-page.mc-cards-page:has(#mc-cards-field:focus) {
+    padding-bottom: 100dvh;
+  }
+  /* …and the hero, left half under the clock, doesn't show through it */
+  .mc-shell:has(#mc-cards-field:focus)::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    background: var(--mc-bg);
+    z-index: var(--mc-z-bar);
+    pointer-events: none;
+  }
+  /* Selecting: the selection bar has that place */
+  .mc-cards-page.has-selection-bar .mc-page-tools {
+    display: none;
   }
 }

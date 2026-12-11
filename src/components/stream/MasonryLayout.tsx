@@ -49,6 +49,8 @@ interface MasonryLayoutProps {
    */
   scrollKey?: string;
   restoreOnKeyChange?: boolean;
+  /** Where a new query starts (default the top). On a phone, Cards starts it under the hero while you type. */
+  queryTop?: () => number;
   /** Columns are added while each can stay at least this wide. */
   minColumnWidth?: number;
   /** Changing this value animates every card to its new position (e.g. the expanded key). */
@@ -177,6 +179,7 @@ const MasonryLayout = ({
   onPrefetch,
   scrollKey = '',
   restoreOnKeyChange = false,
+  queryTop,
   minColumnWidth = 232,
   animateKey,
   className,
@@ -199,6 +202,8 @@ const MasonryLayout = ({
   tokenRef.current = sizeToken;
   const pendingRef = useRef(isPending);
   pendingRef.current = isPending;
+  const queryTopRef = useRef(queryTop);
+  queryTopRef.current = queryTop;
   const scrollKeyRef = useRef(scrollKey);
   scrollKeyRef.current = scrollKey;
 
@@ -312,7 +317,7 @@ const MasonryLayout = ({
       // A new query starts at the top (Back/Forward returns where it was)
       lastKeyRef.current = scrollKey;
       const saved = restoreOnKeyChange ? scrollMemory().get(scrollKey) : undefined;
-      scroller.scrollTop = saved ?? 0;
+      scroller.scrollTop = saved ?? queryTopRef.current?.() ?? 0;
     } else {
       return;
     }

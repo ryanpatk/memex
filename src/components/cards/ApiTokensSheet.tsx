@@ -7,7 +7,7 @@ import { usedLabel } from './tokenLabels';
 
 /*
  * Settings → Access tokens in the Memory Cards look: the Agent tokens layout
- * (d32) for the browser extension's tokens. One row per token with Revoke in
+ * (d32) for the browser extension's and the iOS Shortcut's tokens. One row per token with Revoke in
  * its •••, one full-width “New access token”; a new token is shown once.
  */
 
@@ -43,7 +43,7 @@ const ApiTokensSheet = ({ open, onClose }: { open: boolean; onClose: () => void 
   return (
     <>
       <Sheet titleSize="h2" open={open} onClose={onClose} title="Access tokens" width={760}>
-        <p className="mc-body mc-sheet-lede">Let the memex browser extension save to your cards. Treat each token like a password.</p>
+        <p className="mc-body mc-sheet-lede">Let the memex browser extension and the iOS Shortcut save to your cards. Treat each token like a password.</p>
         <div aria-live="polite" className="mc-token-live">
           {notice && <p className="mc-lab">{notice}</p>}
         </div>
@@ -61,7 +61,7 @@ const ApiTokensSheet = ({ open, onClose }: { open: boolean; onClose: () => void 
               <TokenRow
                 key={token.id}
                 name={token.name}
-                meta={`Saves links · ${usedLabel(token.last_used_at, relativeTime)}`}
+                meta={`Saves links and jots · ${usedLabel(token.last_used_at, relativeTime)}`}
                 onRevoke={() => setConfirm(token)}
               />
             ))}

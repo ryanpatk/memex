@@ -34,6 +34,7 @@ All `/api/*` routes require `Authorization: Bearer mx_…` (create tokens in mem
 
 | Route                      | Method | Body / result |
 | -------------------------- | ------ | ------------- |
+| `/api/share`               | POST   | `{ text?, url?, title?, client? }`: what the iOS “Save to memex” Shortcut shared (`src/share.ts`, `docs/ios-shortcut.md`). Read like the iPhone app's share sheet (core `parseSharedContent`): a link is captured as `/api/capture` does (`captured_by: share`; 201 new, 200 `duplicate: true`), text becomes a jot. Every answer, errors included, has a one-line `message` for the Shortcut to show |
 | `/api/capture`             | POST   | `{ url, title?, description?, image?, favicon?, note?, source?, sourceId?, list? \| lists?, capturedBy?, client?, spaceId?, tagIds? }` → `{ link, duplicate, listsAdded, attached: { space, tags } }`: 201 when new, 200 with `duplicate: true` when the same item was already saved. Client metadata wins; memex-scraper fills the gaps when `SCRAPER_URL` is set |
 | `/api/links/:id`           | DELETE | undo a capture (the token's user only); 404 if there's nothing to delete |
 | `/api/links/:id/spaces`    | POST   | `{ spaceId }` → file a saved link into a space (idempotent) |

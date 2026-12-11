@@ -114,3 +114,80 @@ describe('memex-api routes', () => {
     expect(calls.some((c) => c.url.pathname.endsWith('/profile_links'))).toBe(false);
   });
 });
+
+describe('POST /api/share (the iOS Shortcut)', () => {
+  const LINK_ID = '22222222-2222-4222-8222-222222222222';
+  const JOT_ID = '33333333-3333-4333-8333-333333333333';
+  const share = (body: unknown, token = TOKEN) => call('/api/share', { method: 'POST', body: JSON.stringify(body) }, token);
+  /** Fake PostgREST that records writes; `saved` is a link already there. */
+  const backend = (saved: Record<string, unknown> | null = null) => {
+    const writes: { table: string; body: Record<string, unknown> }[] = [];
+    fakeDb((url, init) => {
+      const table = url.pathname.split('/').pop() ?? '';
+      if (init.method === 'POST') {
+        const body = JSON.parse(String(init.body));
+        writes.push({ table, body });
+        const row = { ...body, id: table === 'self_messages' ? JOT_ID : LINK_ID, created_at: '2026-12-11T12:00:00Z' };
+        return new Response(JSON.stringify([row]), { status: 201 });
+      }
+      if (table === 'links' && saved) return new Response(JSON.stringify([saved]));
+      return undefined;
+    });
+    return writes;
+  };
+
+  it('saves a shared URL as a link, captured by the share sheet', async () => {
+    const writes = backend();
+    const res = await share({ text: 'https://example.com/kyoto-guide' });
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body).toMatchObject({ success: true, message: 'Saved to memex: example.com', data: { kind: 'link', duplicate: false } });
+    const link = writes.find((w) => w.table === 'links')!.body;
+    expect(link).toMatchObject({ url: 'https://example.com/kyoto-guide', captured_by: 'share', captured_client: 'iOS Shortcut', user_id: USER });
+  });
+
+  it('says so when the link is already saved, and writes nothing', async () => {
+    const writes = backend({ id: LINK_ID, url: 'https://example.com/kyoto-guide', title: 'Kyoto guide', lists: [], url_key: null, source: null, source_id: null });
+    const res = await share({ url: 'https://example.com/kyoto-guide', text: 'https://example.com/kyoto-guide' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ message: 'Already in memex: Kyoto guide', data: { kind: 'link', duplicate: true, link: { id: LINK_ID } } });
+    expect(writes.filter((w) => w.table === 'links')).toEqual([]);
+  });
+
+  it('keeps a short line shared with the URL as the note', async () => {
+    const writes = backend();
+    await share({ text: 'Look at this https://example.com/kyoto-guide' });
+    expect(writes.find((w) => w.table === 'links')!.body).toMatchObject({ description: 'Look at this' });
+  });
+
+  it('saves shared text as a jot in the Journal', async () => {
+    const writes = backend();
+    const res = await share({ text: 'Ask the plasterer about lime in the hallway' });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ success: true, message: 'Saved to your Journal', data: { kind: 'jot', id: JOT_ID } });
+    expect(writes).toEqual([
+      { table: 'self_messages', body: { body: 'Ask the plasterer about lime in the hallway', profile_id: null, captured_by: 'share', captured_client: 'iOS Shortcut', user_id: USER } },
+    ]);
+  });
+
+  it('answers with a message the Shortcut can show when it can’t save', async () => {
+    const writes = backend();
+    const empty = await share({ text: '   ' });
+    expect(empty.status).toBe(400);
+    expect((await empty.json()).message).toMatch(/^Not saved: /);
+    const denied = await share({ text: 'https://example.com' }, 'mx_short');
+    expect(denied.status).toBe(401);
+    expect((await denied.json()).message).toContain('Settings → Access tokens');
+    const broken = await call('/api/share', { method: 'POST', body: '{nope' });
+    expect(broken.status).toBe(400);
+    expect((await broken.json()).message).toMatch(/^Not saved: /);
+    expect(writes).toEqual([]);
+  });
+
+  it('keeps a plain client name and replaces anything else', async () => {
+    const writes = backend();
+    await share({ text: 'one', client: 'iPad Shortcut' });
+    await share({ text: 'two', client: '<script>' });
+    expect(writes.map((w) => w.body.captured_client)).toEqual(['iPad Shortcut', 'iOS Shortcut']);
+  });
+});
