@@ -340,9 +340,9 @@ dialog.mc-sheet.mc-open-card .mc-sheet-scroll {
   }
   .mc-open-pic {
     position: static;
-    height: auto;
-    min-height: 180px;
-    max-height: 40vh;
+    /* Its own size before the picture is here, so the sheet doesn't grow */
+    height: min(40dvh, 300px);
+    max-height: none;
   }
   .mc-open-pic.is-empty {
     min-height: 180px;

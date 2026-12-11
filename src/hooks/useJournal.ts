@@ -86,8 +86,11 @@ export const useJournal = () => {
  * learn from what you've filed, which is the costly part).
  */
 export const useInbox = () => {
-  const { loadState, refetch, spaces, source } = useJournalData();
-  const { data: proposalRows } = usePendingProposals();
+  const { loadState: loaded, refetch, spaces, source } = useJournalData();
+  const { data: proposalRows, fetchStatus, failureCount } = usePendingProposals();
+  // Agents' proposals go above the suggestions: not until both are here
+  const proposalsArriving = proposalRows === undefined && fetchStatus === 'fetching' && failureCount === 0;
+  const loadState = loaded === 'ready' && proposalsArriving ? 'loading' : loaded;
   const isLoading = loadState === 'loading';
   const entries = useMemo(() => buildEntries(source), [source]);
   const settled = useSettled(source, loadState === 'ready');
