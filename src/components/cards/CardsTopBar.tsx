@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Keyboard, LogOut, Settings } from 'lucide-react';
-import { INBOX_PATH, JOURNAL_PATH, LIBRARY_PATH, SPACES_PATH, TASKS_PATH } from '../../constants/modules';
+import { DECKS_PATH, INBOX_PATH, JOURNAL_PATH, LIBRARY_PATH, SPACES_PATH, TASKS_PATH } from '../../constants/modules';
 import { useInboxSummary } from '../../hooks/useJournal';
 import { useSession } from '../../context/SessionContext';
 import { repository } from '../../data/repository';
@@ -17,11 +17,11 @@ import { useShortcutsKey } from './useShortcutsKey';
 import { useNotNow } from './journal/notNow';
 
 /**
- * The Memory Cards top bar (x01, decision 3 A): the wordmark, three words of
- * navigation (Journal · Cards · Tasks), the gold Pinned button (it opens the
+ * The Memory Cards top bar (x01, decision 3 A): the wordmark, four words of
+ * navigation (Journal · Cards · Decks · Tasks; Decks since Milestone 1), the gold Pinned button (it opens the
  * launcher of pinned sites; PinnedButton), the Inbox with its count, and the
  * account button (Settings, Keys, Sign out). Space pills live on the Cards
- * page under the hero. On phones the three words become a bottom tab bar.
+ * page under the hero. On phones the words become a bottom tab bar.
  */
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
@@ -38,6 +38,7 @@ const CardsTopBar = () => {
 
   const name = userDisplayName(user);
   const cardsActive = pathname === LIBRARY_PATH || pathname.startsWith(`${SPACES_PATH}/`);
+  const decksActive = pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`);
 
   // Pressing the page you're on takes you back to its top, as a tab bar does;
   // the Journal's is its newest entry. Already there, it drops any filter.
@@ -71,6 +72,14 @@ const CardsTopBar = () => {
           onClick={toTopIfHere(LIBRARY_PATH)}
         >
           Cards
+        </NavLink>
+        <NavLink
+          to={DECKS_PATH}
+          className={decksActive ? 'is-on' : ''}
+          aria-current={decksActive ? 'page' : undefined}
+          onClick={toTopIfHere(DECKS_PATH)}
+        >
+          Decks
         </NavLink>
         <NavLink to={TASKS_PATH} className={({ isActive }) => (isActive ? 'is-on' : '')} onClick={toTopIfHere(TASKS_PATH)}>
           Tasks

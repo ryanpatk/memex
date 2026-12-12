@@ -47,7 +47,7 @@ export const isSoundEnabled = () => enabled
 
 export const setSoundEnabled = (next: boolean) => {
   enabled = next
-  setEnabled(next)
+  setEnabled(next && !quiet)
   try {
     window.localStorage.setItem(STORAGE_KEY, next ? 'on' : 'off')
   } catch {
@@ -70,7 +70,14 @@ export const subscribeSound = (listener: () => void) => {
  * and what you did should show before that. No-op while muted or when audio
  * is blocked.
  */
+/** Work mode (Compact and Dense, docs/decks.md → Density): the page is quiet, hover ticks too. */
+let quiet = false
+export const setWorkModeQuiet = (next: boolean) => {
+  quiet = next
+  setEnabled(enabled && !quiet)
+}
+
 export const cue = (mechanic: SoundCue) => {
-  if (!enabled) return
+  if (!enabled || quiet) return
   requestAnimationFrame(() => setTimeout(() => play(CUE_SOUNDS[mechanic])))
 }

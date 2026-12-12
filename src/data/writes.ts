@@ -1,6 +1,11 @@
 import {
+  appendToDeck,
+  deckRows,
   filingKey,
   fingerprint,
+  nextDeckPosition,
+  type Deck,
+  type DeckLink,
   type ChangeTable,
   type CreateSavedViewData,
   type LinkWithTag,
@@ -129,6 +134,65 @@ export const deleteJot = (id: string) => changes.remove('jots', id);
 /** Its cards stay; jots written in it go with it. */
 export const deleteSpace = (id: string) => changes.remove('spaces', id);
 export const deleteView = (id: string) => changes.remove('views', id);
+
+/* ---------- Decks (docs/decks.md) ---------- */
+
+/** A new deck, after your others; inside a chosen space it gets that home. */
+export const createDeck = ({ name, space_id = null }: { name: string; space_id?: string | null }): Deck => {
+  const at = changes.stamp();
+  const deck: Deck = {
+    id: newId(),
+    user_id: '',
+    name,
+    space_id,
+    kind: 'manual',
+    layout: {},
+    position: nextDeckPosition(rowsNow<Deck>('decks') ?? []),
+    last_opened_at: null,
+    created_at: at,
+    updated_at: at,
+  };
+  changes.create('decks', deck.id, { ...deck }, { at });
+  return deck;
+};
+
+export const renameDeck = (id: string, name: string) => changes.update('decks', id, { name });
+
+/** Its density (layout) or home space. */
+export const updateDeck = (id: string, updates: { layout?: Record<string, unknown>; space_id?: string | null }) =>
+  changes.update('decks', id, { ...updates });
+
+/** Its tabs were opened: quiet, so it doesn't count as an edit. */
+export const markDeckOpened = (id: string) => changes.update('decks', id, { last_opened_at: new Date().toISOString() }, { quiet: true });
+
+/** Its links and share links go with it; the links themselves stay. (The page's Undo comes first.) */
+export const deleteDeck = (id: string) => changes.remove('decks', id);
+
+/** Adds links after the deck's last one, in order; ones already in it stay where they are. Returns the ids added. */
+export const addToDeck = (deckId: string, linkIds: readonly string[]): string[] => {
+  const current = deckRows(rowsNow<DeckLink>('deckLinks') ?? [], deckId);
+  const at = changes.stamp();
+  return appendToDeck(current, linkIds).map(({ link_id, position }) => {
+    const row: DeckLink = { id: newId(), user_id: '', deck_id: deckId, link_id, position, section: null, created_at: at };
+    changes.create('deckLinks', filingKey(deckId, link_id), { ...row });
+    return link_id;
+  });
+};
+
+/** Takes links out of a deck; Undo puts them back where they were (`putBackInDeck`). */
+export const removeFromDeck = (deckId: string, linkIds: readonly string[]) =>
+  linkIds.forEach((linkId) => changes.remove('deckLinks', filingKey(deckId, linkId)));
+
+export const putBackInDeck = (deckId: string, rows: readonly Pick<DeckLink, 'link_id' | 'position'>[]) => {
+  const at = changes.stamp();
+  rows.forEach(({ link_id, position }) =>
+    changes.create('deckLinks', filingKey(deckId, link_id), { id: newId(), user_id: '', deck_id: deckId, link_id, position, section: null, created_at: at }),
+  );
+};
+
+/** New places for links in a deck: only the rows whose number changes (core `deckPositionUpdates`). */
+export const reorderDeck = (deckId: string, moves: readonly { id: string; position: number }[]) =>
+  moves.forEach(({ id, position }) => changes.update('deckLinks', filingKey(deckId, id), { position }, { quiet: true }));
 
 /** The links a page shows, outside React. */
 export const linksNow = () => rowsNow<LinkWithTag>('links');

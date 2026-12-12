@@ -1,0 +1,992 @@
+/*
+ * Decks (Milestone 1, docs/decks.md): the Decks page (the list of a space's
+ * decks beside the chosen deck), the deck page and its rows, the Open all
+ * launch sheet (docs/open-tabs.md), Share link and Move to space, the public
+ * shared page, and density: Compact cards, Dense rows and work mode.
+ * Composes the kit's tokens; a deck takes its home space's colour
+ * (--mc-deck-c), else a neutral.
+ */
+
+/* ---------- The Decks page ---------- */
+
+.mc-decks-head {
+  align-items: center;
+}
+.mc-decks-head .mc-tg {
+  flex: none;
+}
+.mc-decks {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+@media (min-width: 761px) {
+  .mc-decks.has-deck {
+    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  }
+  .mc-deck-list {
+    position: sticky;
+    top: 96px;
+  }
+}
+.mc-deck-group + .mc-deck-group {
+  margin-top: 20px;
+}
+.mc-deck-group-name {
+  margin: 0 0 8px 4px;
+  color: var(--mc-mut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-deck-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mc-deck-item {
+  --mc-deck-c: var(--mc-line);
+  border-radius: 20px;
+}
+.mc-deck-item-link {
+  display: grid;
+  grid-template-columns: 6px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  row-gap: 2px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 20px;
+  background: var(--mc-paper);
+  box-shadow: var(--mc-bevel), var(--mc-sh1);
+  color: var(--mc-ink);
+  text-decoration: none;
+  outline-offset: 3px;
+}
+.mc-deck-item-edge {
+  grid-row: 1 / 3;
+  align-self: stretch;
+  border-radius: 3px;
+  background: var(--mc-deck-c);
+}
+.mc-deck-item-name {
+  font: 800 19px / 1.25 var(--mc-font-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.mc-deck-item-meta {
+  color: var(--mc-mut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-deck-item.is-on .mc-deck-item-link {
+  box-shadow: 0 0 0 3px var(--mc-ink), var(--mc-sh1);
+}
+.mc-deck-item.is-drop .mc-deck-item-link {
+  box-shadow: 0 0 0 4px var(--mc-pri), var(--mc-sh2);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-deck-item-link:hover {
+    box-shadow: 0 0 0 2px var(--mc-line) inset, var(--mc-sh2);
+  }
+  .mc-deck-item.is-on .mc-deck-item-link:hover {
+    box-shadow: 0 0 0 3px var(--mc-ink), var(--mc-sh2);
+  }
+}
+.mc-deck-item.is-loading {
+  height: 64px;
+  border-radius: 20px;
+  background: var(--mc-well);
+}
+.mc-deck-item.is-loading .mc-sk {
+  display: none;
+}
+.mc-deck-new {
+  margin-top: 16px;
+  gap: 8px;
+}
+.mc-deck-none {
+  color: var(--mc-mut);
+  margin: 8px 4px;
+}
+
+/* ---------- A deck ---------- */
+
+.mc-deck {
+  --mc-deck-c: var(--mc-line);
+  min-width: 0;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-bevel), var(--mc-sh2), inset 0 6px 0 var(--mc-deck-c);
+  padding: 28px 24px 24px;
+}
+.mc-deck.is-drop {
+  box-shadow: 0 0 0 4px var(--mc-pri), var(--mc-sh2), inset 0 6px 0 var(--mc-deck-c);
+}
+.mc-deck-back {
+  margin: -8px 0 12px -8px;
+  gap: 6px;
+}
+.mc-deck-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.mc-deck-titles {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.mc-deck-name {
+  margin: 0;
+  font: 900 var(--mc-t-h1) / 1.1 var(--mc-font-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mc-deck-name-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: text;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.mc-deck-name-btn:focus-visible {
+  outline: 4px solid var(--mc-ring);
+  outline-offset: 4px;
+}
+input.mc-deck-name {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 8px;
+  margin-left: -8px;
+  background: var(--mc-well);
+  color: var(--mc-ink);
+  /* One line of the title, so editing it moves nothing */
+  height: 1.1em;
+  box-sizing: content-box;
+}
+input.mc-deck-name:focus-visible {
+  outline: 4px solid var(--mc-ring);
+}
+.mc-deck-meta {
+  margin: 10px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--mc-mut);
+}
+.mc-deck-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mc-deck-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mc-deck-c);
+  flex: none;
+}
+.mc-deck-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.mc-deck-empty {
+  margin: 24px 0 4px;
+  color: var(--mc-mut);
+}
+
+/* The rows: number, icon, title and host, the saved date on hover */
+.mc-deck-rows {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mc-deck-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 18px;
+  min-width: 0;
+}
+.mc-deck-row.is-loading {
+  height: 60px;
+  border-radius: 18px;
+  background: var(--mc-well);
+}
+.mc-deck.mc-density-compact .mc-deck-row.is-loading {
+  height: 46px;
+}
+.mc-deck.mc-density-dense .mc-deck-row.is-loading {
+  height: 34px;
+}
+.mc-deck-row.is-loading .mc-sk {
+  display: none;
+}
+.mc-deck-row.is-dragging {
+  opacity: 0.45;
+}
+.mc-deck-row.is-drop-before::before {
+  content: '';
+  position: absolute;
+  left: 32px;
+  right: 8px;
+  top: -4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--mc-pri);
+}
+.mc-deck-row:last-child.is-drop-before[data-after]::before {
+  top: auto;
+  bottom: -4px;
+}
+.mc-deck-grip {
+  flex: none;
+  width: 24px;
+  display: grid;
+  place-items: center;
+  color: var(--mc-faint);
+  cursor: grab;
+}
+.mc-deck-grip svg {
+  width: 18px;
+  height: 18px;
+}
+.mc-deck-row-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  color: var(--mc-ink);
+  text-decoration: none;
+  background: var(--mc-bg);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-deck-row-link:hover {
+    background: color-mix(in srgb, var(--mc-deck-c) 18%, var(--mc-bg));
+  }
+}
+.mc-deck-row-link:focus-visible {
+  outline: 4px solid var(--mc-ring);
+}
+.mc-deck-n {
+  flex: none;
+  width: 26px;
+  text-align: right;
+  font: 800 16px / 1 var(--mc-font-display);
+  color: var(--mc-mut);
+  font-variant-numeric: tabular-nums;
+}
+.mc-deck-fav {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--mc-paper);
+  box-shadow: var(--mc-bevel);
+  display: grid;
+  place-items: center;
+  font: 900 16px / 1 var(--mc-font-display);
+  color: var(--mc-mut);
+  overflow: hidden;
+}
+.mc-deck-fav img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.mc-deck-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mc-deck-title {
+  font: 800 18px / 1.3 var(--mc-font-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-deck-host {
+  font: 600 14px / 1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-deck-date {
+  flex: none;
+  font: 600 14px / 1 var(--mc-font-ui);
+  color: var(--mc-mut);
+  opacity: 0;
+  transition: opacity var(--mc-m-base) var(--mc-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-deck-row-link:hover .mc-deck-date,
+  .mc-deck-row-link:focus-visible .mc-deck-date {
+    opacity: 1;
+  }
+}
+.mc-deck-remove {
+  flex: none;
+  opacity: 0;
+}
+.mc-deck-row:hover .mc-deck-remove,
+.mc-deck-row:focus-within .mc-deck-remove {
+  opacity: 1;
+}
+@media (hover: none) {
+  .mc-deck-remove {
+    opacity: 1;
+  }
+  .mc-deck-date,
+  .mc-deck-grip {
+    display: none;
+  }
+}
+
+/* Density on the deck: the rows tighten (the cards and List below) */
+.mc-deck.mc-density-compact .mc-deck-row-link {
+  min-height: 46px;
+  padding: 4px 10px;
+  gap: 12px;
+  border-radius: 12px;
+}
+.mc-deck.mc-density-compact .mc-deck-title {
+  font-size: 16px;
+}
+.mc-deck.mc-density-compact .mc-deck-host {
+  font-size: 13px;
+}
+.mc-deck.mc-density-compact .mc-deck-fav {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.mc-deck.mc-density-dense .mc-deck-rows {
+  gap: 0;
+}
+.mc-deck.mc-density-dense .mc-deck-row-link {
+  min-height: 34px;
+  padding: 2px 8px;
+  gap: 10px;
+  border-radius: 8px;
+  background: transparent;
+}
+.mc-deck.mc-density-dense .mc-deck-text {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+}
+.mc-deck.mc-density-dense .mc-deck-title {
+  font: 700 15px / 1.3 var(--mc-font-ui);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.mc-deck.mc-density-dense .mc-deck-host {
+  font-size: 13px;
+  flex: 0 100 auto;
+}
+.mc-deck.mc-density-dense .mc-deck-fav {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  box-shadow: none;
+  background: transparent;
+}
+.mc-deck.mc-density-dense .mc-deck-fav img {
+  width: 16px;
+  height: 16px;
+}
+.mc-deck.mc-density-dense .mc-deck-n {
+  width: 20px;
+  font-size: 13px;
+}
+.mc-deck.mc-density-dense .mc-deck-row + .mc-deck-row .mc-deck-row-link {
+  box-shadow: inset 0 1px 0 var(--mc-line);
+}
+.mc-deck.mc-density-dense .mc-deck-remove {
+  width: 32px;
+  height: 32px;
+}
+
+/* ---------- Move to space, Save to deck, Share link ---------- */
+
+.mc-move-list,
+.mc-deck-pick {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mc-move-pill.is-on {
+  box-shadow: 0 0 0 3px var(--mc-ink);
+}
+.mc-deck-pick {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.mc-deck-pick-btn {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-radius: 18px;
+  background: var(--mc-well);
+  color: var(--mc-ink);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.mc-deck-pick-btn:focus-visible {
+  outline: 4px solid var(--mc-ring);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-deck-pick-btn:hover {
+    box-shadow: 0 0 0 2px var(--mc-line) inset;
+  }
+}
+.mc-deck-pick-name {
+  font: 800 18px / 1.25 var(--mc-font-display);
+  overflow-wrap: anywhere;
+}
+.mc-deck-pick-foot {
+  margin-top: 16px;
+}
+.mc-deck-new-form {
+  margin-top: 8px;
+}
+.mc-deck-new-row {
+  display: flex;
+  gap: 12px;
+}
+.mc-deck-new-row .mc-inp {
+  flex: 1;
+  min-width: 0;
+}
+.mc-share-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.mc-share-form .mc-inp {
+  width: 100%;
+}
+.mc-share-make {
+  margin-top: 12px;
+}
+.mc-share-fresh {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Open all: the launch sheet ---------- */
+
+.mc-oa-list {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mc-oa-row {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--mc-well);
+  color: var(--mc-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.mc-oa-row.is-next {
+  background: var(--mc-paper);
+  box-shadow: 0 0 0 3px var(--mc-pri), var(--mc-sh1);
+}
+.mc-oa-row:focus-visible {
+  outline: 4px solid var(--mc-ring);
+  outline-offset: 2px;
+}
+.mc-oa-n {
+  flex: none;
+  width: 24px;
+  text-align: right;
+  font: 800 16px / 1 var(--mc-font-display);
+  color: var(--mc-mut);
+  font-variant-numeric: tabular-nums;
+}
+.mc-oa-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mc-oa-title {
+  font: 800 17px / 1.3 var(--mc-font-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-oa-host {
+  font: 600 14px / 1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+.mc-oa-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--mc-mut);
+}
+.mc-oa-progress {
+  margin: 12px 0 0;
+  color: var(--mc-mut);
+  font-variant-numeric: tabular-nums;
+}
+.mc-oa-copy {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mc-oa-tip {
+  margin-top: 20px;
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--mc-gold) 22%, var(--mc-paper));
+}
+.mc-oa-tip p {
+  margin: 0 0 8px;
+}
+.mc-oa-tip ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: 500 16px / 1.45 var(--mc-font-ui);
+}
+@media (hover: none) and (pointer: coarse) {
+  .mc-oa-key {
+    display: none;
+  }
+}
+
+/* ⌘K: the deck row's hint */
+.mc-goto-hint {
+  margin-left: 8px;
+  flex: none;
+}
+
+/* ---------- The public shared page (/d/:token) ---------- */
+
+.mc-shared {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom));
+}
+.mc-shared-top {
+  max-width: 880px;
+  margin: 0 auto 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.mc-shared-main {
+  max-width: 880px;
+  margin: 0 auto;
+}
+.mc-shared-kicker {
+  margin: 0 0 6px;
+  color: var(--mc-mut);
+}
+.mc-shared-sk-title {
+  height: 48px;
+  width: 60%;
+  border-radius: 12px;
+}
+/* A line of the title's height, while the deck is on its way */
+.mc-shared-sk-name {
+  height: 1.1em;
+}
+.mc-shared-sk-name .mc-sk {
+  display: block;
+  height: 0.8em;
+  margin-top: 0.15em;
+  width: min(60%, 420px);
+  border-radius: 12px;
+}
+.mc-shared-gone {
+  padding: 48px 0;
+  text-align: center;
+}
+.mc-shared-gone .mc-h1 {
+  margin: 0 0 12px;
+}
+
+@media (max-width: 760px) {
+  /* The density switch is a computer's; a phone keeps the device's */
+  .mc-shared-top .mc-tg {
+    display: none;
+  }
+  .mc-shared .mc-deck-actions .mc-btn:not(.mc-deck-open) {
+    flex: 1 1 0;
+    padding: 0 12px;
+  }
+  .mc-shared .mc-deck-open {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- The bottom tab bar's fourth tab (phones) ---------- */
+
+@media (max-width: 760px) {
+  .mc-top .mc-seg a,
+  .mc-top .mc-seg button {
+    padding: 0 4px;
+    font-size: 17px;
+  }
+  .mc-decks {
+    margin-top: 16px;
+  }
+  .mc-deck {
+    padding: 20px 14px 16px;
+    border-radius: 24px;
+  }
+  .mc-deck-name {
+    font-size: 32px;
+  }
+  .mc-deck-actions {
+    width: 100%;
+  }
+  .mc-deck-open {
+    flex: 1 1 auto;
+  }
+  .mc-deck-actions .mc-tg {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  /* Cozy on a phone: titles get two lines */
+  .mc-deck.mc-density-cozy .mc-deck-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .mc-deck-row-link {
+    padding: 6px 8px;
+    gap: 10px;
+  }
+  .mc-decks-head .mc-tg {
+    display: none;
+  }
+  /* The quick toggle lives in the View panel on phones */
+  .mc-cards-page .mc-density-btn {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .mc-top .mc-seg a,
+  .mc-top .mc-seg button {
+    font-size: 16px;
+    padding: 0 2px;
+  }
+}
+
+/* ============================================================
+   Density (docs/decks.md → Density). Cozy is the look as it was.
+   ============================================================ */
+
+/* ---------- Compact cards: a smaller grid, calmer cards ---------- */
+
+.mc-density-compact .mc-card {
+  padding: 8px;
+  border-radius: 16px;
+  box-shadow: var(--mc-bevel), var(--mc-sh1), inset 4px 0 0 var(--c, var(--mc-line));
+}
+.mc-density-compact .mc-card-pic {
+  /* One shape for every picture, so a compact card is the size it'll be */
+  aspect-ratio: 16 / 10 !important;
+  border-radius: 10px;
+}
+.mc-density-compact .mc-card-fav,
+.mc-density-compact .mc-card-excerpt,
+.mc-density-compact .mc-card .mc-agent,
+.mc-density-compact .mc-card .mc-chk-due,
+.mc-density-compact .mc-card-task .mc-due {
+  display: none;
+}
+.mc-density-compact .mc-card-body,
+.mc-density-compact .mc-card.is-plain .mc-card-body,
+.mc-density-compact .mc-card.is-note .mc-card-body {
+  padding: 6px 4px 0;
+}
+.mc-density-compact .mc-card-title,
+.mc-density-compact .mc-card.is-note .mc-card-title,
+.mc-density-compact .mc-card.is-jot .mc-card-title {
+  font: 800 15px / 1.3 var(--mc-font-display);
+  letter-spacing: 0;
+  -webkit-line-clamp: 2;
+  padding-bottom: 0;
+}
+.mc-density-compact .mc-card.is-jot,
+.mc-density-compact .mc-card.is-note,
+.mc-density-compact .mc-card.is-task {
+  padding: 8px;
+  background: var(--mc-paper);
+  color: var(--mc-ink);
+}
+.mc-density-compact .mc-card.is-jot .mc-card-title {
+  padding: 6px 4px 0;
+}
+.mc-density-compact .mc-card-task {
+  padding: 6px 4px 0;
+  gap: 8px;
+  align-items: center;
+}
+.mc-density-compact .mc-card-task > div {
+  gap: 0;
+}
+.mc-density-compact .mc-card-task .mc-chk {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+/* The label strip becomes a quiet line: the space, then the host */
+.mc-density-compact .mc-lb,
+.mc-density-compact .mc-card.is-jot .mc-lb,
+.mc-density-compact .mc-card.is-task .mc-lb {
+  height: 18px;
+  margin: 4px 0 0;
+  padding: 0 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--mc-mut);
+  font: 700 12px / 1.5 var(--mc-font-ui);
+}
+.mc-density-compact .mc-lb i {
+  font: 600 12px / 1.5 var(--mc-font-ui);
+}
+.mc-density-compact .mc-card .mc-pin,
+.mc-density-compact .mc-card.is-link .mc-pin {
+  left: auto;
+  right: 6px;
+  top: 6px;
+  transform: scale(0.7);
+  transform-origin: top right;
+}
+.mc-density-compact .mc-card .mc-tick {
+  right: 12px;
+  top: 12px;
+  transform: scale(0.8);
+}
+
+/* ---------- Dense: the List, 32–36px rows ---------- */
+
+.memex-row-dot {
+  display: none;
+}
+html:root .mc-density-dense .mc-list .memex-row {
+  min-height: 34px;
+  padding: 3px 12px 3px 8px;
+  gap: 10px;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+html:root .mc-density-dense .mc-list .memex-row + .memex-row,
+html:root .mc-density-dense .mc-list .memex-row-wrap + .memex-row-wrap .memex-row {
+  box-shadow: inset 0 1px 0 var(--mc-line);
+}
+html:root .mc-density-dense .mc-list .memex-row.is-selected {
+  box-shadow: inset 0 0 0 2px var(--mc-pri);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-density-dense .mc-list .memex-row:hover {
+    background: var(--mc-well);
+  }
+}
+html:root .mc-density-dense .mc-list .memex-row-text {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+html:root .mc-density-dense .mc-list .memex-row-title {
+  font: 700 15px / 1.3 var(--mc-font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+html:root .mc-density-dense .mc-list .memex-row-meta {
+  font: 600 13px / 1.3 var(--mc-font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 100 auto;
+  min-width: 0;
+}
+html:root .mc-density-dense .mc-list .memex-row-excerpt,
+html:root .mc-density-dense .mc-list .memex-row-thumb {
+  display: none;
+}
+html:root .mc-density-dense .mc-list .memex-row-leading {
+  width: 20px;
+  height: 20px;
+}
+html:root .mc-density-dense .mc-list .memex-row-leading img,
+html:root .mc-density-dense .mc-list .memex-row-leading svg {
+  width: 16px;
+  height: 16px;
+}
+html:root .mc-density-dense .mc-list .memex-row-leading:has(.mc-chk) {
+  width: 24px;
+  height: 24px;
+}
+html:root .mc-density-dense .mc-list .mc-chk {
+  width: 22px;
+  height: 22px;
+}
+.mc-density-dense .memex-row-dot {
+  display: block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-left: auto;
+}
+.mc-density-dense .memex-row-dot.is-none {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--mc-line);
+}
+html:root .mc-density-dense .mc-list .memex-row-actions .memex-icon-button {
+  width: 28px;
+  height: 28px;
+}
+/* A finger still gets 44px (the row is the target) */
+@media (pointer: coarse) {
+  html:root .mc-density-dense .mc-list .memex-row,
+  .mc-deck.mc-density-dense .mc-deck-row-link {
+    min-height: 44px;
+  }
+}
+
+/* Compact List rows sit between */
+html:root .mc-density-compact .mc-list .memex-row {
+  min-height: 64px;
+  padding: 8px 16px 8px 10px;
+  gap: 14px;
+  border-radius: 16px;
+}
+html:root .mc-density-compact .mc-list .memex-row-title {
+  font-size: 18px;
+}
+html:root .mc-density-compact .mc-list .memex-row-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+}
+
+/* ---------- Work mode (Compact and Dense): whimsy recedes ---------- */
+
+.is-work .mc-card,
+.is-work .mc-card:active,
+.is-work .mc-deck-item-link,
+.is-work .memex-row {
+  transform: none !important;
+  transition: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .is-work .mc-card:not(.memex-masonry-cell > *, .mc-sp-cell > *):hover,
+  .is-work :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card {
+    transform: none;
+    box-shadow: var(--mc-bevel), var(--mc-sh2), inset 4px 0 0 var(--c, var(--mc-line));
+  }
+}
+.is-work .mc-card.is-new,
+.is-work .mc-card.is-new .mc-lb::after,
+.is-work .memex-row.is-new {
+  animation: none;
+}
+.is-work .mc-card.is-new .mc-lb::after {
+  display: none;
+}
+.is-work .mc-btn:active,
+.is-work .mc-rb:active,
+.is-work .mc-pill:active {
+  transform: none;
+}
+.is-work .mc-deck {
+  border-radius: 18px;
+}
+.is-work .mc-deck-name {
+  font-size: 32px;
+}
+.is-work .mc-deck-item-link {
+  min-height: 52px;
+  border-radius: 14px;
+}
+.is-work .mc-deck-item-name {
+  font-size: 17px;
+}
+/* The quick density toggle */
+.mc-density-btn svg {
+  width: 22px;
+  height: 22px;
+}

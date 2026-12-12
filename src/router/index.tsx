@@ -15,10 +15,14 @@ import MemexShell from "../components/MemexShell.tsx";
 import Providers from "../Providers.tsx";
 import RouteError from "./RouteError.tsx";
 import InboxPage from "../pages/InboxPage.tsx";
-import { INBOX_PATH, LEGACY_HOME_PATH, LIBRARY_PATH, TASKS_PATH } from "../constants/modules.ts";
+import DecksPage from "../pages/DecksPage.tsx";
+import { DECKS_PATH, INBOX_PATH, LEGACY_HOME_PATH, LIBRARY_PATH, SHARED_DECK_PATH, TASKS_PATH } from "../constants/modules.ts";
 
 // The component kit: its own chunk (and stylesheet), never part of the app
 const StyleguidePage = lazy(() => import("../pages/StyleguidePage.tsx"));
+// A shared deck (/d/:token): public, its own small chunk, outside Providers
+// (no session, no query cache, nothing signed in is read)
+const SharedDeckPage = lazy(() => import("../pages/SharedDeckPage.tsx"));
 
 const router = createBrowserRouter([
   // I recommend you reflect the routes here in the pages folder
@@ -74,6 +78,15 @@ const router = createBrowserRouter([
                     path: INBOX_PATH,
                     element: <InboxPage />,
                   },
+                  {
+                    // Decks (docs/decks.md): a space's decks, and one deck's page
+                    path: DECKS_PATH,
+                    element: <DecksPage />,
+                  },
+                  {
+                    path: `${DECKS_PATH}/:deckId`,
+                    element: <DecksPage />,
+                  },
                 ],
               },
             ],
@@ -125,6 +138,15 @@ const router = createBrowserRouter([
         ],
       },
     ],
+  },
+  {
+    // Public: a deck's private read-only share link. No Providers, no auth
+    path: SHARED_DECK_PATH,
+    element: (
+      <Suspense fallback={null}>
+        <SharedDeckPage />
+      </Suspense>
+    ),
   },
   {
     path: "*",

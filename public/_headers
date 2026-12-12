@@ -2,3 +2,11 @@
 # (docs/ios-shortcut.md) has an extension Cloudflare doesn't know.
 /shortcuts/*
   Content-Type: application/octet-stream
+
+# A deck's public share page (docs/decks.md → Share links): never indexed,
+# never sends a referrer, never cached. The SPA fallback serves index.html
+# for these paths; the headers apply to it.
+/d/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store

@@ -18,6 +18,13 @@ export const INBOX_PATH = '/inbox';
 
 export const spacePath = (spaceId: string) => `${SPACES_PATH}/${spaceId}`;
 
+/** Decks (docs/decks.md): the chosen space's decks (`?space=<id>`), and one deck's page. Desktop's landing page. */
+export const DECKS_PATH = '/decks';
+export const deckPath = (deckId: string, spaceId?: string | null) =>
+  `${DECKS_PATH}/${deckId}${spaceId ? `?${SPACE_PARAM}=${encodeURIComponent(spaceId)}` : ''}`;
+/** The public page for a deck's share link (no sign-in). */
+export const SHARED_DECK_PATH = '/d/:token';
+
 /** Where the auth pages land a signed-in user. */
 export const DEFAULT_MODULE_PATH = JOURNAL_PATH;
 

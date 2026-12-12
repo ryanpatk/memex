@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { landingPath } from '../../router/landing';
 import { useSession } from '../../context/SessionContext';
 import { repository } from '../../data/repository';
 import { DEFAULT_MODULE_PATH } from '../../constants/modules';
@@ -14,7 +15,7 @@ const SignUpPage = () => {
     password: '',
   });
 
-  if (session) return <Navigate to={DEFAULT_MODULE_PATH} replace />;
+  if (session) return <Navigate to={landingPath(DEFAULT_MODULE_PATH)} replace />;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormValues({ ...formValues, [e.target.name]: e.target.value });

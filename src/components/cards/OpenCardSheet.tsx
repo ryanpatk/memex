@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  Layers,
 } from 'lucide-react';
 import { type LinkWithTag, getLinkTitle, hostOf, relativeTime } from '@memex/core';
 import { useProfiles } from '../../hooks/useProfiles';
@@ -42,6 +43,8 @@ interface OpenCardSheetProps {
   /** “+ Space” and the space pills: file it (the Move sheet). */
   onMove: () => void;
   onFeedback: (message: string) => void;
+  /** Add to deck… (docs/decks.md). */
+  onAddToDeck?: () => void;
 }
 
 /**
@@ -64,6 +67,7 @@ const OpenCardSheet = ({
   onDelete,
   onMove,
   onFeedback,
+  onAddToDeck,
 }: OpenCardSheetProps) => {
   const { data: profiles } = useProfiles();
   const colors = useSpaceColors();
@@ -179,6 +183,7 @@ const OpenCardSheet = ({
                     icon: isPinned ? <PinOff /> : <Pin />,
                     onSelect: togglePin,
                   },
+                  ...(onAddToDeck ? [{ id: 'deck', label: 'Add to deck…', icon: <Layers />, onSelect: onAddToDeck }] : []),
                   { id: 'refresh', label: 'Refresh preview', icon: <RefreshCw />, onSelect: () => void rescrape() },
                   { id: 'edit', label: 'Edit…', icon: <Pencil />, onSelect: () => setEditing(true) },
                   { kind: 'separator', id: 'sep' },

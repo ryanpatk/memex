@@ -3,13 +3,14 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSession } from '../../context/SessionContext';
 import { repository } from '../../data/repository';
 import { nextPathFromSearch, rememberNextPath } from '../../utils/authRedirect';
+import { landingPath } from '../../router/landing';
 import CardsAuthForm from './CardsAuthForm';
 
 const SignInPage = () => {
   const { session } = useSession();
   const location = useLocation();
   // The page that sent you here (`?next=`); signing in returns to it.
-  const nextPath = nextPathFromSearch(location.search);
+  const nextPath = landingPath(nextPathFromSearch(location.search));
   const [status, setStatus] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formValues, setFormValues] = useState({

@@ -8,6 +8,9 @@ import PasteButton from '../components/cards/PasteButton';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
 import { saveLink } from '../data/linkSaves';
 import { createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, updateLink, updateNote, updateTask, updateView } from '../data/writes';
+import { openAll } from '../utils/openAll';
+import SaveToDeckSheet from '../components/decks/SaveToDeckSheet';
+import DensityButton from '../components/decks/DensityButton';
 import OpenCardSheet, { type RescrapeResult } from '../components/cards/OpenCardSheet';
 import ViewPanel, { type ViewPanelTab } from '../components/cards/ViewPanel';
 import SpacePillRow from '../components/cards/SpacePillRow';
@@ -19,6 +22,7 @@ import { EmptySlot } from '../components/cards/Controls';
 import CardsSkeleton from '../components/cards/CardsSkeleton';
 import { gridShowsJots, interleaveNewestFirst, jotMatches, toggleShownType } from '../utils/cardsGrid';
 import {
+  compactCardHeight,
   jotCardHeight,
   linkCardHeight,
   noteCardHeight,
@@ -86,6 +90,7 @@ import {
   isDoneTask,
   matchesTagFilter,
   matchesTypeFilter,
+  GRID_MIN_COLUMN,
 } from '@memex/core';
 import {
   JOURNAL_PATH,
@@ -121,12 +126,14 @@ import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/open
 import { cue } from '../utils/sound';
 import { isPhone, prefersReducedMotion } from '../utils/phone';
 import { useFitHero } from '../hooks/useFitHero';
+import { setDeviceDensity, useDeviceDensity, useWorkMode } from '../utils/density';
 import { useArriving } from '../hooks/useArriving';
 import { loadStateOf } from '../utils/loadState';
 import { useSpaceColors } from '../hooks/useSpaceColors';
 import { useShownCount } from '../hooks/useShownCount';
 import { useStableCallback } from '../hooks/useStableCallback';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { usePhone } from '../hooks/usePhone';
 import { getImageRatio, getShownRatio, layoutRatio, prefetchImageRatios, subscribeImageRatios } from '../utils/imageRatios';
 import {
   AlertTriangle,
@@ -268,7 +275,8 @@ const StreamPage = () => {
   const openNoteId = searchParams.get(NOTE_PARAM);
   const expandedLinkId = searchParams.get(LINK_PARAM);
   const viewParam = searchParams.get(VIEW_PARAM);
-  const view: StreamView = isStreamView(viewParam) ? viewParam : readStoredView();
+  /** The layout chosen (URL, else this device's); Dense shows the grid as the List (below). */
+  const chosenView: StreamView = isStreamView(viewParam) ? viewParam : readStoredView();
 
   const updateParams = useCallback(
     (mutate: (params: URLSearchParams) => void, replace = false) => {
@@ -920,6 +928,14 @@ const StreamPage = () => {
 
   const activeView = useMemo(() => findActiveView(activeFilters, libraryViews), [activeFilters, libraryViews]);
 
+  // Density (docs/decks.md → Density): this device's (a saved view sets it
+  // when opened, like its layout). Dense is the List, tightened; Compact and
+  // Dense are work mode
+  const density = useDeviceDensity();
+  const workMode = useWorkMode(density);
+  const phone = usePhone();
+  const view: StreamView = chosenView === 'grid' && density === 'dense' ? 'list' : chosenView;
+
   /** A view's link: its filters, plus its sort and layout when it carries them. */
   const viewHref = useCallback(
     (target: LibraryView) => {
@@ -957,6 +973,7 @@ const StreamPage = () => {
   // Selection survives switching views, like any other filter change
   const handleOpenView = useCallback((target: LibraryView) => {
     if (target.definition.layout) storeView(target.definition.layout);
+    if (target.definition.density) setDeviceDensity(target.definition.density);
   }, []);
 
   const suggestedViewName = useMemo(
@@ -975,26 +992,26 @@ const StreamPage = () => {
     async (name: string) => {
       createView({
         name,
-        definition: serializeViewDefinition({ filters: activeFilters, sort, layout: view }),
+        definition: serializeViewDefinition({ filters: activeFilters, sort, layout: chosenView, density }),
         position: nextViewPosition(savedViewRows ?? []),
       });
       cue('confirm');
       flash(`Saved view “${name}”.`);
     },
-    [activeFilters, flash, savedViewRows, sort, view],
+    [activeFilters, chosenView, density, flash, savedViewRows, sort],
   );
 
   const handleRenameView = useCallback((target: LibraryView, name: string) => updateView(target.id, { name }), []);
 
-  const canUpdateView = Boolean(activeView && !activeView.builtIn && viewDiffers(activeView, { sort, layout: view }));
+  const canUpdateView = Boolean(activeView && !activeView.builtIn && viewDiffers(activeView, { sort, layout: chosenView, density }));
 
   const handleUpdateView = useCallback(
     (target: LibraryView) => {
       cue('confirm');
-      updateView(target.id, { definition: serializeViewDefinition({ filters: target.definition.filters, sort, layout: view }) });
+      updateView(target.id, { definition: serializeViewDefinition({ filters: target.definition.filters, sort, layout: chosenView, density }) });
       flash(`Saved this layout and sort to “${target.name}”.`);
     },
-    [flash, sort, view],
+    [chosenView, density, flash, sort],
   );
 
   // Gone at once; the row is deleted after the Undo window
@@ -1159,6 +1176,7 @@ const StreamPage = () => {
         <div key={item.key} className={`memex-row-wrap${isExpanded ? ' is-expanded' : ''}`}>
           <StreamRow
             itemKey={item.key}
+            dot={labelFor(item.key).color}
             leading={
               link.favicon_url ? (
                 <img src={link.favicon_url} alt="" />
@@ -1210,6 +1228,7 @@ const StreamPage = () => {
         <StreamRow
           itemKey={item.key}
           key={item.key}
+          dot={labelFor(item.key).color}
           leading={<StickyNote aria-hidden="true" />}
           title={noteDisplayTitle(note)}
           meta={
@@ -1241,6 +1260,7 @@ const StreamPage = () => {
       <StreamRow
         itemKey={item.key}
         key={item.key}
+        dot={labelFor(item.key).color}
         leading={
           <button
             type="button"
@@ -1427,8 +1447,17 @@ const StreamPage = () => {
     `${view} ${gridQueryKey}`,
   );
 
+  const compact = density === 'compact';
   const mcEstimate = useCallback(
     (key: string, width: number) => {
+      if (compact) {
+        if (key.startsWith('jot:')) return compactCardHeight(width, false, mcJotsById.get(key.slice(4))?.body.length ?? 40);
+        const item = itemsByKey.get(key);
+        if (!item) return 0;
+        if (item.type === 'task') return compactCardHeight(width, false, item.task.title.length);
+        if (item.type === 'note') return compactCardHeight(width, false, noteDisplayTitle(item.note).length);
+        return compactCardHeight(width, Boolean(previewUrlOf(item)), getLinkTitle(item.link).length);
+      }
       if (key.startsWith('jot:')) return jotCardHeight(width, mcJotsById.get(key.slice(4))?.body.length ?? 40);
       const item = itemsByKey.get(key);
       if (!item) return 0;
@@ -1441,26 +1470,28 @@ const StreamPage = () => {
       if (url) return pictureCardHeight(width, layoutRatio(url, item.link.url, item.link.source), titleLength);
       return linkCardHeight(width, titleLength);
     },
-    [itemsByKey, mcJotsById, previewUrlOf],
+    [compact, itemsByKey, mcJotsById, previewUrlOf],
   );
 
+  // A card measured at one density is a different size at another
+  const sizePrefix = compact ? 'c|' : '';
   const mcSizeToken = useCallback(
     (key: string) => {
       if (key.startsWith('jot:')) {
         const jot = mcJotsById.get(key.slice(4));
-        return `mc|j|${jot?.updated_at ?? ''}|${unsavedToken(jot?.save_state)}`;
+        return `${sizePrefix}mc|j|${jot?.updated_at ?? ''}|${unsavedToken(jot?.save_state)}`;
       }
       const item = itemsByKey.get(key);
-      if (!item) return 'mc|';
+      if (!item) return `${sizePrefix}mc|`;
       const label = labelFor(key);
       const labelToken = `${label.name ?? ''}+${label.extra}`;
-      if (item.type === 'task') return `mc|t|${item.task.updated_at}|${labelToken}|${unsavedToken(item.task.save_state)}`;
-      if (item.type === 'note') return `mc|n|${item.note.updated_at}|${labelToken}|${unsavedToken(item.note.save_state)}`;
+      if (item.type === 'task') return `${sizePrefix}mc|t|${item.task.updated_at}|${labelToken}|${unsavedToken(item.task.save_state)}`;
+      if (item.type === 'note') return `${sizePrefix}mc|n|${item.note.updated_at}|${labelToken}|${unsavedToken(item.note.save_state)}`;
       const url = previewUrlOf(item);
-      if (!url) return `mc|l|${item.link.updated_at}|${labelToken}|${unsavedToken(item.link.save_state)}`;
-      return `mc|p|${item.link.updated_at}|${getShownRatio(url) ?? getImageRatio(url) ?? '?'}|${labelToken}`;
+      if (!url) return `${sizePrefix}mc|l|${item.link.updated_at}|${labelToken}|${unsavedToken(item.link.save_state)}`;
+      return `${sizePrefix}mc|p|${item.link.updated_at}|${getShownRatio(url) ?? getImageRatio(url) ?? '?'}|${labelToken}`;
     },
-    [itemsByKey, labelFor, mcJotsById, previewUrlOf],
+    [itemsByKey, labelFor, mcJotsById, previewUrlOf, sizePrefix],
   );
 
   const toggleTaskCard = useStableCallback(handleToggleTaskDone);
@@ -1563,6 +1594,31 @@ const StreamPage = () => {
   const mcHeroName =
     activeView && activeView.id !== 'everything' ? activeView.name : mcSpace ? mcSpace.name : 'Everything';
   const heroRef = useFitHero(mcHeroName);
+
+  /* ---------- Decks (docs/decks.md): Save as deck…, Add to deck…, Open all ---------- */
+
+  const [deckSheet, setDeckSheet] = useState<{ linkIds: string[]; title?: string } | null>(null);
+  /** The links among some item keys, in that order. */
+  const linksAmong = useCallback(
+    (keys: readonly string[]): LinkWithTag[] =>
+      keys.flatMap((key) => {
+        const item = itemsByKey.get(key);
+        return item?.type === 'link' && !item.link.id.startsWith('temp-') ? [item.link] : [];
+      }),
+    [itemsByKey],
+  );
+  /** The selection's links in the order they're shown (any hidden by the filters after). */
+  const selectedLinks = useMemo(() => {
+    const chosen = new Set(selectedItemKeys);
+    const shown = displayOrder.filter((key) => chosen.has(key));
+    const shownSet = new Set(shown);
+    return linksAmong([...shown, ...selectedItemKeys.filter((key) => !shownSet.has(key))]);
+  }, [displayOrder, linksAmong, selectedItemKeys]);
+  const shownLinks = useMemo(() => linksAmong(displayOrder), [displayOrder, linksAmong]);
+  const openLinks = useCallback(
+    (links: LinkWithTag[], name: string) => openAll(links, { name, say: flash }),
+    [flash],
+  );
   // The hero's count: the same in every layout and on every device (core
   // stream/cardsCount.ts). Exact database totals when nothing is filtered.
   const { data: itemCounts } = useItemCounts();
@@ -1709,13 +1765,13 @@ const StreamPage = () => {
           scrollKey={`mc|${gridQueryKey}`}
           restoreOnKeyChange={navigationType === 'POP'}
           queryTop={queryTop}
-          minColumnWidth={340}
+          minColumnWidth={density === 'compact' ? GRID_MIN_COLUMN.compact[phone ? 'phone' : 'wide'] : GRID_MIN_COLUMN.cozy.wide}
         />
       );
     }
 
     return (
-      <div ref={pageRef} className={`mc-page mc-cards-page${selectionMode ? ' has-selection-bar' : ''}`}>
+      <div ref={pageRef} className={`mc-page mc-cards-page mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}`}>
         {openNoteItem ? (
           <NoteEditor
             note={openNoteItem}
@@ -1799,6 +1855,7 @@ const StreamPage = () => {
                     <Plus aria-hidden="true" />
                   </button>
                 </form>
+                <DensityButton density={density} onChange={setDeviceDensity} />
                 <button
                   ref={viewButtonRef}
                   type="button"
@@ -1816,7 +1873,11 @@ const StreamPage = () => {
                   onClose={() => setViewPanelOpen(false)}
                   anchor={viewButtonRef.current}
                   layout={view}
-                  onLayout={(next) => setView(next)}
+                  onLayout={(next) => {
+                    // Dense is the List: choosing the grid again brings the cards back
+                    if (next === 'grid' && density === 'dense') setDeviceDensity(phone ? 'cozy' : 'compact');
+                    setView(next);
+                  }}
                   types={selectedTypes}
                   onToggleType={(type) =>
                     updateParams((params) => setListParam(params, TYPE_PARAM, toggleShownType(MC_TYPE_KEYS, selectedTypes, type)))
@@ -1844,8 +1905,23 @@ const StreamPage = () => {
                   onDelete={handleDeleteView}
                   onReset={resetView}
                   canReset={mcViewCustomised}
+                  density={density}
+                  onDensity={setDeviceDensity}
+                  hideTable={phone}
                   footer={
                     <>
+                      {(hasActiveFilters || mcSpaceId) && shownLinks.length > 0 && (
+                        <button
+                          type="button"
+                          className="mc-btn is-small"
+                          onClick={() => {
+                            setViewPanelOpen(false);
+                            openLinks(shownLinks, mcHeroName);
+                          }}
+                        >
+                          Open all {shownLinks.length}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="mc-btn is-small"
@@ -1915,6 +1991,18 @@ const StreamPage = () => {
           onDelete={() => openLink && handleDeleteLink(openLink)}
           onMove={() => openLink && setMoveKeys([itemKey('link', openLink.id)])}
           onFeedback={flash}
+          onAddToDeck={() => openLink && setDeckSheet({ linkIds: [openLink.id], title: 'Add to deck' })}
+        />
+        <SaveToDeckSheet
+          open={deckSheet !== null}
+          onClose={() => setDeckSheet(null)}
+          linkIds={deckSheet?.linkIds ?? []}
+          title={deckSheet?.title}
+          spaceId={mcSpaceId}
+          spaces={profiles ?? NO_SPACES}
+          suggestedName={mcHeroName === 'Everything' ? 'New deck' : mcHeroName}
+          flash={flash}
+          dismiss={dismissToast}
         />
         <MoveSheet
           open={moveKeys !== null}
@@ -1932,6 +2020,9 @@ const StreamPage = () => {
             onMove={() => setMoveKeys([...selectedItemKeys])}
             onDelete={handleBulkDelete}
             onExit={exitSelection}
+            linkCount={selectedLinks.length}
+            onSaveAsDeck={() => setDeckSheet({ linkIds: selectedLinks.map((link) => link.id) })}
+            onOpenAll={() => openLinks(selectedLinks, `${selectedLinks.length} selected`)}
           />
         )}
 

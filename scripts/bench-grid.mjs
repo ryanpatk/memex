@@ -18,7 +18,9 @@
  * Point it at fixture data only (`VITE_MEMEX_FIXTURES=large`), never at a
  * signed-in production account. CHROME=<path> overrides the browser.
  * SHIFTS=1 prints the page's layout-shift sources after load instead
- * (SHIFTS=reload: after a second, warm load).
+ * (SHIFTS=reload: after a second, warm load). DENSITY=cozy|compact|dense
+ * sets this device's density first (docs/decks.md → Density; a desktop's
+ * default is compact); Dense is the List, sampled the same way.
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -61,6 +63,7 @@ const evaluate = async (expression) => {
 await send('Page.enable');
 await send('Runtime.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  ${process.env.DENSITY ? `try { localStorage.setItem('memex.density', ${JSON.stringify(process.env.DENSITY)}) } catch {}` : ''}
   window.__lt = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push(Math.round(e.duration)))).observe({ type: 'longtask', buffered: true });
   window.__cls = 0; window.__shifts = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) { window.__cls += e.value; window.__shifts.push({ t: Math.round(e.startTime), v: +e.value.toFixed(4), src: e.sources.map((s) => { const n = s.node; return [n ? (n.className || n.nodeName).toString().slice(0, 60) : '?', Math.round(s.previousRect.y), Math.round(s.currentRect.y), Math.round(s.previousRect.height), Math.round(s.currentRect.height)]; }) }); } })).observe({ type: 'layout-shift', buffered: true });
 ` });
@@ -86,7 +89,7 @@ results.load = await evaluate(`(async () => {
 const scrollBench = (step, ms) => evaluate(`(async () => {
   const STEP = ${step}, MS = ${ms};
   const sc = ${SCROLLER};
-  const grid = document.querySelector('.memex-masonry'); const sr = sc.getBoundingClientRect(); const gr = grid.getBoundingClientRect();
+  const grid = document.querySelector('.memex-masonry') ?? document.querySelector('.mc-list') ?? document.querySelector('.memex-stream-body'); const sr = sc.getBoundingClientRect(); const gr = grid.getBoundingClientRect();
   const pts = []; for (let fx = 0.1; fx < 1; fx += 0.2) for (let fy = 0.1; fy < 1; fy += 0.2) pts.push([gr.left + gr.width * fx, sr.top + sr.height * fy]);
   const lts = []; const po = new PerformanceObserver((l) => l.getEntries().forEach((e) => lts.push(e.duration))); po.observe({ type: 'longtask' });
   let prev = new Map(); let shifts = 0, shiftPx = 0, blank = 0, maxNodes = 0, maxCards = 0; const deltas = []; let last = null; const t0 = performance.now();

@@ -1,7 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { PenLine, Search, Star } from 'lucide-react';
-import { INBOX_PATH, JOT_PARAM, JOURNAL_PATH, LIBRARY_PATH, TASKS_PATH, spacePath } from '../constants/modules';
+import { Layers, PenLine, Search, Star } from 'lucide-react';
+import { DECKS_PATH, INBOX_PATH, JOT_PARAM, JOURNAL_PATH, LIBRARY_PATH, TASKS_PATH, deckPath, spacePath } from '../constants/modules';
+import { useDeckData } from '../hooks/useDecks';
+import { markDeckOpened } from '../data/writes';
+import { openAll } from '../utils/openAll';
+import { notices } from '../utils/notices';
 import { useInboxSummary } from '../hooks/useJournal';
 import { useAllTasks } from '../hooks/useTasks';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
@@ -17,6 +21,8 @@ import { openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
  * destinations (Journal, Cards, Tasks, the Inbox while something waits,
  * every space), pinned sites, and your jots once you type two letters
  * (core's searchJots; Enter opens the Journal at that jot, `?jot=<id>`).
+ * Decks are a group of their own: Enter opens the deck's page, ⌘↵ (Ctrl+↵)
+ * opens its tabs (a key press counts as a click to the browser).
  * Type to narrow, ↑/↓ to move, Enter to go, Esc to close. On Cards, “/”
  * focuses the page's own search field.
  */
@@ -31,14 +37,17 @@ interface Destination {
   aliases?: string;
   /** A jot found by its words (listed under “Jots”). */
   jot?: boolean;
-  /** Memory Cards groups the results: Spaces, Jots, Go to, Pinned (d33). */
-  group?: 'space' | 'jot' | 'go' | 'pinned';
+  /** Memory Cards groups the results: Spaces, Decks, Jots, Go to, Pinned (d33). */
+  group?: 'space' | 'deck' | 'jot' | 'go' | 'pinned';
+  /** A deck: ⌘↵ opens its tabs. */
+  deckId?: string;
   /** Pinned sites open their URL instead of navigating. */
   href?: string;
 }
 
 const CARDS_GROUPS = [
   ['space', 'Spaces'],
+  ['deck', 'Decks'],
   ['jot', 'Jots'],
   ['go', 'Go to'],
   ['pinned', 'Pinned'],
@@ -98,6 +107,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
   const { data: noteRows } = useProfileNoteMembership();
   const { data: taskRows } = useProfileTaskMembership();
   const openTasks = (tasks ?? []).filter((task) => !task.is_done).length;
+  const { decks, counts: deckCounts, linksOf } = useDeckData();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -130,9 +140,23 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       meta: String(spaceCounts.get(space.id) ?? 0),
       group: 'space',
     }));
+    const deckRows: Destination[] = decks.map((deck) => {
+      const n = deckCounts.get(deck.id) ?? 0;
+      return {
+        key: `deck-${deck.id}`,
+        label: deck.name,
+        to: deckPath(deck.id, deck.space_id),
+        icon: <Layers />,
+        meta: `${n} link${n === 1 ? '' : 's'}`,
+        aliases: 'deck tabs',
+        group: 'deck',
+        deckId: deck.id,
+      };
+    });
     const go: Destination[] = [
       { key: 'journal', label: 'Journal', to: JOURNAL_PATH, icon: null, meta: 'J', aliases: 'home jots today', group: 'go' },
       { key: 'library', label: 'Cards', to: LIBRARY_PATH, icon: null, aliases: 'library links notes everything', group: 'go' },
+      { key: 'decks', label: 'Decks', to: DECKS_PATH, icon: null, aliases: 'tabs open all', group: 'go' },
       { key: 'tasks', label: 'Tasks', to: TASKS_PATH, icon: null, meta: `${openTasks} open`, aliases: 'todo to-do', group: 'go' },
       { key: 'inbox', label: 'Inbox', to: INBOX_PATH, icon: null, meta: inboxCount > 0 ? String(inboxCount) : undefined, aliases: 'agents proposals file', group: 'go' },
     ];
@@ -159,8 +183,8 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
             group: 'jot',
           }))
         : [];
-    return [...rank(spaceRows.filter(matches)), ...found, ...rank(go.filter(matches)), ...rank(pinned.filter(matches))];
-  }, [inboxCount, jots, links, openTasks, query, spaceCounts, spaces]);
+    return [...rank(spaceRows.filter(matches)), ...rank(deckRows.filter(matches)), ...found, ...rank(go.filter(matches)), ...rank(pinned.filter(matches))];
+  }, [deckCounts, decks, inboxCount, jots, links, openTasks, query, spaceCounts, spaces]);
 
   const current = Math.min(active, Math.max(results.length - 1, 0));
 
@@ -189,7 +213,16 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       setActive(results.length - 1);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      go(results[current]);
+      const destination = results[current];
+      // ⌘↵ on a deck: its tabs, from this key press
+      if ((event.metaKey || event.ctrlKey) && destination?.deckId) {
+        const deck = decks.find((d) => d.id === destination.deckId);
+        if (!deck) return;
+        onClose();
+        openAll(linksOf(deck.id), { name: deck.name, say: notices.publish, onOpened: () => markDeckOpened(deck.id) });
+        return;
+      }
+      go(destination);
     }
   };
 
@@ -219,7 +252,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Go to a space, a page, a jot…"
+          placeholder="Go to a space, a deck, a page, a jot…"
           aria-label="Go to"
           role="combobox"
           aria-expanded="true"
@@ -230,7 +263,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
         />
         <kbd className="mc-kb">Esc</kbd>
       </div>
-      <div className="mc-goto-list" role="listbox" id={listId} aria-label="Spaces, jots, pages and pinned sites">
+      <div className="mc-goto-list" role="listbox" id={listId} aria-label="Spaces, decks, jots, pages and pinned sites">
         {results.length === 0 ? (
           <p className="mc-goto-empty mc-body">Nothing matches “{query.trim()}”.</p>
         ) : (
@@ -261,6 +294,11 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
                   {destination.label}
                 </span>
                 {destination.meta && <span className="mc-goto-meta">{destination.meta}</span>}
+                {destination.deckId && index === current && (
+                  <kbd className="mc-kb mc-goto-hint" aria-hidden="true">
+                    {isMac ? '⌘' : 'Ctrl '}↵ tabs
+                  </kbd>
+                )}
               </div>,
             ];
           })

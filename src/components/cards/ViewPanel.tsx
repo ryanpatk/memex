@@ -2,6 +2,9 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link } from 'react-router-dom';
 import { Check, LayoutGrid, MoreHorizontal, Pencil, Plus, Rows3, Save, Table2, Trash2 } from 'lucide-react';
 import {
+  DENSITIES,
+  DENSITY_LABELS,
+  type Density,
   SORT_OPTIONS,
   SOURCE_KEYS,
   normalizeViewName,
@@ -16,6 +19,7 @@ import {
 } from '@memex/core';
 import Menu from './Menu';
 import Popover from './Popover';
+import { ToggleGroup } from './Controls';
 
 export interface ViewPanelTab {
   view: LibraryView;
@@ -52,6 +56,11 @@ interface ViewPanelProps {
   canReset: boolean;
   /** Extra rows at the foot (Select cards, Open space page…). */
   footer?: ReactNode;
+  /** Cozy · Compact · Dense (docs/decks.md → Density). */
+  density?: Density;
+  onDensity?: (density: Density) => void;
+  /** Phones: the Table isn't offered. */
+  hideTable?: boolean;
 }
 
 const LAYOUTS: { value: LibraryLayout; label: string; icon: ReactNode }[] = [
@@ -128,7 +137,7 @@ const ViewPanel = (props: ViewPanelProps) => {
       </div>
 
       <div className="mc-view-layouts" role="radiogroup" aria-label="Layout">
-        {LAYOUTS.map((option) => (
+        {LAYOUTS.filter((option) => !(props.hideTable && option.value === 'table')).map((option) => (
           <button
             key={option.value}
             type="button"
@@ -142,6 +151,18 @@ const ViewPanel = (props: ViewPanelProps) => {
           </button>
         ))}
       </div>
+
+      {props.density && props.onDensity && (
+        <>
+          <p className="mc-sec mc-view-sec">Density</p>
+          <ToggleGroup<Density>
+            label="Density"
+            value={props.density}
+            options={DENSITIES.map((value) => ({ value, label: DENSITY_LABELS[value] }))}
+            onChange={props.onDensity}
+          />
+        </>
+      )}
 
       <p className="mc-sec mc-view-sec">Show</p>
       <div className="mc-view-chips">

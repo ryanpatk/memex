@@ -96,6 +96,36 @@ jobs:
       - name: Saving links
         run: node scripts/check-capture.mjs
 
+  decks:
+    # Decks (docs/decks.md): making and arranging them, share links and the
+    # public page, Open all (window.open stubbed) and density, in the
+    # production build in headless Chrome against the stand-in Supabase.
+    # Made-up data only; no secrets, no network.
+    name: Decks, Open all, density (headless Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      BUDGET: 250
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Decks
+        run: node scripts/check-decks.mjs
+
+      - name: Open all
+        run: node scripts/check-open-all.mjs
+
+      - name: Density
+        run: node scripts/check-density.mjs
+
   mobile:
     # The Expo app (apps/mobile) is its own npm project with its own lockfile,
     # so this job runs beside the web job without touching its install.

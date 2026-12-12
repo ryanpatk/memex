@@ -48,3 +48,22 @@ export const jotCardHeight = (cardWidth: number, length: number) =>
 
 export const taskCardHeight = (cardWidth: number, titleLength: number, hasDue: boolean) =>
   24 + Math.max(48, TITLE_LINE * linesFor(titleLength, cardWidth - 48 - 64, TITLE_CHAR, 4) + (hasDue ? 48 : 0)) + 24 + LABEL;
+
+/*
+ * Compact cards (density, docs/decks.md → Density; styles/cards/decks.css
+ * “Compact”): 8px padding, a 16:10 picture (any ratio), a 15px/1.3 title of
+ * at most two lines, and an 18px line for the space and host instead of the
+ * label strip. Every kind is the same shape.
+ */
+const COMPACT_TITLE_LINE = 19.5; // 15px × 1.3
+const COMPACT_TITLE_CHAR = 7.9;
+export const COMPACT_PICTURE_RATIO = 0.625;
+
+export const compactCardHeight = (cardWidth: number, hasPicture: boolean, titleLength: number) =>
+  8 +
+  (hasPicture ? (cardWidth - 16) * COMPACT_PICTURE_RATIO : 0) +
+  6 +
+  COMPACT_TITLE_LINE * linesFor(titleLength, cardWidth - 24, COMPACT_TITLE_CHAR, 2) +
+  4 +
+  18 +
+  8;

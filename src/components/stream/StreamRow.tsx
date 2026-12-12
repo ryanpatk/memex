@@ -15,6 +15,8 @@ interface StreamRowProps {
   ariaLabel?: string;
   /** `${type}:${id}` — lets the stream resolve modifier/range clicks. */
   itemKey?: string;
+  /** Its space's colour: a dot in Dense rows (styles/cards/decks.css). */
+  dot?: string | null;
 }
 
 /** One line of the reading-list view: icon · title / meta · thumbnail · hover actions. */
@@ -30,6 +32,7 @@ const StreamRow = ({
   isNew = false,
   ariaLabel,
   itemKey,
+  dot,
 }: StreamRowProps) => {
   const [thumbFailed, setThumbFailed] = useState(false);
 
@@ -72,6 +75,7 @@ const StreamRow = ({
         <span className="memex-row-title">{title}</span>
         {meta && <span className="memex-row-meta">{meta}</span>}
       </span>
+      {dot !== undefined && <span className={`memex-row-dot${dot ? '' : ' is-none'}`} style={dot ? { background: dot } : undefined} aria-hidden="true" />}
       {thumbnail && !thumbFailed && (
         <span className="memex-row-thumb" aria-hidden="true">
           <img src={thumbnail} alt="" loading="lazy" onError={() => setThumbFailed(true)} />

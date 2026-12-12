@@ -11,6 +11,7 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
       [`${MOD}K`, 'Go anywhere'],
       ['/', 'Search cards'],
       ['J', 'Journal'],
+      ['D', 'Cozy, Compact or Dense'],
       [`${ALT}1–9`, 'Open a pinned site'],
       ['↑↓', 'Move between rows'],
       ['Esc', 'Close, stop selecting'],
@@ -36,6 +37,14 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
     ],
   },
   {
+    title: 'Decks',
+    rows: [
+      [`${MOD}↵`, 'Open the deck’s tabs'],
+      ['⇧↑↓', 'Move a link in the deck'],
+      ['⌫', 'Take it out, with Undo'],
+    ],
+  },
+  {
     title: 'Pins',
     rows: [
       ['⇧←→', 'Move the focused pin'],
@@ -45,7 +54,7 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
   },
 ];
 
-/** Keys (d34): four groups — Go, Make, Pick, Pins — of chunky 64px key caps. */
+/** Keys (d34): groups — Go, Make, Pick, Decks, Pins — of chunky 64px key caps. */
 const ShortcutsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }) => (
   <Sheet open={open} onClose={onClose} title="Keys" width={1120}>
     <div className="mc-keys-grid">

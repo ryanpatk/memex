@@ -14,5 +14,6 @@ import './journal.css';
 import './tasks.css';
 import './space.css';
 import './settings.css';
+import './decks.css';
 import './palette.css';
 import './auth.css';

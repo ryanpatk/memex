@@ -21,6 +21,8 @@ export const CACHE_KEYS: Record<ChangeTable, readonly string[]> = {
   spaces: ['profiles', 'list'],
   views: ['saved-views', 'list'],
   proposals: ['proposals', 'pending'],
+  decks: ['decks', 'list'],
+  deckLinks: ['deck-links', 'list'],
   spaceLinks: ['profile-links', 'list', 'membership'],
   spaceNotes: ['profile-notes', 'list', 'membership'],
   spaceTasks: ['profile-tasks', 'list', 'membership'],
