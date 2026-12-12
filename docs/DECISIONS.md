@@ -8,6 +8,17 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-12 · Finding first: one search, one page key, import
+
+*Decided (the owner said to proceed with search and import ahead of Milestone 2); shipped. The details are defaults.* Three parts of Milestone 3 were built before the extension work, because a bookmark manager that can't find a saved link from ⌘K, or take in the bookmarks someone already has, isn't one yet.
+
+- **One matcher** (core `search.ts`) for ⌘K and Cards: every word must match, any order, accents ignored; title beats site beats address beats other text. ⌘K lists links, notes and tasks; Enter on a link opens the site, ⌘↵ its card.
+- **One page key** (core `capture/urlKey.ts`) decides “already saved” in the web app, as it already did in memex-api.
+- **Import is the one write outside the change log.** Batches of 200 through `links.createMany`, online only, safe to run twice. *Why:* the log sends one change at a time and stores each in the browser. No other write may copy this.
+- **An import fetches nothing:** no previews, no Google favicons. Folders become decks with no home space; Pinboard tags are dropped while the tags UI is hidden.
+
+Links: [`docs/import.md`](import.md) (with the list of defaults the owner can reverse).
+
 ## 2026-12-12 · Milestone 1 defaults
 
 *Default, shipped; awaiting the owner's confirmation.* Chosen while building Decks; each is one line to change.

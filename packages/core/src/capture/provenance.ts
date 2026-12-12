@@ -3,6 +3,8 @@ import { normalizeUrlKey } from './urlKey';
 
 /** `captured_client` for links saved in the web app. */
 export const WEB_CLIENT = 'memex-web';
+/** Links that came in through the web app's bookmark import (docs/import.md). */
+export const WEB_IMPORT_CLIENT = 'memex-web-import';
 
 /**
  * Stamp a link saved in one of memex's own apps with its provenance:

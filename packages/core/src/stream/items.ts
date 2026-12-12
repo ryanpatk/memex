@@ -1,5 +1,5 @@
 import type { ItemType } from '../itemTypes';
-import { stripMarkdown } from '../markdown';
+import { scoreLink, scoreNote, scoreTask, searchWords } from '../search';
 import type { LinkWithTag, NoteWithTags, Tag, TaskWithTags } from '../types';
 
 /**
@@ -107,20 +107,17 @@ export const buildStreamItems = (
 /** Items still being created optimistically carry a temp id (the phone's composer; everything else has its real id from the start). */
 export const isPendingItem = (item: StreamItem) => item.id.startsWith('temp-');
 
-export const itemMatchesSearch = (item: StreamItem, query: string): boolean => {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  const has = (value?: string | null) => !!value && value.toLowerCase().includes(needle);
+/** How well an item matches the query's words (core `search.ts`); 0 = it doesn't. */
+export const itemSearchScore = (item: StreamItem, words: readonly string[]): number =>
+  item.type === 'link' ? scoreLink(item.link, words) : item.type === 'note' ? scoreNote(item.note, words) : scoreTask(item.task, words);
 
-  if (item.type === 'link') {
-    return (
-      has(item.link.url) || has(item.link.title) || has(item.link.description)
-    );
-  }
-  if (item.type === 'note') {
-    return has(item.note.title) || has(stripMarkdown(item.note.body));
-  }
-  return has(item.task.title) || has(item.task.detail);
+/**
+ * Cards' field: every word of the query must be found in the item (any
+ * order; case and accents ignored). An empty query matches everything.
+ */
+export const itemMatchesSearch = (item: StreamItem, query: string): boolean => {
+  const words = searchWords(query);
+  return words.length === 0 || itemSearchScore(item, words) > 0;
 };
 
 export const byUpdatedDesc = (a: StreamItem, b: StreamItem) =>

@@ -1,6 +1,7 @@
 import { orderSpaces } from '../spaceOrder';
 import type { AuthSession, AuthUser, Repository } from '../repository';
 import type {
+  CreateLinkData,
   AgentToken,
   Deck,
   DeckLink,
@@ -143,6 +144,33 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
     tagIds.forEach((tagId) => pairs.push([tagId, itemId]));
   };
 
+  /** Save a link; one already saved with that id is returned as it is. */
+  const saveLink = (data: CreateLinkData): Link => {
+    const saved = data.id ? db.links.find((row) => row.id === data.id) : undefined;
+    if (saved) return saved;
+    const link: Link = {
+      id: data.id ?? newId(),
+      user_id: userId,
+      project_id: data.project_id ?? 'library',
+      url: data.url,
+      title: data.title,
+      description: data.description,
+      favicon_url: data.favicon_url,
+      preview_image_url: data.preview_image_url,
+      source: data.source ?? null,
+      source_id: data.source_id ?? null,
+      lists: data.lists ?? [],
+      captured_by: data.captured_by ?? null,
+      captured_client: data.captured_client ?? null,
+      url_key: data.url_key ?? null,
+      order_index: data.order_index ?? 0,
+      created_at: data.created_at ?? now(),
+      updated_at: now(),
+    };
+    db.links.push(link);
+    return link;
+  };
+
   return {
     auth: {
       getSession: () => wait(session),
@@ -170,30 +198,10 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       getByTag: (tagId) => wait(db.links.filter((link) => link.tag_id === tagId).map(withLinkTags)),
       getByProject: () => wait([]),
       getByProjects: () => wait(db.links.map(withLinkTags)),
-      create: (data) => {
-        const saved = data.id ? db.links.find((row) => row.id === data.id) : undefined;
-        if (saved) return wait(saved);
-        const link: Link = {
-          id: data.id ?? newId(),
-          user_id: userId,
-          project_id: data.project_id ?? 'library',
-          url: data.url,
-          title: data.title,
-          description: data.description,
-          favicon_url: data.favicon_url,
-          preview_image_url: data.preview_image_url,
-          source: data.source ?? null,
-          source_id: data.source_id ?? null,
-          lists: data.lists ?? [],
-          captured_by: data.captured_by ?? null,
-          captured_client: data.captured_client ?? null,
-          url_key: data.url_key ?? null,
-          order_index: data.order_index ?? 0,
-          created_at: data.created_at ?? now(),
-          updated_at: now(),
-        };
-        db.links.push(link);
-        return wait(link);
+      create: (data) => wait(saveLink(data)),
+      createMany: (rows) => {
+        rows.forEach(saveLink);
+        return wait(undefined);
       },
       update: (id, updates) => wait(patch(db.links, id, updates)),
       delete: (id) => {

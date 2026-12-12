@@ -122,6 +122,12 @@ export interface LinksRepository {
   getByProjects(projectIds: string[]): Promise<LinkWithTag[]>;
   /** Saves a link at the top of its project's order (the hidden "Library" project by default). */
   create(data: CreateLinkData): Promise<Link>;
+  /**
+   * Saves many links at once (an import): every row carries its own `id`, so
+   * sending a batch again saves nothing twice. Not for ordinary saves, which
+   * go one at a time through the change log.
+   */
+  createMany(rows: (CreateLinkData & { id: string })[]): Promise<void>;
   update(id: string, updates: UpdateLinkData): Promise<Link>;
   delete(id: string): Promise<void>;
   reorder(links: { id: string; order_index: number }[]): Promise<void>;

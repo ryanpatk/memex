@@ -23,6 +23,7 @@ The milestones after v1 follow the 2026-12-11 refocus ([`docs/DECISIONS.md`](doc
 | 2026-12-11 | **Instant saves:** a link save from 2.2–2.6 s to 20–40 ms; every write through the change log; then a polish pass with layout shift at 0 | [`docs/instant-save.md`](docs/instant-save.md) |
 | 2026-12-11 | **The phone web app** as the main client, and the iOS “Save to memex” Shortcut | [`docs/phone-web-app.md`](docs/phone-web-app.md), [`docs/ios-shortcut.md`](docs/ios-shortcut.md) |
 | 2026-12-12 | **Milestone 1: Decks.** Decks with an optional home space, Open all with the launch sheet, density Cozy · Compact · Dense and work mode, private read-only share links (`/d/<token>`) | [`docs/decks.md`](docs/decks.md), [`docs/open-tabs.md`](docs/open-tabs.md) |
+| 2026-12-12 | **Finding, part one (from Milestone 3):** one search shared by ⌘K and Cards (⌘K finds links, notes and tasks), “Already saved” by page key in the web app, and Import bookmarks (browser HTML, Pinboard JSON, CSV; folders become decks) | [`docs/import.md`](docs/import.md) |
 
 **Milestone 1 in short.** `/decks` is a desktop's landing page (a phone keeps the Journal and gains a Decks tab). Make a deck from Cards' selection (Save as deck…) or an open card (Add to deck…); reorder by drag or Shift+↑/↓; ⌘K lists decks and ⌘↵ opens their tabs. **Open all:** with pop-ups allowed, Chrome opened all six test tabs in order from one click; with them blocked (Chrome's default), Chrome lets one tab through per click, so memex closes it and the launch sheet opens each tab behind memex, one key press each, in the right order. Desktop Safari and Firefox weren't measured; on the iPhone simulator one tap opened 1 of 6 and the list did the rest (tab order unread). **Share links:** made only with the app's session; a 256-bit token of which only the SHA-256 is stored, shown once; 7, 30 (default), 90 days or never; revocable even with memex-api down; the public answer carries only names, URLs and icons; every failure is the same 404; noindex, no-referrer, no-store; rate-limited per IP.
 
@@ -37,9 +38,9 @@ The milestones after v1 follow the 2026-12-11 refocus ([`docs/DECISIONS.md`](doc
 
 ### Then: Milestone 3, finding (planned)
 
-- **One search everywhere:** ⌘K can't find saved links today, and Cards search is a plain substring match (core `itemMatchesSearch`).
-- **Dedupe by normalised URL in the web app** (memex-api already uses a URL key; the web app's field compares the exact string).
-- **Import bookmarks:** Netscape HTML, Pinboard JSON, CSV; folders become decks.
+Done on 2026-12-12 ([`docs/import.md`](docs/import.md)): one search everywhere, dedupe by page key in the web app, Import bookmarks. Still to do:
+
+- **Cards' results ranked by score** (the field filters with the shared matcher but keeps the View panel's Sort).
 - **“Why I saved this”:** a `links.note` column (additive); today a note sent through the API overwrites the description.
 - **Export from the app** (today only `scripts/export-vault.mjs`).
 - **Favicons without Google's favicon service,** which tells Google every saved domain (the web app's placeholder icon and the scraper's fallback both use it today).

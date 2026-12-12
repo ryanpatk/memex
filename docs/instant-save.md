@@ -89,3 +89,7 @@ Both build for production against a stand-in Supabase on this machine (`scripts/
 - **What you wrote is never rolled back.** It waits for Retry or Discard instead.
 - **The capture sheet doesn't fade in.** Other sheets still do.
 - **The same URL saved twice before the first is confirmed is one link.** Saved again later, it's a second link, as before. (The Journal says “Already saved”.)
+
+## The one exception
+
+Importing bookmarks (Settings → Import bookmarks) does not go through the change log: it sends thousands of rows in batches, online only, with its progress on screen ([`import.md`](import.md)). Nothing else may skip the log.

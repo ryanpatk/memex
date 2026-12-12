@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  findSavedLink,
   groupJots,
   toParts,
   type ComposerResult,
@@ -223,7 +224,7 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
         const spaceIds = result.spaces.map((s) => s.id);
         const elsewhere = filedElsewhere(spaceIds);
         if (result.kind === 'link') {
-          const existing = (allLinks ?? []).find((l) => l.url === result.url);
+          const existing = findSavedLink(allLinks ?? [], result.url);
           if (existing) {
             spaceIds.forEach((spaceId) => fileIn(spaceId, 'link', [existing.id]));
             flash(spaceIds.length ? 'Already saved. Filed it.' : 'Already saved.');

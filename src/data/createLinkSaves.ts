@@ -13,6 +13,7 @@ import {
   filingKey,
   getUrlTitle,
   hostOf,
+  normalizeUrlKey,
   WEB_CLIENT,
   withAppProvenance,
   type ChangeLog,
@@ -111,7 +112,8 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
      * still on its way again is one save, not two.
      */
     save(url: string, spaces: readonly { id: string }[]): { id: string } {
-      const same = changes.view('links').find((change) => change.kind === 'create' && change.fields.url === url);
+      const key = normalizeUrlKey(url) ?? url;
+      const same = changes.view('links').find((change) => change.kind === 'create' && (normalizeUrlKey(String(change.fields.url)) ?? change.fields.url) === key);
       if (same) return { id: same.key };
       const id = newId();
       const at = changes.stamp();

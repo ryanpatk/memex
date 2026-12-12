@@ -77,3 +77,16 @@ export function urlVariants(url: string): string[] {
   }
   return [...out].slice(0, 9);
 }
+
+/** A saved link's key: the stored one, else worked out from its URL (rows from before `url_key`). */
+export const linkUrlKey = (link: { url: string; url_key?: string | null }): string => link.url_key ?? normalizeUrlKey(link.url) ?? link.url.trim();
+
+/**
+ * The link already saved for this page, if any: the same normalized key
+ * (`http` or `https`, `www.` or not, a trailing slash, tracking parameters),
+ * so the web app's field and the capture API agree on what a duplicate is.
+ */
+export const findSavedLink = <L extends { url: string; url_key?: string | null }>(links: readonly L[], url: string): L | undefined => {
+  const key = normalizeUrlKey(url) ?? url.trim();
+  return links.find((link) => link.url === url || linkUrlKey(link) === key);
+};

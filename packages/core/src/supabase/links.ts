@@ -267,6 +267,20 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
       return data
     },
 
+    createMany: async (rows: (CreateLinkData & { id: string })[]): Promise<void> => {
+      if (rows.length === 0) return
+      const user = await requireUser(client)
+      const projectId = await linksApi.getDefaultProjectId()
+      const { error, status } = await client
+        .from('links')
+        .upsert(
+          rows.map((row) => ({ ...row, user_id: user.id, project_id: row.project_id || projectId, order_index: row.order_index ?? 0 })),
+          // Sent before (a retried batch): left as it is
+          { onConflict: 'id', ignoreDuplicates: true },
+        )
+      if (error) throw withStatus(error, status)
+    },
+
     update: async (id: string, updates: UpdateLinkData): Promise<Link> => {
       const run = (values: UpdateLinkData) => client.from('links').update(values).eq('id', id).select().single()
       const { data, error } = await run(updates)
@@ -354,6 +368,7 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
     getByProject: linksApi.getByProject,
     getByProjects: linksApi.getByProjects,
     create: linksApi.create,
+    createMany: linksApi.createMany,
     update: linksApi.update,
     delete: linksApi.delete,
     reorder: linksApi.reorder,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeUrlKey, urlVariants } from './urlKey';
+import { findSavedLink, normalizeUrlKey, urlVariants } from './urlKey';
 
 describe('normalizeUrlKey', () => {
   it('maps the forms of one page to one key', () => {
@@ -63,5 +63,19 @@ describe('urlVariants', () => {
 
   it('returns non-URLs as they are', () => {
     expect(urlVariants('nope')).toEqual(['nope']);
+  });
+});
+
+describe('findSavedLink', () => {
+  const saved = [
+    { id: '1', url: 'https://www.example.com/a/?utm_source=x', url_key: null },
+    { id: '2', url: 'https://example.org/b', url_key: 'example.org/b' },
+  ];
+  it('finds the same page under another spelling', () => {
+    expect(findSavedLink(saved, 'http://example.com/a')?.id).toBe('1');
+    expect(findSavedLink(saved, 'https://www.example.org/b/')?.id).toBe('2');
+  });
+  it('is undefined for a page not saved', () => {
+    expect(findSavedLink(saved, 'https://example.com/other')).toBeUndefined();
   });
 });

@@ -16,7 +16,7 @@
 
 | Principle | What it means in practice | State |
 | --- | --- | --- |
-| Capture in about 2 s, find in about 10 s | One field searches and saves; the share sheet, the extension and agents capture too | Saving: shipped. Finding: weaker (see below) |
+| Capture in about 2 s, find in about 10 s | One field searches and saves; the share sheet, the extension and agents capture too | Saving: shipped. Finding: one search in ⌘K and Cards; no page text yet (see below) |
 | Saves are instant and local-first | Every write is on screen at once and sent behind it; nothing waits for the network | Shipped 2026-12-11 ([`docs/instant-save.md`](docs/instant-save.md)) |
 | The phone web app comes first | The installed PWA is the main client; 44 px targets; no layout shift | Shipped ([`docs/phone-web-app.md`](docs/phone-web-app.md)) |
 | Humane technology | No attention hooks: no unread badges, streaks, notifications or digests | A rule for every feature |
@@ -42,10 +42,10 @@ Avoid “collection”: it's on `CONTEXT.md`'s avoid list (for spaces and decks)
 memex reviewed as a bookmark manager, the day the direction turned. Background for the roadmap; some points are being worked through.
 
 - **Saving is strong:** instant, from anywhere (web, phone share sheet, extension, agents).
-- **Finding is weaker:** ⌘K finds pages, spaces, decks and jots but not saved links; Cards search is a plain substring match.
+- **Finding is weaker:** ⌘K found pages, spaces, decks and jots but not saved links, and Cards search was a plain substring match. *Since 2026-12-12 both use one matcher (every word, any order, accents ignored) and ⌘K finds links, notes and tasks ([`docs/import.md`](docs/import.md)); a page's text still isn't searched.*
 - **A pointer, not the page:** memex keeps the link and its preview, not the page's text or a permanent copy.
-- **No import;** export only through a script (`scripts/export-vault.mjs`), not from the app.
-- **Dedupe is inconsistent:** captures through memex-api match on a normalised URL key (core `capture/urlKey.ts`); the web app's field compares the exact URL string.
+- **No import;** export only through a script (`scripts/export-vault.mjs`), not from the app. *Since 2026-12-12: Settings → Import bookmarks; export is still the script.*
+- **Dedupe is inconsistent:** captures through memex-api match on a normalised URL key (core `capture/urlKey.ts`); the web app's field compared the exact URL string. *Since 2026-12-12 the web app uses the same key.*
 - **No “why I saved this”:** a note sent through the API lands in the description.
 - **Bulk actions are thin:** move, delete, save as deck, open.
 - **One card fills a phone screen** in Cozy (Compact now offers two columns).

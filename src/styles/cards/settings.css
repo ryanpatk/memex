@@ -489,3 +489,114 @@ html[data-cards-font='plex'] .mc-note-doc .memex-note-title-input {
     font-size: 36px;
   }
 }
+
+/* ---------- Import bookmarks (docs/import.md) ---------- */
+
+.mc-import-drop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 88px;
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-well);
+  box-shadow: inset 0 0 0 2px var(--mc-line);
+  cursor: pointer;
+  position: relative;
+}
+.mc-import-drop svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--mc-mut);
+}
+.mc-import-drop-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mc-import-drop-text b {
+  font: 800 18px / 1.3 var(--mc-font-display);
+  overflow-wrap: anywhere;
+}
+.mc-import-drop-text .mc-lab {
+  color: var(--mc-mut);
+}
+.mc-import-drop.is-over {
+  box-shadow: inset 0 0 0 3px var(--mc-pri);
+}
+.mc-import-drop.is-busy {
+  cursor: default;
+  opacity: 0.6;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-import-drop:not(.is-busy):hover {
+    box-shadow: inset 0 0 0 2px var(--mc-mut);
+  }
+}
+/* The real input covers the label, so the keyboard and screen readers get a native file field */
+.mc-import-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+.mc-import-drop:has(.mc-import-input:focus-visible) {
+  outline: 4px solid var(--mc-ring);
+  outline-offset: 2px;
+}
+.mc-import-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+}
+.mc-import-facts > div {
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-bg);
+  padding: 12px 16px;
+  min-width: 0;
+}
+.mc-import-facts dt {
+  font: 600 14px / 1.4 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+.mc-import-facts dd {
+  margin: 0;
+  font: 900 28px / 1.2 var(--mc-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.mc-import-note {
+  margin: 12px 0 0;
+  color: var(--mc-mut);
+}
+.mc-import-decks {
+  margin-top: 16px;
+}
+.mc-import-decks > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+.mc-import-decks small {
+  color: var(--mc-mut);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mc-import-done .mc-h3 {
+  margin: 0 0 8px;
+}
+.mc-import-decks {
+  padding-block: 12px;
+  border-bottom: 0;
+}
+.mc-import-decks small {
+  display: block;
+  line-height: 1.4;
+}

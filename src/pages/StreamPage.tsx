@@ -86,6 +86,7 @@ import {
   itemKey,
   itemMatchesSearch,
   parseComposer,
+  findSavedLink,
   cardsCount,
   isDoneTask,
   matchesTagFilter,
@@ -1372,7 +1373,7 @@ const StreamPage = () => {
     const space = mcSpaceId ? spaceById.get(mcSpaceId) : undefined;
     let undo: () => void;
     if (result.kind === 'link') {
-      const existing = allLinks?.find((link) => link.url === result.url);
+      const existing = findSavedLink(allLinks ?? [], result.url);
       if (existing) {
         flash('Already saved.', { label: 'Open', onClick: () => setExpandedLinkId(existing.id) });
         return;

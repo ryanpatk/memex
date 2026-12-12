@@ -16,6 +16,7 @@ import Sheet from './Sheet';
 import { Swatch, Switch, ToggleGroup } from './Controls';
 import AgentTokensSheet from './AgentTokensSheet';
 import ApiTokensSheet from './ApiTokensSheet';
+import ImportSheet from './ImportSheet';
 import IosShortcutSheet from './IosShortcutSheet';
 
 const FONT_OPTIONS: readonly { value: CardsFont; label: string }[] = [
@@ -42,7 +43,7 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
   const { tokens: apiTokens } = useApiTokens(open);
   const { tokens: agentTokens } = useAgentTokens(open);
   const liveAgents = agentTokens.filter((token) => agentTokenStatus(token) === 'active').length;
-  const [sub, setSub] = useState<'api' | 'agent' | 'shortcut' | null>(null);
+  const [sub, setSub] = useState<'api' | 'agent' | 'shortcut' | 'import' | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -122,6 +123,13 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
             <ChevronRight aria-hidden="true" />
           </small>
         </button>
+        <button type="button" className="mc-setrow" onClick={() => setSub('import')}>
+          Import bookmarks
+          <small>
+            <span>From a browser, Pinboard or CSV</span>
+            <ChevronRight aria-hidden="true" />
+          </small>
+        </button>
         <button type="button" className="mc-setrow" onClick={() => setSub('agent')}>
           Agent tokens
           <small>
@@ -140,6 +148,7 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
       </Sheet>
       <ApiTokensSheet open={open && sub === 'api'} onClose={() => setSub(null)} />
       <AgentTokensSheet open={open && sub === 'agent'} onClose={() => setSub(null)} />
+      <ImportSheet open={open && sub === 'import'} onClose={() => setSub(null)} onDone={onClose} />
       <IosShortcutSheet open={open && sub === 'shortcut'} onClose={() => setSub(null)} onShowTokens={() => setSub('api')} />
     </>
   );

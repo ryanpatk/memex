@@ -68,6 +68,18 @@ dialog.mc-sheet.mc-goto[open]::backdrop {
   color: var(--mc-faint);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  /* A long site name gives way to the title, never the other way round */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Keyboard hints (⌘↵) mean nothing without a keyboard, and the title needs the room */
+@media (hover: none) and (pointer: coarse), (max-width: 760px) {
+  .mc-goto-row .mc-goto-hint {
+    display: none;
+  }
 }
 .mc-goto-empty {
   color: var(--mc-mut);
