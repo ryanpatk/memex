@@ -19,6 +19,7 @@ memex-vault/
   spaces/<name-slug>.md               one index note per space
   spaces/<name-slug>.board.json       the space's membership: which items, order, pinned
   views/<name-slug>.json              a saved Library view: filters, sort, layout
+  decks/<id>.json                     a deck: name, home space, layout, its link ids in order
   settings/tags.json                  the tag vocabulary (id, name, slug, colour)
   legacy/projects.json                pre-spaces “projects” every link still points at
   assets/<key>/preview.<ext>          a link's downloaded preview image
@@ -168,6 +169,18 @@ Spaces are index notes, not folders, because an item can be in several spaces. M
 
 `filters.spaces` holds space ids plus `unfiled`; `tagIds` are tag ids. They are references: a space or tag that no longer exists is ignored by readers, never an error. `sort` and `layout` are omitted when the view doesn't set them. Readers are forgiving (`parseViewDefinition` in `@memex/core`): unknown fields are ignored and broken ones fall back to defaults. The built-in tabs (Everything, Unfiled, From X…) live in code, not in the vault.
 
+## Decks
+
+`decks/<id>.json`, one per deck (Milestone 1, `docs/decks.md`; tables `decks` and `deck_links`), named by the deck's id since 2026-12-12:
+
+```json
+{ "schema": 1, "type": "deck", "id": "…", "name": "Hallway plaster", "kind": "manual",
+  "space": "<home space id or null>", "position": 1, "layout": { "density": "compact" },
+  "links": ["<link id>", "<link id>"], "lastOpened": "…", "created": "…", "updated": "…" }
+```
+
+`links` is the deck's order (first to open first); each id is a link file's `id`, and a link can be in several decks. `space` is a reference: a home space that no longer exists means the deck is across spaces. `layout` is read forgivingly (`parseDeckLayout`): only `density` is meaningful today. `kind` is `manual`; `session` and `smart` are reserved. **Share links are never exported**: no token, no hash, no labels (they live in `deck_shares` and its backups). This is an additive change to schema 1: readers that don't know `decks/` ignore it.
+
 ## Tags, legacy projects
 
 - `settings/tags.json`: `{ schema, type: "tags", tags: [{ id, name, slug, color, created, updated }] }`.
@@ -180,7 +193,7 @@ Spaces are index notes, not folders, because an item can be in several spaces. M
 `.memex/manifest.json` is for machines; nothing in it is needed to read the vault, but it makes checks and incremental runs cheap:
 
 - `exportedAt`, `source` (`{ kind: "supabase", projectRef }`), `timezone`
-- `counts`: files per type as exported (`links`, `notes`, `tasks`, `jots`, `spaces`, `tags`, `legacyProjects`, `views`, `journalDays`)
+- `counts`: files per type as exported (`links`, `notes`, `tasks`, `jots`, `spaces`, `tags`, `legacyProjects`, `views`, `decks`, `journalDays`)
 - `databaseCounts`: `count(*)` per table from the same read-only transaction as the export (the export aborts if they differ)
 - `images`: `{ total, ok, failed, skipped }`
 - `files`: `{ "<path>": { type, id, sha256 } }` for every file the exporter manages
@@ -189,7 +202,7 @@ Spaces are index notes, not folders, because an item can be in several spaces. M
 ## What isn't in the vault (yet)
 
 - **UI preferences** (canvas colour, link card style, dark mode, panel state) live in the browser's localStorage, not the database, so the export can't see them. They're cosmetic; ROADMAP §3.3 gives them a `settings/` home in v2.
-- **Accounts and secrets**: `auth.*`, `api_tokens`, `agent_tokens` and the operational `mcp_audit_log` and `agent_write_keys` are deliberately left out.
+- **Accounts and secrets**: `auth.*`, `api_tokens`, `agent_tokens`, `deck_shares` (deck share links) and the operational `mcp_audit_log` and `agent_write_keys` are deliberately left out.
 - **Agents' Inbox proposals** (`inbox_proposals`): workflow state, not content. An approved proposal's change lives in the item it changed (and so in the vault); pending and rejected ones stay in the database (and its backups). Full database backups cover them (`docs/backups.md`).
 - **Image files in Supabase Storage**: there are none today; images are remote URLs, downloaded into `assets/`. An image that couldn't be fetched (404, 403, an HTML page instead of an image) keeps its URL in the item and gets a `failed` entry in the manifest; each export retries it.
 - **The raw capture** of a save (author, text, media of an X post) isn't stored by memex yet (ROADMAP Phase 3). When it is, it goes in a link's `capture:` frontmatter.
@@ -237,7 +250,7 @@ scripts/install-export-agent.sh uninstall   # unload + remove (vault and log sta
 
 ## Fixture vault
 
-[`docs/vault-fixture/`](vault-fixture/) is a complete vault generated from invented data in [`docs/vault-fixture-source/`](vault-fixture-source/): 4 links (an X bookmark, a Pinterest save, a web link whose image fails, an untitled YouTube link), 2 notes, 2 tasks, 5 jots (one-line, multi-line, filed into a space, one needing a `text` override, one after midnight UTC), 2 spaces, 3 tags and a legacy project. It's the reference for readers and the future round-trip test in `packages/core` (ROADMAP Phase 2). Regenerate and check it with:
+[`docs/vault-fixture/`](vault-fixture/) is a complete vault generated from invented data in [`docs/vault-fixture-source/`](vault-fixture-source/): 4 links (an X bookmark, a Pinterest save, a web link whose image fails, an untitled YouTube link), 2 notes, 2 tasks, 5 jots (one-line, multi-line, filed into a space, one needing a `text` override, one after midnight UTC), 2 spaces, 3 tags, a legacy project and 2 decks (one at home in a space with its own density, one across spaces). It's the reference for readers and the future round-trip test in `packages/core` (ROADMAP Phase 2). Regenerate and check it with:
 
 ```bash
 node scripts/export-vault.mjs --from-json docs/vault-fixture-source/data.json \

@@ -40,6 +40,14 @@ _Avoid_: stream (legacy), archive, database (in copy)
 A named set of Library filters with a layout and sort.
 _Avoid_: smart folder, filter preset
 
+**Deck**:
+An ordered set of links you open together as tabs (Milestone 1, `docs/decks.md`). Cards are what you save; a deck is a hand you deal into tabs. A deck may have a home space and may hold links from any space; a link can be in many decks. “Open all” opens a deck's links; a share link shows one deck, read-only, to a browser that isn't signed in.
+_Avoid_: collection, playlist, session (as the product word; `kind: 'session'` is reserved for a later milestone's decks made from a browser window), tab group (the browser's own thing)
+
+**Density**:
+How much fits on screen: Cozy (the Memory Cards look), Compact (a smaller grid), Dense (the List, tight rows). Compact and Dense are **work mode**: the whimsy recedes.
+_Avoid_: zoom, size, view (a view is a saved set of filters)
+
 **Tag**:
 A label from the one shared vocabulary, on any item.
 
