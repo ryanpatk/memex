@@ -1,10 +1,84 @@
 # memex — North-star roadmap
 
-**Status:** Written 2026-10-24, revised the same day after reviewing pond (raphaelsalaja/pond). This is the big picture that every build task should serve. Where this doc and `VISION.md` disagree, this doc wins. Update both deliberately. Domain words are defined in `CONTEXT.md`.
+**Status:** The north star changed on 2026-12-11: memex is now first a bookmark manager and a portable web context, with the Journal second ([`VISION.md`](VISION.md) → North star). **Where it stands**, just below, is current: what's done, what's next, what's skipped, what's open. Sections 1–8 are the destination as written on 2026-10-24 (revised after reviewing pond, raphaelsalaja/pond) and still hold for the architecture, the vault, the phases and decisions 1–20, except that the Journal is home only on a phone now. Domain words: [`CONTEXT.md`](CONTEXT.md). Decisions since 2026-11-01: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 Mockups for the UI direction: `docs/mocks/2026-10-24-journal-first.html` (open it in a browser).
 
 **2026-11-01 — scope split into v1 and v2 (approved by Ryan).** v1 stays on Supabase + Cloudflare Workers and ships: Journal-first web for desktop, live capture (extension + memex-api), a hosted MCP server on memex-api so Grok Bots can read and store project context (the headline goal), a React Native (Expo) app on TestFlight, and the walk-away export. v2: leaving Supabase (the vault backend), the Tauri desktop app, embeddings. The requirements and architecture below are unchanged as the destination; §5 says which release each phase belongs to, and decision 18 records the split. v1 is single-user, but its screens will appear on Ryan's public portfolio.
+
+---
+
+## Where it stands (2026-12-12)
+
+The milestones after v1 follow the 2026-12-11 refocus ([`docs/DECISIONS.md`](docs/DECISIONS.md)). The day-to-day checklist (deploys, secrets, the owner's ops steps) is [`TODO.md`](TODO.md); this section doesn't repeat it.
+
+### Done
+
+| When | What | Docs |
+| --- | --- | --- |
+| 2026-11-02 | **v1 signed off:** Journal-first desktop web, capture provenance, hosted MCP (read and write tools, Inbox proposals), `@memex/core`, the vault export, the iPhone app ready for TestFlight | [`docs/v1-signoff.md`](docs/v1-signoff.md) |
+| 2026-11-17 | **Memory Cards** shipped as the only look; the classic look retired (tag `classic-design-final`) | [`design/README.md`](design/README.md) |
+| 2026-11-18 | **Pinned sites** behind one gold button | [`docs/pinned-sites.md`](docs/pinned-sites.md) |
+| 2026-11-18/19 | **The spaces row:** sticky bar, drop tray, Edit spaces | [`docs/spaces-row.md`](docs/spaces-row.md) |
+| 2026-12-11 | **Instant saves:** a link save from 2.2–2.6 s to 20–40 ms; every write through the change log; then a polish pass with layout shift at 0 | [`docs/instant-save.md`](docs/instant-save.md) |
+| 2026-12-11 | **The phone web app** as the main client, and the iOS “Save to memex” Shortcut | [`docs/phone-web-app.md`](docs/phone-web-app.md), [`docs/ios-shortcut.md`](docs/ios-shortcut.md) |
+| 2026-12-12 | **Milestone 1: Decks.** Decks with an optional home space, Open all with the launch sheet, density Cozy · Compact · Dense and work mode, private read-only share links (`/d/<token>`) | [`docs/decks.md`](docs/decks.md), [`docs/open-tabs.md`](docs/open-tabs.md) |
+
+**Milestone 1 in short.** `/decks` is a desktop's landing page (a phone keeps the Journal and gains a Decks tab). Make a deck from Cards' selection (Save as deck…) or an open card (Add to deck…); reorder by drag or Shift+↑/↓; ⌘K lists decks and ⌘↵ opens their tabs. **Open all:** with pop-ups allowed, Chrome opened all six test tabs in order from one click; with them blocked (Chrome's default), Chrome lets one tab through per click, so memex closes it and the launch sheet opens each tab behind memex, one key press each, in the right order. Desktop Safari and Firefox weren't measured; on the iPhone simulator one tap opened 1 of 6 and the list did the rest (tab order unread). **Share links:** made only with the app's session; a 256-bit token of which only the SHA-256 is stored, shown once; 7, 30 (default), 90 days or never; revocable even with memex-api down; the public answer carries only names, URLs and icons; every failure is the same 404; noindex, no-referrer, no-store; rate-limited per IP.
+
+### Next: Milestone 2, the extension as a tab manager (planned)
+
+- A deck opens as a named tab group; save a window as a deck in tab order, with tab groups as sections (`kind = 'session'`, already reserved).
+- Switch context by collapsing one group and opening another.
+- A bridge from the web app to the extension.
+- Decks in the iPhone app.
+- “Recently opened” only for decks opened through memex. Never mirror tabs or history silently.
+- Smart decks: a saved search as a deck (`kind = 'smart'`, already reserved).
+
+### Then: Milestone 3, finding (planned)
+
+- **One search everywhere:** ⌘K can't find saved links today, and Cards search is a plain substring match (core `itemMatchesSearch`).
+- **Dedupe by normalised URL in the web app** (memex-api already uses a URL key; the web app's field compares the exact string).
+- **Import bookmarks:** Netscape HTML, Pinboard JSON, CSV; folders become decks.
+- **“Why I saved this”:** a `links.note` column (additive); today a note sent through the API overwrites the description.
+- **Export from the app** (today only `scripts/export-vault.mjs`).
+- **Favicons without Google's favicon service,** which tells Google every saved domain (the web app's placeholder icon and the scraper's fallback both use it today).
+- **MCP deck tools.**
+
+### Later (unscheduled)
+
+Pairing a browser by phone; the phone as a remote for a desktop's tabs; page text and full-text search; a permanent copy of a page; highlights; quiet link health; MCP over OAuth ([`docs/mcp-auth.md`](docs/mcp-auth.md)); publishing a space. The v2 phases below (leave Supabase, Tauri, embeddings) stay the destination. **Tags:** the UI is hidden (`SHOW_TAGS_UI = false`); ship or retire is undecided.
+
+### Skip, and why
+
+The first two follow from the principles ([`VISION.md`](VISION.md) → Principles); for the rest the reason given is this doc's summary of the direction, not a recorded decision.
+
+| Skip | Why |
+| --- | --- |
+| Read-later with unread counts | Humane technology: no unread badges |
+| Notifications, streaks, digests | Humane technology: no attention hooks |
+| Automatic AI tags or summaries on every save | Low ongoing cost; agents can do it on request over MCP |
+| Embeddings before full-text search | Full-text search comes first (Later) |
+| Teams, comments, social | Single-user (decision 18); read-only share links cover showing a deck |
+| Two-way bookmark sync with browsers | Import once instead (Milestone 3) |
+| Replacing the browser's new-tab page | memex opens tabs; it doesn't take over the browser |
+| Silently mirroring tabs or history | “Recently opened” counts only what you open through memex |
+
+### Open items
+
+| Item | Notes |
+| --- | --- |
+| Milestone 1 defaults await the owner's confirmation | Desktop lands on Decks; Compact on desktop, Cozy on phone; 30-day share expiry; no home space from Cards on All; Dense rows 44 px on touch ([`docs/DECISIONS.md`](docs/DECISIONS.md)) |
+| Open all in desktop Safari and Firefox | Not measured; iOS tab order unverified ([`docs/open-tabs.md`](docs/open-tabs.md) has the steps) |
+| The extension's space picker sorts by name | memex-api `GET /api/spaces` orders by `name`, not the owner's order (`profiles.position`) |
+| Edit spaces: drag to reorder has no automated check | `scripts/check-spaces.mjs` checks the keyboard (⌥↓) only |
+| ⌘K shows the global pins inside a space | Inside a space the Pinned button shows that space's pins |
+| The drop tray has no decks | Dropping a card on a deck isn't possible yet |
+| `/styleguide` has no deck components | DeckView, LaunchSheet, the share sheet and density aren't shown there |
+| Tags UI: ship or retire | Hidden (`SHOW_TAGS_UI = false`); `?tags=` and `?untagged=1` still filter |
+| The local `origin` remote still uses the repo's old name | GitHub redirects to `ryanpatk/memex`; update it with `git remote set-url origin https://github.com/ryanpatk/memex.git` |
+| iPhone app changes wait on TestFlight | The app isn't on TestFlight yet ([`docs/mobile.md`](docs/mobile.md)); the phone web app is the main client meanwhile |
+| Production `[test]` items from the Milestone 1 smoke test | Listed in [`TODO.md`](TODO.md) for the owner to delete |
 
 ---
 
@@ -281,7 +355,7 @@ Encryption at rest for the vault, two-way Obsidian edits, more sources (Are.na, 
 - **Data access goes through the `Repository` in `packages/core`.** Add a method to the interface and the adapter; nothing in `src/` imports supabase-js.
 - **UI work on the stream should assume it becomes the Library**, and Journal work should assume it becomes home.
 - **Use the words in `CONTEXT.md`** in code, copy and docs.
-- **Follow the safety rules in `CLAUDE.md`** (added 2026-11-01): back up before any migration, additive migrations only without Ryan's sign-off, never delete or bulk-modify Ryan's data unless he asks, never commit secrets, label test data.
+- **Follow the safety rules in `AGENTS.md`** (added 2026-11-01 in `CLAUDE.md`, moved 2026-12-12): back up before any migration, additive migrations only without Ryan's sign-off, never delete or bulk-modify Ryan's data unless he asks, never commit secrets, label test data.
 
 ## 7. What stays true from VISION.md
 

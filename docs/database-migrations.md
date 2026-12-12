@@ -56,7 +56,7 @@ CREATE POLICY "Users can manage their own preferences" ON user_preferences
 
 ### To Remote Database (Production)
 
-**Back up first** (`scripts/backup-supabase.sh`, see `docs/backups.md`), and only push additive migrations without Ryan's sign-off (`CLAUDE.md` → “Safety rules for agents”).
+**Back up first** (`scripts/backup-supabase.sh`, see `docs/backups.md`), and only push additive migrations without Ryan's sign-off (`AGENTS.md` → “Safety rules”).
 
 ```bash
 # Push all pending migrations to your remote Supabase database

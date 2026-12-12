@@ -2,7 +2,7 @@
 
 How to back up the production Supabase database (project `memex`, ref `zwgotlojioprtjvrxltc`) and restore it. Added 2026-11-01. Once the vault backend lands (ROADMAP v2), backups move to R2 versioning and the `~/memex` mirror; until then this is the safety net.
 
-**Rule for agents and humans alike: take a backup before any migration** (see “Safety rules for agents” in `CLAUDE.md`).
+**Rule for agents and humans alike: take a backup before any migration** (see “Safety rules” in `AGENTS.md`).
 
 ## What a backup is
 

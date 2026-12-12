@@ -1,4 +1,61 @@
-# memex — Production Vision
+# memex — Vision
+
+> **Current as of 2026-12-12.** The north star is the section below. Where it disagrees with the older text further down, or with `ROADMAP.md` §1–2 (Journal as home), this section wins. Status and milestones: [`ROADMAP.md`](ROADMAP.md) → “Where it stands”. Why each turn was taken: [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## North star
+
+**memex is the bookmark manager its owner wishes they had, and a portable web context.** Save anything in about two seconds, find it in about ten, and open a project's links as tabs from any browser, even one you aren't signed in to. Switch between projects and research threads by switching decks.
+
+- **A portable web context, not a portable profile.** It carries links, their order and what you last opened. It never carries logins, cookies, history or extensions.
+- **Cards is where you find and file; decks are where you work.** The Journal (jots, notes, tasks) stays, but second: the second-brain features had diluted the product (decision of 2026-12-11).
+- **A shared memory bank** for the owner and many AI agents, through the hosted MCP server on memex-api ([`docs/mcp.md`](docs/mcp.md)). Agents add; changes to existing things arrive as Inbox proposals the owner approves; no tool deletes.
+- **Walk away any time.** Everything exports as a plain Markdown vault you own (`scripts/export-vault.mjs`, [`docs/vault-format.md`](docs/vault-format.md)). Leaving Supabase for the vault as the source of truth is still the v2 destination ([`ROADMAP.md`](ROADMAP.md) §3).
+- **Joyful Systems:** “Make work feel like play.” A memory toy whose saves are memory cards and save files, and also a high-performance tool, which is why density and work mode exist ([`design/README.md`](design/README.md)).
+
+## Principles
+
+| Principle | What it means in practice | State |
+| --- | --- | --- |
+| Capture in about 2 s, find in about 10 s | One field searches and saves; the share sheet, the extension and agents capture too | Saving: shipped. Finding: weaker (see below) |
+| Saves are instant and local-first | Every write is on screen at once and sent behind it; nothing waits for the network | Shipped 2026-12-11 ([`docs/instant-save.md`](docs/instant-save.md)) |
+| The phone web app comes first | The installed PWA is the main client; 44 px targets; no layout shift | Shipped ([`docs/phone-web-app.md`](docs/phone-web-app.md)) |
+| Humane technology | No attention hooks: no unread badges, streaks, notifications or digests | A rule for every feature |
+| Low ongoing cost | Supabase and Cloudflare Workers; no AI run on every save | Holding |
+| You own it and can take it | The vault export; private share links you can revoke | Shipped |
+
+## Nouns
+
+Full glossary, with the words to avoid: [`CONTEXT.md`](CONTEXT.md).
+
+| | |
+| --- | --- |
+| **Card** | How every save looks (a link, note, task or jot). **Cards** is also the page that shows them all (`/library`, called the Library in code) |
+| **Deck** | An ordered set of links opened together as tabs; an optional home space; shareable read-only |
+| **Space** | A context such as “Home reno”. Few and long-lived |
+| **Pins** | A handful of sites behind the gold Pinned button, global or per space |
+| **Journal** | Everything in time order with the composer. Home on a phone, secondary on a desktop |
+
+Avoid “collection”: it's on `CONTEXT.md`'s avoid list (for spaces and decks).
+
+## Where it stands (review of 2026-12-11)
+
+memex reviewed as a bookmark manager, the day the direction turned. Background for the roadmap; some points are being worked through.
+
+- **Saving is strong:** instant, from anywhere (web, phone share sheet, extension, agents).
+- **Finding is weaker:** ⌘K finds pages, spaces, decks and jots but not saved links; Cards search is a plain substring match.
+- **A pointer, not the page:** memex keeps the link and its preview, not the page's text or a permanent copy.
+- **No import;** export only through a script (`scripts/export-vault.mjs`), not from the app.
+- **Dedupe is inconsistent:** captures through memex-api match on a normalised URL key (core `capture/urlKey.ts`); the web app's field compares the exact URL string.
+- **No “why I saved this”:** a note sent through the API lands in the description.
+- **Bulk actions are thin:** move, delete, save as deck, open.
+- **One card fills a phone screen** in Cozy (Compact now offers two columns).
+- **Three names for one page:** the tab says Cards, its hero says Everything, the code says Library.
+
+---
+
+## The 2026-10 vision (history)
+
+Kept for its primitives, spaces model, capture rule and non-goals. The shell and data-model sections were superseded by `ROADMAP.md` (2026-10-24); the north star above supersedes its framing.
 
 > **2026-10-24:** `ROADMAP.md` now sets the big picture and wins where the two disagree. It makes the Journal the home view (the stream becomes the Library and space boards), replaces Supabase with files you own synced like a database (§7 here is superseded), adds a React Native mobile app, and extends automatic capture. The primitives, spaces, tags, capture rule and non-goals below still hold.
 

@@ -1,3 +1,5 @@
+> **History.** Superseded by [`VISION.md`](VISION.md) (north star and principles) and [`design/README.md`](design/README.md) (the current design). Kept for the original positioning.
+
 # Product
 
 ## Register

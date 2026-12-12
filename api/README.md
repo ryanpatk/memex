@@ -128,7 +128,7 @@ namespace `1004`), which `npm run deploy` creates; nothing else to set up.
 
 ```bash
 npm run dev   # http://localhost:8788 — still talks to the production database,
-              # so label anything you create with [test] (CLAUDE.md → Safety rules)
+              # so label anything you create with [test] (AGENTS.md → Safety rules)
 # secrets for dev go in api/.dev.vars (gitignored):
 #   SUPABASE_SERVICE_KEY=...
 curl -X POST http://localhost:8788/api/capture \
