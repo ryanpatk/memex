@@ -34,7 +34,8 @@ export type Params = Record<string, string>;
  * tasks, jots (self_messages), the MCP audit log, agent tokens, idempotency
  * keys and Inbox proposals joined for /mcp (api/src/mcp/); their space/tag
  * joins are read only as embeds under an owned parent row, so they inherit
- * its user filter.
+ * its user filter. Decks, their links and their share links joined for
+ * /deck-shares and /share/decks/<token> (deckShares.ts, publicDeck.ts).
  */
 export type OwnedTable =
   | 'links'
@@ -47,7 +48,10 @@ export type OwnedTable =
   | 'mcp_audit_log'
   | 'agent_tokens'
   | 'agent_write_keys'
-  | 'inbox_proposals';
+  | 'inbox_proposals'
+  | 'decks'
+  | 'deck_links'
+  | 'deck_shares';
 /** Join tables, written only after both sides were ownership-checked. */
 export type JoinTable = 'profile_links' | 'link_tags' | 'profile_notes' | 'profile_tasks';
 

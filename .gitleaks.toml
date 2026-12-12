@@ -13,9 +13,17 @@ description = "memex API access token"
 regex = '''\bmx_[A-Za-z0-9_-]{43}\b'''
 keywords = ["mx_"]
 
+# memex deck share links: `mxd_` + 256 random bits as base64url
+# (api/src/deckShares.ts). Anyone holding one can read that deck.
+[[rules]]
+id = "memex-deck-share-token"
+description = "memex deck share link token"
+regex = '''\bmxd_[A-Za-z0-9_-]{43}\b'''
+keywords = ["mxd_"]
+
 # Docs use short, made-up tokens (e.g. a deliberately wrong one to show a 401).
-# Real tokens are 46 characters, so this can never hide one.
+# Real tokens are 46 (mx_) or 47 (mxd_) characters, so this can never hide one.
 [[allowlists]]
 description = "Placeholder memex tokens in docs and examples"
 regexTarget = "secret"
-regexes = ['''^mx_[a-z_]{0,16}$''']
+regexes = ['''^mx_[a-z_]{0,16}$''', '''^mxd_[a-z_]{0,16}$''']

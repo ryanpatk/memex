@@ -24,6 +24,11 @@
  *   POST   /agent-tokens           { name, scope, expires_in_days? } → a new agent token,
  *                                    shown once; auth is the web app's Supabase session
  *                                    (src/agentTokens.ts)
+ *   POST   /deck-shares            { deckId, label?, expiresInDays? } → a private read-only
+ *                                    share link for a deck, token shown once; Supabase
+ *                                    session auth (src/deckShares.ts)
+ *   GET    /share/decks/<token>    public: { name, links: [{ title, url, favicon_url }] } or
+ *                                    the same 404 for every failure (src/publicDeck.ts)
  *
  * The capture rules (identify, dedupe, validate) live in @memex/core
  * (`packages/core/src/capture`), so the hosted MCP server can reuse them.
@@ -32,9 +37,11 @@
  */
 import { CaptureError, createCaptureService, isUuid, parseCaptureInput } from '../../packages/core/src/capture';
 import { handleAgentTokens } from './agentTokens';
+import { handleDeckShares } from './deckShares';
 import { createDb, userScope, type Db, type DbEnv } from './db';
 import { BodyTooLargeError, clientIp, overLimit, readBodyLimited, type RateLimiter } from './limits';
 import { handleMcp } from './mcp/handler';
+import { handlePublicDeck, SHARE_PATH_RE, shareTooMany } from './publicDeck';
 import { tryScrape } from './scraper';
 import { handleShare } from './share';
 import { createPostgrestCaptureStore } from './store';
@@ -50,6 +57,8 @@ export interface Env extends DbEnv {
   IP_RATE_LIMITER?: RateLimiter;
   /** Per-agent-token rate limit for /mcp (wrangler.jsonc → ratelimits); optional. */
   MCP_RATE_LIMITER?: RateLimiter;
+  /** Per-IP limit for the public /share/decks/<token>, before any lookup (src/publicDeck.ts); optional. */
+  SHARE_RATE_LIMITER?: RateLimiter;
 }
 
 const TOKEN_RE = /^mx_[A-Za-z0-9_-]{20,128}$/;
@@ -113,6 +122,7 @@ async function readJson(request: Request): Promise<unknown> {
 
 /** 429 for an IP over its budget, in the shape each route's clients expect. */
 function tooManyFromIp(pathname: string): Response {
+  if (SHARE_PATH_RE.test(pathname)) return shareTooMany();
   const headers = { 'Content-Type': 'application/json', 'Retry-After': '60', ...CORS_HEADERS };
   const body =
     pathname === '/mcp'
@@ -134,6 +144,9 @@ export default {
     if (pathname === '/mcp') return handleMcp(request, env, ctx);
     // Agent token creation for the web app: Supabase session auth, not an access token.
     if (pathname === '/agent-tokens') return handleAgentTokens(request, env);
+    // Deck share links: made with a Supabase session; read by anyone with the token.
+    if (pathname === '/deck-shares') return handleDeckShares(request, env);
+    if (SHARE_PATH_RE.test(pathname)) return handlePublicDeck(request, env, ctx);
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS_HEADERS });

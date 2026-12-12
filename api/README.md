@@ -26,6 +26,15 @@ tokens): auth is the app's Supabase session, checked by Supabase Auth; the
 token is generated server-side, only its hash stored, the plaintext returned
 once (`src/agentTokens.ts`).
 
+## Deck share links
+
+`POST /deck-shares` makes a private, read-only share link for one of your
+decks (`src/deckShares.ts`); `GET /share/decks/<token>` is what the public
+page at `/d/<token>` reads (`src/publicDeck.ts`). Made the same way as agent
+tokens (Supabase session, token generated here, only its SHA-256 stored in
+`deck_shares.token_hash`, plaintext returned once); listed and revoked in the
+app through RLS. Details under Security model below.
+
 ## Routes
 
 All `/api/*` routes require `Authorization: Bearer mx_…` (create tokens in memex under
@@ -41,6 +50,8 @@ All `/api/*` routes require `Authorization: Bearer mx_…` (create tokens in mem
 | `/api/lookup?url=`         | GET    | `{ found: false }` or `{ found: true, link }`, read-only, same matching as capture |
 | `/api/spaces`              | GET    | `[{ id, name }]` |
 | `/api/tags`                | GET    | `[{ id, name }]` |
+| `/deck-shares`             | POST   | **Supabase session**, not an `mx_` token. `{ deckId, label?, expiresInDays? }` (`label` ≤ 80 characters, blank → none; `expiresInDays` 7 · 30 · 90, default 30, `null` never expires) → 201 `{ token, share: { id, deck_id, label, created_at, expires_at, revoked_at, last_viewed_at } }`, `Cache-Control: no-store`; the token (`mxd_…`) is shown only here. 404 for a deck that isn't yours; 409 at 5 live shares per deck or 50 per user; rate-limited per user (`RATE_LIMITER`) |
+| `/share/decks/<token>`     | GET    | **Public**, no auth. `{ name, links: [{ title, url, favicon_url }] }` (200), or the same 404 `{ success: false, error: "Not found" }` for anything else |
 
 A `link` is `{ id, url, title, description, favicon_url, preview_image_url,
 source, source_id, lists, captured_by, captured_client, url_key, created_at }`.
@@ -74,6 +85,9 @@ and are still matched by URL.
   delete and stamps `user_id` on every insert
 - `src/store.ts`: the `CaptureStore` adapter over `userScope`
 - `src/scraper.ts`: memex-scraper enrichment
+- `src/deckShares.ts`, `src/publicDeck.ts`: deck share links (making one; the
+  public read). The public JSON's shape is core's `toPublicDeck`
+  (`packages/core/src/decks.ts`)
 - `src/mcp/`: the MCP endpoint (`handler.ts`: auth → rate limit → MCP SDK →
   audit), agent-token auth (`auth.ts`), the tools and their scopes
   (`tools.ts`) and the `AgentReadStore` over `userScope` (`store.ts`). The
@@ -106,6 +120,10 @@ are logged (`npx wrangler tail`). Apply the token table first:
 supabase db push   # applies api_tokens, links.source and capture provenance migrations
 ```
 
+Deck share links need the `decks` migration (`20261212120000_add_decks.sql`)
+and the `SHARE_RATE_LIMITER` binding (`ratelimits` in `wrangler.jsonc`,
+namespace `1004`), which `npm run deploy` creates; nothing else to set up.
+
 ## Local dev
 
 ```bash
@@ -130,7 +148,7 @@ curl -X POST http://localhost:8788/api/capture \
 - Every id that reaches a filter is validated first: UUIDs for links, spaces
   and tags; platform patterns for source ids; tokens must look like `mx_…`
   before they're hashed and looked up.
-- Bodies over 64 KB get `413` on every route (`/agent-tokens`: 4 KB). The
+- Bodies over 64 KB get `413` on every route (`/agent-tokens` and `/deck-shares`: 4 KB). The
   cap counts bytes as the body streams in (`src/limits.ts`), so a request
   without or lying about `Content-Length` can't make the Worker buffer more.
 - Two rate-limit layers, both Workers rate limiting bindings (`ratelimits` in
@@ -139,7 +157,9 @@ curl -X POST http://localhost:8788/api/capture \
   tokens never reach the database; then each token gets about 120 a minute
   on `/api/*` (`RATE_LIMITER`) and 60 on `/mcp` (`MCP_RATE_LIMITER`). Counts
   are per Cloudflare location and approximate: a brake, not a quota. Over the
-  limit → `429` with `Retry-After: 60`. Why the binding rather than a Durable
+  limit → `429` with `Retry-After: 60`. `/deck-shares` uses `RATE_LIMITER`
+  per user; the public `/share/decks/<token>` has its own `SHARE_RATE_LIMITER`
+  (30 a minute per IP). Why the binding rather than a Durable
   Object or KV counter: `src/limits.ts`.
 - The database backs all of this up: since migration
   `20261104120000_same_owner_checks.sql`, a trigger refuses any row that
@@ -149,3 +169,30 @@ curl -X POST http://localhost:8788/api/capture \
 - `/mcp`: agent tokens are checked for revocation and expiry on every
   request, tools are filtered by scope, and every message is audited without
   its content. Details: `docs/mcp.md` → Security model.
+- Deck share links (`/share/decks/<token>`, the only unauthenticated route):
+  - What's exposed: the deck's name and, in order, each link's title (its
+    host when it has none), URL and icon: exactly `{ name, links: [{ title,
+    url, favicon_url }] }`, built field by field by core's `toPublicDeck`.
+    Only `http(s)` URLs and icons; `javascript:`, `data:` and the like are
+    dropped. The query names its columns (`links(url,title,favicon_url)`),
+    so ids, dates, spaces, notes and tags never leave the database.
+  - Tokens are `mxd_` + 256 random bits; only the SHA-256 is stored and
+    looked up, and the token is never logged. A malformed token is refused
+    before any database call. Every read after the share lookup is scoped to
+    the share's owner (`user_id=eq.<owner>` on the deck, its rows and the
+    embedded links) on top of the same-owner triggers.
+  - Every failure answers the same 404 (status, body and headers): unknown,
+    malformed, revoked or expired token, deleted deck, and database errors
+    (logged, but a 502 would tell a prober which tokens got further).
+  - Nothing is cached: revoking a share or taking a link out of the deck
+    takes effect on the next view.
+  - Headers on every answer: `X-Robots-Tag: noindex, nofollow`,
+    `Referrer-Policy: no-referrer`, `Cache-Control: no-store`,
+    `X-Content-Type-Options: nosniff`, `Access-Control-Allow-Origin: *` with
+    `GET, OPTIONS` and no credentials. Other methods (HEAD too) get 405.
+  - Rate limits: the per-IP limiter first, then `SHARE_RATE_LIMITER`, 30
+    requests a minute per IP, before any lookup (429 with `Retry-After: 60`).
+    Guessing a 256-bit token is hopeless anyway; this keeps guessing from
+    becoming database load.
+  - `last_viewed_at` is updated at most once a minute per share, in the
+    background (`waitUntil`); a failure never affects the answer.
