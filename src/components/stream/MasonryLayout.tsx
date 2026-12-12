@@ -231,7 +231,8 @@ const MasonryLayout = ({
     const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+    // minColumnWidth: a density change changes the gaps without resizing the grid
+  }, [minColumnWidth]);
 
   const geometry = useMemo(
     () => masonryGeometry(width, minColumnWidth, gaps.column, gaps.row),

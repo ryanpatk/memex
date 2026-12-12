@@ -55,13 +55,13 @@
 }
 .mc-deck-item-link {
   display: grid;
-  grid-template-columns: 6px minmax(0, 1fr);
+  grid-template-columns: 12px minmax(0, 1fr);
   grid-template-rows: auto auto;
-  column-gap: 14px;
+  column-gap: 12px;
   row-gap: 2px;
   align-items: center;
   min-height: 64px;
-  padding: 10px 16px 10px 10px;
+  padding: 10px 16px;
   border-radius: 20px;
   background: var(--mc-paper);
   box-shadow: var(--mc-bevel), var(--mc-sh1);
@@ -69,11 +69,15 @@
   text-decoration: none;
   outline-offset: 3px;
 }
-.mc-deck-item-edge {
-  grid-row: 1 / 3;
-  align-self: stretch;
-  border-radius: 3px;
+.mc-deck-item-dot {
+  /* The home space's colour as a dot beside the name (never an edge) */
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
   background: var(--mc-deck-c);
+}
+.mc-deck-item-meta {
+  grid-column: 2;
 }
 .mc-deck-item-name {
   font: 800 19px / 1.25 var(--mc-font-display);
@@ -749,17 +753,36 @@ input.mc-deck-name:focus-visible {
    Density (docs/decks.md → Density). Cozy is the look as it was.
    ============================================================ */
 
-/* ---------- Compact cards: a smaller grid, calmer cards ---------- */
+/* ---------- Compact cards: the memory card, scaled down ----------
+   The same anatomy as Cozy (picture, title, the label strip in the space's
+   colour across the foot), on a tighter 4px rhythm: 8px inset, 20px corners
+   (12px on the picture, concentric), text 14px in from the card's edge, a
+   28px strip. Colour stays on the strip and in jots and notes; never as an
+   edge down the side of a card. */
 
-.mc-density-compact .mc-card {
-  padding: 8px;
-  border-radius: 16px;
-  box-shadow: var(--mc-bevel), var(--mc-sh1), inset 4px 0 0 var(--c, var(--mc-line));
+.memex-masonry.mc-grid:where(.mc-density-compact *) {
+  column-gap: 20px;
+  row-gap: 20px;
+}
+@media (max-width: 760px) {
+  .memex-masonry.mc-grid:where(.mc-density-compact *) {
+    column-gap: 12px;
+    row-gap: 12px;
+  }
+}
+.mc-density-compact .mc-card,
+.mc-density-compact .mc-card.is-jot,
+.mc-density-compact .mc-card.is-task {
+  padding: 8px 8px 0;
+  border-radius: 20px;
+}
+.mc-density-compact .mc-card:not(.is-jot) {
+  box-shadow: var(--mc-bevel), var(--mc-sh1);
 }
 .mc-density-compact .mc-card-pic {
   /* One shape for every picture, so a compact card is the size it'll be */
   aspect-ratio: 16 / 10 !important;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 .mc-density-compact .mc-card-fav,
 .mc-density-compact .mc-card-excerpt,
@@ -770,29 +793,26 @@ input.mc-deck-name:focus-visible {
 }
 .mc-density-compact .mc-card-body,
 .mc-density-compact .mc-card.is-plain .mc-card-body,
-.mc-density-compact .mc-card.is-note .mc-card-body {
-  padding: 6px 4px 0;
+.mc-density-compact .mc-card.is-note .mc-card-body,
+.mc-density-compact .mc-card-task {
+  padding: 10px 6px 12px;
+}
+/* Padding on a clamped title shows a slice of the next line */
+.mc-density-compact .mc-card .mc-card-title {
+  padding: 0;
+}
+/* A pinned card without a picture: the title makes room for the pin */
+.mc-density-compact .mc-card:has(.mc-pin):not(.is-picture) .mc-card-title {
+  padding-right: 30px;
 }
 .mc-density-compact .mc-card-title,
 .mc-density-compact .mc-card.is-note .mc-card-title,
 .mc-density-compact .mc-card.is-jot .mc-card-title {
-  font: 800 15px / 1.3 var(--mc-font-display);
+  font: 800 15px / 20px var(--mc-font-display);
   letter-spacing: 0;
   -webkit-line-clamp: 2;
-  padding-bottom: 0;
-}
-.mc-density-compact .mc-card.is-jot,
-.mc-density-compact .mc-card.is-note,
-.mc-density-compact .mc-card.is-task {
-  padding: 8px;
-  background: var(--mc-paper);
-  color: var(--mc-ink);
-}
-.mc-density-compact .mc-card.is-jot .mc-card-title {
-  padding: 6px 4px 0;
 }
 .mc-density-compact .mc-card-task {
-  padding: 6px 4px 0;
   gap: 8px;
   align-items: center;
 }
@@ -804,20 +824,21 @@ input.mc-deck-name:focus-visible {
   height: 24px;
   flex: none;
 }
-/* The label strip becomes a quiet line: the space, then the host */
+/* The label strip, smaller: the space on its colour, then the host */
 .mc-density-compact .mc-lb,
 .mc-density-compact .mc-card.is-jot .mc-lb,
 .mc-density-compact .mc-card.is-task .mc-lb {
-  height: 18px;
-  margin: 4px 0 0;
-  padding: 0 4px;
-  background: none;
+  height: 28px;
+  margin: auto -8px 0;
+  padding: 0 14px;
+  font: 800 12px / 1.4 var(--mc-font-display);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.mc-density-compact .mc-card.is-jot .mc-lb {
   box-shadow: none;
-  color: var(--mc-mut);
-  font: 700 12px / 1.5 var(--mc-font-ui);
 }
 .mc-density-compact .mc-lb i {
-  font: 600 12px / 1.5 var(--mc-font-ui);
+  font: 600 12px / 1.4 var(--mc-font-ui);
 }
 .mc-density-compact .mc-card .mc-pin,
 .mc-density-compact .mc-card.is-link .mc-pin {
@@ -956,7 +977,7 @@ html:root .mc-density-compact .mc-list .memex-row-thumb {
   .is-work .mc-card:not(.memex-masonry-cell > *, .mc-sp-cell > *):hover,
   .is-work :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card {
     transform: none;
-    box-shadow: var(--mc-bevel), var(--mc-sh2), inset 4px 0 0 var(--c, var(--mc-line));
+    box-shadow: var(--mc-bevel), var(--mc-sh2);
   }
 }
 .is-work .mc-card.is-new,

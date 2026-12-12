@@ -96,7 +96,7 @@ const DeckItem = ({ deck, count, color, current, href, onAdd }: DeckItemProps) =
       }}
     >
       <Link to={href} className="mc-deck-item-link" aria-current={current ? 'page' : undefined}>
-        <span className="mc-deck-item-edge" aria-hidden="true" />
+        <span className="mc-deck-item-dot" aria-hidden="true" />
         <span className="mc-deck-item-name">{deck.name}</span>
         <span className="mc-lab mc-deck-item-meta">
           {count} link{count === 1 ? '' : 's'}

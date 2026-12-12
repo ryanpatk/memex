@@ -51,19 +51,19 @@ export const taskCardHeight = (cardWidth: number, titleLength: number, hasDue: b
 
 /*
  * Compact cards (density, docs/decks.md → Density; styles/cards/decks.css
- * “Compact”): 8px padding, a 16:10 picture (any ratio), a 15px/1.3 title of
- * at most two lines, and an 18px line for the space and host instead of the
- * label strip. Every kind is the same shape.
+ * “Compact”): the memory card scaled down. An 8px inset, a 16:10 picture
+ * (any ratio), a 15px/20px title of at most two lines with 10px above and
+ * 12px below, and a 28px label strip. Every kind is the same shape.
  */
-const COMPACT_TITLE_LINE = 19.5; // 15px × 1.3
+const COMPACT_TITLE_LINE = 20;
 const COMPACT_TITLE_CHAR = 7.9;
+const COMPACT_LABEL = 28;
 export const COMPACT_PICTURE_RATIO = 0.625;
 
 export const compactCardHeight = (cardWidth: number, hasPicture: boolean, titleLength: number) =>
   8 +
   (hasPicture ? (cardWidth - 16) * COMPACT_PICTURE_RATIO : 0) +
-  6 +
-  COMPACT_TITLE_LINE * linesFor(titleLength, cardWidth - 24, COMPACT_TITLE_CHAR, 2) +
-  4 +
-  18 +
-  8;
+  10 +
+  COMPACT_TITLE_LINE * linesFor(titleLength, cardWidth - 28, COMPACT_TITLE_CHAR, 2) +
+  12 +
+  COMPACT_LABEL;

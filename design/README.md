@@ -20,6 +20,7 @@ memex belongs to **Joyful Systems**: “Make work feel like play.” It should f
 - **Items are large, options are sparing.** One obvious action per card; everything else behind one ••• menu.
 - **Every save is a card** with a label strip naming its space on the space's colour. Jots fill with their space's colour; notes tint from it.
 - **Spaces have colours** the owner chooses (`profiles.color`), or eight automatic ones by creation order.
+- **Colour lives on the label strip, pills and dots, never as an edge down the left side** of a card or row.
 - **Calm, not compulsive.** No unread badges, streaks or nagging (see [`VISION.md`](../VISION.md) → Principles).
 
 ## Foundations
@@ -53,7 +54,7 @@ Added with Decks (2026-12-12, [`docs/decks.md`](../docs/decks.md) → Density).
 | | What | Default |
 | --- | --- | --- |
 | **Cozy** | The Memory Cards look, unchanged | Phone (one column) |
-| **Compact** | Smaller grid: 16:10 picture or none, two-line 15 px title, space and host on a quiet line, a thin space-colour edge instead of the label strip | Desktop |
+| **Compact** | Smaller grid: 16:10 picture or none, two-line 15 px title, a 28 px label strip in the space's colour, 20 px corners and gaps | Desktop |
 | **Dense** | The List in 34 px rows (44 px on touch): icon, title, host, space dot, date | |
 
 Compact and Dense are **work mode**: no card-drop animation or “✓ Saved” stamp, no cue sounds, no hover lift or press travel, smaller radius and type. Space colours, the gold pin, the pills and the wording stay. Switch it in the View panel, beside Cards' ••• on a desktop, on the Decks and deck pages, on the public share page, or with **D**. Stored per device, read before the first frame; a saved view or a deck may carry its own.

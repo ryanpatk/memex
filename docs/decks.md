@@ -52,12 +52,12 @@ One shared utility (`src/utils/openAll.ts`, the launch sheet `components/decks/L
 
 ## Density
 
-**Cozy** (the Memory Cards look, unchanged), **Compact** (a smaller grid: a 16:10 picture or none, a two-line 15px title, the space and host on a quiet line, a thin space-colour edge instead of the label strip) and **Dense** (the List, tightened to 34px rows: icon, title, host, space dot, date; 44px on a touch screen so a finger still has a target). Table stays its own layout and isn't offered on phones.
+**Cozy** (the Memory Cards look, unchanged), **Compact** (a smaller grid: a 16:10 picture or none, a two-line 15px title, the label strip kept, 28px tall, in the space's colour; 20px corners, a 20px gap between cards) and **Dense** (the List, tightened to 34px rows: icon, title, host, space dot, date; 44px on a touch screen so a finger still has a target). Table stays its own layout and isn't offered on phones.
 
 - **Where:** the View panel (Cozy · Compact · Dense), the quick toggle beside Cards' ••• on a desktop (on a phone it's in the View panel), the Decks page header, each deck page, the public page; **D** cycles it (Keys sheet).
 - **Stored:** per device in localStorage (`memex.density`), read before the first frame so nothing shifts. A saved view may carry its own (`definition.density`, read forgivingly; opening the view applies it, like its layout); a deck may carry its own (`decks.layout.density`, set by its switch and the D key on its page). No migration.
 - **Defaults:** a phone starts **Cozy** (one column; Compact is two); a desktop starts **Compact**. Each is one line in `packages/core/src/density.ts` (`defaultDensity`, `GRID_MIN_COLUMN`).
-- **Work mode** (Compact and Dense): no card-drop animation or “✓ Saved” stamp, no cue sounds (hover ticks included), no hover lift or press travel, smaller radius and type, the thin colour edge. Space colours, the gold pin, pills and wording stay. Cozy is byte for byte the look it was.
+- **Work mode** (Compact and Dense): no card-drop animation or “✓ Saved” stamp, no cue sounds (hover ticks included), no hover lift or press travel, smaller radius and type. Space colours (the label strip, jots and notes), the gold pin, pills and wording stay. Colour is never an edge down the left side of a card or row: the first Compact did that and it was taken out (2026-12-12). Cozy is byte for byte the look it was.
 
 ## Share links
 
