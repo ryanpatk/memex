@@ -106,27 +106,40 @@ await section('all open', async () => {
 });
 
 await section('blocked', async () => {
+  // A computer (fine pointer, hover) opens the rest behind memex; a touch screen (and a headless
+  // Linux Chrome, which reports neither) opens each in front. Whichever this browser is, that's checked.
+  const behind = await chrome.evaluate(`matchMedia('(hover: hover) and (pointer: fine)').matches`);
+  const opened = behind ? 'window.__behind' : 'window.__opened.slice(5).map((c) => c.url)';
+  console.log(`(launch sheet: ${behind ? 'tabs behind memex, as on a computer' : 'tabs in front, as on a phone'})`);
   await reset(1);
   // A real click focuses the button first (the dialog gives focus back to it)
   const calls = await run(`$('.mc-deck-open').focus(); $('.mc-deck-open').click(); return window.__opened.length`);
   check('Blocked: every call was tried', calls === 5, calls);
-  check('…the one that got through is closed again (the list starts from the top)', (await chrome.evaluate('window.__closed')) === 1);
-  check('…the launch sheet says so', await ready(`$has('dialog[open] h2', 'Open 5 tabs') && /blocked the tabs/.test($('dialog[open] .mc-sheet-lede').textContent)`, 4000));
-  check('…the first link is focused', await chrome.evaluate(`document.activeElement?.matches('.mc-oa-row.is-next') && document.activeElement.textContent.includes(${JSON.stringify(urlsOf(DECK)[0].title)})`));
+  const first = behind ? 0 : 1;
+  if (behind) {
+    check('…the one that got through is closed again (the list starts from the top)', (await chrome.evaluate('window.__closed')) === 1);
+    check('…the launch sheet says so', await ready(`$has('dialog[open] h2', 'Open 5 tabs') && /blocked the tabs/.test($('dialog[open] .mc-sheet-lede').textContent)`, 4000));
+  } else {
+    check('…the one that got through stays open', (await chrome.evaluate('window.__closed')) === 0);
+    check('…the launch sheet says so', await ready(`$has('dialog[open] h2', 'Opened 1 of 5.') && /blocked the rest/.test($('dialog[open] .mc-sheet-lede').textContent)`, 4000));
+  }
+  check('…the first link left is focused', await chrome.evaluate(`document.activeElement?.matches('.mc-oa-row.is-next') && document.activeElement.textContent.includes(${JSON.stringify(urlsOf(DECK)[first].title)})`));
   check('…and the pop-up tip shows', await chrome.evaluate(`Boolean($('.mc-oa-tip'))`));
+  await run(`window.__allow = Infinity`);
   await chrome.enter();
   await sleep(200);
-  check('Enter opens it, behind memex', await chrome.evaluate(`window.__behind.length === 1 && window.__behind[0] === ${JSON.stringify(urlsOf(DECK)[0].url)} && window.__opened.length === 5`));
-  check('…and the count follows', await chrome.evaluate(`/1 of 5 open/.test($('.mc-oa-progress').textContent)`));
-  check('…and focus moves to the next', await chrome.evaluate(`document.activeElement?.matches('.mc-oa-row.is-next') && document.activeElement.textContent.includes(${JSON.stringify(urlsOf(DECK)[1].title)})`));
+  check('Enter opens it', await chrome.evaluate(`JSON.stringify(${opened}) === ${JSON.stringify(JSON.stringify([urlsOf(DECK)[first].url]))}`), await chrome.evaluate(`JSON.stringify(${opened})`));
+  check('…and the count follows', await chrome.evaluate(`/${first + 1} of 5 open/.test($('.mc-oa-progress').textContent)`));
+  check('…and focus moves to the next', await chrome.evaluate(`document.activeElement?.matches('.mc-oa-row.is-next') && document.activeElement.textContent.includes(${JSON.stringify(urlsOf(DECK)[first + 1].title)})`));
   await run(`$has('dialog[open] button', 'Skip').click()`);
   await sleep(150);
-  check('Skip passes one by', await chrome.evaluate(`window.__behind.length === 1 && document.activeElement?.textContent.includes(${JSON.stringify(urlsOf(DECK)[2].title)})`));
-  for (let i = 0; i < 3; i++) {
+  check('Skip passes one by', await chrome.evaluate(`${opened}.length === 1 && document.activeElement?.textContent.includes(${JSON.stringify(urlsOf(DECK)[first + 2].title)})`));
+  for (let i = first + 2; i < 5; i++) {
     await chrome.enter();
     await sleep(200);
   }
-  check('…until none are left, each in the deck’s order', await chrome.evaluate(`JSON.stringify(window.__behind) === ${JSON.stringify(JSON.stringify([0, 2, 3, 4].map((i) => urlsOf(DECK)[i].url)))} && /4 of 5 open/.test($('.mc-oa-progress').textContent) && Boolean($has('dialog[open] p', 'skipped'))`));
+  const want = [first, ...Array.from({ length: 5 - (first + 2) }, (_, i) => first + 2 + i)].map((i) => urlsOf(DECK)[i].url);
+  check('…until none are left, each in the deck’s order', await chrome.evaluate(`JSON.stringify(${opened}) === ${JSON.stringify(JSON.stringify(want))} && /4 of 5 open/.test($('.mc-oa-progress').textContent) && Boolean($has('dialog[open] p', 'skipped'))`), await chrome.evaluate(`JSON.stringify(${opened}) + ' ' + $('.mc-oa-progress').textContent`));
   await run(`$has('dialog[open] button', 'Copy links').click()`);
   await sleep(100);
   check('Copy links: exactly the links, one per line', (await chrome.evaluate('window.__copied')) === urlsOf(DECK).map((l) => l.url).join('\n'));
@@ -138,7 +151,7 @@ await section('blocked', async () => {
   check('Done closes it, and focus goes back', await chrome.evaluate(`!document.querySelector('dialog[open]') && document.activeElement?.matches('.mc-deck-open')`));
   await reset(1);
   await run(`$('.mc-deck-open').click()`);
-  await ready(`$has('dialog[open] h2', 'Open 5 tabs')`, 4000);
+  await ready(`$has('dialog[open] h2', 'Open 5 tabs') || $has('dialog[open] h2', 'Opened 1 of 5.')`, 4000);
   check('The tip shows once, ever', await chrome.evaluate(`!$('.mc-oa-tip')`));
   await chrome.escape();
   await sleep(300);
