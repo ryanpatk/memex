@@ -20,7 +20,7 @@ memex belongs to **Joyful Systems**: “Make work feel like play.” It should f
 - **Items are large, options are sparing.** One obvious action per card; everything else behind one ••• menu.
 - **Every save is a card** with a label strip naming its space on the space's colour. Jots fill with their space's colour; notes tint from it.
 - **Spaces have colours** the owner chooses (`profiles.color`), or eight automatic ones by creation order.
-- **Colour lives on the label strip, pills and dots, never as an edge down the left side** of a card or row.
+- **Colour lives on the label strip, pills, dots and fills, never as an edge down the side or a band along the top** of a card, row or panel.
 - **Calm, not compulsive.** No unread badges, streaks or nagging (see [`VISION.md`](../VISION.md) → Principles).
 
 ## Foundations

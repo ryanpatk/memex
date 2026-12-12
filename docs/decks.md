@@ -12,7 +12,7 @@ Milestone 1 (2026-12-12): memex as a portable web context. From any browser, eve
 
 | | |
 |---|---|
-| `/decks` | The chosen space's decks (the space pills work as on Cards; the choice is remembered on this device). **All** shows every deck grouped by home space, the ones without a home last under “Across spaces”. Desktop: the list on the left, the chosen deck on the right. Phone: the list, then each deck as a page of its own with ← Decks. |
+| `/decks` | The chosen space's decks (the space pills work as on Cards; the choice is remembered on this device). **All** shows every deck in home-space order, the ones without a home last; each is a small memory card (name, the first five links’ icons, a label strip naming its home space or “Across spaces” with the link count). Desktop: the list on the left, the chosen deck on the right. Phone: the list, then each deck as a page of its own with ← Decks. |
 | `/decks/:id` | One deck (with `?space=` keeping the list's space on a desktop). |
 | `/d/:token` | A deck's private read-only share link (below). Public, outside sign-in. |
 

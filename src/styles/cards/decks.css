@@ -32,14 +32,7 @@
   }
 }
 .mc-deck-group + .mc-deck-group {
-  margin-top: 20px;
-}
-.mc-deck-group-name {
-  margin: 0 0 8px 4px;
-  color: var(--mc-mut);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-top: 12px;
 }
 .mc-deck-items {
   list-style: none;
@@ -47,50 +40,81 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
+/* A deck in the list is a small memory card: name, the first links' icons,
+   then the label strip naming its home space on that space's colour */
 .mc-deck-item {
-  --mc-deck-c: var(--mc-line);
   border-radius: 20px;
 }
 .mc-deck-item-link {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  column-gap: 12px;
-  row-gap: 2px;
-  align-items: center;
-  min-height: 64px;
-  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
   border-radius: 20px;
+  overflow: hidden;
   background: var(--mc-paper);
   box-shadow: var(--mc-bevel), var(--mc-sh1);
   color: var(--mc-ink);
   text-decoration: none;
   outline-offset: 3px;
+  transition:
+    transform var(--mc-m-fast) var(--mc-ease),
+    box-shadow var(--mc-m-fast) var(--mc-ease);
 }
-.mc-deck-item-dot {
-  /* The home space's colour as a dot beside the name (never an edge) */
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--mc-deck-c);
-}
-.mc-deck-item-meta {
-  grid-column: 2;
+.mc-deck-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  min-width: 0;
 }
 .mc-deck-item-name {
-  font: 800 19px / 1.25 var(--mc-font-display);
+  font: 800 19px / 24px var(--mc-font-display);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
-.mc-deck-item-meta {
-  color: var(--mc-mut);
+.mc-deck-item-favs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  min-width: 0;
+}
+.mc-deck-item-fav {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--mc-bg);
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  text-overflow: ellipsis;
+  font: 900 13px / 1 var(--mc-font-display);
+  color: var(--mc-mut);
+}
+.mc-deck-item-fav img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.mc-deck-item-more {
+  margin-left: 2px;
+  font: 700 13px / 1 var(--mc-font-ui);
+  color: var(--mc-mut);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.mc-deck-item .mc-deck-item-link .mc-lb {
+  height: 28px;
+  margin: 0;
+  padding: 0 16px;
+  font: 800 12px / 1.4 var(--mc-font-display);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.mc-deck-item .mc-deck-item-link .mc-lb i {
+  font: 600 12px / 1.4 var(--mc-font-ui);
 }
 .mc-deck-item.is-on .mc-deck-item-link {
   box-shadow: 0 0 0 3px var(--mc-ink), var(--mc-sh1);
@@ -100,14 +124,25 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .mc-deck-item-link:hover {
-    box-shadow: 0 0 0 2px var(--mc-line) inset, var(--mc-sh2);
+    transform: translateY(-2px);
+    box-shadow: var(--mc-bevel), var(--mc-sh2);
   }
   .mc-deck-item.is-on .mc-deck-item-link:hover {
+    transform: none;
     box-shadow: 0 0 0 3px var(--mc-ink), var(--mc-sh2);
   }
 }
+.mc-deck-item-link:active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-deck-item-link {
+    transition: none;
+    transform: none !important;
+  }
+}
 .mc-deck-item.is-loading {
-  height: 64px;
+  height: 118px;
   border-radius: 20px;
   background: var(--mc-well);
 }
@@ -130,11 +165,24 @@
   min-width: 0;
   border-radius: var(--mc-r-card);
   background: var(--mc-paper);
-  box-shadow: var(--mc-bevel), var(--mc-sh2), inset 0 6px 0 var(--mc-deck-c);
-  padding: 28px 24px 24px;
+  box-shadow: var(--mc-bevel), var(--mc-sh2);
+  padding: 24px 24px 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .mc-deck.is-drop {
-  box-shadow: 0 0 0 4px var(--mc-pri), var(--mc-sh2), inset 0 6px 0 var(--mc-deck-c);
+  box-shadow: 0 0 0 4px var(--mc-pri), var(--mc-sh2);
+}
+/* The deck's label strip, as on a card: its home space on that colour.
+   Colour is never a band along the top or an edge down the side. */
+.mc-deck .mc-lb.mc-deck-lb {
+  margin: 24px -24px 0;
+  padding: 0 24px;
+}
+/* A deck without a strip (the public page, loading) keeps its foot */
+.mc-deck:not(:has(> .mc-deck-lb)) {
+  padding-bottom: 24px;
 }
 .mc-deck-back {
   margin: -8px 0 12px -8px;
@@ -364,8 +412,15 @@ input.mc-deck-name:focus-visible {
   }
 }
 .mc-deck-remove {
-  flex: none;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  margin-top: calc(var(--mc-hit) / -2);
   opacity: 0;
+}
+.mc-deck-row:hover .mc-deck-row-link,
+.mc-deck-row:focus-within .mc-deck-row-link {
+  padding-right: 64px;
 }
 .mc-deck-row:hover .mc-deck-remove,
 .mc-deck-row:focus-within .mc-deck-remove {
@@ -374,6 +429,9 @@ input.mc-deck-name:focus-visible {
 @media (hover: none) {
   .mc-deck-remove {
     opacity: 1;
+  }
+  .mc-deck-row-link {
+    padding-right: 64px;
   }
   .mc-deck-date,
   .mc-deck-grip {
@@ -444,6 +502,7 @@ input.mc-deck-name:focus-visible {
 .mc-deck.mc-density-dense .mc-deck-remove {
   width: 32px;
   height: 32px;
+  margin-top: -16px;
 }
 
 /* ---------- Move to space, Save to deck, Share link ---------- */
@@ -999,9 +1058,9 @@ html:root .mc-density-compact .mc-list .memex-row-thumb {
 .is-work .mc-deck-name {
   font-size: 32px;
 }
+.is-work .mc-deck-item,
 .is-work .mc-deck-item-link {
-  min-height: 52px;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 .is-work .mc-deck-item-name {
   font-size: 17px;

@@ -6,12 +6,14 @@ import {
   DENSITIES,
   DENSITY_LABELS,
   decksInSpace,
+  getHostname,
   groupDecksBySpace,
   orderDecks,
   relativeTime,
   type Deck,
   type DeckGroup,
   type Density,
+  type LinkWithTag,
 } from '@memex/core';
 import { DECKS_PATH, SPACE_PARAM, deckPath } from '../constants/modules';
 import { useDeckData } from '../hooks/useDecks';
@@ -62,20 +64,30 @@ const rememberedSpace = () => {
 interface DeckItemProps {
   deck: Deck;
   count: number;
+  /** Its links in order: the first few show as icons */
+  links: LinkWithTag[];
+  /** Its home space's name; none = across spaces */
+  spaceName?: string;
   color?: string;
   current: boolean;
   href: string;
   onAdd: (deck: Deck, linkIds: string[]) => void;
 }
 
-/** One deck in the list: a link to its page, and a place to drop cards. */
-const DeckItem = ({ deck, count, color, current, href, onAdd }: DeckItemProps) => {
+const SHOWN_ICONS = 5;
+
+/**
+ * One deck in the list, as a small memory card: its name, the first few
+ * links' icons, and the label strip naming its home space on that space's
+ * colour. A link to its page, and a place to drop cards.
+ */
+const DeckItem = ({ deck, count, links, spaceName, color, current, href, onAdd }: DeckItemProps) => {
   const [over, setOver] = useState(false);
   const accepts = (event: DragEvent) => event.dataTransfer.types.includes(ITEM_DRAG_TYPE);
   return (
     <li
       className={`mc-deck-item${current ? ' is-on' : ''}${over ? ' is-drop' : ''}`}
-      style={color ? ({ '--mc-deck-c': color } as React.CSSProperties) : undefined}
+      style={color ? ({ '--c': color } as React.CSSProperties) : undefined}
       onDragOver={(event) => {
         if (!accepts(event)) return;
         event.preventDefault();
@@ -96,11 +108,24 @@ const DeckItem = ({ deck, count, color, current, href, onAdd }: DeckItemProps) =
       }}
     >
       <Link to={href} className="mc-deck-item-link" aria-current={current ? 'page' : undefined}>
-        <span className="mc-deck-item-dot" aria-hidden="true" />
-        <span className="mc-deck-item-name">{deck.name}</span>
-        <span className="mc-lab mc-deck-item-meta">
-          {count} link{count === 1 ? '' : 's'}
-          {deck.last_opened_at ? ` · opened ${relativeTime(deck.last_opened_at)}` : ''}
+        <span className="mc-deck-item-body">
+          <span className="mc-deck-item-name">{deck.name}</span>
+          <span className="mc-deck-item-favs" aria-hidden="true">
+            {links.slice(0, SHOWN_ICONS).map((link) => (
+              <span key={link.id} className="mc-deck-item-fav">
+                {link.favicon_url ? <img src={link.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" /> : getHostname(link.url).charAt(0).toUpperCase()}
+              </span>
+            ))}
+            {count > SHOWN_ICONS && <span className="mc-deck-item-more">+{count - SHOWN_ICONS}</span>}
+            {count === 0 && <span className="mc-deck-item-more">No links yet</span>}
+          </span>
+        </span>
+        <span className={`mc-lb${spaceName ? '' : ' is-unfiled'}`}>
+          <span>{spaceName ?? ACROSS_SPACES}</span>
+          <i>
+            {count} link{count === 1 ? '' : 's'}
+            {deck.last_opened_at ? ` · ${relativeTime(deck.last_opened_at)}` : ''}
+          </i>
         </span>
       </Link>
     </li>
@@ -274,13 +299,14 @@ const DecksPage = () => {
             ) : (
               groups.map((group) => (
                 <section key={group.space?.id ?? 'across'} className="mc-deck-group" aria-label={group.space?.name ?? ACROSS_SPACES}>
-                  {!spaceId && <h2 className="mc-lab mc-deck-group-name">{group.space?.name ?? ACROSS_SPACES}</h2>}
                   <ul className="mc-deck-items">
                     {orderDecks(group.decks).map((deck) => (
                       <DeckItem
                         key={deck.id}
                         deck={deck}
                         count={counts.get(deck.id) ?? 0}
+                        links={linksOf(deck.id)}
+                        spaceName={deck.space_id ? (spaces ?? []).find((space) => space.id === deck.space_id)?.name : undefined}
                         color={deck.space_id ? colors.get(deck.space_id) : undefined}
                         current={chosen?.id === deck.id}
                         href={hrefFor(deck)}

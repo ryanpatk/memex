@@ -197,7 +197,7 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
     <section
       className={`mc-deck mc-density-${density}${work ? ' is-work' : ''}${cardsOver ? ' is-drop' : ''}`}
       aria-labelledby={`deck-${deck.id}`}
-      style={color ? ({ '--mc-deck-c': color } as React.CSSProperties) : undefined}
+      style={color ? ({ '--mc-deck-c': color, '--c': color } as React.CSSProperties) : undefined}
       {...cardDrop}
     >
       {backHref && (
@@ -240,10 +240,6 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
           <p className="mc-lab mc-deck-meta">
             <span>
               {n} link{n === 1 ? '' : 's'}
-            </span>
-            <span className="mc-deck-home">
-              <span className="mc-deck-dot" aria-hidden="true" />
-              {home ? home.name : 'Across spaces'}
             </span>
             {deck.last_opened_at && <span>opened {relativeTime(deck.last_opened_at)}</span>}
           </p>
@@ -360,6 +356,12 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
           })}
         </ol>
       )}
+
+      {/* The label strip, as on a card: the home space on its colour */}
+      <p className={`mc-lb mc-deck-lb${home ? '' : ' is-unfiled'}`}>
+        <span>{home ? home.name : 'Across spaces'}</span>
+        <i>deck</i>
+      </p>
 
       <ShareDeckSheet deck={deck} open={shareOpen} onClose={() => setShareOpen(false)} />
       <MoveDeckSheet
