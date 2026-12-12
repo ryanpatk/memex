@@ -33,6 +33,8 @@ const api = await startFakeSupabase({ port: API_PORT, image: readFileSync(join(h
 const app = await serveApp(built);
 const chrome = await startChrome(api);
 
+/** ⌘ on a Mac, Ctrl elsewhere (DevTools modifier bits: Ctrl 2, Meta 4), as the app reads them. */
+const MOD = process.platform === 'darwin' ? 4 : 2;
 const id = (kind, n) => `${String(kind).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const USER = api.rows('decks')[0].user_id;
 const LIBRARY = api.rows('projects')[0].id;
@@ -179,11 +181,11 @@ await section('cards and goto', async () => {
   await chrome.escape();
   await sleep(200);
   await reset();
-  await chrome.key('k', 75, '', 4);
+  await chrome.key('k', 75, '', MOD); // ⌘K (Ctrl+K off a Mac)
   await ready(`document.querySelector('dialog.mc-goto[open] input')`);
   await chrome.paste('Reading this');
   await ready(`$has('.mc-goto-row.is-active', 'Reading this week')`);
-  await chrome.key('Enter', 13, '\r', 4); // ⌘↵
+  await chrome.key('Enter', 13, '\r', MOD); // ⌘↵ (Ctrl+↵ off a Mac)
   await sleep(300);
   check('⌘K: ⌘↵ on a deck opens its tabs', (await chrome.evaluate('window.__opened.length')) === 5 && (await chrome.evaluate(`!document.querySelector('dialog.mc-goto[open]')`)));
 });

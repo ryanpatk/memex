@@ -90,6 +90,8 @@ const until = async (test, ms = 15000) => {
 };
 const run = (code) => chrome.evaluate(`(() => { ${code} })()`);
 const ready = (expression, ms) => chrome.waitFor(expression, ms);
+/** ⌘ on a Mac, Ctrl elsewhere (DevTools modifier bits: Ctrl 2, Meta 4), as the app reads them. */
+const MOD = process.platform === 'darwin' ? 4 : 2;
 const id = (kind, n) => `${String(kind).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const DECK = { id: id(10, 1), name: 'Reading this week' };
 const rows = api.rows;
@@ -278,7 +280,7 @@ await section('delete', async () => {
 
 await section('goto', async () => {
   await open('/library', `document.querySelectorAll('[data-item-key]').length > 2`);
-  await chrome.key('k', 75, '', 4); // ⌘K
+  await chrome.key('k', 75, '', MOD); // ⌘K (Ctrl+K off a Mac)
   await ready(`document.querySelector('dialog.mc-goto[open] input')`);
   await chrome.paste('Morning');
   await ready(`$has('.mc-goto-row', 'Morning tabs')`);
