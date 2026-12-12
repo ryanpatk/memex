@@ -17,6 +17,7 @@
     "tags": 3,
     "legacyProjects": 1,
     "views": 1,
+    "decks": 2,
     "journalDays": 3
   },
   "databaseCounts": {
@@ -27,7 +28,8 @@
     "spaces": 2,
     "tags": 3,
     "legacyProjects": 1,
-    "views": 1
+    "views": 1,
+    "decks": 2
   },
   "images": {
     "total": 5,
@@ -36,6 +38,16 @@
     "skipped": 0
   },
   "files": {
+    "decks/de000000-0000-4000-8000-000000000001.json": {
+      "type": "deck",
+      "id": "de000000-0000-4000-8000-000000000001",
+      "sha256": "508dd1cc80b9f015fc1ec0baf517668a8b617fe2d61eb8ffc42fb776d503a423"
+    },
+    "decks/de000000-0000-4000-8000-000000000002.json": {
+      "type": "deck",
+      "id": "de000000-0000-4000-8000-000000000002",
+      "sha256": "50bcd2d97621742c3c2db8e4b4daeec40c03fc285101f1d03e627a153c711aaf"
+    },
     "journal/2026/2026-10-24.md": {
       "type": "journal-day",
       "id": "2026-10-24",

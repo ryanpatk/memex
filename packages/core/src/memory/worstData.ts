@@ -165,6 +165,20 @@ export const createWorstData = (nowMs: number = Date.now()): MemoryData => {
     spaceTasks: [{ profile_id: 'ws-0', task_id: 'wt-0' }, { profile_id: 'ws-6', task_id: 'wt-0' }, { profile_id: 'ws-0', task_id: 'wt-2' }, { profile_id: 'ws-6', task_id: 'wt-3' }, { profile_id: 'ws-5', task_id: 'wt-4' }, { profile_id: 'ws-1', task_id: 'wt-1' }],
     views,
     proposals,
+    // Decks: a name at the 80-character limit holding every link, an empty
+    // one, a one-letter one, and one in a space whose name is long
+    decks: [
+      { id: 'wd-0', name: 'Every tab I need to close out the Platform Infrastructure interviews, round four!!', space_id: null, position: 1 },
+      { id: 'wd-1', name: 'J', space_id: 'ws-1', position: 2 },
+      { id: 'wd-2', name: 'Nothing in this one yet', space_id: 'ws-0', position: 3 },
+      { id: 'wd-3', name: '王秀英的厨房装修 · Benachrichtigungseinstellungen', space_id: 'ws-0', position: 4 },
+    ].map((deck, i) => ({ ...deck, name: deck.name.slice(0, 80), user_id: USER, kind: 'manual' as const, layout: {}, last_opened_at: i === 0 ? ago(MINUTE) : null, ...stamp((30 - i) * DAY) })),
+    deckLinks: [
+      ...links.map((link, i) => ({ id: `wdl-0-${i}`, user_id: USER, deck_id: 'wd-0', link_id: link.id, position: i + 1, section: null, created_at: ago(DAY) })),
+      { id: 'wdl-1-0', user_id: USER, deck_id: 'wd-1', link_id: links[1].id, position: 1, section: null, created_at: ago(DAY) },
+      ...links.slice(0, 3).map((link, i) => ({ id: `wdl-3-${i}`, user_id: USER, deck_id: 'wd-3', link_id: link.id, position: i + 1, section: null, created_at: ago(DAY) })),
+    ],
+    deckShares: [],
     agentTokens: [
       { id: 'wat-0', client_name: client, scope: 'read_write', created_at: ago(3 * 365 * DAY), expires_at: ago(2 * DAY), revoked_at: null, last_used_at: null },
       { id: 'wat-1', client_name: 'J', scope: 'read', created_at: ago(MINUTE), expires_at: null, revoked_at: null, last_used_at: ago(0) },
@@ -176,6 +190,7 @@ export const createWorstData = (nowMs: number = Date.now()): MemoryData => {
 export const createEmptyData = (): MemoryData => ({
   user: { id: USER, email: 'a@b.example', user_metadata: {} },
   links: [], notes: [], tasks: [], tags: [], spaces: [], jots: [], linkTags: [], noteTags: [], taskTags: [], spaceLinks: [], spaceNotes: [], spaceTasks: [], views: [], proposals: [], agentTokens: [],
+  decks: [], deckLinks: [], deckShares: [],
 });
 
 /** One of everything: where “1 cards” and lonely grids show up. */
@@ -190,5 +205,7 @@ export const createOneData = (nowMs: number = Date.now()): MemoryData => {
     tasks: [{ id: 'ot-0', user_id: USER, title: 'One task', is_done: false, order_index: 0, ...at }],
     jots: [{ id: 'oj-0', user_id: USER, profile_id: 'os-0', body: 'One jot', ...at }],
     spaceLinks: [{ profile_id: 'os-0', link_id: 'ol-0' }],
+    decks: [{ id: 'od-0', user_id: USER, name: 'One deck', space_id: 'os-0', kind: 'manual', layout: {}, position: 1, last_opened_at: null, ...at }],
+    deckLinks: [{ id: 'odl-0', user_id: USER, deck_id: 'od-0', link_id: 'ol-0', position: 1, section: null, ...{ created_at: at.created_at } }],
   };
 };

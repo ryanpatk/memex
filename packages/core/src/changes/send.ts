@@ -1,13 +1,16 @@
 import { getErrorMessage, isUniqueViolation } from '../errors';
 import type { Repository } from '../repository';
-import type { CreateLinkData, NoteWithTags, UpdateLinkData, UpdateNoteData, UpdateProfileData, UpdateSavedViewData, UpdateSelfMessageData, UpdateTaskData } from '../types';
+import type { CreateLinkData, NoteWithTags, UpdateDeckData, UpdateLinkData, UpdateNoteData, UpdateProfileData, UpdateSavedViewData, UpdateSelfMessageData, UpdateTaskData } from '../types';
 import { fingerprint } from './fingerprint';
 import type { Change } from './types';
 
 /** An edit sent this long after it was made may meet one from another device. */
 const LATE_MS = 60_000;
 
-type SendRepository = Pick<Repository, 'jots' | 'links' | 'notes' | 'tasks' | 'spaces' | 'views' | 'proposals' | 'spaceLinks' | 'spaceNotes' | 'spaceTasks'>;
+type SendRepository = Pick<
+  Repository,
+  'jots' | 'links' | 'notes' | 'tasks' | 'spaces' | 'views' | 'proposals' | 'decks' | 'deckLinks' | 'spaceLinks' | 'spaceNotes' | 'spaceTasks'
+>;
 
 export interface SendOptions {
   now?: () => number;
@@ -86,6 +89,26 @@ export const createChangeSender = (repo: SendRepository, { now = Date.now, onBot
         if (kind === 'delete') return repo.views.delete(key);
         if (kind === 'update') return repo.views.update(key, fields as UpdateSavedViewData);
         return repo.views.create({ id: key, name: String(fields.name), definition: fields.definition as Record<string, unknown>, position: fields.position as number | undefined });
+      case 'decks': {
+        if (kind === 'delete') return repo.decks.delete(key);
+        if (kind === 'update') return repo.decks.update(key, fields as UpdateDeckData);
+        const made = await repo.decks.create({
+          id: key,
+          created_at: change.at,
+          name: String(fields.name),
+          space_id: (fields.space_id as string | null | undefined) ?? null,
+          position: (fields.position as number | null | undefined) ?? null,
+          layout: (fields.layout as Record<string, unknown> | undefined) ?? {},
+        });
+        // Opened before it was even sent
+        return fields.last_opened_at ? repo.decks.update(key, { last_opened_at: fields.last_opened_at as string }) : made;
+      }
+      case 'deckLinks': {
+        const [deckId, linkId] = [spaceId, itemId];
+        if (kind === 'delete') return repo.deckLinks.remove(deckId, linkId);
+        if (kind === 'create') return repo.deckLinks.add(deckId, [{ id: fields.id as string | undefined, link_id: linkId, position: Number(fields.position) }]);
+        return repo.deckLinks.reorder(deckId, [{ link_id: linkId, position: Number(fields.position) }]);
+      }
       case 'proposals':
         try {
           await repo.proposals.decide(key, fields.status as 'applied' | 'rejected');

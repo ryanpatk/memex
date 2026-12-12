@@ -23,6 +23,9 @@ export const CHANGE_TABLES: Record<ChangeTable, TableShape> = {
   spaces: { keyOf: ID, add: 'end' },
   views: { keyOf: ID, add: 'end' },
   proposals: { keyOf: ID, add: 'end' },
+  // A deck whose home space goes keeps its place (space_id is cleared on the server)
+  decks: { keyOf: ID, add: 'end' },
+  deckLinks: { keyOf: ['deck_id', 'link_id'], add: 'end', goesWith: { decks: 'deck_id', links: 'link_id' } },
   spaceLinks: { keyOf: ['profile_id', 'link_id'], add: 'end', goesWith: { spaces: 'profile_id', links: 'link_id' } },
   spaceNotes: { keyOf: ['profile_id', 'note_id'], add: 'end', goesWith: { spaces: 'profile_id', notes: 'note_id' } },
   spaceTasks: { keyOf: ['profile_id', 'task_id'], add: 'end', goesWith: { spaces: 'profile_id', tasks: 'task_id' } },
@@ -30,6 +33,9 @@ export const CHANGE_TABLES: Record<ChangeTable, TableShape> = {
 
 /** The tables about what's filed where. */
 export const FILING: readonly ChangeTable[] = ['spaceLinks', 'spaceNotes', 'spaceTasks'];
+
+/** Rows that join two others (`<a> <b>` keys): filings and a deck's links. Adding one that's there already is harmless. */
+export const JOINS: readonly ChangeTable[] = [...FILING, 'deckLinks'];
 
 /** `<space> <item>`: the key of one filing. */
 export const filingKey = (spaceId: string, itemId: string) => `${spaceId} ${itemId}`;

@@ -8,6 +8,7 @@ import { createAgentTokensRepository, createProposalsRepository } from './agentT
 import { createApiTokensRepository } from './apiTokens'
 import { createAuthRepository } from './auth'
 import { createCountsRepository } from './counts'
+import { createDeckLinksRepository, createDeckSharesRepository, createDecksRepository } from './decks'
 import type { MemexSupabaseClient } from './client'
 import { createJotsRepository } from './jots'
 import { createLinksRepository } from './links'
@@ -41,5 +42,8 @@ export const createSupabaseRepository = (client: MemexSupabaseClient): Repositor
   agentTokens: createAgentTokensRepository(client),
   proposals: createProposalsRepository(client),
   views: createSavedViewsRepository(client),
+  decks: createDecksRepository(client),
+  deckLinks: createDeckLinksRepository(client),
+  deckShares: createDeckSharesRepository(client),
   projects: createProjectsRepository(client),
 })

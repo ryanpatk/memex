@@ -2,6 +2,9 @@ import { orderSpaces } from '../spaceOrder';
 import type { AuthSession, AuthUser, Repository } from '../repository';
 import type {
   AgentToken,
+  Deck,
+  DeckLink,
+  DeckShare,
   InboxProposal,
   Link,
   LinkWithTag,
@@ -43,6 +46,10 @@ export interface MemoryData {
   /** MCP agent tokens and pending Inbox proposals (optional: older seeds have none). */
   agentTokens?: AgentToken[];
   proposals?: InboxProposal[];
+  /** Decks, their links and share links (optional: older seeds have none). */
+  decks?: Deck[];
+  deckLinks?: DeckLink[];
+  deckShares?: DeckShare[];
 }
 
 export interface MemoryRepositoryOptions {
@@ -192,6 +199,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       delete: (id) => {
         remove(db.links, id);
         db.spaceLinks = db.spaceLinks.filter((row) => row.link_id !== id);
+        db.deckLinks = (db.deckLinks ?? []).filter((row) => row.link_id !== id);
         return wait(undefined);
       },
       reorder: () => wait(undefined),
@@ -317,6 +325,9 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
         db.spaceNotes = db.spaceNotes.filter((row) => row.profile_id !== id);
         db.spaceTasks = db.spaceTasks.filter((row) => row.profile_id !== id);
         db.jots = db.jots.filter((row) => row.profile_id !== id); // as the database does
+        (db.decks ?? []).forEach((deck) => {
+          if (deck.space_id === id) deck.space_id = null; // the deck stays, without a home
+        });
         return wait(undefined);
       },
     },
@@ -479,6 +490,76 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       update: (id, updates) => wait(patch(db.views, id, updates)),
       delete: (id) => {
         remove(db.views, id);
+        return wait(undefined);
+      },
+    },
+
+    decks: {
+      getAll: () => wait(db.decks ?? []),
+      create: ({ id, name, space_id = null, position = null, layout = {}, created_at }) => {
+        const saved = id ? db.decks?.find((row) => row.id === id) : undefined;
+        if (saved) return wait(saved);
+        const at = created_at ?? now();
+        const deck: Deck = {
+          id: id ?? newId(),
+          user_id: userId,
+          name,
+          space_id,
+          kind: 'manual',
+          layout,
+          position,
+          last_opened_at: null,
+          created_at: at,
+          updated_at: at,
+        };
+        (db.decks ??= []).push(deck);
+        return wait(deck);
+      },
+      update: (id, updates) => {
+        const deck = find(db.decks ?? [], id);
+        // Opening a deck isn't editing it (the database's trigger does the same)
+        const onlyOpened = Object.keys(updates).every((key) => key === 'last_opened_at');
+        Object.assign(deck, updates, onlyOpened ? {} : { updated_at: now() });
+        return wait(deck);
+      },
+      delete: (id) => {
+        remove(db.decks ?? [], id);
+        db.deckLinks = (db.deckLinks ?? []).filter((row) => row.deck_id !== id);
+        db.deckShares = (db.deckShares ?? []).filter((row) => row.deck_id !== id);
+        return wait(undefined);
+      },
+    },
+
+    deckLinks: {
+      getAll: () => wait(db.deckLinks ?? []),
+      add: (deckId, rows) => {
+        find(db.decks ?? [], deckId);
+        const list = (db.deckLinks ??= []);
+        rows.forEach((row) => {
+          if (list.some((there) => there.deck_id === deckId && there.link_id === row.link_id)) return;
+          find(db.links, row.link_id);
+          list.push({ id: row.id ?? newId(), user_id: userId, deck_id: deckId, link_id: row.link_id, position: row.position, section: null, created_at: now() });
+        });
+        return wait(undefined);
+      },
+      remove: (deckId, linkId) => {
+        db.deckLinks = (db.deckLinks ?? []).filter((row) => !(row.deck_id === deckId && row.link_id === linkId));
+        return wait(undefined);
+      },
+      reorder: (deckId, moves) => {
+        moves.forEach((move) => {
+          const row = (db.deckLinks ?? []).find((there) => there.deck_id === deckId && there.link_id === move.link_id);
+          if (row) row.position = move.position;
+        });
+        return wait(undefined);
+      },
+    },
+
+    deckShares: {
+      getAll: () => wait([...(db.deckShares ?? [])].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))),
+      revoke: (id) => {
+        const share = (db.deckShares ?? []).find((row) => row.id === id);
+        if (share && !share.revoked_at) share.revoked_at = now();
         return wait(undefined);
       },
     },

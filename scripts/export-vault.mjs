@@ -49,7 +49,7 @@ const FALLBACK_SPACE_COLORS = [
   'oklch(0.79 0.17 68)', 'oklch(0.69 0.20 17)', 'oklch(0.72 0.16 298)', 'oklch(0.80 0.14 347)',
 ];
 
-const MANAGED_DIRS = ['links', 'notes', 'tasks', 'journal', 'spaces', 'views', 'settings', 'legacy', 'assets'];
+const MANAGED_DIRS = ['links', 'notes', 'tasks', 'journal', 'spaces', 'views', 'decks', 'settings', 'legacy', 'assets'];
 
 // ───────────────────────────── arguments ─────────────────────────────
 
@@ -229,6 +229,9 @@ select json_build_object(
   'profile_notes', (select coalesce(json_agg(to_jsonb(t) order by t.created_at, t.id), '[]') from public.profile_notes t),
   'profile_tasks', (select coalesce(json_agg(to_jsonb(t) order by t.created_at, t.id), '[]') from public.profile_tasks t),
   'views',         (select coalesce(json_agg(to_jsonb(t) - 'user_id' order by t.position, t.created_at, t.id), '[]') from public.saved_views t),
+  -- Decks and their links; never deck_shares (tokens and hashes stay in the database)
+  'decks',         (select coalesce(json_agg(to_jsonb(t) - 'user_id' order by t.created_at, t.id), '[]') from public.decks t),
+  'deck_links',    (select coalesce(json_agg(json_build_object('deck_id', t.deck_id, 'link_id', t.link_id, 'position', t.position, 'created_at', t.created_at) order by t.deck_id, t.position, t.created_at, t.link_id), '[]') from public.deck_links t),
   'counts', json_build_object(
     'links', (select count(*) from public.links),
     'notes', (select count(*) from public.notes),
@@ -237,7 +240,8 @@ select json_build_object(
     'spaces', (select count(*) from public.profiles),
     'tags', (select count(*) from public.tags),
     'legacyProjects', (select count(*) from public.projects),
-    'views', (select count(*) from public.saved_views)
+    'views', (select count(*) from public.saved_views),
+    'decks', (select count(*) from public.decks)
   )
 ) as data;
 commit;
@@ -683,6 +687,40 @@ function viewFiles(rows) {
     });
 }
 
+// Decks (docs/decks.md): one JSON file each, named by id. The links are ids,
+// in the deck's order; the link files carry the rest. Share links (tokens,
+// hashes) are never exported.
+function deckFiles(decks, deckLinks) {
+  const rowsOf = new Map();
+  for (const row of deckLinks ?? []) {
+    if (!rowsOf.has(row.deck_id)) rowsOf.set(row.deck_id, []);
+    rowsOf.get(row.deck_id).push(row);
+  }
+  return [...(decks ?? [])]
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)))
+    .map((row) => {
+      const links = (rowsOf.get(row.id) ?? [])
+        .sort((a, b) => a.position - b.position || String(a.created_at).localeCompare(String(b.created_at)) || String(a.link_id).localeCompare(String(b.link_id)))
+        .map((r) => r.link_id);
+      const layout = row.layout && typeof row.layout === 'object' && !Array.isArray(row.layout) ? row.layout : {};
+      const deck = {
+        schema: SCHEMA,
+        type: 'deck',
+        id: row.id,
+        name: row.name,
+        kind: row.kind ?? 'manual',
+        space: row.space_id ?? null,
+        position: row.position ?? null,
+        layout,
+        links,
+        lastOpened: row.last_opened_at ?? null,
+        created: row.created_at,
+        updated: row.updated_at,
+      };
+      return { path: `decks/${row.id}.json`, id: row.id, content: `${JSON.stringify(deck, null, 2)}\n` };
+    });
+}
+
 function renderProjects(model) {
   const projects = [...model.projects.values()].map((p) => ({
     id: p.id, name: p.name, description: p.description ?? null, starred: p.is_starred === true,
@@ -715,6 +753,7 @@ function renderReadme(model, counts, exportedAt) {
     '- `links/`, `notes/`, `tasks/`: one file per item',
     '- `spaces/`: one index note per space, plus its `.board.json` (membership and order)',
     '- `views/`: saved Library views (filters, sort, layout), one JSON file each',
+    '- `decks/<id>.json`: decks, each an ordered list of link ids with its name, home space and layout',
     '- `settings/tags.json`, `legacy/projects.json`: structured data',
     '- `assets/<item key>/`: downloaded preview images and favicons',
     '- `.memex/manifest.json`: machine-readable list of every file, count and image download',
@@ -965,6 +1004,7 @@ async function main() {
     tags: data.tags.length,
     legacyProjects: data.projects.length,
     views: (data.views ?? []).length,
+    decks: (data.decks ?? []).length,
     journalDays: model.days.length,
   };
   const dbCounts = data.counts ?? null;
@@ -1011,6 +1051,7 @@ async function main() {
       files.set(space.boardPath, { content: renderBoard(space), type: 'space-board', id: space.id });
     }
     for (const view of viewFiles(data.views)) files.set(view.path, { content: view.content, type: 'view', id: view.id });
+    for (const deck of deckFiles(data.decks, data.deck_links)) files.set(deck.path, { content: deck.content, type: 'deck', id: deck.id });
     files.set('settings/tags.json', { content: renderTags(model), type: 'tags', id: null });
     files.set('legacy/projects.json', { content: renderProjects(model), type: 'legacy-projects', id: null });
     files.set('README.md', { content: renderReadme(model, counts, opts.nowIso), type: 'readme', id: null });

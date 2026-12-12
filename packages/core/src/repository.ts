@@ -10,6 +10,10 @@ import type {
   CreateSelfMessageData,
   CreateTagData,
   CreateTaskData,
+  CreateDeckData,
+  Deck,
+  DeckLink,
+  DeckShare,
   InboxProposal,
   Link,
   LinkWithTag,
@@ -33,6 +37,7 @@ import type {
   UpdateSavedViewData,
   UpdateTagData,
   UpdateTaskData,
+  UpdateDeckData,
 } from './types';
 
 /*
@@ -252,6 +257,45 @@ export interface SavedViewsRepository {
   delete(id: string): Promise<void>;
 }
 
+/**
+ * Decks (docs/decks.md): ordered sets of links opened together as tabs.
+ * Writes go through the change log like everything else; ids are chosen by
+ * the client, so a retried create returns the deck already made.
+ */
+export interface DecksRepository {
+  /** Every deck, in your order (position, then oldest first). Empty if the table isn't there yet. */
+  getAll(): Promise<Deck[]>;
+  create(data: CreateDeckData): Promise<Deck>;
+  /** Rename, re-home, change layout or place; `last_opened_at` alone doesn't count as an edit. */
+  update(id: string, updates: UpdateDeckData): Promise<Deck>;
+  /** Its links and shares go with it; the links themselves stay. */
+  delete(id: string): Promise<void>;
+}
+
+/** The links in each deck, at their places (1…n per deck). */
+export interface DeckLinksRepository {
+  /** Every deck link of yours, by deck then place. Empty if the table isn't there yet. */
+  getAll(): Promise<DeckLink[]>;
+  /** Put links in a deck at the given places; a link already in it is left as it is. */
+  add(deckId: string, rows: { id?: string; link_id: string; position: number }[]): Promise<void>;
+  remove(deckId: string, linkId: string): Promise<void>;
+  /** Move links to new places (only the rows that changed). */
+  reorder(deckId: string, moves: { link_id: string; position: number }[]): Promise<void>;
+}
+
+/**
+ * Private read-only share links. Making one goes through memex-api
+ * (`POST /deck-shares`), which generates the token and shows it once; the app
+ * lists and revokes them here through RLS, so revoking works even when
+ * memex-api is down. The hash is never read.
+ */
+export interface DeckSharesRepository {
+  /** Every share of yours, newest first, never the hash. Empty if the table isn't there yet. */
+  getAll(): Promise<DeckShare[]>;
+  /** Stop a share working; the row stays (revoked_at is set). */
+  revoke(id: string): Promise<void>;
+}
+
 /** Legacy pre-spaces projects (original PRD); slated for retirement. */
 export interface ProjectsRepository {
   getAll(): Promise<ProjectWithCounts[]>;
@@ -285,5 +329,8 @@ export interface Repository {
   agentTokens: AgentTokensRepository;
   proposals: ProposalsRepository;
   views: SavedViewsRepository;
+  decks: DecksRepository;
+  deckLinks: DeckLinksRepository;
+  deckShares: DeckSharesRepository;
   projects: ProjectsRepository;
 }

@@ -2,7 +2,8 @@
 /*
  * A stand-in for Supabase and the link scraper, for measuring the real
  * production bundle (real @memex/core Supabase adapter, real supabase-js)
- * without an account or a network: in-memory tables of made-up rows, the
+ * without an account or a network: in-memory tables of made-up rows (decks
+ * too, docs/decks.md), the
  * PostgREST and Auth routes the app calls, a delay on every answer, and
  * switches to make writes fail. Used by scripts/check-capture.mjs.
  *
@@ -10,7 +11,7 @@
  * offset/limit (with the 1,000-row cap), exact counts, and returning rows.
  */
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 const USER = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'demo@example.com', app_metadata: {}, user_metadata: { name: 'Demo' }, created_at: '2026-01-01T00:00:00Z' };
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -48,6 +49,18 @@ const seed = ({ links, notes, tasks, jots, imageBase }) => {
       { id: uuid(7, 2), user_id: USER.id, kind: 'file', item_type: 'link', item_id: uuid(1, 1), space_id: profiles[0].id, changes: {}, reason: 'Made-up reason', client_name: 'Demo agent', status: 'pending', base_updated_at: null, created_at: iso(20) },
     ],
     api_tokens: [], agent_tokens: [],
+    // Decks (docs/decks.md): two at home in a space, one across spaces
+    decks: [
+      { id: uuid(10, 1), user_id: USER.id, name: 'Reading this week', space_id: profiles[0].id, kind: 'manual', query: null, layout: {}, position: 1, last_opened_at: iso(120), created_at: iso(5000), updated_at: iso(5000) },
+      { id: uuid(10, 2), user_id: USER.id, name: 'Design references', space_id: profiles[1].id, kind: 'manual', query: null, layout: {}, position: 2, last_opened_at: null, created_at: iso(4000), updated_at: iso(4000) },
+      { id: uuid(10, 3), user_id: USER.id, name: 'Morning tabs', space_id: null, kind: 'manual', query: null, layout: {}, position: 3, last_opened_at: iso(1440), created_at: iso(3000), updated_at: iso(3000) },
+    ],
+    deck_links: [
+      ...[1, 2, 3, 5, 6].map((n, i) => ({ id: uuid(11, n), user_id: USER.id, deck_id: uuid(10, 1), link_id: uuid(1, n), position: i + 1, section: null, created_at: iso(5000) })),
+      ...[7, 9, 10].map((n, i) => ({ id: uuid(12, n), user_id: USER.id, deck_id: uuid(10, 2), link_id: uuid(1, n), position: i + 1, section: null, created_at: iso(4000) })),
+      ...[11, 4, 13, 14].map((n, i) => ({ id: uuid(13, n), user_id: USER.id, deck_id: uuid(10, 3), link_id: uuid(1, n), position: i + 1, section: null, created_at: iso(3000) })),
+    ],
+    deck_shares: [],
   };
 };
 
@@ -96,6 +109,35 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
       return reply(200, { success: true, data: { title: `Scraped: ${new URL(target).pathname.slice(1)}`, description: 'A made-up page.', image: null, logo: `http://localhost:${address.port}/photo?fav=1` } });
     }
     await wait(options.latency);
+    // memex-api's deck share links (api/src/deckShares.ts, publicDeck.ts), as far as the app sees them
+    if (url.pathname === '/deck-shares' && req.method === 'POST') {
+      if (!/^Bearer \S+\.\S+\.\S+$/.test(req.headers.authorization ?? '')) return reply(401, { success: false, error: 'Sign in' });
+      const token = `mxd_${randomBytes(32).toString('base64url')}`;
+      const now = new Date();
+      const share = {
+        id: randomUUID(), user_id: USER.id, deck_id: body.deckId, label: body.label ?? null, created_at: now.toISOString(),
+        expires_at: body.expiresInDays ? new Date(now.getTime() + body.expiresInDays * 86400000).toISOString() : null, revoked_at: null, last_viewed_at: null,
+      };
+      db.deck_shares.push({ ...share, token_hash: createHash('sha256').update(token).digest('hex') });
+      return reply(201, { success: true, data: { token, share } }, { 'Cache-Control': 'no-store' });
+    }
+    const shared = url.pathname.match(/^\/share\/decks\/(.+)$/);
+    if (shared && req.method === 'GET') {
+      const gone = () => reply(404, { success: false, error: 'Not found' }, { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
+      const token = decodeURIComponent(shared[1]);
+      if (!/^mxd_[A-Za-z0-9_-]{43}$/.test(token)) return gone();
+      const hash = createHash('sha256').update(token).digest('hex');
+      const share = db.deck_shares.find((row) => row.token_hash === hash && !row.revoked_at && (!row.expires_at || Date.parse(row.expires_at) > Date.now()));
+      const deck = share && db.decks.find((row) => row.id === share.deck_id && row.user_id === share.user_id);
+      if (!deck) return gone();
+      const links = db.deck_links
+        .filter((row) => row.deck_id === deck.id && row.user_id === share.user_id)
+        .sort((a, b) => a.position - b.position)
+        .map((row) => db.links.find((link) => link.id === row.link_id))
+        .filter((link) => link && /^https?:\/\//.test(link.url))
+        .map((link) => ({ title: link.title?.trim() || new URL(link.url).hostname, url: link.url, favicon_url: link.favicon_url ?? null }));
+      return reply(200, { name: deck.name, links }, { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
+    }
     if (url.pathname.startsWith('/auth/v1/user')) return reply(200, USER);
     if (url.pathname.startsWith('/auth/v1/token')) return reply(200, SESSION);
     if (url.pathname.startsWith('/auth/')) return reply(204);
@@ -140,17 +182,22 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
       res.end = () => req.socket.destroy();
     }
     /** What a row points at has to be there (the database's foreign keys). */
-    const pointsAt = { profile_id: 'profiles', link_id: 'links', note_id: 'notes', task_id: 'tasks' };
+    const pointsAt = { profile_id: 'profiles', link_id: 'links', note_id: 'notes', task_id: 'tasks', deck_id: 'decks', space_id: 'profiles' };
     const dangling = (value) => Object.entries(pointsAt).find(([column, target]) => value[column] && !db[target].some((row) => row.id === value[column]));
     if (req.method === 'POST') {
       const added = [];
       for (const value of Array.isArray(body) ? body : [body]) {
-        const clash = rows.some((row) => (value.id && row.id === value.id) || (table.startsWith('profile_') && ['profile_id', 'link_id', 'note_id', 'task_id'].every((column) => row[column] === value[column])));
+        const clash = rows.some(
+          (row) =>
+            (value.id && row.id === value.id) ||
+            (table.startsWith('profile_') && ['profile_id', 'link_id', 'note_id', 'task_id'].every((column) => row[column] === value[column])) ||
+            (table === 'deck_links' && row.deck_id === value.deck_id && row.link_id === value.link_id),
+        );
         if (clash && prefer.includes('resolution=ignore-duplicates')) continue;
         if (dangling(value)) return reply(409, { code: '23503', message: `made-up: ${table} points at something that isn't there (${dangling(value)[0]})` });
         if (clash) return reply(409, { code: '23505', message: `duplicate key value violates unique constraint "${table}_pkey"` });
         const now = new Date().toISOString();
-        added.push({ id: randomUUID(), created_at: now, updated_at: now, ...(table === 'links' ? { is_super_favorite: false, pin_position: null, lists: [], link_tags: [], tag: null } : {}), ...(table === 'profile_links' ? { is_super_favorite: false, pin_position: null } : {}), ...(table === 'profiles' ? { color: null, position: null, hidden: false } : {}), ...(table === 'tasks' ? { is_done: false, due_date: null, detail: null } : {}), ...value });
+        added.push({ id: randomUUID(), created_at: now, updated_at: now, ...(table === 'decks' ? { kind: 'manual', query: null, layout: {}, position: null, last_opened_at: null, space_id: null } : {}), ...(table === 'links' ? { is_super_favorite: false, pin_position: null, lists: [], link_tags: [], tag: null } : {}), ...(table === 'profile_links' ? { is_super_favorite: false, pin_position: null } : {}), ...(table === 'profiles' ? { color: null, position: null, hidden: false } : {}), ...(table === 'tasks' ? { is_done: false, due_date: null, detail: null } : {}), ...value });
       }
       db[table].push(...added);
       return prefer.includes('return=representation') ? send(added, 201) : reply(201);
@@ -163,13 +210,14 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
     if (req.method === 'DELETE') {
       const gone = new Set(rows.filter(match).map((row) => row.id));
       db[table] = rows.filter((row) => !match(row));
-      // ON DELETE CASCADE
+      // ON DELETE CASCADE (and SET NULL for a deck's home)
       for (const [column, target] of Object.entries(pointsAt)) {
-        if (target !== table) continue;
-        for (const other of ['profile_links', 'profile_notes', 'profile_tasks', ...(table === 'profiles' ? ['self_messages'] : [])]) {
+        if (target !== table || column === 'space_id') continue;
+        for (const other of ['profile_links', 'profile_notes', 'profile_tasks', 'deck_links', 'deck_shares', ...(table === 'profiles' ? ['self_messages'] : [])]) {
           db[other] = db[other].filter((row) => !gone.has(row[column]));
         }
       }
+      if (table === 'profiles') db.decks.forEach((deck) => { if (gone.has(deck.space_id)) deck.space_id = null; });
       return reply(204);
     }
     return reply(405, { message: 'no' });

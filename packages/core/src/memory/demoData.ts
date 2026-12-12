@@ -1,4 +1,4 @@
-import type { AgentToken, InboxProposal, Link, Note, Profile, SavedView, SelfMessage, Tag, Task } from '../types';
+import type { AgentToken, Deck, DeckLink, DeckShare, InboxProposal, Link, Note, Profile, SavedView, SelfMessage, Tag, Task } from '../types';
 import type { MemoryData } from './repository';
 import { toDayKey } from '../time';
 
@@ -194,6 +194,29 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
     proposal({ id: 'pr-3', kind: 'edit', item_type: 'task', item_id: 'tk-4', changes: { title: 'Call the electrician about the island outlet and the pendant circuit', due_date: new Date(nowMs + 3 * DAY).toISOString().slice(0, 10) }, base_updated_at: ago(4 * DAY) }, 1 * HOUR),
   ];
 
+  // Three decks: two at home in a space, one across spaces (docs/decks.md)
+  const deck = (id: string, name: string, space_id: string | null, position: number, opened: number | null, created: number): Deck => ({
+    id, user_id: USER, name, space_id, kind: 'manual', layout: {}, position, last_opened_at: opened === null ? null : ago(opened), ...stamp(created),
+  });
+  const decks: Deck[] = [
+    deck('dk-tiles', 'Tile & plaster research', 'sp-kitchen', 1, 2 * HOUR, 20 * DAY),
+    deck('dk-kyoto', 'Kyoto, day one', 'sp-kyoto', 2, 3 * DAY, 18 * DAY),
+    deck('dk-morning', 'Morning reading', null, 3, 20 * HOUR, 10 * DAY),
+  ];
+  const deckOrder: Record<string, string[]> = {
+    'dk-tiles': ['ln-1', 'ln-5', 'ln-15', 'ln-8', 'ln-20'],
+    'dk-kyoto': ['ln-4', 'ln-19', 'ln-16', 'ln-9'],
+    // Across spaces: Reading, Job search and an unfiled save
+    'dk-morning': ['ln-10', 'ln-6', 'ln-2', 'ln-14', 'ln-11', 'ln-21'],
+  };
+  const deckLinks: DeckLink[] = Object.entries(deckOrder).flatMap(([deck_id, ids]) =>
+    ids.map((link_id, i) => ({ id: `dl-${deck_id}-${link_id}`, user_id: USER, deck_id, link_id, position: i + 1, section: null, created_at: ago(9 * DAY - i * HOUR) })),
+  );
+  const deckShares: DeckShare[] = [
+    { id: 'ds-1', user_id: USER, deck_id: 'dk-morning', label: 'Studio laptop', created_at: ago(5 * DAY), expires_at: ago(-25 * DAY), revoked_at: null, last_viewed_at: ago(DAY) },
+    { id: 'ds-2', user_id: USER, deck_id: 'dk-morning', label: null, created_at: ago(40 * DAY), expires_at: ago(33 * DAY), revoked_at: null, last_viewed_at: null },
+  ];
+
   return {
     user: { id: USER, email: 'demo@memex.local', user_metadata: { full_name: 'Demo' } },
     links,
@@ -211,5 +234,8 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
     views,
     agentTokens,
     proposals,
+    decks,
+    deckLinks,
+    deckShares,
   };
 };

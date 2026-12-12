@@ -17,7 +17,7 @@
 import { getErrorMessage, isTransientError } from '../errors';
 import { fingerprint } from './fingerprint';
 import { backoffDelay } from '../outbox/outbox';
-import { applyChanges, CHANGE_TABLES, FILING, touches } from './apply';
+import { applyChanges, CHANGE_TABLES, JOINS, touches } from './apply';
 import type { AppliedChange, Change, ChangeFields, ChangeState, ChangeStorage, ChangeTable } from './types';
 
 export interface ChangeLogOptions {
@@ -75,16 +75,25 @@ const serverAnswered = (error: unknown) => {
   return typeof status === 'number' && status >= 400;
 };
 
-const itemTableOf: Partial<Record<ChangeTable, ChangeTable>> = { spaceLinks: 'links', spaceNotes: 'notes', spaceTasks: 'tasks' };
+/** The two rows a join's key names, in order. */
+const joinOf: Partial<Record<ChangeTable, [ChangeTable, ChangeTable]>> = {
+  spaceLinks: ['spaces', 'links'],
+  spaceNotes: ['spaces', 'notes'],
+  spaceTasks: ['spaces', 'tasks'],
+  deckLinks: ['decks', 'links'],
+};
+
+/** Fields that point at a space: a jot's, a deck's home. */
+const SPACE_FIELDS = ['profile_id', 'space_id'] as const;
 
 /** The rows a change needs to be there first. */
 const needs = (change: Change): string[] => {
-  const item = itemTableOf[change.table];
-  if (item) {
-    const [space, id] = change.key.split(' ');
-    return [`spaces:${space}`, `${item}:${id}`];
+  const join = joinOf[change.table];
+  if (join) {
+    const [a, b] = change.key.split(' ');
+    return [`${join[0]}:${a}`, `${join[1]}:${b}`];
   }
-  return typeof change.fields.profile_id === 'string' ? [`spaces:${change.fields.profile_id}`] : [];
+  return SPACE_FIELDS.flatMap((field) => (typeof change.fields[field] === 'string' ? [`spaces:${change.fields[field]}`] : []));
 };
 
 export const createChangeLog = ({
@@ -316,9 +325,9 @@ export const createChangeLog = ({
     changes.flatMap((change) => {
       if (change.id === sending) return [change];
       if (needs(change).includes(`${table}:${key}`)) {
-        if (FILING.includes(change.table) || change.kind === 'create') return [];
+        if (JOINS.includes(change.table) || change.kind === 'create') return [];
         const fields = { ...change.fields };
-        delete fields.profile_id;
+        SPACE_FIELDS.forEach((field) => delete fields[field]);
         return Object.keys(fields).length ? [{ ...change, fields }] : [];
       }
       return [change];
@@ -334,7 +343,7 @@ export const createChangeLog = ({
     update(table: ChangeTable, key: string, fields: ChangeFields, options: ChangeOptions = {}) {
       const before = [...queue].reverse().find(to(table, key));
       if (before?.kind === 'delete') return; // it's going anyway
-      if (before?.kind === 'create' && !('profile_id' in fields)) {
+      if (before?.kind === 'create' && !SPACE_FIELDS.some((field) => field in fields)) {
         // Part of making it, unless it now depends on a space made since
         replace(before.id, { fields: { ...before.fields, ...fields }, status: 'waiting' });
       } else if (before?.kind === 'update') {
@@ -361,7 +370,7 @@ export const createChangeLog = ({
         key,
       );
       // Never left this device: there's nothing on the server to delete
-      const gone = unsent && !FILING.includes(table);
+      const gone = unsent && !JOINS.includes(table);
       setQueue(gone ? rest : [...rest, changeOf(table, key, 'delete', fields, {})]);
       soon();
     },

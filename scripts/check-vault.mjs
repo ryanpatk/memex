@@ -108,7 +108,8 @@ const REQUIRED = {
   'journal-day': ['schema', 'type', 'date', 'timezone', 'jots'],
   space: ['schema', 'type', 'id', 'name', 'created', 'updated'],
 };
-const counts = { links: 0, notes: 0, tasks: 0, jots: 0, spaces: 0, journalDays: 0 };
+const counts = { links: 0, notes: 0, tasks: 0, jots: 0, spaces: 0, journalDays: 0, decks: 0 };
+const linkIds = new Set();
 const seenIds = new Map();
 let links = 0;
 let embeds = 0;
@@ -160,7 +161,7 @@ for (const rel of files.filter((f) => f.endsWith('.md'))) {
   if (manifest.files[rel] && manifest.files[rel].id !== (fm.type === 'journal-day' ? fm.date : fm.id)) problem(`${rel}: id differs from manifest`);
 
   switch (fm.type) {
-    case 'link': counts.links++; break;
+    case 'link': counts.links++; linkIds.add(fm.id); break;
     case 'note': counts.notes++; break;
     case 'task': counts.tasks++; break;
     case 'space': counts.spaces++; break;
@@ -181,6 +182,28 @@ for (const rel of files.filter((f) => f.endsWith('.md'))) {
     }
     default: problem(`${rel}: unknown type ${fm.type}`);
   }
+}
+
+// Decks: JSON files with their fields, links that point at link files, and
+// nothing from share links (no token, no hash) anywhere in them.
+const DECK_FIELDS = ['schema', 'type', 'id', 'name', 'kind', 'space', 'position', 'layout', 'links', 'lastOpened', 'created', 'updated'];
+for (const rel of files.filter((f) => f.startsWith('decks/') && f.endsWith('.json'))) {
+  const text = fs.readFileSync(path.join(vault, rel), 'utf8');
+  let deck;
+  try {
+    deck = JSON.parse(text);
+  } catch {
+    problem(`${rel}: not JSON`);
+    continue;
+  }
+  counts.decks++;
+  for (const key of DECK_FIELDS) if (!(key in deck)) problem(`${rel}: missing ${key}`);
+  if (deck.type !== 'deck' || deck.schema !== 1) problem(`${rel}: not a schema-1 deck`);
+  if (rel !== `decks/${deck.id}.json`) problem(`${rel}: named differently from its id`);
+  if (!Array.isArray(deck.links)) problem(`${rel}: links isn't a list`);
+  else for (const id of deck.links) if (!linkIds.has(id)) problem(`${rel}: link ${id} has no file`);
+  if (/mxd_|token|hash/i.test(text)) problem(`${rel}: holds share-link data`);
+  if (manifest.files?.[rel] && manifest.files[rel].id !== deck.id) problem(`${rel}: id differs from manifest`);
 }
 
 for (const [rel, entry] of Object.entries(manifest.files ?? {})) {
@@ -208,7 +231,7 @@ if (manifest.databaseCounts) {
 const imageCounts = { ok: 0, failed: 0, skipped: 0 };
 for (const a of assets) imageCounts[a.status] = (imageCounts[a.status] ?? 0) + 1;
 console.log(`vault ${vault} (exported ${manifest.exportedAt}, YAML via ${parserName})`);
-console.log(`  ${counts.links} links · ${counts.notes} notes · ${counts.tasks} tasks · ${counts.jots} jots in ${counts.journalDays} days · ${counts.spaces} spaces`);
+console.log(`  ${counts.links} links · ${counts.notes} notes · ${counts.tasks} tasks · ${counts.jots} jots in ${counts.journalDays} days · ${counts.spaces} spaces · ${counts.decks} decks`);
 if (manifest.databaseCounts) console.log(`  database: ${Object.entries(manifest.databaseCounts).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 console.log(`  ${links} wikilinks + ${embeds} embeds checked · images ${imageCounts.ok} ok, ${imageCounts.failed} failed, ${imageCounts.skipped} skipped`);
 if (problems.length) {

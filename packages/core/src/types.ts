@@ -257,6 +257,81 @@ export interface UpdateSavedViewData {
   position?: number
 }
 
+/** What made a deck: by hand now; `session` and `smart` are reserved for later milestones. */
+export type DeckKind = 'manual' | 'session' | 'smart'
+
+/**
+ * A deck (CONTEXT.md: Deck): an ordered set of links you open together as
+ * tabs. Separate from spaces: `space_id` is an optional home space, and its
+ * links can come from anywhere (migration 20261212120000_add_decks.sql).
+ */
+export interface Deck {
+  save_state?: SaveState
+  id: string
+  user_id: string
+  name: string
+  /** Home space, or null (deleting the space clears it; the deck stays). */
+  space_id: string | null
+  kind: DeckKind
+  /** Unused until smart decks. */
+  query?: unknown
+  /** `{ density?, sort? }`, read forgivingly by `parseDeckLayout` (decks.ts). */
+  layout: Record<string, unknown>
+  /** Its place among your decks (1 first); null sorts after, by created_at. */
+  position: number | null
+  /** When its tabs were last opened. Setting it doesn't count as editing. */
+  last_opened_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateDeckData {
+  /** Chosen by the client, so a retried save returns the deck already made. */
+  id?: string
+  name: string
+  space_id?: string | null
+  position?: number | null
+  layout?: Record<string, unknown>
+  created_at?: string
+}
+
+export interface UpdateDeckData {
+  name?: string
+  space_id?: string | null
+  layout?: Record<string, unknown>
+  position?: number | null
+  last_opened_at?: string | null
+}
+
+/** One link in one deck, at its place in the deck's order (1…n). */
+export interface DeckLink {
+  save_state?: SaveState
+  id: string
+  user_id: string
+  deck_id: string
+  link_id: string
+  position: number
+  /** Unused for now. */
+  section?: string | null
+  created_at: string
+}
+
+/**
+ * A private read-only share link for a deck, as the app lists it. The token
+ * is shown once when memex-api makes it; only its hash is stored, and the
+ * app never reads the hash.
+ */
+export interface DeckShare {
+  id: string
+  user_id: string
+  deck_id: string
+  label: string | null
+  created_at: string
+  expires_at: string | null
+  revoked_at: string | null
+  last_viewed_at: string | null
+}
+
 /** One "Notes to Self" message. profile_id null = the Home (general) feed. */
 export interface SelfMessage {
   save_state?: SaveState
@@ -563,6 +638,30 @@ export interface Database {
           last_used_at?: string | null
         }
         Update: Partial<Omit<ApiToken, 'id' | 'user_id' | 'created_at'>>
+      }
+      decks: {
+        Row: Omit<Deck, 'save_state'>
+        Insert: Omit<Deck, 'id' | 'created_at' | 'updated_at' | 'save_state' | 'kind' | 'layout' | 'position' | 'last_opened_at' | 'space_id' | 'query'> & {
+          id?: string
+          space_id?: string | null
+          kind?: DeckKind
+          layout?: Record<string, unknown>
+          position?: number | null
+          last_opened_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: Partial<Omit<Deck, 'id' | 'user_id' | 'created_at' | 'save_state'>>
+      }
+      deck_links: {
+        Row: Omit<DeckLink, 'save_state'>
+        Insert: Omit<DeckLink, 'id' | 'created_at' | 'save_state'> & { id?: string; created_at?: string }
+        Update: Partial<Pick<DeckLink, 'position' | 'section'>>
+      }
+      deck_shares: {
+        Row: DeckShare & { token_hash: string }
+        Insert: Pick<DeckShare, 'user_id' | 'deck_id'> & { token_hash: string; label?: string | null; expires_at?: string | null }
+        Update: Partial<Pick<DeckShare, 'revoked_at' | 'last_viewed_at' | 'label'>>
       }
       saved_views: {
         Row: SavedView

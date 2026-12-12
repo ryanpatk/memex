@@ -2,6 +2,7 @@ import { SOURCE_KEYS } from '../capture/input';
 import { ITEM_TYPES, isItemType, type ItemType } from '../itemTypes';
 import { SOURCES, sourceOf, type SourceKey } from '../sources';
 import type { SavedView } from '../types';
+import { isDensity, type Density } from '../density';
 import { matchesTagFilter, matchesTypeFilter, parseList, type SpaceMembership } from './filters';
 import { itemKey, type StreamItem } from './items';
 import { DEFAULT_SORT, isSortField, sameSort, type LibrarySort } from './sort';
@@ -47,6 +48,8 @@ export interface ViewDefinition {
   sort?: LibrarySort;
   /** Absent: opening the view keeps the current layout. */
   layout?: LibraryLayout;
+  /** Absent: opening the view keeps the device's density (docs/decks.md → Density). */
+  density?: Density;
 }
 
 /** A tab: built in, or a saved view from `saved_views`. */
@@ -185,10 +188,11 @@ export const isEmptyFilters = (filters: LibraryFilters) => sameFilters(filters, 
 export const findActiveView = (filters: LibraryFilters, views: readonly LibraryView[]): LibraryView | null =>
   views.find((candidate) => sameFilters(candidate.definition.filters, filters)) ?? null;
 
-/** Whether saving now would change a saved view's layout or sort. */
-export const viewDiffers = (target: LibraryView, current: { sort: LibrarySort; layout: LibraryLayout }): boolean =>
+/** Whether saving now would change a saved view's layout, sort or (when it has one) density. */
+export const viewDiffers = (target: LibraryView, current: { sort: LibrarySort; layout: LibraryLayout; density?: Density }): boolean =>
   !sameSort(target.definition.sort ?? DEFAULT_SORT, current.sort) ||
-  (target.definition.layout ?? 'grid') !== current.layout;
+  (target.definition.layout ?? 'grid') !== current.layout ||
+  (target.definition.density !== undefined && current.density !== undefined && target.definition.density !== current.density);
 
 /* ---------- Stored definitions ---------- */
 
@@ -224,6 +228,7 @@ export const parseViewDefinition = (raw: unknown): ViewDefinition => {
     definition.sort = { field: sort.field, direction: sort.direction };
   }
   if (isLibraryLayout(record.layout)) definition.layout = record.layout;
+  if (isDensity(record.density)) definition.density = record.density;
   return definition;
 };
 
@@ -238,6 +243,7 @@ export const serializeViewDefinition = (definition: ViewDefinition): Record<stri
   },
   ...(definition.sort ? { sort: { ...definition.sort } } : {}),
   ...(definition.layout ? { layout: definition.layout } : {}),
+  ...(definition.density ? { density: definition.density } : {}),
 });
 
 /** Saved rows as tabs, in tab order (position, then oldest first). */

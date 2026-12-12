@@ -7,7 +7,11 @@
  * being taken out of the log.
  */
 
-/** What a change is to. The first six are rows by id; the rest say what's filed where, keyed `<space> <item>`. */
+/**
+ * What a change is to. Most are rows by id; filings say what's filed where,
+ * keyed `<space> <item>`, and deck links what's in which deck, keyed
+ * `<deck> <link>`.
+ */
 export type ChangeTable =
   | 'jots'
   | 'links'
@@ -16,6 +20,8 @@ export type ChangeTable =
   | 'spaces'
   | 'views'
   | 'proposals'
+  | 'decks'
+  | 'deckLinks'
   | 'spaceLinks'
   | 'spaceNotes'
   | 'spaceTasks';
