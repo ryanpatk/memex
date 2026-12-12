@@ -1635,6 +1635,10 @@ const StreamPage = () => {
           .filter(Boolean)
           .join(' · ')
       : null;
+  // While a search runs the note keeps its room (invisible), so the List doesn't jump as it comes and goes
+  const lastLayoutNote = useRef<string | null>(null);
+  if (mcLayoutNote) lastLayoutNote.current = mcLayoutNote;
+  const heldLayoutNote = !mcLayoutNote && view !== 'grid' && gridSearch.trim() ? lastLayoutNote.current : null;
   const openLinkItem = expandedLinkId ? itemsByKey.get(itemKey('link', expandedLinkId)) : undefined;
   const openLink = openLinkItem?.type === 'link' ? openLinkItem.link : null;
 
@@ -1960,11 +1964,16 @@ const StreamPage = () => {
               <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>
             ) : (
               // Its room, until the counts are in (two lines on a phone)
-              arriving && view !== 'grid' && (
+              (arriving && view !== 'grid' && (
                 <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
                   00 jots show in Grid · 00 done tasks are listed here.
                 </p>
-              )
+              )) ||
+              (heldLayoutNote && (
+                <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
+                  {heldLayoutNote}.
+                </p>
+              ))
             )}
             <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream is-${view}`}>
               {body}
