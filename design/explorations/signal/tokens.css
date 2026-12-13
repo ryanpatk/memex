@@ -1,0 +1,142 @@
+/*
+ * Direction 3: Joyful signal. Tokens (design/explorations/signal/RATIONALE.md).
+ *
+ * Exploration only: nothing here ships. Same names as the other directions
+ * (--x-*); src/lab/skins/bridge.css maps them onto today's --mc-* tokens.
+ * Contrast figures are WCAG 2 ratios (design/explorations/contrast.mjs).
+ */
+html[data-lab='signal'] {
+  /* ---- Type: Inter for the interface; Nunito Black for the wordmark and page names ---- */
+  --x-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --x-font-display: var(--x-font-ui); /* card titles and controls: Inter */
+  --x-font-name: 'Nunito', 'Nunito Fallback', ui-rounded, system-ui, sans-serif; /* a deck's name, a page's title */
+  --x-font-meta: var(--x-font-ui);
+  --x-font-mark: 'Nunito', 'Nunito Fallback', ui-rounded, system-ui, sans-serif;
+  --x-t-display: 36px; /* 1.05, -0.02em */
+  --x-t-h1: 28px; /* 1.1, -0.015em: a deck's name, in Nunito Black */
+  --x-t-h2: 20px; /* 1.2 */
+  --x-t-h3: 17px; /* 1.25: a Cozy card's title */
+  --x-t-lg: 15px; /* 1.35: the search field */
+  --x-t-md: 14px; /* 1.4 */
+  --x-t-body: 13px; /* 1.4 */
+  --x-t-sm: 12px; /* 1.35 */
+  --x-lh-display: 1.05;
+  --x-lh-head: 1.15;
+  --x-lh-body: 1.4;
+  --x-track-display: -0.02em;
+  --x-track-head: -0.01em;
+  --x-track-caps: 0.04em;
+  --x-w-500: 400;
+  --x-w-600: 500;
+  --x-w-700: 600;
+  --x-w-800: 600;
+  --x-w-900: 700;
+
+  --x-s1: 4px;
+  --x-s2: 8px;
+  --x-s3: 12px;
+  --x-s4: 16px;
+  --x-s5: 20px;
+  --x-s6: 24px;
+  --x-s8: 32px;
+  --x-s10: 40px;
+  --x-s12: 48px;
+  --x-page-x: 32px; /* 16px on a phone */
+  --x-gutter: 12px;
+
+  /* ---- Radii: 4px, 2px for small things. Exceptions: chips stay pills (999px); dots stay round ---- */
+  --x-r-1: 2px;
+  --x-r-2: 4px;
+  --x-r-3: 4px;
+  --x-r-pill: 999px;
+
+  --x-bw: 1px;
+  --x-ring-w: 2px;
+  --x-ring-off: 2px;
+
+  /* ---- Elevation: none on the page. A popover or sheet: a hairline and one very light shadow ---- */
+  --x-sh-pop: 0 0 0 1px var(--x-line), 0 12px 32px -16px rgba(16, 24, 40, 0.3);
+  --x-sh-card: 0 0 #0000;
+
+  --x-ctl: 36px;
+  --x-ctl-sm: 28px;
+  --x-field: 44px;
+  --x-hit: 44px;
+  --x-row-dense: 34px;
+  --x-row-touch: 44px;
+  --x-icon: 16px;
+
+  --x-grid-gap: 12px;
+  --x-card-pad: 8px;
+  --x-card-title: 600 14px/18px var(--x-font-ui);
+  --x-card-strip: 24px;
+
+  --x-m-press: 120ms;
+  --x-m-base: 200ms;
+  --x-m-write: 280ms;
+
+  /* ---- Colour, light: a cool neutral ground; the Joyful palette in its named places ---- */
+  --x-bg: #f5f6f8;
+  --x-paper: #ffffff;
+  --x-well: #eceef2;
+  --x-ink: #15181d; /* 17.8:1 on paper, 16.4:1 on bg */
+  --x-ink-2: #4a505a; /* 8.1:1 on paper, 7.5:1 on bg */
+  --x-ink-3: #636a75; /* 5.5:1 on paper, 5.0:1 on bg */
+  --x-line: #d6d9df;
+  --x-line-strong: #7b818c; /* 3.9:1 on paper, 3.6:1 on bg */
+  --x-rule: var(--x-line);
+  --x-accent: #5077ff; /* Joyful blue: the + button's fill (white glyph, 3.9:1) */
+  --x-accent-ink: #2f55d6; /* 6.2:1: text and fills that carry white text */
+  --x-on-accent: #ffffff;
+  --x-pri: #2f55d6; /* the primary button is the brand blue, deepened for white text */
+  --x-on-pri: #ffffff;
+  --x-ring: #2f55d6;
+  --x-sel: #2f55d6;
+  --x-sel-bg: #e6edff;
+  --x-ok: #177a43;
+  --x-warn: #8f5a00;
+  --x-err: #c8323a;
+  --x-err-bg: #fdecec;
+  --x-gold: #ffc928;
+  --x-on-gold: #3d2e00;
+  --x-gold-edge: #a87e00;
+  --x-note: var(--x-paper);
+  /* The eight deck colours at full strength: they fill the label strip under ink text (#15181d) */
+  --x-deck-coral: #ff5a6f; /* 5.9:1 under the strip ink */
+  --x-deck-cyan: #00b8f0; /* 7.7:1 */
+  --x-deck-gold: #ffc928; /* 11.6:1 */
+  --x-deck-blue: #6f8fff; /* 6.0:1 (lightened from #5077ff, which gives 4.6:1) */
+  --x-deck-violet: #b38cfd; /* 6.9:1 */
+  --x-deck-green: #2fbf71; /* 7.5:1 */
+  --x-deck-orange: #ff9f2e; /* 8.7:1 */
+  --x-deck-pink: #ff8fc8; /* 8.5:1 */
+  --x-deck-mix: 100%;
+
+  color-scheme: light;
+}
+
+html[data-lab='signal'][data-theme='dark'] {
+  --x-bg: #111317;
+  --x-paper: #191c21;
+  --x-well: #242830;
+  --x-ink: #eceef2;
+  --x-ink-2: #adb3bd;
+  --x-ink-3: #8c929d;
+  --x-line: #2f343d;
+  --x-line-strong: #6a717d;
+  --x-accent: #5077ff;
+  --x-accent-ink: #9db2ff;
+  --x-pri: #4368ec; /* 4.7:1 under white */
+  --x-on-pri: #ffffff;
+  --x-ring: #9db2ff;
+  --x-sel: #9db2ff;
+  --x-sel-bg: #1c2548;
+  --x-ok: #5ecb8c;
+  --x-warn: #e8b45a;
+  --x-err: #ff7a80;
+  --x-err-bg: #3a1c1f;
+  --x-gold-edge: #8a6800;
+  --x-sh-pop: 0 0 0 1px var(--x-line-strong), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
+}
