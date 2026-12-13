@@ -13,6 +13,8 @@ interface LabelStripProps {
   label: CardLabel;
   /** Right side: source, kind or time. */
   meta?: string;
+  /** After the source, where a density shows it (Compact: “site · Dec 3”). */
+  date?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ interface LabelStripProps {
  * the space's own colour, the source, kind or time on the right. A card in no
  * deck keeps the strip (same height, neutral) with no words on the left.
  */
-const LabelStrip = ({ label, meta }: LabelStripProps) => (
+const LabelStrip = ({ label, meta, date }: LabelStripProps) => (
   <div
     className={`mc-lb${label.name ? '' : ' is-unfiled'}`}
     style={label.color ? ({ '--c': label.color } as CSSProperties) : undefined}
@@ -30,7 +32,12 @@ const LabelStrip = ({ label, meta }: LabelStripProps) => (
       {label.name}
       {label.name && label.extra > 0 && ` +${label.extra}`}
     </span>
-    {meta && <i translate="no">{meta}</i>}
+    {meta && (
+      <i translate="no">
+        {meta}
+        {date && <span className="mc-lb-date"> · {date}</span>}
+      </i>
+    )}
   </div>
 );
 

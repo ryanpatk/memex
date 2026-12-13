@@ -21,6 +21,9 @@ import CardsSkeleton from '../components/cards/CardsSkeleton';
 import { interleaveNewestFirst } from '../utils/cardsGrid';
 import {
   compactCardHeight,
+  compactPostHeight,
+  withoutBlankLines,
+  postCardHeight,
   jotCardHeight,
   linkCardHeight,
   noteCardHeight,
@@ -30,6 +33,8 @@ import {
 import LibraryTable, { type TableSpace } from '../components/library/LibraryTable';
 import MasonryLayout, { type MasonryItem } from '../components/stream/MasonryLayout';
 import StreamRow from '../components/stream/StreamRow';
+import { XMark } from '../components/cards/PostParts';
+import { postDate, shortDate } from '../utils/postDates';
 import NoteEditor from '../components/NoteEditor';
 import { FeedbackToast } from '../components/ui';
 import {
@@ -83,6 +88,12 @@ import {
   cardsCount,
   isDoneTask,
   GRID_MIN_COLUMN,
+  cardAuthor,
+  cardPicture,
+  cardText,
+  isXPost,
+  linkCardTitle,
+  linkContentMeta,
   compileJotQuery,
   compileQuery,
   decksByRecent,
@@ -294,7 +305,7 @@ const StreamPage = () => {
   const { data: noteMembership } = useProfileNoteMembership();
   const { data: taskMembership } = useProfileTaskMembership();
   const { toast, flash, dismiss: dismissToast, handleAnimationEnd } = useFeedbackToast();
-  const { decks, index: deckIndex } = useDeckData();
+  const { decks, index: deckIndex, settled: decksSettled } = useDeckData();
   const deckColor = useDeckColor();
 
   /* ---------- URL state: type filter, tag filter, open note ---------- */
@@ -1175,9 +1186,8 @@ const StreamPage = () => {
   /** Whether a link card is image-first (a preview that hasn't failed). */
   const previewUrlOf = useCallback(
     (item: StreamItem | undefined) =>
-      item?.type === 'link' && item.link.preview_image_url && !brokenPreviews.has(item.id)
-        ? item.link.preview_image_url
-        : null,
+      // An author's avatar is never a card's picture (old rows saved one as the preview)
+      item?.type === 'link' && !brokenPreviews.has(item.id) ? cardPicture(item.link) : null,
     [brokenPreviews],
   );
 
@@ -1206,27 +1216,47 @@ const StreamPage = () => {
     if (item.type === 'link') {
       const link = item.link;
       const isExpanded = expandedLinkId === item.id;
+      // A post leads with its words: the X mark, who wrote it, the text as the title
+      const says = cardText(link);
+      const post = isXPost(link) && Boolean(says);
+      const handle = post ? cardAuthor(link)?.handle : undefined;
+      const rowTitle = linkCardTitle(link);
+      const unsaved = link.save_state && link.save_state !== 'saving';
       return (
         <div key={item.key} className={`memex-row-wrap${isExpanded ? ' is-expanded' : ''}`}>
           <StreamRow
             itemKey={item.key}
+            className={post ? 'is-post' : undefined}
             dot={labelFor(item.key).color}
             leading={
-              link.favicon_url ? (
+              post ? (
+                <XMark />
+              ) : link.favicon_url ? (
                 <img src={link.favicon_url} alt="" />
               ) : (
                 <LinkIcon aria-hidden="true" />
               )
             }
-            title={getLinkTitle(link)}
+            title={rowTitle}
             meta={
-              <>
-                <span translate="no">{getHostname(link.url)}</span>
-                <span aria-hidden="true"> · </span>
-                {link.save_state && link.save_state !== 'saving' ? 'Not saved yet' : relativeTime(item.updatedAt)}
-              </>
+              post ? (
+                <>
+                  <span className="memex-row-by" translate="no">
+                    {handle ? `@${handle}` : 'X'}
+                  </span>
+                  <span className="memex-row-sep" aria-hidden="true"> · </span>
+                  <span className="memex-row-date">{unsaved ? 'Not saved yet' : shortDate(postDate(link))}</span>
+                </>
+              ) : (
+                <>
+                  <span translate="no">{getHostname(link.url)}</span>
+                  <span aria-hidden="true"> · </span>
+                  {unsaved ? 'Not saved yet' : relativeTime(item.updatedAt)}
+                  {says && <span className="memex-row-excerpt"> · {says.slice(0, 160)}</span>}
+                </>
+              )
             }
-            thumbnail={brokenPreviews.has(link.id) ? null : link.preview_image_url}
+            thumbnail={brokenPreviews.has(link.id) ? null : cardPicture(link)}
             onActivate={() =>
               selectionMode ? handleToggleSelect(item) : handleOpenLinkDetails(link)
             }
@@ -1234,7 +1264,7 @@ const StreamPage = () => {
             isSelected={isSelected}
             isNew={link.save_state === 'saving'}
             ariaLabel={
-              selectionMode ? `Select ${getLinkTitle(link)}` : `Details for ${getLinkTitle(link)}`
+              selectionMode ? `Select ${rowTitle}` : `Details for ${rowTitle}`
             }
             actions={
               link.save_state && link.save_state !== 'saving' ? (
@@ -1245,7 +1275,7 @@ const StreamPage = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={handleBackgroundLinkClick}
-                aria-label={`Open ${getLinkTitle(link)} in a new tab`}
+                aria-label={`Open ${rowTitle} in a new tab`}
                 title="Open link"
               >
                 <ExternalLink aria-hidden="true" />
@@ -1480,7 +1510,11 @@ const StreamPage = () => {
         if (!item) return 0;
         if (item.type === 'task') return compactCardHeight(width, false, item.task.title.length);
         if (item.type === 'note') return compactCardHeight(width, false, noteDisplayTitle(item.note).length);
-        return compactCardHeight(width, Boolean(previewUrlOf(item)), getLinkTitle(item.link).length);
+        const says = cardText(item.link);
+        if (says && isXPost(item.link)) {
+          return compactPostHeight(width, withoutBlankLines(says), { hasPicture: Boolean(previewUrlOf(item)), quoted: linkContentMeta(item.link)?.quoted?.text, narrow: phone });
+        }
+        return compactCardHeight(width, Boolean(previewUrlOf(item)), getLinkTitle(item.link).length, says.length);
       }
       if (key.startsWith('jot:')) return jotCardHeight(width, mcJotsById.get(key.slice(4))?.body.length ?? 40);
       const item = itemsByKey.get(key);
@@ -1490,11 +1524,18 @@ const StreamPage = () => {
         return noteCardHeight(width, noteDisplayTitle(item.note).length, Math.min(220, noteExcerptLength(item.note)));
       }
       const url = previewUrlOf(item);
+      const says = cardText(item.link);
+      if (says && isXPost(item.link)) {
+        return postCardHeight(width, withoutBlankLines(says), {
+          pictureRatio: url ? layoutRatio(url, item.link.url, item.link.source) : null,
+          quoted: linkContentMeta(item.link)?.quoted?.text,
+        });
+      }
       const titleLength = getLinkTitle(item.link).length;
-      if (url) return pictureCardHeight(width, layoutRatio(url, item.link.url, item.link.source), titleLength);
-      return linkCardHeight(width, titleLength);
+      if (url) return pictureCardHeight(width, layoutRatio(url, item.link.url, item.link.source), titleLength, says.length);
+      return linkCardHeight(width, titleLength, says.length);
     },
-    [compact, itemsByKey, mcJotsById, previewUrlOf],
+    [compact, itemsByKey, mcJotsById, phone, previewUrlOf],
   );
 
   // A card measured at one density is a different size at another
@@ -1512,8 +1553,10 @@ const StreamPage = () => {
       if (item.type === 'task') return `${sizePrefix}mc|t|${item.task.updated_at}|${labelToken}|${unsavedToken(item.task.save_state)}`;
       if (item.type === 'note') return `${sizePrefix}mc|n|${item.note.updated_at}|${labelToken}|${unsavedToken(item.note.save_state)}`;
       const url = previewUrlOf(item);
-      if (!url) return `${sizePrefix}mc|l|${item.link.updated_at}|${labelToken}|${unsavedToken(item.link.save_state)}`;
-      return `${sizePrefix}mc|p|${item.link.updated_at}|${getShownRatio(url) ?? getImageRatio(url) ?? '?'}|${labelToken}`;
+      // A page's words arrive quietly (no “updated” bump): they're part of what sizes the card
+      const saysToken = `${item.link.content_status ?? ''}${item.link.excerpt?.length ?? 0}`;
+      if (!url) return `${sizePrefix}mc|l|${item.link.updated_at}|${labelToken}|${unsavedToken(item.link.save_state)}|${saysToken}`;
+      return `${sizePrefix}mc|p|${item.link.updated_at}|${getShownRatio(url) ?? getImageRatio(url) ?? '?'}|${labelToken}|${saysToken}`;
     },
     [itemsByKey, labelFor, mcJotsById, previewUrlOf, sizePrefix],
   );
@@ -1548,7 +1591,7 @@ const StreamPage = () => {
         <LinkMemoryCard
           link={item.link}
           label={label}
-          withPicture={Boolean(item.link.preview_image_url) && !brokenPreviews.has(item.id)}
+          withPicture={Boolean(cardPicture(item.link)) && !brokenPreviews.has(item.id)}
           onActivate={activateLink}
           onImageError={previewBroken}
           onRemove={removeLinkCard}
@@ -1671,6 +1714,9 @@ const StreamPage = () => {
       : null;
   // While a search runs the note keeps its room (invisible), so the List doesn't jump as it comes and goes
   const lastLayoutNote = useRef<string | null>(null);
+  // A search for links alone (posts, a site, an author) never has that note: no room is held for it
+  const layoutNotePossible =
+    liveQuery.kinds.length === 0 && liveQuery.authors.length === 0 && liveQuery.sources.length === 0 && liveQuery.sites.length === 0 && (liveQuery.types.length === 0 || liveQuery.types.includes('task'));
   if (mcLayoutNote) lastLayoutNote.current = mcLayoutNote;
   const heldLayoutNote = !mcLayoutNote && view !== 'grid' && gridSearch.trim() ? lastLayoutNote.current : null;
   const openLinkItem = expandedLinkId ? itemsByKey.get(itemKey('link', expandedLinkId)) : undefined;
@@ -2187,7 +2233,7 @@ const StreamPage = () => {
                 <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>
               ) : (
                 // Its room, until the counts are in (two lines on a phone)
-                (arriving && view !== 'grid' && (
+                (arriving && view !== 'grid' && layoutNotePossible && (
                   <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
                     00 jots show in Grid · 00 done tasks are listed here.
                   </p>
@@ -2222,6 +2268,7 @@ const StreamPage = () => {
           onRescrape={handleRescrape}
           onDelete={() => openLink && handleDeleteLink(openLink)}
           decks={openLinkDecks}
+          decksReady={decksSettled}
           onFeedback={flash}
           onAddToDeck={() => openLink && setPickFor({ linkIds: [openLink.id], anchor: null })}
         />

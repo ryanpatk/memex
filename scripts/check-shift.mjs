@@ -3,8 +3,9 @@
 /*
  * Layout shift on a cold load (AGENTS.md §2: about 0 at 375, 390, 430 and
  * 1440px wide), on demo data: Everything in each layout (Grid, List, Table,
- * Timeline) at each density (Cozy, Compact, Dense), the Decks page and a
- * deck's page. Each page is loaded fresh with the cache off and a slowed
+ * Timeline) at each density (Cozy, Compact, Dense), posts on X alone in each
+ * (cards that say what was saved, docs/link-content.md), the open card for a
+ * post and a page, the Decks page and a deck's page. Each page is loaded fresh with the cache off and a slowed
  * network, left to settle, and its layout shifts that no press caused are
  * added up (the same sum as CLS). Prints a table and exits 1 when any page
  * shifts by more than LIMIT (default 0.005, as check-density.mjs).
@@ -60,6 +61,8 @@ await send('Page.enable');
 await send('Runtime.enable');
 await send('Network.enable');
 await send('Network.setCacheDisabled', { cacheDisabled: true });
+// The demo's avatars have made-up addresses on X's image host: never asked (an avatar falls back to an initial, the same size)
+await send('Network.setBlockedURLs', { urls: ['*twimg.com*'] });
 // A slowed network (150ms an answer, 1.6Mbit), so pictures and fonts arrive late, as on a phone
 await send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (1600 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
 await send('Page.addScriptToEvaluateOnNewDocument', {
@@ -72,6 +75,10 @@ await send('Page.addScriptToEvaluateOnNewDocument', {
 const WIDTHS = (process.env.WIDTHS ?? '375,390,430,1440').split(',').map(Number);
 const PAGES = [
   ...['grid', 'list', 'table', 'timeline'].flatMap((view) => ['cozy', 'compact', 'dense'].map((density) => ({ name: `Everything ${view} ${density}`, path: `/everything?view=${view}`, density }))),
+  // Cards that say what was saved (docs/link-content.md): posts on X in each density and the Timeline, a page's words in the open card
+  ...[['grid', 'cozy'], ['grid', 'compact'], ['list', 'dense'], ['timeline', 'compact']].map(([view, density]) => ({ name: `Posts ${view} ${density}`, path: `/everything?view=${view}&type=post`, density })),
+  { name: 'Open card (a post)', path: '/everything?view=grid&link=ln-33', density: 'compact' },
+  { name: 'Open card (a page)', path: '/everything?view=grid&link=ln-6', density: 'compact' },
   { name: 'Decks', path: '/decks', density: null },
   { name: `Deck (${DECK})`, path: `/decks/${DECK}`, density: null },
 ].filter((page) => !process.env.ONLY || page.name.toLowerCase().includes(process.env.ONLY.toLowerCase()));

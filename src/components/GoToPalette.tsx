@@ -17,7 +17,10 @@ import {
   deckFollows,
   formatQueryWords,
   getHostname,
+  authorHandle,
   getLinkTitle,
+  linkCardTitle,
+  postTitle,
   globalPins,
   hasOperators,
   jotSnippet,
@@ -199,11 +202,12 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       : searchLinks(links ?? [], q, 6);
     const foundLinks: Destination[] = bestLinks.map((link) => ({
       key: `link-${link.id}`,
-      label: getLinkTitle(link),
+      // A post is found by its words, and says who wrote it
+      label: linkCardTitle(link),
       to: `${EVERYTHING_PATH}?${LINK_PARAM}=${encodeURIComponent(link.id)}`,
       href: link.url,
       icon: <Globe />,
-      meta: getHostname(link.url),
+      meta: postTitle(link) && authorHandle(link) ? `@${authorHandle(link)}` : getHostname(link.url),
       group: 'link',
       linkId: link.id,
     }));

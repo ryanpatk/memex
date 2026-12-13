@@ -85,7 +85,8 @@ describe('saving a link', () => {
     expect(t.filed).toEqual([['s', id]]);
     expect(t.disk.fills.size).toBe(1);
     await settle(1000);
-    expect(t.updates).toEqual([[id, { title: 'The page' }]]);
+    expect(t.updates).toMatchObject([[id, { title: 'The page' }]]);
+    expect(t.updates).toHaveLength(1);
     expect(t.shown()[0]).toMatchObject({ id, title: 'The page', updated_at: '2026-12-11T10:00:00.000Z' });
     expect(t.shown()[0].save_state).toBeUndefined();
     expect(t.shown()).toHaveLength(2);
@@ -106,7 +107,9 @@ describe('saving a link', () => {
     up();
     await settle();
     // …and the second is written again all the same, to stay the newer of the two
-    expect(t.updates).toEqual([[first.id, { title: 'Title of 1' }], [id, { url: 'https://a.test/2' }]]);
+    expect(t.updates).toMatchObject([[first.id, { title: 'Title of 1' }], [id, { url: 'https://a.test/2' }]]);
+    expect(t.updates).toHaveLength(2);
+    expect(Object.keys(t.updates[1][1])).toEqual(['url']);
   });
 
   it('keeps ten quick saves in order, even when their pages answer out of order', async () => {
@@ -138,7 +141,8 @@ describe('saving a link', () => {
     await settle(100);
     t.changes.update('links', id, { title: 'Mine' });
     await settle(1500);
-    expect(t.updates).toEqual([[id, { title: 'Mine' }], [id, { description: 'd' }]]);
+    expect(t.updates).toMatchObject([[id, { title: 'Mine' }], [id, { description: 'd' }]]);
+    expect(t.updates[1][1]).not.toHaveProperty('title');
     expect(t.shown()[0]).toMatchObject({ title: 'Mine', description: 'd' });
   });
 
@@ -174,7 +178,7 @@ describe('another visit', () => {
     disk.fills.set('old', { id: 'old', url: 'https://site.test/old', owner: 'u' }).set('l2', { id: 'l2', url: 'https://a.test/l2', owner: 'x' });
     const t = setUp({}, disk);
     await settle();
-    expect(t.updates).toEqual([['old', { title: 'Title of old' }]]);
+    expect(t.updates).toMatchObject([['old', { title: 'Title of old' }]]);
     expect([...disk.fills.keys()]).toEqual(['l2']);
   });
 });
@@ -189,5 +193,59 @@ describe('a list fetched while titles are being stored', () => {
     await settle(3000);
     const after = await t.saves.fetch(async () => [row(id, { updated_at: 'later' })]);
     expect(after[0].updated_at).toBe('later');
+  });
+});
+
+describe('what the page says (docs/link-content.md)', () => {
+  const post = {
+    title: 'Lee Sample (@lee_sample) on X', description: 'Three thin coats.', image: 'https://pbs.twimg.com/profile_images/1/a_normal.jpg', logo: 'https://x.test/fav.ico',
+    url: 'https://x.com/lee_sample/status/1', excerpt: 'Three thin coats.', kind: 'x-post' as const, source: 'fxtwitter' as const,
+    author: { name: 'Lee Sample', handle: 'lee_sample', avatar: 'https://pbs.twimg.com/profile_images/1/a_normal.jpg' },
+  };
+
+  it('is pending in the save itself, then stored with the details in one quiet change', async () => {
+    const t = setUp({ scrape: () => new Promise((r) => setTimeout(() => r(post), 500)) });
+    const { id } = t.saves.save('https://x.com/lee_sample/status/1', []);
+    expect(t.shown()[0]).toMatchObject({ id, content_status: 'pending' });
+    await settle(100);
+    expect(t.create.mock.calls[0][0]).toMatchObject({ id, content_status: 'pending' });
+    await settle(1000);
+    expect(t.updates).toHaveLength(1);
+    expect(t.updates[0][1]).toMatchObject({
+      title: 'Lee Sample (@lee_sample) on X', excerpt: 'Three thin coats.', content_status: 'done', content_fetched_at: expect.any(String),
+      content_meta: { kind: 'x-post', source: 'fxtwitter', author: { handle: 'lee_sample' }, attempts: 1, fetched_by: 'app' },
+    });
+    // The avatar is not a picture, and a post's words are not your description
+    expect(t.updates[0][1]).not.toHaveProperty('preview_image_url');
+    expect(t.updates[0][1]).not.toHaveProperty('description');
+    // Quiet: the card keeps the time it was saved
+    expect(t.shown()[0]).toMatchObject({ excerpt: 'Three thin coats.', content_status: 'done', updated_at: '2026-12-11T10:00:00.000Z' });
+  });
+
+  it('a page with no words is skipped, not failed', async () => {
+    const t = setUp({ scrape: async () => ({ title: 'A shell', kind: 'page' as const, source: 'page' as const }) });
+    t.saves.save('https://a.test/shell', []);
+    await settle(1000);
+    expect(t.shown()[0]).toMatchObject({ title: 'A shell', content_status: 'skipped' });
+  });
+
+  it('no answer, asked twice: failed, and the save itself is untouched', async () => {
+    const scrape = vi.fn(async () => ({}));
+    const t = setUp({ scrape });
+    const { id } = t.saves.save('https://a.test/gone', []);
+    await settle(1000);
+    expect(scrape).toHaveBeenCalledTimes(2);
+    expect(t.server.map((l) => l.id)).toEqual([id]);
+    expect(t.updates).toMatchObject([[id, { url: 'https://a.test/gone', content_status: 'failed', content_meta: { attempts: 1 } }]]);
+    expect(t.shown()[0]).toMatchObject({ title: 'gone', content_status: 'failed' });
+  });
+
+  it('never writes over a description you gave it', async () => {
+    const t = setUp({ scrape: () => new Promise((r) => setTimeout(() => r({ title: 'T', description: 'Theirs', excerpt: 'Words of the page.', kind: 'page' as const }), 800)) });
+    const { id } = t.saves.save('https://a.test/mine', []);
+    await settle(100);
+    t.changes.update('links', id, { description: 'Mine' });
+    await settle(1500);
+    expect(t.shown()[0]).toMatchObject({ description: 'Mine', excerpt: 'Words of the page.', content_status: 'done' });
   });
 });

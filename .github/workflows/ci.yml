@@ -122,6 +122,9 @@ jobs:
       - name: Everything
         run: node scripts/check-everything.mjs
 
+      - name: Link content
+        run: node scripts/check-link-content.mjs
+
       - name: Decks
         run: node scripts/check-decks.mjs
 

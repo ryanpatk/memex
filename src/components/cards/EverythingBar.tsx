@@ -73,11 +73,14 @@ const EverythingBar = (props: EverythingBarProps) => {
   const { query, onQuery, count } = props;
   const typed = props.value.trim().length > 0;
 
+  const typeEntry = (type: (typeof TYPES)[number]): MenuEntry => ({ id: type, label: typeLabel(type), checked: query.types.includes(type), onSelect: () => onQuery({ ...query, types: toggle(query.types, type) }) });
+  const kindEntry = (kind: MediaKind): MenuEntry => ({ id: kind, label: typeLabel(kind), checked: query.kinds.includes(kind), onSelect: () => onQuery({ ...query, kinds: toggle(query.kinds, kind) }) });
   const typeEntries: MenuEntry[] = [
     { id: 'all', label: 'All types', checked: query.types.length === 0 && query.kinds.length === 0, onSelect: () => onQuery({ ...query, types: [], kinds: [] }) },
     { kind: 'separator', id: 'sep' },
-    ...TYPES.map((type): MenuEntry => ({ id: type, label: typeLabel(type), checked: query.types.includes(type), onSelect: () => onQuery({ ...query, types: toggle(query.types, type) }) })),
-    ...MEDIA_KINDS.map((kind: MediaKind): MenuEntry => ({ id: kind, label: typeLabel(kind), checked: query.kinds.includes(kind), onSelect: () => onQuery({ ...query, kinds: toggle(query.kinds, kind) }) })),
+    // Posts sit beside Links and Notes (a post is still a link: type:link counts it too)
+    ...TYPES.flatMap((type): MenuEntry[] => [typeEntry(type), ...(type === 'link' ? [kindEntry('post')] : [])]),
+    ...MEDIA_KINDS.filter((kind) => kind !== 'post').map(kindEntry),
   ];
   const siteEntries: MenuEntry[] = [
     { kind: 'header', id: 'from', label: 'Saved from' },

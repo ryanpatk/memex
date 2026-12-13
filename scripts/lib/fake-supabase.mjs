@@ -27,7 +27,39 @@ const WORDS = 'paper light river garden signal quiet engine harbor copper lanter
 const words = (seed, n) => Array.from({ length: n }, (_, i) => WORDS[(seed * 7 + i * 13) % WORDS.length]).join(' ');
 const SPACES = ['Reading', 'Design', 'Workshop', 'Recipes', 'Garden', 'Travel', 'Music', 'Research', 'Kitchen', 'Finance notes'];
 
-const seed = ({ links, notes, tasks, jots, imageBase }) => {
+/*
+ * Cards that say what was saved (docs/link-content.md), for
+ * scripts/check-link-content.mjs: posts and pages with made-up words, newest
+ * first. Invented people; the avatar addresses are made up (the check blocks
+ * the host, so nothing is ever asked of it).
+ */
+const AVATAR = (handle) => `https://pbs.twimg.com/profile_images/1000000000000000001/${handle}_normal.jpg`;
+const contentRows = ({ project, imageBase }) => {
+  const base = (n, more) => ({
+    id: uuid(14, n), user_id: USER.id, project_id: project.id, description: null, favicon_url: null, preview_image_url: null, tag_id: null, order_index: -n,
+    is_super_favorite: false, pin_position: null, source: null, source_id: null, lists: [], captured_by: 'app', captured_client: 'fake', url_key: null,
+    excerpt: null, content_meta: null, content_status: null, content_fetched_at: null,
+    created_at: iso(10 + n), updated_at: iso(10 + n), tag: null, link_tags: [], project: { id: project.id, name: project.name }, ...more,
+  });
+  const post = (handle, name, source = 'fxtwitter') => ({ kind: 'x-post', source, author: { name, handle, avatar: AVATAR(handle) }, attempts: 1, fetched_by: 'app' });
+  const done = { content_status: 'done', content_fetched_at: iso(5) };
+  return [
+    // Text only
+    base(1, { url: 'https://x.com/lee_sample/status/1860000000000000001', source: 'x', title: 'Lee Sample (@lee_sample) on X', excerpt: 'Limewash wants three thin coats, never one thick one. The word zanzibarine is only in these words.', content_meta: post('lee_sample', 'Lee Sample'), ...done }),
+    // Saved before link content: the words in the description, the author's avatar as the preview image
+    base(2, { url: 'https://x.com/old_sample/status/1850000000000000002', source: 'x', title: 'Old Sample (@old_sample) on X', description: 'An older save whose words sat in the description.', preview_image_url: AVATAR('old_sample') }),
+    // With its own photo
+    base(3, { url: 'https://x.com/kiln_notes/status/1860000000000000003', source: 'x', title: 'Kiln Notes (@kiln_notes) on X', preview_image_url: `${imageBase}/photo?n=post3`, excerpt: 'Celadon over porcelain slip, cone 6, slow cool.', content_meta: { ...post('kiln_notes', 'Kiln Notes', 'syndication'), media: [{ type: 'photo', url: `${imageBase}/photo?n=post3` }] }, ...done }),
+    // Quoting another post
+    base(4, { url: 'https://x.com/lee_sample/status/1860000000000000004', source: 'x', title: 'Lee Sample (@lee_sample) on X', excerpt: 'This, and it is also why I stopped adding settings.', content_meta: { ...post('lee_sample', 'Lee Sample', 'extension'), quoted: { text: 'Every option you add is a decision you handed to someone else.', author_name: 'Dana Example', author_handle: 'dana_example', url: 'https://x.com/dana_example/status/1850000000000000009' } }, ...done }),
+    // Words that try to be markup
+    base(5, { url: 'https://x.com/sam_invented/status/1860000000000000005', source: 'x', title: 'Sam Invented (@sam_invented) on X', excerpt: 'Hostile <script>window.__pwned = 1</script> <img src=x onerror="window.__pwned = 1"> <b>bold</b> words, see https://example.com/a-link.', content_meta: post('sam_invented', 'Sam Invented'), ...done }),
+    // A page with its first readable text, and no picture
+    base(6, { url: 'https://calm.example.com/principles', title: 'Calm tools, a made-up essay', excerpt: 'Technology should ask for the smallest possible amount of attention. The word quokkaphone is only in these words.', content_meta: { kind: 'page', source: 'page', attempts: 1, fetched_by: 'app' }, ...done }),
+  ];
+};
+
+const seed = ({ links, notes, tasks, jots, imageBase, posts }) => {
   const project = { id: uuid(9, 1), user_id: USER.id, name: 'Library', description: '', created_at: iso(900000), updated_at: iso(900000) };
   const profiles = SPACES.map((name, i) => ({ id: uuid(5, i + 1), user_id: USER.id, name, description: null, color: null, position: i + 1, hidden: false, created_at: iso(800000 - i), updated_at: iso(800000 - i) }));
   const linkRows = Array.from({ length: links }, (_, i) => ({
@@ -37,6 +69,7 @@ const seed = ({ links, notes, tasks, jots, imageBase }) => {
     is_super_favorite: i < 4, pin_position: i < 4 ? i + 1 : null, source: null, source_id: null, lists: [], captured_by: 'app', captured_client: 'fake', url_key: null,
     created_at: iso(60 + i * 47), updated_at: iso(60 + i * 47), tag: null, link_tags: [], project: { id: project.id, name: project.name },
   }));
+  if (posts) linkRows.unshift(...contentRows({ project, imageBase }));
   return {
     projects: [project], profiles, links: linkRows,
     notes: Array.from({ length: notes }, (_, i) => ({ id: uuid(2, i + 1), user_id: USER.id, title: words(i + 5, 4), body: `# ${words(i, 4)}\n\n${words(i, 260)}`, created_at: iso(90 + i * 310), updated_at: iso(90 + i * 310), note_tags: [] })),
@@ -70,9 +103,10 @@ const seed = ({ links, notes, tasks, jots, imageBase }) => {
  * 'refused' with 403. `dropResponses`: n > 0 makes the next n writes but
  * loses the answer. `flaky`: 0–1, how often a write fails one way or the
  * other, by a fixed pattern. All can be changed while it runs through
- * `server.options`.
+ * `server.options`. `posts`: true adds the cards that say what was saved
+ * (posts on X and a page with its words) ahead of the generated links.
  */
-export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape = 1500, links = 1200, notes = 120, tasks = 30, jots = 500 } = {}) => {
+export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape = 1500, links = 1200, notes = 120, tasks = 30, jots = 500, posts = false } = {}) => {
   const options = { latency, scrape, failWrites: false, dropResponses: 0, flaky: 0 };
   let dice = 1;
   /** The same “random” numbers every run. */
@@ -104,9 +138,24 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
     }
     log.push({ at: Date.now(), method: req.method, path: url.pathname, query: url.search, body });
     if (url.pathname === '/api/scrape') {
-      const target = url.searchParams.get('url');
+      // GET ?url= or POST { url, known? } (scraper/README.md)
+      const target = url.searchParams.get('url') ?? body?.url;
       await wait(options.scrape);
-      return reply(200, { success: true, data: { title: `Scraped: ${new URL(target).pathname.slice(1)}`, description: 'A made-up page.', image: null, logo: `http://localhost:${address.port}/photo?fav=1` } });
+      const logo = `http://localhost:${address.port}/photo?fav=1`;
+      const post = /^https:\/\/(x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d+)/.exec(target);
+      // A post: its words, its author (whose avatar is never the picture), nothing counted
+      if (post) {
+        const text = options.postText ?? `Scraped post ${post[3]}: a made-up post about limewash and patience.`;
+        return reply(200, { success: true, data: {
+          title: `Scraped Author (@${post[2]}) on X`, description: text, image: '', logo, url: target, scrapedAt: new Date().toISOString(),
+          excerpt: text, kind: 'x-post', source: 'fxtwitter',
+          author: { name: 'Scraped Author', handle: post[2], avatar: `https://pbs.twimg.com/profile_images/1/${post[2]}_400x400.jpg` },
+        } });
+      }
+      return reply(200, { success: true, data: {
+        title: `Scraped: ${new URL(target).pathname.slice(1)}`, description: 'A made-up page.', image: null, logo, url: target, scrapedAt: new Date().toISOString(),
+        excerpt: options.pageText ?? 'Scraped words: the first readable lines of a made-up page, long enough to wrap onto a second line of a card.', kind: 'page', source: 'page',
+      } });
     }
     await wait(options.latency);
     // memex-api's deck share links (api/src/deckShares.ts, publicDeck.ts), as far as the app sees them
@@ -230,7 +279,7 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
   });
   await new Promise((resolve) => http.listen(port, resolve));
   const address = http.address();
-  db = seed({ links, notes, tasks, jots, imageBase: `http://localhost:${address.port}` });
+  db = seed({ links, notes, tasks, jots, posts, imageBase: `http://localhost:${address.port}` });
   return {
     url: `http://localhost:${address.port}`,
     port: address.port,

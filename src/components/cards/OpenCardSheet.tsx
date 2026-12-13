@@ -11,7 +11,22 @@ import {
   Trash2,
   Layers,
 } from 'lucide-react';
-import { type LinkWithTag, getLinkTitle, hostOf, relativeTime } from '@memex/core';
+import {
+  type LinkWithTag,
+  cardAuthor,
+  cardAvatar,
+  cardPicture,
+  cardText,
+  contentSourceLabel,
+  getLinkTitle,
+  hostOf,
+  isXPost,
+  linkCardTitle,
+  linkContentMeta,
+  relativeTime,
+} from '@memex/core';
+import { Avatar, Linkified } from './PostParts';
+import { postDate, shortDate } from '../../utils/postDates';
 import { useProfiles } from '../../hooks/useProfiles';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
 import { useProfileLinkMembership } from '../../hooks/useProfileLinks';
@@ -45,6 +60,8 @@ interface OpenCardSheetProps {
   onMove?: () => void;
   /** The decks this card is in right now, each a link to the deck. */
   decks?: { id: string; name: string; color: string; to: string }[];
+  /** False until the decks are known: the pills and “+ Deck” then arrive together, and nothing moves. */
+  decksReady?: boolean;
   onFeedback: (message: string) => void;
   /** Add to deck… (docs/decks.md). */
   onAddToDeck?: () => void;
@@ -56,7 +73,11 @@ interface OpenCardSheetProps {
  * “+ Space”, the title big, host and saved date, the description, one
  * primary action (Open) and ••• for the rest: Copy link, Pin (or Pin in
  * <space> when Cards shows one space; the gold Pinned button's launcher),
- * Refresh preview, Edit…, Delete. A label edge in the space's colour runs
+ * Refresh preview, Edit…, Delete. It shows everything the card knows of
+ * what was saved (docs/link-content.md): a post's author and whole text,
+ * the post it quotes, a page's first readable text, and where the text came
+ * from. That text is from the web: plain text only, its addresses tappable
+ * but never opened for you. An author's avatar is never the picture. A label edge in the space's colour runs
  * along the sheet's foot.
  */
 const OpenCardSheet = ({
@@ -69,6 +90,7 @@ const OpenCardSheet = ({
   onRescrape,
   onDelete,
   decks = [],
+  decksReady = true,
   onFeedback,
   onAddToDeck,
 }: OpenCardSheetProps) => {
@@ -96,9 +118,16 @@ const OpenCardSheet = ({
 
   if (!link) return null;
   const open = current !== null;
-  const title = getLinkTitle(link);
   const host = hostOf(link.url);
-  const picture = link.preview_image_url && !imageFailed ? link.preview_image_url : null;
+  const text = cardText(link);
+  const post = isXPost(link) && Boolean(text);
+  const title = post ? linkCardTitle(link) : getLinkTitle(link);
+  const shownPicture = cardPicture(link);
+  const picture = shownPicture && !imageFailed ? shownPicture : null;
+  const author = post ? cardAuthor(link) : null;
+  const quoted = post ? linkContentMeta(link)?.quoted : undefined;
+  const description = link.description?.trim() ?? '';
+  const source = link.excerpt?.trim() ? contentSourceLabel(link) : null;
   const edgeColor = decks[0]?.color ?? (memberSpaces[0] ? colors.get(memberSpaces[0].id) : undefined);
 
   const copy = async () => {
@@ -128,30 +157,83 @@ const OpenCardSheet = ({
   return (
     <>
       <Sheet open={open && !editing} onClose={onClose} label={title} width={1120} initialFocus={openRef} className="mc-open-card">
-        <div className="mc-open">
+        <div className={`mc-open${post && !picture ? ' is-text' : ''}`}>
           {picture ? (
             <img className="mc-open-pic" src={picture} alt="" onError={() => setImageFailed(true)} />
-          ) : (
+          ) : post ? null : (
             <div className="mc-open-pic is-empty" aria-hidden="true">
               {host.slice(0, 1).toUpperCase()}
             </div>
           )}
           <div className="mc-open-body">
             <div className="mc-open-spaces">
-              {decks.map((deck) => (
-                <SpacePill key={deck.id} name={deck.name} color={deck.color} size="xs" selected to={deck.to} ariaLabel={`In the deck ${deck.name}. Open it`} />
-              ))}
-              {onAddToDeck && (
+              {decksReady &&
+                decks.map((deck) => (
+                  <SpacePill key={deck.id} name={deck.name} color={deck.color} size="xs" selected to={deck.to} ariaLabel={`In the deck ${deck.name}. Open it`} />
+                ))}
+              {decksReady && onAddToDeck && (
                 <button type="button" className="mc-pill is-add is-xs is-plain" onClick={onAddToDeck}>
                   <Plus aria-hidden="true" width={18} height={18} /> Deck
                 </button>
               )}
             </div>
-            <h2 className={`mc-h1 mc-open-title${title.length > 180 ? ' is-very-long' : title.length > 80 ? ' is-long' : ''}`}>{title}</h2>
-            <p className="mc-lab">
-              <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
-            </p>
-            {link.description && <p className="mc-body mc-open-desc">{link.description}</p>}
+            {post ? (
+              <>
+                {/* The words are the card: the heading names it for a screen reader */}
+                <h2 className="mc-open-title is-post-title">{title}</h2>
+                <div className="mc-open-by">
+                  <Avatar src={cardAvatar(link)} name={author?.name ?? author?.handle ?? 'X'} size={44} />
+                  <span className="mc-open-by-names">
+                    <b translate="no" dir="auto">
+                      {author?.name ?? (author?.handle ? `@${author.handle}` : 'A post on X')}
+                    </b>
+                    <span>
+                      {author?.name && author.handle && <span translate="no">@{author.handle} · </span>}
+                      {shortDate(postDate(link))}
+                    </span>
+                  </span>
+                </div>
+                <p className="mc-open-text" dir="auto">
+                  <Linkified text={text} />
+                </p>
+                {quoted && (
+                  <div className="mc-open-quote">
+                    <span className="mc-open-quote-by">
+                      Quoted{quoted.author_name || quoted.author_handle ? ' · ' : ''}
+                      <span translate="no">
+                        {quoted.author_name}
+                        {quoted.author_handle ? `${quoted.author_name ? ' ' : ''}@${quoted.author_handle}` : ''}
+                      </span>
+                    </span>
+                    <span className="mc-open-quote-text" dir="auto">
+                      {quoted.text}
+                    </span>
+                    {quoted.url && /^https?:\/\//.test(quoted.url) && (
+                      <a href={quoted.url} target="_blank" rel="noopener noreferrer nofollow">
+                        Open the quoted post
+                      </a>
+                    )}
+                  </div>
+                )}
+                <p className="mc-lab">
+                  <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className={`mc-h1 mc-open-title${title.length > 180 ? ' is-very-long' : title.length > 80 ? ' is-long' : ''}`}>{title}</h2>
+                <p className="mc-lab">
+                  <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
+                </p>
+                {description && description !== text && <p className="mc-body mc-open-desc">{description}</p>}
+                {text && (
+                  <p className="mc-open-text is-page" dir="auto">
+                    <Linkified text={text} />
+                  </p>
+                )}
+              </>
+            )}
+            {source && <p className="mc-open-source">{source}</p>}
             <div className="mc-open-actions">
               <a
                 ref={openRef}

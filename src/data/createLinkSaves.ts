@@ -10,24 +10,25 @@
  * linkSaves.ts wires it to the app.
  */
 import {
+  contentFromScrape,
   filingKey,
   getUrlTitle,
   hostOf,
+  isAvatarUrl,
   normalizeUrlKey,
   WEB_CLIENT,
   withAppProvenance,
   type ChangeLog,
   type LinkWithTag,
+  type ScrapedContent,
   type UpdateLinkData,
 } from '@memex/core';
 
-/** What the scraper knows about a page. */
-export interface PageDetails {
-  title?: string;
-  description?: string;
-  image?: string | null;
-  logo?: string | null;
-}
+/**
+ * What the scraper knows about a page: its title and picture, and what it
+ * says (a post's words, a page's first readable text; docs/link-content.md).
+ */
+export type PageDetails = Omit<ScrapedContent, 'image'> & { image?: string | null };
 
 /** A link with its title and picture still to be stored. */
 export interface PendingFill {
@@ -56,10 +57,16 @@ const placeholderFavicon = (url: string) => {
 
 const detailsOf = (page: PageDetails): UpdateLinkData => ({
   ...(page.title ? { title: page.title } : {}),
-  ...(page.description ? { description: page.description } : {}),
+  // A post's words are its excerpt; the description stays free for yours
+  ...(page.description && !(page.kind === 'x-post' && page.excerpt) ? { description: page.description } : {}),
   ...(page.logo ? { favicon_url: page.logo } : {}),
-  ...(page.image ? { preview_image_url: page.image } : {}),
+  // An author's avatar is never a card's picture
+  ...(page.image && !isAvatarUrl(page.image) ? { preview_image_url: page.image } : {}),
 });
+
+/** What the page says, as the link stores it: the excerpt, who wrote it, and how the read went. */
+const contentOf = (page: PageDetails | null, row: LinkWithTag | undefined): UpdateLinkData =>
+  contentFromScrape(page as ScrapedContent | null, { now: new Date().toISOString(), fetchedBy: 'app', previous: row });
 
 export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = (run) => void setTimeout(run, 0) }: LinkSavePorts) => {
   let owner: string | null = null;
@@ -68,23 +75,29 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
   /** Links whose details aren't stored yet → their URL. */
   const toFill = new Map<string, string>();
   const reading = new Map<string, Promise<void>>();
+  /** Links whose page has answered. */
+  const answered = new Set<string>();
 
   /** Read the page and show what it says. */
   const read = (id: string, url: string): Promise<void> => {
     let work = reading.get(id);
     if (!work) {
       work = scrape(url)
-        .catch(() => ({}))
+        .catch((): PageDetails => ({}))
         .then((page) => {
           const found = detailsOf(page);
           const row = links()?.find((link) => link.id === id);
           // Renamed while we were waiting: your title stays. Deleted: nothing to say
           if (row?.title && row.title !== getUrlTitle(url)) delete found.title;
-          if (Object.keys(found).length === 0) {
+          // Words you wrote meanwhile stay too
+          if (row?.description?.trim()) delete found.description;
+          if (Object.keys(found).length === 0 && !page.excerpt && !page.kind && !page.url) {
             reading.delete(id); // nothing (offline, or the page said no): worth asking again later
             return;
           }
-          if (!links() || row) changes.update('links', id, { ...found }, { quiet: true, hold: true });
+          answered.add(id);
+          // One quiet change: the details and what the page says, no “updated” bump, no list read again
+          if (!links() || row) changes.update('links', id, { ...found, ...contentOf(page, row) }, { quiet: true, hold: true });
         });
       reading.set(id, work);
     }
@@ -99,7 +112,12 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
       if (waiting) changes.release('links', id);
       // Nothing to store (the page said nothing, or said it before the link was
       // sent): still written, the same URL, so it keeps its place among the others
-      else if (links()?.some((link) => link.id === id)) changes.update('links', id, { url }, { quiet: true });
+      else {
+        const row = links()?.find((link) => link.id === id);
+        // Asked twice and no answer: marked failed (it stays so until a later retry; docs/link-content.md)
+        if (row) changes.update('links', id, { url, ...(answered.has(id) ? {} : contentOf(null, row)) }, { quiet: true });
+      }
+      answered.delete(id);
       reading.delete(id);
       toFill.delete(id);
       fills?.remove(id);
@@ -126,6 +144,8 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
         title: getUrlTitle(url),
         favicon_url: placeholderFavicon(url),
         lists: [],
+        // Its words are on their way (the page is read after the card shows)
+        content_status: 'pending',
         is_super_favorite: false,
         order_index: top,
         created_at: at,

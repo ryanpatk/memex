@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gridShowsJots, interleaveNewestFirst, jotMatches, toggleShownType } from './cardsGrid';
-import { jotCardHeight, linesFor, pictureCardHeight, taskCardHeight } from './memoryCardEstimates';
+import { compactCardHeight, compactPostHeight, jotCardHeight, linesFor, linkCardHeight, pictureCardHeight, postCardHeight, taskCardHeight, textLines, withoutBlankLines } from './memoryCardEstimates';
 
 describe('interleaveNewestFirst', () => {
   it('weaves two newest-first lists into one', () => {
@@ -72,5 +72,37 @@ describe('toggleShownType', () => {
   });
   it('unticking the only one means all again', () => {
     expect(toggleShownType(all, ['note'], 'note')).toEqual([]);
+  });
+});
+
+describe('cards that say what was saved', () => {
+  it('counts a post’s lines with its own line breaks, up to the clamp', () => {
+    expect(textLines('one', 300, 8.7, 8)).toBe(1);
+    expect(textLines('one\ntwo\nthree', 300, 8.7, 8)).toBe(3);
+    expect(textLines('word '.repeat(400), 300, 8.7, 8)).toBe(8);
+    expect(textLines('a\n'.repeat(40), 300, 8.7, 8)).toBe(8);
+    expect(withoutBlankLines('one\n\n\ntwo\n \nthree')).toBe('one\ntwo\nthree');
+  });
+
+  it('a post grows with its words, its picture and the post it quotes, and stops at eight lines', () => {
+    const short = postCardHeight(400, 'A few words.');
+    expect(postCardHeight(400, 'word '.repeat(60))).toBeGreaterThan(short);
+    expect(postCardHeight(400, 'word '.repeat(2000))).toBe(postCardHeight(400, 'word '.repeat(4000)));
+    expect(postCardHeight(400, 'A few words.', { pictureRatio: 0.75 })).toBeGreaterThan(short);
+    expect(postCardHeight(400, 'A few words.', { quoted: 'Quoted words.' })).toBeGreaterThan(short);
+    // 12 + 12 + the 24px author line + 10 + one 24px line + 22 + the 44px label strip
+    expect(short).toBe(148);
+  });
+
+  it('a Compact post’s thumbnail sits beside its words, or under them in a phone’s narrow columns', () => {
+    const plain = compactPostHeight(240, 'A few words.');
+    expect(compactPostHeight(240, 'A few words.', { hasPicture: true })).toBe(plain + 36); // 56px thumbnail beside one 20px line
+    expect(compactPostHeight(170, 'A few words.', { hasPicture: true, narrow: true })).toBe(compactPostHeight(170, 'A few words.', { narrow: true }) + 62);
+  });
+
+  it('a page’s first words add up to three lines under the title (two in Compact)', () => {
+    expect(linkCardHeight(400, 20, 500) - linkCardHeight(400, 20)).toBe(8 + 23 * 3);
+    expect(pictureCardHeight(400, 1, 20, 30) - pictureCardHeight(400, 1, 20)).toBeCloseTo(8 + 23);
+    expect(compactCardHeight(240, false, 20, 500) - compactCardHeight(240, false, 20)).toBe(4 + 18 * 2);
   });
 });

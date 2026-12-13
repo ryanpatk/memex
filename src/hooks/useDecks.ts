@@ -100,6 +100,8 @@ export const useDeckData = () => {
     linksOf,
     spacesOf: useCallback((key: string) => spacesByItem.get(key) ?? NO_IDS, [spacesByItem]),
     isPending: decksPending || rowsPending || linksPending,
+    /** Every list a card's decks are worked out from is in (a deck made from a space needs the filings too). */
+    settled: !(decksPending || rowsPending || linksPending) && linkMembership !== undefined,
   };
 };
 

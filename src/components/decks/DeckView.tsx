@@ -7,7 +7,9 @@ import {
   MC_SPACE_COLORS,
   defaultDeckDensity,
   deckLinkEntries,
+  authorHandle,
   deckLinkTitle,
+  postTitle,
   deckSummaryParts,
   noteDisplayTitle,
   getHostname,
@@ -80,7 +82,7 @@ interface DeckViewProps {
 }
 
 const entryTitle = (entry: DeckEntry) =>
-  entry.item.type === 'link' ? deckLinkTitle(entry.item.link) : entry.item.type === 'note' ? noteDisplayTitle(entry.item.note) : entry.item.task.title;
+  entry.item.type === 'link' ? (postTitle(entry.item.link) ?? deckLinkTitle(entry.item.link)) : entry.item.type === 'note' ? noteDisplayTitle(entry.item.note) : entry.item.task.title;
 
 const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, flash, dismiss, onDelete, showBack = false, renameFirst = false }: DeckViewProps) => {
   const navigate = useNavigate();
@@ -438,7 +440,7 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
                 <span className="mc-deck-text">
                   <span className="mc-deck-title">{title}</span>
                   <span className="mc-deck-host" translate={link ? 'no' : undefined}>
-                    {link ? getHostname(link.url) : entry.item.type}
+                    {link ? (postTitle(link) && authorHandle(link) ? `@${authorHandle(link)} · ${getHostname(link.url)}` : getHostname(link.url)) : entry.item.type}
                     {entry.origin === 'added' && rule ? ' · added' : ''}
                   </span>
                 </span>

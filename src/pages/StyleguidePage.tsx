@@ -1,13 +1,14 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Check, GripVertical, MoreHorizontal, Pencil, Pin, Plus, Search, Trash2, X } from 'lucide-react';
-import { MC_MOTION, MC_RADIUS, MC_SPACE, MC_SPACE_COLORS, MC_TYPE } from '@memex/core';
+import { MC_MOTION, MC_RADIUS, MC_SPACE, MC_SPACE_COLORS, MC_TYPE, type LinkWithTag } from '@memex/core';
 import '../styles/cards/kitpage.css';
 import { EVERYTHING_PATH as JOURNAL_PATH } from '../constants/modules';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { setCardsFont, useCardsFont } from '../utils/cardsFont';
 import SaveState from '../components/cards/SaveState';
 import MemoryCard, { AgentBadge } from '../components/cards/MemoryCard';
+import { LinkMemoryCard } from '../components/cards/cards';
 import LabelStrip, { type CardLabel } from '../components/cards/LabelStrip';
 import SpacePill from '../components/cards/SpacePill';
 import { EmptySlot, KeyCap, Swatch, Switch, ToggleGroup } from '../components/cards/Controls';
@@ -46,6 +47,16 @@ const noop = () => {};
 const Art = ({ g, h = 180 }: { g: number; h?: number }) => (
   <span className={`mc-kit-art mc-kit-g${g}`} style={{ height: h }} aria-hidden="true" />
 );
+
+/* Made-up links for the cards that say what was saved (s05). */
+const sampleLink = (id: string, more: Partial<LinkWithTag>): LinkWithTag => ({
+  id, user_id: 'styleguide', project_id: 'styleguide', url: `https://example.com/${id}`, created_at: '2026-12-01T09:00:00.000Z', updated_at: '2026-12-01T09:00:00.000Z', order_index: 0, ...more,
+});
+const samplePost = (handle: string, name: string) => ({ kind: 'x-post', source: 'fxtwitter', author: { name, handle }, attempts: 1 });
+const SAMPLE_POST = sampleLink('post', { url: 'https://x.com/lee_sample/status/1860000000000000001', source: 'x', title: 'Lee Sample (@lee_sample) on X', excerpt: 'Limewash wants three thin coats, never one thick one. Mist the wall first and keep a wet edge.', content_meta: samplePost('lee_sample', 'Lee Sample'), content_status: 'done' });
+const SAMPLE_QUOTE = sampleLink('quote', { url: 'https://x.com/sam_invented/status/1860000000000000005', source: 'x', title: 'Sam Invented (@sam_invented) on X', excerpt: 'This, and it is also why I stopped adding settings.', content_meta: { ...samplePost('sam_invented', 'Sam Invented'), quoted: { text: 'Every option you add is a decision you handed to someone who came to get something done.', author_handle: 'dana_example' } }, content_status: 'done' });
+const SAMPLE_WAITING = sampleLink('waiting', { url: 'https://x.com/kiln_notes/status/1860000000000000003', source: 'x', title: 'status', content_status: 'pending', created_at: new Date().toISOString() });
+const SAMPLE_PAGE = sampleLink('page', { url: 'https://calmtech.example/principles', title: 'Calm technology: principles for tools that respect attention', excerpt: 'Technology should require the smallest possible amount of attention. A calm tool informs and creates calm: it moves to the edge of your attention when it has nothing to say.', content_meta: { kind: 'page', source: 'page', attempts: 1 }, content_status: 'done' });
 
 const Section = ({ id, title, lede, children }: { id: string; title: string; lede: string; children: ReactNode }) => (
   <section className="mc-kit-section" id={id} aria-labelledby={`${id}-h`}>
@@ -484,6 +495,19 @@ const StyleguidePage = () => {
           </Cell>
           <Cell name="Unfiled jot">
             <MemoryCard kind="jot" title="Call Dana back about the design exercise." label={UNFILED} meta="9:02 AM" onActivate={noop} />
+          </Cell>
+          {/* Cards that say what was saved (docs/link-content.md) */}
+          <Cell name="Post: its words lead">
+            <LinkMemoryCard link={SAMPLE_POST} label={UNFILED} onActivate={noop} />
+          </Cell>
+          <Cell name="Post quoting a post">
+            <LinkMemoryCard link={SAMPLE_QUOTE} label={READING} onActivate={noop} />
+          </Cell>
+          <Cell name="Post, words on their way">
+            <LinkMemoryCard link={SAMPLE_WAITING} label={UNFILED} onActivate={noop} />
+          </Cell>
+          <Cell name="Page with its first words">
+            <LinkMemoryCard link={SAMPLE_PAGE} label={READING} onActivate={noop} />
           </Cell>
         </div>
       </Section>

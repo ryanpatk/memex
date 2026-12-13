@@ -5,7 +5,9 @@ import {
   getHostname,
   isPendingItem,
   itemSavedAt,
+  cardPicture,
   itemSourceLabel,
+  linkCardTitle,
   itemTitle,
   itemTypeLabel,
   nextRowIndex,
@@ -95,10 +97,11 @@ const Leading = ({ item, broken, onError, onToggleTaskDone }: {
     );
   }
   const { link } = item;
-  if (link.preview_image_url && !broken) {
+  const picture = cardPicture(link);
+  if (picture && !broken) {
     return (
       <span className="memex-table-leading is-picture">
-        <img src={link.preview_image_url} alt="" loading="lazy" decoding="async" onError={onError} />
+        <img src={picture} alt="" loading="lazy" decoding="async" onError={onError} />
       </span>
     );
   }
@@ -108,6 +111,9 @@ const Leading = ({ item, broken, onError, onToggleTaskDone }: {
     </span>
   );
 };
+
+/** A post is named by its first words (docs/link-content.md). */
+const shownTitle = (item: StreamItem) => (item.type === 'link' ? linkCardTitle(item.link) : itemTitle(item));
 
 const TypeGlyph = ({ item }: { item: StreamItem }) =>
   item.type === 'link' ? (
@@ -237,7 +243,7 @@ const LibraryTable = ({
               onError={() => onPreviewError(item.id)}
               onToggleTaskDone={onToggleTaskDone}
             />
-            <span className="memex-table-title-text">{itemTitle(item)}</span>
+            <span className="memex-table-title-text">{shownTitle(item)}</span>
             {item.type === 'link' && isUnsaved(item.link.save_state) && (
               <SaveState table="links" id={item.id} state={item.link.save_state} onRemove={() => onDelete(item)} />
             )}
@@ -359,7 +365,7 @@ const LibraryTable = ({
             const selected = selectedKeys.has(item.key);
             const expanded = item.type === 'link' && expandedLinkId === item.id;
             const done = item.type === 'task' && item.task.is_done;
-            const title = itemTitle(item);
+            const title = shownTitle(item);
             return (
               <Fragment key={item.key}>
                 <tr

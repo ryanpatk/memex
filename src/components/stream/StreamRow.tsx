@@ -17,6 +17,8 @@ interface StreamRowProps {
   itemKey?: string;
   /** Its space's colour: a dot in Dense rows (styles/cards/decks.css). */
   dot?: string | null;
+  /** More classes for the row (a post: `is-post`). */
+  className?: string;
 }
 
 /** One line of the reading-list view: icon · title / meta · thumbnail · hover actions. */
@@ -33,6 +35,7 @@ const StreamRow = ({
   ariaLabel,
   itemKey,
   dot,
+  className,
 }: StreamRowProps) => {
   const [thumbFailed, setThumbFailed] = useState(false);
 
@@ -51,7 +54,7 @@ const StreamRow = ({
 
   return (
     <div
-      className={`memex-row${isSelected ? ' is-selected' : ''}${isNew ? ' is-new' : ''}`}
+      className={`memex-row${isSelected ? ' is-selected' : ''}${isNew ? ' is-new' : ''}${className ? ` ${className}` : ''}`}
       role={onActivate ? 'button' : undefined}
       tabIndex={onActivate ? 0 : undefined}
       aria-pressed={onActivate && selectionMode ? isSelected : undefined}

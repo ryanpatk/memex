@@ -5,7 +5,8 @@ import {
   type SelfMessage,
   type TaskWithTags,
   getHostname,
-  getLinkTitle,
+  cardPicture,
+  linkCardTitle,
   isVisualLink,
   jotEdit,
   type Entry,
@@ -92,7 +93,7 @@ const Favicon = ({ link }: { link: LinkWithTag }) => {
 /** What a drag of this entry is called (the drag ghost, utils/itemDrag.ts). */
 const entryTitle = (entry: Entry) =>
   entry.kind === 'link'
-    ? getLinkTitle(entry.link)
+    ? linkCardTitle(entry.link)
     : entry.kind === 'note'
       ? entry.note.title || 'Untitled'
       : entry.kind === 'task'
@@ -101,17 +102,19 @@ const entryTitle = (entry: Entry) =>
 
 const Picture = ({ link, className }: { link: LinkWithTag; className?: string }) => {
   const [failed, setFailed] = useState(false);
-  if (!link.preview_image_url || failed) {
+  // An author's avatar is never the picture
+  const picture = cardPicture(link);
+  if (!picture || failed) {
     return (
       <span className={`jr-tile jr-tile--text ${className ?? ''}`}>
         <Favicon link={link} />
-        <span>{getLinkTitle(link)}</span>
+        <span>{linkCardTitle(link)}</span>
       </span>
     );
   }
   return (
     <span className={`jr-tile ${className ?? ''}`}>
-      <img src={link.preview_image_url} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+      <img src={picture} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
     </span>
   );
 };
@@ -433,8 +436,8 @@ const RunView = ({ run, spaces, handlers, scopeSpaceId }: { run: Run; spaces: Jo
                 href={e.link.url}
                 target="_blank"
                 rel="noreferrer"
-                title={getLinkTitle(e.link)}
-                aria-label={getLinkTitle(e.link)}
+                title={linkCardTitle(e.link)}
+                aria-label={linkCardTitle(e.link)}
               >
                 <Picture link={e.link} />
               </a>
@@ -676,11 +679,12 @@ const CardsEntry = ({
     );
   }
   return (
-    <EntryShell {...shell} className={`jr-entry--${isVisualLink(part) ? 'picture' : 'link'} mc-jr-entry`} actions={actions}>
+    <EntryShell {...shell} className={`jr-entry--${isVisualLink(part) && cardPicture(part.link) ? 'picture' : 'link'} mc-jr-entry`} actions={actions}>
       <div className="mc-jr-card">
         <LinkMemoryCard
           link={part.link}
           label={label}
+          variant="timeline"
           onActivate={(link) => (handlers.onOpenLink ? handlers.onOpenLink(link) : window.open(link.url, '_blank', 'noopener'))}
         />
       </div>

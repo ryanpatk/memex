@@ -6,7 +6,8 @@
  * over the DevTools protocol: load (long tasks, blocking time, CLS, DOM
  * size), fast scrolling down and back up (frames, drops, long tasks, cards
  * that move against the rest on screen, blank frames), filter toggles and
- * search typing. Prints JSON. No dependencies: Node's own WebSocket.
+ * search typing (the matcher reads every card's words too: excerpt and
+ * author). Prints JSON. No dependencies: Node's own WebSocket.
  *
  *   node scripts/bench-grid.mjs http://localhost:4173/everything?view=grid [label]
  *   node scripts/bench-grid.mjs "http://localhost:4173/everything?view=timeline" [label]
@@ -85,6 +86,8 @@ results.load = await evaluate(`(async () => {
   const lcp = performance.getEntriesByType('largest-contentful-paint').map((e) => Math.round(e.startTime)).pop();
   return { longTasks: lts.length, longestTask: Math.max(0, ...lts), totalBlockingMs: lts.reduce((s, d) => s + Math.max(0, d - 50), 0), lcp, cls: +window.__cls.toFixed(4),
     domNodes: document.querySelectorAll('*').length, mountedCards: document.querySelectorAll('[data-item-key]').length,
+    // Cards that say what was saved (docs/link-content.md): posts with their words, pages with the first of their text
+    cardsWithWords: document.querySelectorAll('[data-item-key] .mc-post-text, [data-item-key] .mc-card-says, .memex-row.is-post, [data-item-key] .memex-row-excerpt').length,
     layout: ['grid', 'list', 'table', 'timeline'].find((v) => document.querySelector('.mc-ev-page')?.classList.contains('is-' + v)), count: document.querySelector('.mc-ev-count')?.textContent ?? null };
 })()`);
 
@@ -156,7 +159,7 @@ for (const ch of 'kitchen') {
   await sleep(110);
 }
 await sleep(1200);
-results.search = await evaluate(`(() => ({ slowEvents: window.__ev, worstEventMs: Math.max(0, ...window.__ev.map((e) => e[1])), longTasks: window.__lt.slice(), value: ${SEARCH}.value, cards: document.querySelectorAll('[data-item-key]').length }))()`);
+results.search = await evaluate(`(() => ({ slowEvents: window.__ev, worstEventMs: Math.max(0, ...window.__ev.map((e) => e[1])), longTasks: window.__lt.slice(), value: ${SEARCH}.value, count: document.querySelector('.mc-ev-count, .mc-ev-count-inline')?.textContent ?? null, cards: document.querySelectorAll('[data-item-key]').length }))()`);
 
 console.log(JSON.stringify(results, null, 1));
 ws.close();

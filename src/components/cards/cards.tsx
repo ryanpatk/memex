@@ -6,8 +6,13 @@ import {
   type SaveState as SaveStateValue,
   type SelfMessage,
   type TaskWithTags,
+  cardPicture,
+  cardText,
   dueLabel,
   getLinkTitle,
+  isXPost,
+  linkContentMeta,
+  postTitle,
   hostOf,
   isOverdue,
   daysUntilDue,
@@ -16,7 +21,7 @@ import {
   noteDisplayTitle,
 } from '@memex/core';
 import { guessImageRatio } from '../../utils/imageRatios';
-import { MC_MAX_PICTURE_RATIO } from '../../utils/memoryCardEstimates';
+import { MC_MAX_PICTURE_RATIO, withoutBlankLines } from '../../utils/memoryCardEstimates';
 import { useImageRatio } from '../../hooks/useImageRatio';
 import { useShownRatio } from '../../hooks/useShownRatio';
 import { handleBackgroundLinkClick } from '../../utils/openUrlInBackgroundTab';
@@ -25,6 +30,8 @@ import { isUnsaved } from '../../utils/saveState';
 import MemoryCard from './MemoryCard';
 import { linkLabelMeta } from './cardMeta';
 import type { CardLabel } from './LabelStrip';
+import { AuthorLine, QuotedPost } from './PostParts';
+import { shortDate } from '../../utils/postDates';
 
 const agentOf = (row: { captured_by?: string | null; captured_client?: string | null }) =>
   row.captured_by === 'agent' ? row.captured_client || 'Agent' : null;
@@ -61,7 +68,15 @@ interface LinkMemoryCardProps {
   selected?: boolean;
   selectionMode?: boolean;
   pinned?: boolean;
+  /** In the Timeline a card reads like a message: more of the words, with a “more” control. */
+  variant?: 'grid' | 'timeline';
 }
+
+/** Roughly how many lines some words take at ~44 characters a line (enough to know a “more” is worth showing). */
+const roughLines = (text: string) => text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 44)), 0);
+const TIMELINE_LINES = 12;
+/** How long after a save a card waits for its words. */
+const HOLD_MS = 120_000;
 
 /**
  * A link: with a picture (the picture leads; the card stays white) or without
@@ -69,6 +84,13 @@ interface LinkMemoryCardProps {
  * from its remembered or guessed ratio, and only changes size below the
  * viewport, so the grid never shifts as pictures load (same as the classic
  * LinkPreviewCard, docs/library-grid-performance.md).
+ *
+ * Cards lead with what was saved (docs/link-content.md). A post on X is its
+ * author line, its words, its own picture and the post it quotes; an
+ * author's avatar is never the picture. A page shows the first of its
+ * readable text under the title. A card whose words arrive while it is on
+ * screen keeps the size it had (its words clamp to the lines it reserved),
+ * so nothing moves; it takes its full size the next time it is drawn.
  */
 const LinkMemoryCardBase = ({
   link,
@@ -80,10 +102,21 @@ const LinkMemoryCardBase = ({
   selected = false,
   selectionMode = false,
   pinned = false,
+  variant = 'grid',
 }: LinkMemoryCardProps) => {
-  const title = getLinkTitle(link);
+  const text = cardText(link);
+  // Just saved, its words on their way (a row left pending long ago isn't waiting for anything)
+  const waiting = link.content_status === 'pending' && Date.now() - Date.parse(link.created_at) < HOLD_MS;
+  // Drawn while its words were on their way: it keeps that size (see above)
+  const [held] = useState(waiting);
+  const post = isXPost(link) && Boolean(text || waiting);
+  const title = (post && postTitle(link)) || getLinkTitle(link);
   const isNew = useJustSaved(link.save_state);
-  const imageUrl = withPicture ? (link.preview_image_url ?? '') : '';
+  // A held card keeps the shape it was drawn with: a picture that arrives shows small, in the favicon block
+  const imageUrl = withPicture && !held ? (cardPicture(link) ?? '') : '';
+  const heldPicture = withPicture && held && !post ? cardPicture(link) : null;
+  const [heldPictureFailed, setHeldPictureFailed] = useState(false);
+  const [more, setMore] = useState(false);
   const meta = useMemo(() => linkLabelMeta(link), [link]);
   const host = useMemo(() => hostOf(link.url), [link.url]);
   const { ratio, imageRef } = useImageRatio(imageUrl);
@@ -106,10 +139,10 @@ const LinkMemoryCardBase = ({
     [imageRef],
   );
 
-  const top = imageUrl ? (
+  const picture = imageUrl ? (
     <img
       ref={setImage}
-      className={`mc-card-pic${loaded ? ' is-loaded' : ''}`}
+      className={`mc-card-pic${post ? ' mc-post-pic' : ''}${loaded ? ' is-loaded' : ''}`}
       src={imageUrl}
       alt=""
       decoding="async"
@@ -119,9 +152,80 @@ const LinkMemoryCardBase = ({
       onLoad={(event) => reveal(event.currentTarget)}
       onError={() => onImageError?.(link.id)}
     />
-  ) : (
+  ) : null;
+
+  const unsaved = isUnsaved(link.save_state) ? <SaveState table="links" id={link.id} state={link.save_state} onRemove={onRemove && (() => onRemove(link))} /> : undefined;
+  const hover = (
+    <a
+      className="mc-rb is-small"
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={handleBackgroundLinkClick}
+      aria-label={`Open ${title} in a new tab`}
+      title="Open link"
+    >
+      <ExternalLink aria-hidden="true" />
+    </a>
+  );
+  const shared = {
+    label,
+    meta,
+    itemKey: itemKey('link', link.id),
+    onActivate: () => onActivate(link),
+    selected,
+    selectionMode,
+    isNew,
+    pinned,
+    agent: agentOf(link),
+    ariaLabel: selectionMode ? `Select ${title}` : `Open card: ${title}`,
+    actions: hover,
+  };
+
+  if (post) {
+    const quoted = held ? undefined : linkContentMeta(link)?.quoted;
+    const long = variant === 'timeline' && !held && roughLines(text) > TIMELINE_LINES;
+    return (
+      <MemoryCard
+        {...shared}
+        kind="post"
+        className={`${held ? 'is-held' : ''}${imageUrl ? ' has-pic' : ''}${more ? ' is-open' : ''}`}
+        rootRef={imageUrl ? holdRef : undefined}
+        title={title}
+        below={unsaved}
+        content={
+          <>
+            <AuthorLine link={link} />
+            <span className="mc-post-main">
+              {text ? (
+                <span className="mc-post-text" dir="auto">
+                  {variant === 'timeline' ? text : withoutBlankLines(text)}
+                </span>
+              ) : (
+                <span className="mc-post-text is-waiting" aria-hidden="true" />
+              )}
+              {picture}
+            </span>
+            {long && (
+              <button type="button" className="mc-post-more" aria-expanded={more} onClick={() => setMore((open) => !open)}>
+                {more ? 'less' : 'more'}
+              </button>
+            )}
+            {quoted && <QuotedPost quoted={quoted} />}
+          </>
+        }
+      />
+    );
+  }
+
+  // A page: the first of its readable text under the title (a post without words falls here too)
+  const says = isXPost(link) ? '' : text;
+  const description = variant === 'timeline' && link.description?.trim() && link.description.trim() !== says ? link.description.trim() : '';
+  const top = picture ?? (
     <span className="mc-card-fav" aria-hidden="true">
-      {link.favicon_url && !faviconFailed ? (
+      {heldPicture && !heldPictureFailed ? (
+        <img className="is-picture" src={heldPicture} alt="" decoding="async" onError={() => setHeldPictureFailed(true)} />
+      ) : link.favicon_url && !faviconFailed ? (
         <img src={link.favicon_url} alt="" width={28} height={28} decoding="async" onError={() => setFaviconFailed(true)} />
       ) : (
         host.slice(0, 1).toUpperCase()
@@ -131,34 +235,28 @@ const LinkMemoryCardBase = ({
 
   return (
     <MemoryCard
+      {...shared}
+      metaDate={shortDate(link.created_at)}
       kind={imageUrl ? 'picture' : 'link'}
+      className={`${says || (held && !isXPost(link)) ? 'has-says' : ''}${held ? ' is-held' : ''}`}
       rootRef={imageUrl ? holdRef : undefined}
       title={title}
-      label={label}
-      meta={meta}
-      itemKey={itemKey('link', link.id)}
-      onActivate={() => onActivate(link)}
-      selected={selected}
-      selectionMode={selectionMode}
-      isNew={isNew}
-      below={isUnsaved(link.save_state) ? <SaveState table="links" id={link.id} state={link.save_state} onRemove={onRemove && (() => onRemove(link))} /> : undefined}
-      pinned={pinned}
-      agent={agentOf(link)}
-      top={top}
-      ariaLabel={selectionMode ? `Select ${title}` : `Open card: ${title}`}
-      actions={
-        <a
-          className="mc-rb is-small"
-          href={link.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={handleBackgroundLinkClick}
-          aria-label={`Open ${title} in a new tab`}
-          title="Open link"
-        >
-          <ExternalLink aria-hidden="true" />
-        </a>
+      below={
+        <>
+          {description && (
+            <span className="mc-card-says is-description" dir="auto">
+              {description}
+            </span>
+          )}
+          {(says || (held && !isXPost(link))) && (
+            <span className="mc-card-says" dir="auto">
+              {says}
+            </span>
+          )}
+          {unsaved}
+        </>
       }
+      top={top}
     />
   );
 };

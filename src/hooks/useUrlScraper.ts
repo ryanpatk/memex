@@ -1,11 +1,7 @@
-export interface ScrapedUrlData {
-  title?: string
-  description?: string
-  image?: string
-  logo?: string | null
-  scrapedAt?: string
-  url?: string
-}
+import type { ScrapedContent } from '@memex/core'
+
+/** What memex-scraper says about a page (scraper/README.md): the old six fields, and what the page says. */
+export type ScrapedUrlData = Omit<ScrapedContent, 'image'> & { image?: string | null }
 
 const SCRAPER_URL = (import.meta.env.VITE_SCRAPER_URL as string | undefined)?.replace(/\/$/, '')
 
@@ -17,10 +13,13 @@ export const urlScraperApi = {
       return {}
     }
 
-    const response = await fetch(
-      `${SCRAPER_URL}/api/scrape?url=${encodeURIComponent(url)}`,
-      { signal: AbortSignal.timeout(9000) },
-    )
+    // POST since link content: the body can carry what's already known
+    const response = await fetch(`${SCRAPER_URL}/api/scrape`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal: AbortSignal.timeout(9000),
+    })
     const result = await response.json()
     if (!result.success) {
       throw new Error(result.error || 'Scraping failed')

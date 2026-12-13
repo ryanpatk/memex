@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { Check, FileText, Square } from 'lucide-react';
 import { changedSinceProposed, compactDiff, proposalFields, type ProposalTarget } from '@memex/core/agent';
-import { getHostname, type Entry, type FileableEntry, type InboxProposal, type JournalSpace, type Suggestion, getLinkTitle } from '@memex/core';
+import { cardPicture, getHostname, type Entry, type FileableEntry, type InboxProposal, type JournalSpace, type Suggestion, getLinkTitle } from '@memex/core';
 import { useInbox } from '../hooks/useJournal';
 import { useAddToSpace } from '../hooks/useAddToSpace';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
@@ -242,10 +242,11 @@ const ProposalCard = ({
 
 const Thumb = ({ entry }: { entry: FileableEntry }) => {
   const [failed, setFailed] = useState(false);
-  if (entry.kind === 'link' && entry.link.preview_image_url && !failed) {
+  const picture = entry.kind === 'link' ? cardPicture(entry.link) : null;
+  if (picture && !failed) {
     return (
       <span className="mc-inbox-thumb">
-        <img src={entry.link.preview_image_url} alt="" decoding="async" onError={() => setFailed(true)} />
+        <img src={picture} alt="" decoding="async" onError={() => setFailed(true)} />
       </span>
     );
   }

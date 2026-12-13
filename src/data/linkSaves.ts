@@ -9,9 +9,12 @@ import { onLinkSaved } from './linkSavedHook';
 
 const FILL_PREFIX = 'memex.link-fill:';
 
+// Fixture mode has no scraper: a stand-in answers (src/dev/demoScraper.ts). Same test as data/repository.ts
+const FIXTURES = import.meta.env.DEV || import.meta.env.MODE === 'bench' ? import.meta.env.VITE_MEMEX_FIXTURES : undefined;
+
 const saves = createLinkSaves({
   changes,
-  scrape: urlScraperApi.tryScrape,
+  scrape: FIXTURES ? (url) => import('../dev/demoScraper').then((dev) => dev.demoScrape(url)) : urlScraperApi.tryScrape,
   links: () => rowsNow<LinkWithTag>('links'),
   fills: {
     read: () => keysWith(FILL_PREFIX).flatMap((key) => parse<PendingFill>(localStorage.getItem(key)) ?? []),

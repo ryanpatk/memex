@@ -3,7 +3,7 @@ import { Check, Pin, Sparkles } from 'lucide-react';
 import { dragAttrs } from '../../utils/itemDrag';
 import LabelStrip, { type CardLabel } from './LabelStrip';
 
-export type MemoryCardKind = 'picture' | 'link' | 'note' | 'jot' | 'task';
+export type MemoryCardKind = 'picture' | 'link' | 'post' | 'note' | 'jot' | 'task';
 
 export interface MemoryCardProps {
   kind: MemoryCardKind;
@@ -11,6 +11,8 @@ export interface MemoryCardProps {
   label: CardLabel;
   /** Right side of the label strip: host, “note”, “task” or a time. */
   meta?: string;
+  /** After the meta in densities that show it (LabelStrip). */
+  metaDate?: string;
   /** `${type}:${id}`: lets the page resolve ⌘/⇧-clicks, ⌘A and drags. */
   itemKey?: string;
   onActivate?: () => void;
@@ -25,6 +27,10 @@ export interface MemoryCardProps {
   /** Above the body: the picture (picture cards) or favicon block (links). */
   top?: ReactNode;
   excerpt?: string;
+  /** In place of the title line: a post's author, words and picture (the title still names the card). */
+  content?: ReactNode;
+  /** More classes for the root (a card holding its size, a page with words). */
+  className?: string;
   /** Leading control in the body row (the task check). */
   leading?: ReactNode;
   /** Under the title (the task's due chip). */
@@ -48,6 +54,7 @@ const MemoryCard = ({
   title,
   label,
   meta,
+  metaDate,
   itemKey,
   onActivate,
   selected = false,
@@ -57,6 +64,8 @@ const MemoryCard = ({
   agent,
   top,
   excerpt,
+  content,
+  className,
   leading,
   below,
   actions,
@@ -89,6 +98,7 @@ const MemoryCard = ({
     selected ? 'is-selected' : '',
     isNew ? 'is-new' : '',
     done ? 'is-done' : '',
+    className ?? '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -125,13 +135,13 @@ const MemoryCard = ({
       ) : (
         <div className="mc-card-body">
           {agent && textKind && <AgentBadge name={agent} />}
-          <p className="mc-card-title">{title}</p>
+          {content ?? <p className="mc-card-title">{title}</p>}
           {excerpt && <p className="mc-card-excerpt">{excerpt}</p>}
           {below}
         </div>
       )}
       {agent && !textKind && kind !== 'task' && <AgentBadge name={agent} />}
-      <LabelStrip label={label} meta={meta} />
+      <LabelStrip label={label} meta={meta} date={metaDate} />
       {selectionMode ? (
         <span className={`mc-tick${selected ? '' : ' is-off'}`} aria-hidden="true">
           <Check />
