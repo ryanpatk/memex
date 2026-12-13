@@ -11,7 +11,7 @@
  * well under a frame.
  */
 import { stripMarkdown } from './markdown';
-import { cardText, linkContentMeta } from './linkContent';
+import { cardDescription, cardText, linkContentMeta } from './linkContent';
 import { getHostname, getLinkTitle } from './links';
 import type { LinkWithTag, NoteWithTags, TaskWithTags } from './types';
 
@@ -86,7 +86,7 @@ export const scoreLink = (link: LinkWithTag, words: readonly string[]): number =
     { text: cardText(link), ...EXCERPT },
     { text: getHostname(link.url), ...HOST },
     { text: link.url, ...ADDRESS },
-    { text: link.description, ...TEXT },
+    { text: cardDescription(link), ...TEXT },
     { text: linkContentMeta(link)?.quoted?.text, ...TEXT },
   ]);
 

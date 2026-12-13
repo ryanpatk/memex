@@ -4,6 +4,7 @@
  * comes in through `CaptureStore`, already scoped to one user, so the service
  * never sees (or forgets) a user id.
  */
+import { decodeHtmlEntities } from '../entities';
 import { xPostRef, type ContentStatus, type LinkContentMeta, type LinkContentPatch } from '../linkContent';
 import type { SourceKey } from '../sources';
 import { identifySource, legacyIdFragments } from './identify';
@@ -271,8 +272,8 @@ export function createCaptureService(store: CaptureStore, options: CaptureServic
       try {
         link = await store.insertLink({
           url: input.url,
-          title: input.title || scraped.title?.trim() || null,
-          description: input.description || scraped.description?.trim() || null,
+          title: input.title || (scraped.title ? decodeHtmlEntities(scraped.title).trim() : '') || null,
+          description: input.description || (scraped.description ? decodeHtmlEntities(scraped.description).trim() : '') || null,
           favicon_url: httpUrl(scraped.favicon) || input.favicon || null,
           preview_image_url: input.image || httpUrl(scraped.image) || fallbackImage,
           source: input.source,

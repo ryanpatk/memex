@@ -18,8 +18,9 @@
  * under a frame (`compileQuery` folds each card's text once and keeps it).
  */
 import { SOURCE_KEYS } from './capture/input';
+import { decodeHtmlEntities } from './entities';
 import { isItemType, type ItemType } from './itemTypes';
-import { authorHandle, isXPost, linkContentMeta, normalizeHandle } from './linkContent';
+import { authorHandle, cardDescription, isXPost, linkContentMeta, normalizeHandle } from './linkContent';
 import { getHostname, getLinkTitle } from './links';
 import { stripMarkdown } from './markdown';
 import { foldText } from './search';
@@ -561,12 +562,12 @@ const linkHaystack = (link: Extract<StreamItem, { type: 'link' }>['link']): stri
   const meta = linkContentMeta(link);
   return [
     getLinkTitle(link),
-    link.excerpt ?? '',
+    link.excerpt ? decodeHtmlEntities(link.excerpt) : '',
     meta?.author?.name ?? '',
     meta?.author?.handle ? `@${meta.author.handle}` : '',
     getHostname(link.url),
     link.url,
-    link.description ?? '',
+    cardDescription(link),
     meta?.quoted?.text ?? '',
   ].join('\n');
 };

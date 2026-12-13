@@ -249,4 +249,44 @@ describe('linkCardTitle', () => {
     expect(linkCardTitle({ url: 'https://x.com/lee_sample/status/1', title: 'Lee Sample (@lee_sample) on X' })).toBe('Lee Sample (@lee_sample) on X');
     expect(linkCardTitle({ url: 'https://example.test/a', title: 'A page', excerpt: 'Its words.' })).toBe('A page');
   });
+
+  it('decodes HTML entities at render and search time for stored pre-B1 and B1 rows', () => {
+    const preB1Post = link('pre-b1', {
+      url: 'https://x.com/lee_sample/status/99',
+      title: 'Lee &amp; Co&#x27;s (@lee_sample) on X',
+      description: 'Don&#x27;t rush it &amp; don&amp;#x27;t skip coats &mdash; &quot;three&quot; wins.',
+      excerpt: null,
+      content_meta: null,
+    });
+    expect(cardText(preB1Post)).toBe(`Don't rush it & don't skip coats — "three" wins.`);
+    expect(linkCardTitle(preB1Post)).toBe(`Don't rush it & don't skip coats — "three" wins.`);
+    expect(scoreLink(preB1Post, ["don't"])).toBeGreaterThan(0);
+
+    const b1Post = link('b1', {
+      url: 'https://x.com/lee_sample/status/100',
+      title: 'Guide &ndash; Don&#x27;t stop',
+      excerpt: 'We&#x27;re testing &amp;#39;entities&amp;#39; &lt;plain&gt;',
+      content_meta: {
+        kind: 'x-post',
+        source: 'fxtwitter',
+        author: { name: 'Lee &amp; Co&#x27;s', handle: 'lee_sample' },
+        quoted: { text: 'It&#x27;s quoted &hellip;', author_name: 'Dana &amp; Sons', author_handle: 'dana_example' },
+      },
+    });
+    expect(cardText(b1Post)).toBe(`We're testing 'entities' <plain>`);
+    expect(cardAuthor(b1Post)).toEqual({ name: `Lee & Co's`, handle: 'lee_sample' });
+    expect(parseContentMeta(b1Post.content_meta)?.quoted).toMatchObject({
+      text: `It's quoted …`,
+      author_name: 'Dana & Sons',
+    });
+    expect(scoreLink(b1Post, ["we're", 'entities'])).toBeGreaterThan(0);
+
+    const preB1Page = link('page-old', {
+      url: 'https://example.test/notes',
+      title: 'Notes &ndash; What we&#x27;ve learned',
+      description: 'Don&#x27;t over-engineer &hellip;',
+    });
+    expect(linkCardTitle(preB1Page)).toBe(`Notes – What we've learned`);
+    expect(scoreLink(preB1Page, ["we've", "don't"])).toBeGreaterThan(0);
+  });
 });

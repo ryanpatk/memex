@@ -91,6 +91,7 @@ import {
   cardAuthor,
   cardPicture,
   cardText,
+  decodeHtmlEntities,
   isXPost,
   linkCardTitle,
   linkContentMeta,
@@ -801,9 +802,11 @@ const StreamPage = () => {
     if (!scraped.logo) return 'failed';
 
     const updates: Record<string, string> = {};
-    if (scraped.title && scraped.title !== expandedLink.title) updates.title = scraped.title;
-    if (scraped.description && scraped.description !== expandedLink.description) {
-      updates.description = scraped.description;
+    const nextTitle = scraped.title ? decodeHtmlEntities(scraped.title).trim() : '';
+    const nextDescription = scraped.description ? decodeHtmlEntities(scraped.description).trim() : '';
+    if (nextTitle && nextTitle !== expandedLink.title) updates.title = nextTitle;
+    if (nextDescription && nextDescription !== expandedLink.description) {
+      updates.description = nextDescription;
     }
     if (scraped.logo !== expandedLink.favicon_url) updates.favicon_url = scraped.logo;
     if (scraped.image && scraped.image !== expandedLink.preview_image_url) {

@@ -6,6 +6,7 @@
  * caps sizes, and pages with keyset cursors (keyset.ts).
  */
 import { httpUrl, isUuid } from '../capture/input';
+import { decodeHtmlEntities } from '../entities';
 import { markdownExcerpt, noteDisplayTitle } from '../markdown';
 import { hostOf, sourceOf, type SourceKey } from '../sources';
 import { IMAGE_LIMITS, markdownImages, type AgentImage } from './images';
@@ -197,8 +198,10 @@ const instant = (ms: number) => canonicalTimestamp(new Date(ms).toISOString());
 function titleOf(r: AgentRecord): string {
   const T = AGENT_LIMITS.titleChars;
   switch (r.type) {
-    case 'link':
-      return clip(r.title?.trim() || (r.url ? hostOf(r.url) : '') || 'Untitled link', T);
+    case 'link': {
+      const decoded = r.title ? decodeHtmlEntities(r.title).trim() : '';
+      return clip(decoded || (r.url ? hostOf(r.url) : '') || 'Untitled link', T);
+    }
     case 'note':
       return clip(noteDisplayTitle({ title: r.title ?? undefined, body: r.text ?? '' }), T);
     case 'task':
@@ -209,7 +212,8 @@ function titleOf(r: AgentRecord): string {
 }
 
 function excerptOf(r: AgentRecord, title: string): string | null {
-  const text = r.text?.trim();
+  const raw = r.type === 'link' && r.text ? decodeHtmlEntities(r.text) : r.text;
+  const text = raw?.trim();
   if (!text) return null;
   const E = AGENT_LIMITS.excerptChars;
   if (r.type === 'note') return markdownExcerpt(text, E) || null;
@@ -221,7 +225,7 @@ function excerptOf(r: AgentRecord, title: string): string | null {
 /** A link's fetched text and who wrote it; `max` cuts the text (lists), null keeps it whole. No counts, no pictures. */
 function contentOf(r: AgentRecord, max: number | null): AgentLinkContent | undefined {
   if (r.type !== 'link') return undefined;
-  const text = r.excerpt?.trim();
+  const text = r.excerpt ? decodeHtmlEntities(r.excerpt).trim() : '';
   if (!text) return undefined;
   const meta = parseContentMeta(r.content_meta);
   const cut = max !== null && text.length > max;
@@ -383,7 +387,7 @@ export function createAgentReadService(store: AgentReadStore, deps: { now?: () =
       if (!isUuid(args.id)) throw new AgentInputError('id must be an item id from another tool');
       const [record, names] = await Promise.all([store.getItem(args.type, args.id.toLowerCase()), spaceNames()]);
       if (!record) throw new AgentNotFoundError(`No ${args.type} with that id`);
-      const text = record.text ?? null;
+      const text = record.type === 'link' && record.text ? decodeHtmlEntities(record.text) : (record.text ?? null);
       const max = AGENT_LIMITS.fullTextChars;
       const detail: AgentItemDetail = {
         ...summarize(record, names, null),

@@ -266,6 +266,15 @@ describe('GET /share/decks/<token>', () => {
     expect(headers).toEqual(SECURITY_HEADERS);
   });
 
+  it('decodes HTML entities in shared deck link titles without mutating stored rows', async () => {
+    const { state, tokens } = await world();
+    state.links[0].title = 'Don&#x27;t rush &amp; limewash &ndash; &amp;#x27;notes&amp;#x27;';
+    fakeDb(state);
+    const { res, text } = await get(tokens.live);
+    expect(res.status).toBe(200);
+    expect(JSON.parse(text).links[0].title).toBe(`Don't rush & limewash – 'notes'`);
+  });
+
   it('answers revoked, expired, deleted-deck, malformed and unknown tokens with one identical 404', async () => {
     const { state, tokens } = await world();
     fakeDb(state);

@@ -11,6 +11,7 @@
  * shared by the web app, memex-api and tests. Fetched text is data from the
  * web: it is only ever shown as plain text.
  */
+import { decodeHtmlEntities } from './entities';
 import { getHostname, getLinkTitle } from './links';
 import type { Link } from './types';
 
@@ -111,7 +112,7 @@ export const tidyText = (raw: string): string =>
  */
 export const capExcerpt = (raw: unknown, max: number, atWord = false): string => {
   if (typeof raw !== 'string') return '';
-  const tidy = tidyText(raw);
+  const tidy = tidyText(decodeHtmlEntities(raw));
   if (tidy.length <= max) return tidy;
   if (!atWord) return tidy.slice(0, max);
   const cut = tidy.slice(0, max);
@@ -166,7 +167,7 @@ export const upgradeAvatarUrl = (url: string): string => (isAvatarUrl(url) ? url
 const parseAuthor = (raw: unknown): ContentAuthor | undefined => {
   if (!isRecord(raw)) return undefined;
   const author: ContentAuthor = {};
-  const name = text(raw.name, 100);
+  const name = text(typeof raw.name === 'string' ? decodeHtmlEntities(raw.name) : raw.name, 100);
   const handle = normalizeHandle(raw.handle);
   const avatar = httpUrl(raw.avatar);
   if (name) author.name = name;
@@ -193,7 +194,7 @@ const parseQuoted = (raw: unknown): ContentQuoted | undefined => {
   if (!isRecord(raw)) return undefined;
   const quotedText = capExcerpt(raw.text, QUOTED_TEXT_MAX);
   if (!quotedText) return undefined;
-  const name = text(raw.author_name, 100);
+  const name = text(typeof raw.author_name === 'string' ? decodeHtmlEntities(raw.author_name) : raw.author_name, 100);
   const handle = normalizeHandle(raw.author_handle);
   const url = httpUrl(raw.url);
   return { text: quotedText, ...(name ? { author_name: name } : {}), ...(handle ? { author_handle: handle } : {}), ...(url ? { url } : {}) };
@@ -325,8 +326,8 @@ export const fillFromScrape = (
 ): Partial<Pick<Link, 'title' | 'description' | 'favicon_url' | 'preview_image_url'>> => {
   if (!scraped) return {};
   const fill: Partial<Pick<Link, 'title' | 'description' | 'favicon_url' | 'preview_image_url'>> = {};
-  const title = text(scraped.title, 500);
-  const description = text(scraped.description, 2000);
+  const title = text(typeof scraped.title === 'string' ? decodeHtmlEntities(scraped.title) : scraped.title, 500);
+  const description = text(typeof scraped.description === 'string' ? decodeHtmlEntities(scraped.description) : scraped.description, 2000);
   if (!link.title?.trim() && title) fill.title = title;
   if (!link.description?.trim() && description) fill.description = description;
   if (!link.favicon_url && scraped.logo) fill.favicon_url = scraped.logo;
@@ -364,14 +365,19 @@ export const isXPost = (link: Pick<CardLink, 'url' | 'source' | 'content_meta'>)
 
 /**
  * The text a card leads with: the excerpt; for an X post saved before B1,
- * the description it already has (that is where the post text went).
+ * the description it already has (that is where the post text went). Decoded
+ * to plain text at read time so older stored rows render cleanly immediately.
  */
 export const cardText = (link: CardLink): string => {
   const excerpt = link.excerpt?.trim();
-  if (excerpt) return excerpt;
-  if (isXPost(link)) return link.description?.trim() ?? '';
+  if (excerpt) return decodeHtmlEntities(excerpt);
+  if (isXPost(link)) return decodeHtmlEntities(link.description?.trim() ?? '');
   return '';
 };
+
+/** A link's description, decoded to plain text for display and search. */
+export const cardDescription = (link: Pick<Link, 'description'>): string =>
+  decodeHtmlEntities(link.description?.trim() ?? '');
 
 /** Who wrote it: from `content_meta`, else the handle in an X address. */
 export const cardAuthor = (link: CardLink): ContentAuthor | null => {

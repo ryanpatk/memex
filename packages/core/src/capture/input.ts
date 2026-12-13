@@ -3,6 +3,7 @@
  * anything a client sends. Every id that reaches a database filter is checked
  * here first (UUIDs for spaces, tags and links; platform patterns for source ids).
  */
+import { decodeHtmlEntities } from '../entities';
 import { capExcerpt, normalizeHandle, POST_EXCERPT_MAX } from '../linkContent';
 import type { SourceKey } from '../sources';
 import { identifySource, isValidSourceId, type PlatformKey } from './identify';
@@ -107,7 +108,7 @@ export interface ParseCaptureOptions {
 
 const text = (value: unknown, max: number): string | null => {
   if (typeof value !== 'string') return null;
-  const v = value.trim();
+  const v = decodeHtmlEntities(value).trim();
   return v ? v.slice(0, max) : null;
 };
 
@@ -188,7 +189,10 @@ export function parseCaptureInput(body: unknown, options: ParseCaptureOptions): 
   if (b.authorHandle != null && typeof b.authorHandle !== 'string') return fail('authorHandle must be text');
   // A handle that isn't one (too long, odd characters) is dropped, not an error: the text still saves.
   const authorHandle = normalizeHandle(b.authorHandle) ?? null;
-  const authorName = typeof b.authorName === 'string' ? b.authorName.replace(/\s+/g, ' ').trim().slice(0, LIMITS.authorName) || null : null;
+  const authorName =
+    typeof b.authorName === 'string'
+      ? decodeHtmlEntities(b.authorName).replace(/\s+/g, ' ').trim().slice(0, LIMITS.authorName) || null
+      : null;
 
   const note = text(b.note, LIMITS.description);
   return {

@@ -6,6 +6,7 @@ import {
   type SaveState as SaveStateValue,
   type SelfMessage,
   type TaskWithTags,
+  cardDescription,
   cardPicture,
   cardText,
   dueLabel,
@@ -220,7 +221,8 @@ const LinkMemoryCardBase = ({
 
   // A page: the first of its readable text under the title (a post without words falls here too)
   const says = isXPost(link) ? '' : text;
-  const description = variant === 'timeline' && link.description?.trim() && link.description.trim() !== says ? link.description.trim() : '';
+  const rawDescription = variant === 'timeline' ? cardDescription(link) : '';
+  const description = rawDescription && rawDescription !== says ? rawDescription : '';
   const top = picture ?? (
     <span className="mc-card-fav" aria-hidden="true">
       {heldPicture && !heldPictureFailed ? (

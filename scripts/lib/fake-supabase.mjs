@@ -46,8 +46,8 @@ const contentRows = ({ project, imageBase }) => {
   return [
     // Text only
     base(1, { url: 'https://x.com/lee_sample/status/1860000000000000001', source: 'x', title: 'Lee Sample (@lee_sample) on X', excerpt: 'Limewash wants three thin coats, never one thick one. The word zanzibarine is only in these words.', content_meta: post('lee_sample', 'Lee Sample'), ...done }),
-    // Saved before link content: the words in the description, the author's avatar as the preview image
-    base(2, { url: 'https://x.com/old_sample/status/1850000000000000002', source: 'x', title: 'Old Sample (@old_sample) on X', description: 'An older save whose words sat in the description.', preview_image_url: AVATAR('old_sample') }),
+    // Saved before link content: the words in the description (with old scraper entities), the author's avatar as the preview image
+    base(2, { url: 'https://x.com/old_sample/status/1850000000000000002', source: 'x', title: 'Old Sample (@old_sample) on X', description: 'An older save whose words sat in the description &amp; don&#x27;t show raw entities.', preview_image_url: AVATAR('old_sample') }),
     // With its own photo
     base(3, { url: 'https://x.com/kiln_notes/status/1860000000000000003', source: 'x', title: 'Kiln Notes (@kiln_notes) on X', preview_image_url: `${imageBase}/photo?n=post3`, excerpt: 'Celadon over porcelain slip, cone 6, slow cool.', content_meta: { ...post('kiln_notes', 'Kiln Notes', 'syndication'), media: [{ type: 'photo', url: `${imageBase}/photo?n=post3` }] }, ...done }),
     // Quoting another post

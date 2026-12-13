@@ -1,4 +1,5 @@
 import { isDensity, type Density } from './density';
+import { decodeHtmlEntities } from './entities';
 import { getHostname } from './links';
 import { movePin, pinPositionUpdates, type PinPosition } from './pins';
 import type { Deck, DeckLink, DeckShare, Link, Profile } from './types';
@@ -175,9 +176,9 @@ export const openableUrl = (raw: unknown): string | null => {
   }
 };
 
-/** A link's title for lists and copies: its title, else its host. */
+/** A link's title for lists and copies: its title (entities decoded), else its host. */
 export const deckLinkTitle = (link: { title?: string | null; url: string }): string =>
-  link.title?.replace(/\s+/g, ' ').trim() || getHostname(link.url);
+  (link.title ? decodeHtmlEntities(link.title).replace(/\s+/g, ' ').trim() : '') || getHostname(link.url);
 
 /** “Copy links”: one URL per line, in order (only ones that can be opened). */
 export const linksAsText = (links: readonly { url: string }[]): string =>

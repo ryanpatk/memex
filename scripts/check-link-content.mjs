@@ -149,7 +149,7 @@ await section('cards', async () => {
       check(`${where}: a post with no picture is a text card on the normal surface, with its label strip`, (await has(TEXT, '.mc-lb')) && !(await has(TEXT, '.mc-card-pic')) && (await get(`(() => { const c = $card('${TEXT}'); const page = $card('${PAGE}'); return c.classList.contains('is-post') && getComputedStyle(c).backgroundColor === getComputedStyle(page).backgroundColor; })()`)));
       check(`${where}: no colour edge down a side or band along the top`, await get(`(() => { const s = getComputedStyle($card('${TEXT}')); return ['borderLeftWidth', 'borderTopWidth', 'borderRightWidth'].every((k) => parseFloat(s[k]) === 0); })()`));
       check(`${where}: an avatar is never the picture`, (await get('$avatarPictures()')) === 0, `${await get('$avatarPictures()')} found`);
-      check(`${where}: a row saved before link content shows its words, and its avatar beside the author`, (await text(OLD, '.mc-post-text'))?.includes('An older save') && !(await has(OLD, '.mc-card-pic')) && (await has(OLD, '.mc-post-by .mc-avatar')) && /@old_sample/.test((await text(OLD, '.mc-post-by')) ?? ''), await text(OLD));
+      check(`${where}: a row saved before link content shows its decoded words, and its avatar beside the author`, (await text(OLD, '.mc-post-text'))?.includes("An older save whose words sat in the description & don't show raw entities.") && !(await text(OLD, '.mc-post-text'))?.includes('&#x27;') && !(await has(OLD, '.mc-card-pic')) && (await has(OLD, '.mc-post-by .mc-avatar')) && /@old_sample/.test((await text(OLD, '.mc-post-by')) ?? ''), await text(OLD));
       check(`${where}: a post's own photo is its picture`, await get(`Boolean($card('${PHOTO}')?.querySelector('img.mc-card-pic[src*="/photo?n=post3"]'))`));
       check(`${where}: the quoted post is a framed block`, /Quoted/.test((await text(QUOTE, '.mc-post-quote')) ?? '') && /@dana_example/.test((await text(QUOTE, '.mc-post-quote')) ?? '') && (await get(`(() => { const s = getComputedStyle($card('${QUOTE}').querySelector('.mc-post-quote')); return [s.borderLeftWidth, s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth].every((w) => w === s.borderLeftWidth) && parseFloat(s.borderLeftWidth) > 0; })()`)), await text(QUOTE, '.mc-post-quote'));
       check(`${where}: fetched <script> and HTML are plain text`, (await text(HOSTILE, '.mc-post-text'))?.includes('<script>window.__pwned = 1</script>') && !(await has(HOSTILE, '.mc-post-text script, .mc-post-text b, .mc-post-text img')) && (await get('window.__pwned')) === undefined, await text(HOSTILE, '.mc-post-text'));
@@ -174,7 +174,7 @@ await section('cards', async () => {
     check(`${device}, Timeline: a post reads like a message (author line, its words)`, (await ready(entry, 8000)) && (await get(`${entry}.querySelector('.mc-post-text')?.textContent.includes('three thin coats') && Boolean(${entry}.querySelector('.mc-post-by'))`)), await get(`${entry}?.textContent`));
     check(`${device}, Timeline: …with the post it quotes framed`, await get(`Boolean(document.querySelector('.jr-feed [data-item-key="link:${QUOTE}"] .mc-post-quote'))`));
     await open('/everything?view=timeline&from=old_sample');
-    check(`${device}, Timeline: an avatar is never the picture`, (await ready(`document.querySelector('.jr-feed [data-item-key="link:${OLD}"] .mc-post-text')`, 8000)) && (await get('$avatarPictures()')) === 0);
+    check(`${device}, Timeline: an avatar is never the picture, and old entities decode cleanly`, (await ready(`document.querySelector('.jr-feed [data-item-key="link:${OLD}"] .mc-post-text')`, 8000)) && (await get(`document.querySelector('.jr-feed [data-item-key="link:${OLD}"] .mc-post-text')?.textContent.includes("don't show raw entities.")`)) && (await get('$avatarPictures()')) === 0);
     await shot(`cards-${device.toLowerCase()}-timeline`);
   }
   await run(`localStorage.removeItem('memex.density')`);
@@ -203,7 +203,7 @@ await section('sheet', async () => {
     await shot(`sheet-${device.toLowerCase()}-page`);
 
     await open(`/everything?view=grid&link=${OLD}`, `${LOADED} && ${sheet}`);
-    check(`${device}: an old row's open card shows its words, and no avatar as the picture`, (await get(`${sheet}.querySelector('.mc-open-text')?.textContent.includes('An older save')`)) && (await get('$avatarPictures()')) === 0 && !(await get(`Boolean(${sheet}.querySelector('.mc-open-source'))`)));
+    check(`${device}: an old row's open card shows its decoded words, and no avatar as the picture`, (await get(`${sheet}.querySelector('.mc-open-text')?.textContent.includes("An older save whose words sat in the description & don't show raw entities.")`)) && (await get('$avatarPictures()')) === 0 && !(await get(`Boolean(${sheet}.querySelector('.mc-open-source'))`)));
     await chrome.escape();
     await sleep(300);
   }

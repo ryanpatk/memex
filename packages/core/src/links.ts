@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from './entities';
 import type { LinkWithTag, Tag } from './types';
 
 const withProtocol = (url: string) => (url.includes('://') ? url : `https://${url}`);
@@ -85,11 +86,11 @@ export const getLinkTitle = (
   scrapedTitle?: string
 ): string => {
   if (scrapedTitle?.trim()) {
-    return scrapedTitle;
+    return decodeHtmlEntities(scrapedTitle);
   }
   const stored = link.title?.trim();
   if (stored && !isBareUrlTitle(stored, link.url)) {
-    return stored;
+    return decodeHtmlEntities(stored);
   }
   return getUrlTitle(link.url);
 };

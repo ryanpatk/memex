@@ -143,6 +143,21 @@ describe('parseCaptureInput: what the client read on the page', () => {
     expect(ok({ url }).excerpt).toBeNull();
     // Markup is kept as the characters it is; nothing here renders it
     expect(ok({ url, excerpt: '<script>alert(1)</script>' }).excerpt).toBe('<script>alert(1)</script>');
+    // HTML entities (including hex and one level of double encoding) are decoded on ingestion
+    expect(
+      ok({
+        url,
+        title: 'Lee &amp; Co&#x27;s (@lee_sample) on X',
+        description: 'Don&#x27;t rush &hellip;',
+        excerpt: 'It&#x27;s &amp;#x27;decoded&amp;#x27; &amp; clean.',
+        authorName: 'Lee &amp; Co&#39;s',
+      }),
+    ).toMatchObject({
+      title: `Lee & Co's (@lee_sample) on X`,
+      description: `Don't rush …`,
+      excerpt: `It's 'decoded' & clean.`,
+      authorName: `Lee & Co's`,
+    });
   });
 
   it('takes an author name and a handle that looks like one', () => {

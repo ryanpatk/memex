@@ -6,6 +6,7 @@
 export * from './types';
 export * from './itemTypes';
 export * from './errors';
+export * from './entities';
 export * from './markdown';
 export * from './time';
 export * from './url';

@@ -15,6 +15,7 @@ import {
   type LinkWithTag,
   cardAuthor,
   cardAvatar,
+  cardDescription,
   cardPicture,
   cardText,
   contentSourceLabel,
@@ -126,7 +127,7 @@ const OpenCardSheet = ({
   const picture = shownPicture && !imageFailed ? shownPicture : null;
   const author = post ? cardAuthor(link) : null;
   const quoted = post ? linkContentMeta(link)?.quoted : undefined;
-  const description = link.description?.trim() ?? '';
+  const description = cardDescription(link);
   const source = link.excerpt?.trim() ? contentSourceLabel(link) : null;
   const edgeColor = decks[0]?.color ?? (memberSpaces[0] ? colors.get(memberSpaces[0].id) : undefined);
 
