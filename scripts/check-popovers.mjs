@@ -12,17 +12,15 @@
  *   - steady (menus): with a real pointer, hovering the trigger, clicking it
  *     and moving onto the menu leaves both the trigger's and the menu's boxes
  *     exactly where they were (an open trigger keeps its hover look).
- * Prints a table and exits 1 on any failure. Screenshots of the two cases
- * Ryan reported (the open card's ••• menu, the space pills' More) go to
- * SHOTS=<dir> when set.
+ * Prints a table and exits 1 on any failure. Screenshots of the open card's
+ * ••• menu, the type chip's menu and Save as deck go to SHOTS=<dir> when set.
  *
  *   VITE_MEMEX_FIXTURES=1 npx vite build --mode bench --outDir /tmp/memex-fx
  *   npx vite preview --outDir /tmp/memex-fx --port 4173
  *   node scripts/check-popovers.mjs http://localhost:4173 [label]
  *
- * Demo data only (VITE_MEMEX_FIXTURES): it creates three spaces so the More
- * pill appears, which the in-memory fixture forgets on reload. Never point it
- * at a signed-in production account. CHROME=<path> overrides the browser.
+ * Demo data only (VITE_MEMEX_FIXTURES). Never point it at a signed-in
+ * production account. CHROME=<path> overrides the browser.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -102,42 +100,50 @@ const MEASURE = (sel) => `(() => {
 })()`;
 const CLICK = (sel) => `(() => { const el = typeof ${JSON.stringify(sel)} === 'string' ? document.querySelector(${JSON.stringify(sel)}) : null; if (!el) return false; el.click(); return true; })()`;
 
-/** Adds spaces through the New space sheet until the pill row folds some into More. */
-const ensureMoreSpaces = async () => {
-  for (let i = 0; i < 6; i++) {
-    const hasMore = await evaluate(`[...document.querySelectorAll('.mc-pills:not(.is-compact) button')].some((b) => b.textContent.trim() === 'More')`);
-    if (hasMore) return true;
-    if (!(await evaluate(CLICK('button[aria-label="New space"]')))) return false;
-    await sleep(400);
-    await evaluate(`document.querySelector('dialog[open] input')?.focus()`);
-    await send('Input.insertText', { text: `Extra space ${i + 1}` });
-    await evaluate(`(() => { const f = document.querySelector('dialog[open] form'); f?.requestSubmit(); })()`);
-    await sleep(700);
-    // Creating a space opens its page; back to Cards in the app (a reload would forget the demo spaces)
-    await evaluate(`document.querySelector('nav[aria-label="Main"] a[href="/library"]')?.click()`);
-    await sleep(700);
-  }
-  return evaluate(`[...document.querySelectorAll('.mc-pills:not(.is-compact) button')].some((b) => b.textContent.trim() === 'More')`);
-};
-
 const CASES = [
   {
-    name: 'card-actions', note: 'open card sheet ••• (bottom edge, inside a modal sheet)', path: '/library?link=ln-1', shot: true,
+    name: 'card-actions', note: 'open card sheet ••• (bottom edge, inside a modal sheet)', path: '/everything?view=grid&link=ln-1', shot: true,
     open: `document.querySelector('dialog[open] button[aria-label="More actions"]')?.click()`,
     trigger: 'dialog[open] button[aria-label="More actions"]', popover: '[role="menu"][aria-label="Card actions"]', menu: true,
   },
   {
-    name: 'more-spaces', note: 'space pills → More (inside the scrolling pill row, over the grid)', path: '/library', shot: true, setup: ensureMoreSpaces,
-    // Scrolled into view in the pill row first, as you would before clicking it
-    open: `(() => { const b = [...document.querySelectorAll('.mc-pills:not(.is-compact) button')].find((x) => x.textContent.trim() === 'More'); b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); b.click(); })()`,
-    trigger: null, popover: '[role="menu"][aria-label="More spaces"]', menu: true,
+    name: 'type-chip', note: 'Everything “All types” chip (left edge, under the search bar)', path: '/everything?view=grid', shot: true,
+    open: `(() => { const b = [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((x) => x.textContent.trim().startsWith('All types')); window.__trigger = b; b.click(); })()`,
+    trigger: '__window', popover: '[role="menu"][aria-label="All types"]', menu: true,
   },
   {
-    name: 'account', note: 'account menu (top-right corner)', path: '/library',
+    name: 'deck-chip', note: 'Everything “In a deck” chip (a menu of every deck)', path: '/everything?view=grid',
+    open: `(() => { const b = [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((x) => x.textContent.trim().startsWith('In a deck')); window.__trigger = b; b.click(); })()`,
+    trigger: '__window', popover: '[role="menu"][aria-label="In a deck"]', menu: true,
+  },
+  {
+    name: 'sort', note: 'Everything sort, beside the count', path: '/everything?view=grid',
+    open: `document.querySelector('.mc-ev-sort')?.click()`, trigger: '.mc-ev-sort', popover: '[role="menu"][aria-label="Sort"]', menu: true,
+  },
+  {
+    name: 'save-as-deck', note: 'Save as deck (S) from a search (right edge of the chip row)', path: '/everything?view=grid&q=plaster', shot: true,
+    open: `document.querySelector('.mc-ev-save')?.click()`, trigger: '.mc-ev-save', popover: '.mc-popsheet.mc-save-deck',
+  },
+  {
+    name: 'deck-picker', note: 'Add to deck… from the selection bar (bottom edge)', path: '/everything?view=grid',
+    setup: async () => {
+      await evaluate(`document.querySelector('.mc-grid [data-item-key^="link:"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true, ctrlKey: true }))`);
+      await sleep(400);
+      return evaluate(`Boolean(document.querySelector('.mc-selbar'))`);
+    },
+    open: `(() => { const b = [...document.querySelectorAll('.mc-selbar button')].find((x) => x.textContent.trim().startsWith('Add to deck')); window.__trigger = b; b.click(); })()`,
+    trigger: '__window', popover: '.mc-popsheet.mc-deck-picker',
+  },
+  {
+    name: 'deck-actions', note: 'deck page ••• (Freeze, Colour, Delete)', path: '/decks/dk-pins',
+    open: `document.querySelector('button[aria-label="Deck actions"]')?.click()`, trigger: 'button[aria-label="Deck actions"]', popover: '[role="menu"][aria-label="Deck actions"]', menu: true,
+  },
+  {
+    name: 'account', note: 'account menu (top-right corner)', path: '/everything?view=grid',
     open: `document.querySelector('.mc-avatar')?.click()`, trigger: '.mc-avatar', popover: '[role="menu"][aria-label="Account"]', menu: true,
   },
   {
-    name: 'view-panel', note: 'Cards ••• View panel (right edge)', path: '/library',
+    name: 'view-panel', note: 'Everything ••• View panel (right edge)', path: '/everything?view=grid',
     open: `document.querySelector('button[aria-label="View options"]')?.click()`, trigger: 'button[aria-label="View options"]', popover: '.mc-view-panel',
   },
   {
@@ -146,16 +152,12 @@ const CASES = [
     trigger: '__window', popover: '[role="menu"]:not([hidden])', menu: true,
   },
   {
-    name: 'space-menu', note: 'space page band ••• (top-right)', path: '/spaces/sp-kitchen',
-    open: `document.querySelector('button[aria-label="Kitchen reno options"]')?.click()`, trigger: 'button[aria-label="Kitchen reno options"]', popover: '[role="menu"][aria-label="Kitchen reno options"]', menu: true,
-  },
-  {
-    name: 'jot-actions', note: 'Journal jot ··· (bottom of the feed, by the composer)', path: '/',
+    name: 'jot-actions', note: 'Timeline jot ··· (bottom of the feed, by the composer)', path: '/everything?view=timeline',
     open: `(() => { const bs = document.querySelectorAll('button[aria-label="Jot actions"]'); const b = bs[bs.length - 1]; b.scrollIntoView({ block: 'end' }); window.__trigger = b; b.click(); })()`,
     trigger: '__window', popover: '[role="menu"][aria-label="Jot actions"]', menu: true,
   },
   {
-    name: 'journal-picker', note: 'Journal composer “@” space picker (bottom edge)', path: '/', typeInto: '.jr-composer-input',
+    name: 'journal-picker', note: 'Timeline composer “@” space picker (bottom edge)', path: '/everything?view=timeline', typeInto: '.jr-composer-input',
     open: '', trigger: null, popover: '[role="listbox"][aria-label="Spaces"]',
   },
   {
@@ -180,14 +182,14 @@ for (const [w, h] of VIEWPORTS) {
     if (c.shot && (w === 1280 || w === 1024)) await shot(`${c.name}-${w}x${h}`);
     // Scroll the page under it: it should follow its trigger or close, never float off on its own
     let afterScroll = null;
-    if (m.found && c.name === 'more-spaces') {
+    if (m.found && c.name === 'type-chip') {
       await evaluate(`document.querySelector('.mc-shell-main').scrollBy(0, 120)`);
       await sleep(300);
-      afterScroll = await evaluate(`(() => { const p = document.querySelector(${JSON.stringify(c.popover)}); const t = [...document.querySelectorAll('.mc-pills:not(.is-compact) button')].find((b) => b.textContent.trim() === 'More'); if (!p) return 'closed'; const pr = p.getBoundingClientRect(), tr = t.getBoundingClientRect(); return Math.abs(pr.top - tr.bottom) < 40 || Math.abs(tr.top - pr.bottom) < 40 ? 'follows' : 'detached'; })()`);
+      afterScroll = await evaluate(`(() => { const p = document.querySelector(${JSON.stringify(c.popover)}); const t = window.__trigger; if (!p) return 'closed'; const pr = p.getBoundingClientRect(), tr = t.getBoundingClientRect(); return Math.abs(pr.top - tr.bottom) < 40 || Math.abs(tr.top - pr.bottom) < 40 ? 'follows' : 'detached'; })()`);
       await evaluate(`document.querySelector('.mc-shell-main').scrollBy(0, -120)`);
       await sleep(200);
     }
-    const TRIGGER = c.trigger === '__window' ? 'window.__trigger' : c.trigger ? `document.querySelector(${JSON.stringify(c.trigger)})` : `[...document.querySelectorAll('.mc-pills:not(.is-compact) button')].find((b) => b.textContent.trim() === 'More')`;
+    const TRIGGER = c.trigger === '__window' ? 'window.__trigger' : c.trigger ? `document.querySelector(${JSON.stringify(c.trigger)})` : 'null';
     let escape = null;
     if (c.menu && m.found) {
       await key('Escape');

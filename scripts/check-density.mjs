@@ -4,9 +4,9 @@
  * Density (docs/decks.md → Density), in the production bundle against the
  * stand-in Supabase:
  *
- *   - Cozy, Compact and Dense on Cards, a deck's page and the public page
- *   - the defaults (Compact on a desktop, Cozy on a phone; phone Compact is
- *     two columns), kept per device across a reload
+ *   - Cozy, Compact and Dense on Everything, a deck's page and the public page
+ *   - the defaults (Compact on a desktop and a phone, two columns on the
+ *     phone; a deck Dense on a desktop), kept per device across a reload
  *   - a saved view's own density, a deck's own density (stored on the deck)
  *   - work mode: no card-drop animation, no cue sounds, no hover lift
  *   - no layout shift on switching, or on the first paint at any density
@@ -76,9 +76,9 @@ const phone = (on) =>
   chrome.send('Emulation.setDeviceMetricsOverride', on ? { width: 390, height: 844, deviceScaleFactor: 2, mobile: true } : { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 const CARDS = `document.querySelectorAll('.mc-cards-page [data-item-key]').length > 2`;
 /**
- * “No shift”: under 0.005. The one shift left on a cold load is the space
- * pills' placeholders settling by a few pixels (before decks too; 0.0002 on a
- * Mac, 0.0013 with a Linux runner's fonts), not anything density does.
+ * “No shift”: under 0.005. What is left on a cold load is the page's
+ * placeholders settling by a few pixels (0.0002 on a Mac, about 0.0013 with
+ * a Linux runner's fonts), not anything density does.
  */
 const NONE = 0.005;
 const density = (scope = '.mc-cards-page') => chrome.evaluate(`['cozy','compact','dense'].find((d) => document.querySelector('${scope}')?.classList.contains('mc-density-' + d))`);
@@ -91,7 +91,7 @@ const section = async (name, steps) => {
 };
 
 await section('defaults', async () => {
-  await open('/library', CARDS);
+  await open('/everything?view=grid', CARDS);
   check('A desktop starts Compact', (await density()) === 'compact', await density());
   check('…in work mode', await chrome.evaluate(`$('.mc-cards-page').classList.contains('is-work')`));
   const compactColumns = await chrome.evaluate('$columns()');
@@ -99,18 +99,19 @@ await section('defaults', async () => {
   check('First paint: no layout shift', (await chrome.evaluate('$cls()')) < NONE, await chrome.evaluate('$cls()'));
   await phone(true);
   await run(`localStorage.removeItem('memex.density')`);
-  await open('/library', CARDS);
-  check('A phone starts Cozy, one column', (await density()) === 'cozy' && (await chrome.evaluate('$columns()')) === 1, `${await density()} ${await chrome.evaluate('$columns()')}`);
-  await run(`localStorage.setItem('memex.density', 'compact')`);
-  await open('/library', CARDS);
-  check('Phone Compact: two columns', (await chrome.evaluate('$columns()')) === 2, await chrome.evaluate('$columns()'));
+  await open('/everything?view=grid', CARDS);
+  check('A phone starts Compact too, two columns', (await density()) === 'compact' && (await chrome.evaluate('$columns()')) === 2, `${await density()} ${await chrome.evaluate('$columns()')}`);
+  check('…and no shift on the first paint', (await chrome.evaluate('$cls()')) < NONE, await chrome.evaluate('$cls()'));
+  await run(`localStorage.setItem('memex.density', 'cozy')`);
+  await open('/everything?view=grid', CARDS);
+  check('Phone Cozy: one column', (await chrome.evaluate('$columns()')) === 1, await chrome.evaluate('$columns()'));
   check('…and no shift on the first paint', (await chrome.evaluate('$cls()')) < NONE, await chrome.evaluate('$cls()'));
   await phone(false);
   await run(`localStorage.removeItem('memex.density')`);
 });
 
 await section('switching', async () => {
-  await open('/library', CARDS);
+  await open('/everything?view=grid', CARDS);
   await run(`$('[aria-label="View options"]').click()`);
   await ready(`$has('.mc-view-panel [role="radio"]', 'Cozy')`);
   await run(`$has('.mc-view-panel [role="radio"]', 'Cozy').click()`);
@@ -131,14 +132,14 @@ await section('switching', async () => {
   check('Dense rows are 32–36px', heights.length > 5 && heights.every((h) => h >= 32 && h <= 36), heights.join(','));
   check('…each with its space dot', await chrome.evaluate(`[...document.querySelectorAll('.mc-list .memex-row-dot')].some((d) => getComputedStyle(d).display === 'block')`));
   check('Switching shifts nothing on its own (CLS without input)', (await chrome.evaluate('$cls()')) - before < NONE, (await chrome.evaluate('$cls()')) - before);
-  await open('/library', CARDS);
+  await open('/everything?view=grid', CARDS);
   check('Kept on this device across a reload', (await density()) === 'dense');
   check('…and painted Dense from the first frame', (await chrome.evaluate('$cls()')) < NONE, await chrome.evaluate('$cls()'));
   await run(`localStorage.setItem('memex.density', 'cozy')`);
 });
 
 await section('saved view', async () => {
-  await open('/library', CARDS);
+  await open('/everything?view=grid', CARDS);
   await run(`$('[aria-label="View options"]').click()`);
   await ready(`$has('.mc-view-panel a', 'mx dense view')`);
   await run(`$has('.mc-view-panel a', 'mx dense view').click()`);
@@ -149,11 +150,11 @@ await section('saved view', async () => {
 
 await section('work mode', async () => {
   await run(`localStorage.setItem('memex.density', 'compact')`);
-  await open('/library', CARDS);
+  await open('/everything?view=grid', CARDS);
   await run(`window.__sounds = 0`);
-  await run(`const f = $('#mc-cards-field'); f.focus(); $fill(f, 'a quiet thought mxquiet')`);
+  await run(`const f = $('#mc-ev-field'); f.focus(); $fill(f, 'a quiet thought mxquiet')`);
   await sleep(100);
-  await run(`$('#mc-cards-field').closest('form').requestSubmit()`);
+  await run(`$('#mc-ev-field').closest('form').requestSubmit()`);
   await ready(`document.querySelector('dialog[open] #mc-capture-text')`);
   await run(`document.querySelector('#mc-capture-text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
   await ready(`$has('.mc-grid [data-item-key]', 'mxquiet')`, 8000);
@@ -163,11 +164,11 @@ await section('work mode', async () => {
   check('…and makes no sound', (await chrome.evaluate('window.__sounds')) === 0, await chrome.evaluate('window.__sounds'));
   check('…and cards don’t lift on hover', await chrome.evaluate(`(() => { const c = document.querySelector('.mc-grid .mc-card'); return getComputedStyle(c).transform === 'none'; })()`));
   await run(`localStorage.setItem('memex.density', 'cozy')`);
-  await open('/library', CARDS);
+  await open('/everything?view=grid', CARDS);
   await run(`window.__sounds = 0`);
-  await run(`const f = $('#mc-cards-field'); f.focus(); $fill(f, 'a cozy thought mxcozy')`);
+  await run(`const f = $('#mc-ev-field'); f.focus(); $fill(f, 'a cozy thought mxcozy')`);
   await sleep(100);
-  await run(`$('#mc-cards-field').closest('form').requestSubmit()`);
+  await run(`$('#mc-ev-field').closest('form').requestSubmit()`);
   await ready(`document.querySelector('dialog[open] #mc-capture-text')`);
   await run(`document.querySelector('#mc-capture-text').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
   await ready(`$has('.mc-grid [data-item-key]', 'mxcozy')`, 8000);
@@ -177,7 +178,7 @@ await section('work mode', async () => {
 await section('deck', async () => {
   await run(`localStorage.setItem('memex.density', 'cozy')`);
   await open(`/decks/${DECK}`, `document.querySelectorAll('.mc-deck-row').length === 5`);
-  check('A deck follows the device until it has its own', (await density('.mc-deck')) === 'cozy');
+  check('A deck starts Dense on a desktop, whatever the device’s density, until it has its own', (await density('.mc-deck')) === 'dense', await density('.mc-deck'));
   for (const level of ['Dense', 'Compact', 'Cozy']) {
     await run(`$has('.mc-deck [role="radio"]', '${level}').click()`);
     await sleep(400);

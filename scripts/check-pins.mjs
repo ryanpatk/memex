@@ -3,7 +3,7 @@
 /*
  * Pinned sites check (components/cards/PinnedButton.tsx, PinLauncher.tsx;
  * docs/pinned-sites.md), on the demo data's seven global pins:
- *   - the top bar: the nav pill is only Journal · Cards · Decks · Tasks; one gold
+ *   - the top bar: the nav pill is only Everything · Decks; one gold
  *     pin button sits beside the Inbox, and hovering it moves nothing else
  *   - the launcher: opens from the button with all seven in their order,
  *     inside the window and on top, focus on the first site, Esc closes and
@@ -13,10 +13,9 @@
  *     place), and “Edit pins”
  *   - pin: a link card dropped on Pin in the drop tray; the open card's •••
  *   - ⌥1 opens the first pin, not while typing
- *   - scope: Cards with one space chosen, and a space page, show that
- *     space's pins (the board shows the same); everywhere else the global ones
+ *   - one launcher everywhere: the global pins, on Everything (an old
+ *     ?space= or space page address too), a deck and Tasks
  *   - 1024 and 390 widths: the button is there and the launcher fits
- *   - no pins: the launcher says how to pin one
  * Prints a table and exits 1 on any failure. SHOTS=<dir> saves screenshots.
  *
  *   VITE_MEMEX_FIXTURES=1 npx vite --port 5391
@@ -124,9 +123,9 @@ await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-m
 try {
   // 1. The top bar: plain nav pill, one gold button
   await size(1440, 900);
-  await go('/library');
+  await go('/everything?view=grid');
   const pill = await evaluate(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())`);
-  check('nav pill is just Journal · Cards · Decks · Tasks', JSON.stringify(pill) === JSON.stringify(['Journal', 'Cards', 'Decks', 'Tasks']), pill.join(' · '));
+  check('nav pill is just Everything · Decks', JSON.stringify(pill) === JSON.stringify(['Everything', 'Decks']), pill.join(' · '));
   const btn = await evaluate(`(() => { const b = document.querySelector(${JSON.stringify(BTN)}); if (!b) return null; const next = b.parentElement.querySelector('.mc-inbox-btn'); return { label: b.getAttribute('aria-label'), bg: getComputedStyle(b).backgroundColor, beforeInbox: Boolean(next) && (b.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 }; })()`);
   check('one gold pin button, beside the Inbox', btn && btn.beforeInbox && btn.bg === 'rgb(255, 201, 40)' && btn.label === 'Pinned, 7 sites', JSON.stringify(btn));
   check('no pins or +N in the bar', (await evaluate(`document.querySelectorAll('.mc-top a[target="_blank"]').length`)) === 0);
@@ -212,42 +211,27 @@ try {
   check('the tray folds away after the drop', !(await evaluate(`Boolean(document.querySelector('.mc-tray'))`)));
 
   // 7. The open card's •••
-  await go('/library?link=ln-10');
+  await go('/everything?view=grid&link=ln-10');
   await evaluate(`document.querySelector('dialog[open] button[aria-label="More actions"]')?.click()`);
   await sleep(300);
   const items = await evaluate(`[...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].map((b) => b.textContent)`);
   check('open card ••• on a pinned link: “Unpin”', items.includes('Unpin'), items.join(' · '));
   await key('Escape');
 
-  // 8. Scope
-  await go('/library?space=sp-kitchen');
-  await openLauncher();
-  const kitchen = await launcherNames();
-  const title = await evaluate(`document.querySelector('.mc-launch-title')?.textContent`);
-  check('Cards with one space: that space’s pins', title === 'Pinned in Kitchen reno' && kitchen.length === 2, `${title}: ${kitchen.join(' · ')}`);
-  await closeLauncher();
-  await go('/spaces/sp-kitchen');
-  await openLauncher();
-  const spacePage = await launcherNames();
-  check('space page: the same pins', JSON.stringify(spacePage) === JSON.stringify(kitchen), spacePage.join(' · '));
-  await closeLauncher();
-  const board = await evaluate(`[...document.querySelectorAll('.mc-sp-pins a')].map((a) => a.getAttribute('aria-label').replace(' (opens in a new tab)', ''))`);
-  check('space board keeps its pins, same order', JSON.stringify(board) === JSON.stringify(spacePage), board.join(' · '));
-  await go('/spaces/sp-jobs');
-  await openLauncher();
-  const empty = await evaluate(`document.querySelector('.mc-launch-empty')?.textContent ?? ''`);
-  check('a space with no pins says how to pin one', /Nothing pinned in Job search/.test(empty) && (await launcherNames()).length === 0, empty);
-  await shot('empty-space');
-  await closeLauncher();
-  await go('/tasks');
-  await openLauncher();
-  check('outside a space: the global pins', (await launcherNames()).length === 7 && (await evaluate(`document.querySelector('.mc-launch-title')?.textContent`)) === 'Pinned');
-  await closeLauncher();
+  // 8. One launcher everywhere: the global pins (a space's own pins lead the deck made from it; docs/pinned-sites.md)
+  for (const [where, path] of [['an old ?space= address', '/everything?view=grid&space=sp-kitchen'], ['an old space page address', '/spaces/sp-kitchen'], ['a deck', '/decks/dk-pins'], ['Tasks', '/tasks']]) {
+    await go(path);
+    await openLauncher();
+    const here = await launcherNames();
+    const title = await evaluate(`document.querySelector('.mc-launch-title')?.textContent`);
+    check(`${where}: the global pins`, title === 'Pinned' && here.length === 7, `${title}: ${here.length}`);
+    await closeLauncher();
+  }
 
   // 9. Narrow and phone widths
   for (const [w, h, mobile, name] of [[1024, 700, false, 'narrow'], [390, 844, true, 'phone']]) {
     await size(w, h, mobile);
-    await go('/library');
+    await go('/everything?view=grid');
     const inBar = await evaluate(`(() => { const b = document.querySelector(${JSON.stringify(BTN)}); if (!b) return null; const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0; })()`);
     await openLauncher();
     const f = await launcherFit();
@@ -258,7 +242,7 @@ try {
 
   // 10. Dark
   await size(1440, 900);
-  await go('/library');
+  await go('/everything?view=grid');
   await evaluate(`document.documentElement.setAttribute('data-theme', 'dark')`);
   await openLauncher();
   await shot('dark');

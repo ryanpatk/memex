@@ -6,11 +6,11 @@
  * delay on every answer; scripts/lib/fake-supabase.mjs), slows Chrome's
  * network on top of that, and checks with real key presses:
  *
- *   - speed: first Enter → the space step with the cursor in it, and second
- *     Enter → the card on screen, each under 50ms (Grid, List, Table, in a
- *     space; the Journal's one Enter too)
+ *   - speed: first Enter → the save sheet with the cursor in it, and second
+ *     Enter → the card on screen, each under 50ms (Everything's Grid, List
+ *     and Table; the Timeline composer's one Enter too)
  *   - nothing is waited for or fetched again: no list, no count
- *   - the title arrives by itself; the server has the link once, in its space
+ *   - the title arrives by itself; the server has the link once
  *   - ten links pasted as fast as the keys go: all there, in order, once
  *   - a refetch landing mid-save never makes a card disappear
  *   - offline, refused and lost-answer saves keep the link, offer Retry,
@@ -21,7 +21,7 @@
  *   NO_BUILD=<dir> node scripts/check-capture.mjs   reuse a build
  *   BUDGET=250 …                                   a slower machine (CI)
  *
- *   ONLY=speed,journal,ten,refetch,fail          some of it
+ *   ONLY=speed,journal,ten,refetch,fail   (journal = the Timeline)          some of it
  *
  * Local only: no account, no real data, no network. Exits 1 on any failure.
  * CHROME=<path> overrides the browser; SHOTS=<dir> saves screenshots.
@@ -34,7 +34,6 @@ import { startFakeSupabase } from './lib/fake-supabase.mjs';
 import { API_PORT, buildApp, serveApp, sleep, startChrome } from './lib/capture-lab.mjs';
 
 const BUDGET_MS = Number(process.env.BUDGET ?? 50);
-const SPACE = { id: '00000005-0000-4000-8000-000000000002', name: 'Design' };
 const here = fileURLToPath(new URL('.', import.meta.url));
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -55,12 +54,12 @@ const newToken = () => `probe-${Date.now().toString(36)}-${String((count += 1)).
 const urlOf = (token) => `https://new.example.com/${token}`;
 const lab = () => chrome.evaluate('JSON.parse(JSON.stringify(__lab))');
 const serverLinks = (token) => api.rows('links').filter((row) => row.url.includes(token));
-const FIELD = '#mc-cards-field';
+const FIELD = '#mc-ev-field';
 const shot = async (name) => { if (SHOTS) writeFileSync(join(SHOTS, `${name}.png`), await chrome.shot()); };
 
 const open = async (path) => {
   await chrome.go(app.url + path);
-  await chrome.waitFor(`document.querySelectorAll('[data-item-key]').length > 3 && document.querySelector('#mc-cards-field, .jr-composer-input')`, 30000);
+  await chrome.waitFor(`document.querySelectorAll('[data-item-key]').length > 3 && document.querySelector('#mc-ev-field, .jr-composer-input')`, 30000);
   await sleep(2500);
 };
 const watch = (tokens) => chrome.evaluate(`Object.assign(__lab, { watch: ${JSON.stringify(tokens)}, enters: [], sheetOpen: [], sheetShut: [], cards: {}, scraped: {}, longTasks: [], dupes: 0, vanished: 0 })`);
@@ -90,7 +89,7 @@ const isListFetch = ({ method, path, query }) =>
 
 if (part('speed')) {
   await chrome.throttle(400, 400);
-  for (const [where, path] of [['Grid', '/library'], ['Grid, in a space', `/library?space=${SPACE.id}`], ['List', '/library?view=list'], ['Table', '/library?view=table']]) {
+  for (const [where, path] of [['Grid', '/everything?view=grid'], ['List', '/everything?view=list'], ['Table', '/everything?view=table']]) {
     // The app itself loads at full speed; the saves run on the slow network
     await chrome.throttle(0, 0);
     await open(path);
@@ -103,7 +102,7 @@ if (part('speed')) {
     }
     const worst = (key) => Math.max(...runs.map((r) => r[key]));
     const all = (key) => runs.map((r) => round(r[key])).join(' ');
-    check(`${where}: first Enter opens the space step in under ${BUDGET_MS}ms`, worst('first') < BUDGET_MS, `${all('first')} ms`);
+    check(`${where}: first Enter opens the save sheet in under ${BUDGET_MS}ms`, worst('first') < BUDGET_MS, `${all('first')} ms`);
     check(`${where}: second Enter shows the card in under ${BUDGET_MS}ms`, runs.every((r) => r.shown) && worst('second') < BUDGET_MS, `${all('second')} ms`);
     check(`${where}: the cursor is back in the field`, runs.every((r) => r.focus === FIELD.slice(1)), runs.map((r) => r.focus).join(' '));
     check(`${where}: one card each, always on screen`, runs.every((r) => r.dupes === 0 && r.vanished === 0));
@@ -116,18 +115,13 @@ if (part('speed')) {
     check(`${where}: no list or count is fetched again`, refetched.length === 0, refetched.map((r) => `${r.method} ${r.path}`).join(', '));
     const rows = runs.map((r) => serverLinks(r.token));
     check(`${where}: each link is on the server once, with its title`, rows.every((r) => r.length === 1 && r[0].title?.startsWith('Scraped:')), rows.map((r) => r.length).join(' '));
-    if (path.includes('space=')) {
-      const filed = rows.flat().every((row) => api.rows('profile_links').some((m) => m.link_id === row.id && m.profile_id === SPACE.id));
-      const label = await chrome.evaluate(`document.querySelector('[data-item-key="link:${rows.at(-1)[0]?.id}"]')?.textContent.includes('${SPACE.name}')`);
-      check(`${where}: filed in ${SPACE.name}, and the card says so`, filed && label);
-    }
   }
 }
 
-/* ---------- The Journal: one Enter ---------- */
+/* ---------- The Timeline (Everything's Timeline layout): one Enter ---------- */
 
 if (part('journal')) {
-  await open('/');
+  await open('/everything?view=timeline');
   await chrome.throttle(400, 400);
   await focusField('.jr-composer-input');
   const journal = [];
@@ -142,14 +136,14 @@ if (part('journal')) {
     journal.push(cards[token] - enters[0]);
     await sleep(900);
   }
-  check(`Journal: Enter shows the entry in under ${BUDGET_MS}ms`, Math.max(...journal) < BUDGET_MS, `${journal.map(round).join(' ')} ms`);
+  check(`Timeline: Enter shows the entry in under ${BUDGET_MS}ms`, Math.max(...journal) < BUDGET_MS, `${journal.map(round).join(' ')} ms`);
   await chrome.throttle(0, 0);
 }
 
 /* ---------- Ten in a row, as fast as the keys go ---------- */
 
 if (part('ten')) {
-  await open('/library');
+  await open('/everything?view=grid');
   await focusField();
   const ten = Array.from({ length: 10 }, newToken);
   await watch(ten);
@@ -174,7 +168,7 @@ if (part('ten')) {
   check('Ten quick pastes: ten links on the server, in order', landed.map((row) => row.url).join() === ten.map(urlOf).join(), `${landed.length}`);
   const { dupes, vanished } = await lab();
   check('Ten quick pastes: never twice, never gone', dupes === 0 && vanished === 0, `${dupes} twice, ${vanished} gone`);
-  await open('/library');
+  await open('/everything?view=grid');
   const afterReload = (await orderOf()).slice(0, 3);
   check('Ten quick pastes: the same order after a reload', afterReload.every((t, i) => t === newestFirst[i]), afterReload.join(' '));
 
@@ -196,7 +190,7 @@ if (part('ten')) {
 /* ---------- Back from another tab: everything refetching while you save ---------- */
 
 if (part('refetch')) {
-  await open('/library');
+  await open('/everything?view=grid');
   await sleep(29000); // the lists count as fresh for 30s
   await focusField();
   api.options.latency = 900;
@@ -220,7 +214,7 @@ if (part('fail')) {
   const cardText = (token) => chrome.evaluate(`[...document.querySelectorAll('[data-item-key^="link:"]')].find((c) => c.textContent.includes('${token}'))?.textContent ?? ''`);
   const pressRetry = (token) => chrome.evaluate(`[...[...document.querySelectorAll('[data-item-key^="link:"]')].find((c) => c.textContent.includes('${token}')).querySelectorAll('button')].find((b) => b.textContent.includes('Retry')).click()`);
 
-  await open('/library');
+  await open('/everything?view=grid');
   await focusField();
   api.options.failWrites = 'refused';
   const refused = await saveOne();
@@ -236,7 +230,7 @@ if (part('fail')) {
   const broken = await saveOne();
   await sleep(1500);
   check('Server down: the card stays and offers Retry', (await cardText(broken.token)).includes('Retry'));
-  await open('/library');
+  await open('/everything?view=grid');
   check('Server down: the link survives a reload', (await cardText(broken.token)).includes(broken.token) || (await cardText('Scraped')).includes(broken.token));
   api.options.failWrites = false;
   for (let i = 0; i < 80 && serverLinks(broken.token).length === 0; i++) await sleep(250);

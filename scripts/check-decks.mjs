@@ -4,19 +4,26 @@
  * Decks (docs/decks.md), end to end in the production bundle against the
  * stand-in Supabase (scripts/lib/fake-supabase.mjs), like check-instant.mjs:
  *
- *   - make a deck by hand, rename it; select cards across two spaces and
- *     Save as deck…; Add to deck… from an open card; reorder by keyboard and
- *     by drag; take a link out and Undo; delete a deck and Undo, then for good
+ *   - make a deck by hand, rename it; S on a search makes a deck that
+ *     follows it (name prefilled, nothing copied in); S on a selection makes
+ *     a hand-picked one; the toast's Open, Open tabs and Undo; A (Add to
+ *     deck…) filters, adds, creates and says “Already in”; Add to deck… from
+ *     an open card; reorder by keyboard and by drag; take a link out and
+ *     Undo; delete a deck and Undo, then for good
+ *   - a deck with a rule: its header words (Follows … · N added · N hidden),
+ *     hide a match and Undo, put a hidden one back and Undo, take out one
+ *     added by hand, Freeze (Hand-picked · N cards) and its Undo
  *   - each write shows within 50ms on a slow network, reaches the server
  *     once, and fetches no list again
- *   - a desktop lands on /decks, a phone on the Journal; the phone's Decks
- *     tab and deck page; ⌘K finds a deck
+ *   - a desktop and a phone both land on Everything; the phone's Decks tab
+ *     and deck page (with Back); the Decks filter; ⌘K finds a deck
  *   - a share link: made in the app, the public page works with no session,
  *     then Revoke makes it “This link isn't available.”
  *
  *   node scripts/check-decks.mjs            (about two minutes)
  *   NO_BUILD=<dir> …   reuse a build (made with VITE_MEMEX_API_URL=http://localhost:5470)
  *   BUDGET=250 …       a slower machine (CI)
+ *   ONLY=landing,make,rule deck,share …   some of it (a section's name)
  *
  * Local only: no account, no real data, no network. Exits 1 on any failure.
  */
@@ -41,11 +48,17 @@ const app = await serveApp(built);
 const chrome = await startChrome(api);
 await chrome.send('Page.addScriptToEvaluateOnNewDocument', {
   source: `
+    // Open tabs: recorded, never opened
+    window.__opened = [];
+    window.open = (url) => { window.__opened.push(url); return { opener: {}, close() {} }; };
+    window.$summary = () => document.querySelector('.mc-deck-summary')?.textContent ?? '';
+    window.$toast = () => document.querySelector('.mc-toast')?.textContent ?? '';
+    window.$key = (el, key, more) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }));
     window.$ = (sel) => [...document.querySelectorAll(sel)].find((el) => !el.closest('.mc-stick, [inert]'));
     window.$has = (sel, text) => [...document.querySelectorAll(sel)].find((el) => el.textContent.includes(text) && !el.closest('.mc-stick, [inert]'));
     window.$card = (text) => [...document.querySelectorAll('.mc-grid [data-item-key]')].find((el) => el.textContent.includes(text));
     window.$deck = (text) => [...document.querySelectorAll('.mc-deck-item')].find((el) => el.textContent.includes(text));
-    window.$titles = () => [...document.querySelectorAll('.mc-deck .mc-deck-title')].map((el) => el.textContent);
+    window.$titles = () => [...document.querySelectorAll('.mc-deck .mc-deck-row .mc-deck-title')].map((el) => el.textContent);
     window.$noDialog = () => !document.querySelector('dialog[open]');
     window.$fill = (el, value) => { const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); };
     window.$time = (act, shown, limit = 12000) => new Promise((resolve) => {
@@ -95,6 +108,18 @@ const MOD = process.platform === 'darwin' ? 4 : 2;
 const id = (kind, n) => `${String(kind).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const DECK = { id: id(10, 1), name: 'Reading this week' };
 const rows = api.rows;
+// A deck with a rule (every link from one made-up site: 20 of them), one more added by hand, one match hidden
+const RULE = { id: id(10, 60), name: 'mx rule deck', site: 'site7.example.com', added: id(1, 1), hidden: id(1, 8) };
+{
+  const at = new Date().toISOString();
+  const user = rows('decks')[0].user_id;
+  rows('decks').push({ id: RULE.id, user_id: user, name: RULE.name, space_id: null, kind: 'smart', query: { sites: [RULE.site] }, color: '#d9534f', layout: {}, position: 60, last_opened_at: null, created_at: at, updated_at: at });
+  rows('deck_links').push(
+    { id: id(17, 1), user_id: user, deck_id: RULE.id, link_id: RULE.added, position: 1, hidden: false, section: null, created_at: at },
+    { id: id(17, 2), user_id: user, deck_id: RULE.id, link_id: RULE.hidden, position: 2, hidden: true, section: null, created_at: at },
+  );
+}
+const ruleRows = () => rows('deck_links').filter((r) => r.deck_id === RULE.id);
 const writesTo = (table, from) => api.log.slice(from).filter((r) => r.path === `/rest/v1/${table}` && ['POST', 'PATCH', 'DELETE'].includes(r.method));
 
 const slow = (on) => (on ? chrome.throttle(400, 400) : chrome.throttle(0, 0));
@@ -139,7 +164,9 @@ const press = async (code, then) => {
 };
 const item = (text) => `$has('[role="menuitem"]', ${JSON.stringify(text)})`;
 
+const only = process.env.ONLY?.split(',');
 const section = async (name, steps) => {
+  if (only && !only.includes(name)) return;
   try {
     await steps();
   } catch (error) {
@@ -151,16 +178,29 @@ const section = async (name, steps) => {
 
 await section('landing', async () => {
   await open('/home', `location.pathname !== '/home'`);
-  check('A desktop opens on /decks', (await chrome.evaluate('location.pathname')) === '/decks', await chrome.evaluate('location.pathname'));
+  check('A desktop opens on Everything', (await chrome.evaluate('location.pathname')) === '/everything', await chrome.evaluate('location.pathname'));
   await phone(true);
   await open('/home', `location.pathname !== '/home'`);
-  check('A phone opens on the Journal', (await chrome.evaluate('location.pathname')) === '/', await chrome.evaluate('location.pathname'));
+  check('A phone opens on Everything too', (await chrome.evaluate('location.pathname')) === '/everything', await chrome.evaluate('location.pathname'));
   await press(`$has('.mc-seg a', 'Decks').click()`, `location.pathname === '/decks' && $deck(${JSON.stringify(DECK.name)})`);
   check('The phone’s Decks tab lists decks', await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length >= 3`));
   await press(`$deck(${JSON.stringify(DECK.name)}).querySelector('a').click()`, `document.querySelector('.mc-deck .mc-deck-title')`);
-  check('…and a deck opens as a page of its own, with a way back', await chrome.evaluate(`!document.querySelector('.mc-deck-list') && Boolean($has('.mc-deck-back', 'Decks')) && $titles().length === 5`));
+  check('…and a deck opens as a page of its own, with a way back', await chrome.evaluate(`!document.querySelector('.mc-deck-list') && Boolean($has('.mc-deck-back', 'Back')) && $titles().length === 5`));
   await shot('phone-deck');
+  await press(`$('.mc-deck-back').click()`, `location.pathname === '/decks' && document.querySelector('.mc-deck-list')`);
+  check('…Back returns to where you came from (Decks)', (await chrome.evaluate('location.pathname')) === '/decks');
   await phone(false);
+});
+
+await section('decks page', async () => {
+  await open('/decks', `$deck(${JSON.stringify(DECK.name)})`);
+  check('A deck with a rule says what it follows on its tile', await chrome.evaluate(`/Follows/.test($deck(${JSON.stringify(RULE.name)})?.textContent ?? '')`), await chrome.evaluate(`$deck(${JSON.stringify(RULE.name)})?.textContent`));
+  check('…and a hand-picked one says so', await chrome.evaluate(`/Hand-picked/.test($deck(${JSON.stringify(DECK.name)})?.textContent ?? '')`));
+  check('The list is by last opened', await chrome.evaluate(`[...document.querySelectorAll('.mc-deck-item-name')][0]?.textContent === ${JSON.stringify(DECK.name)}`), await chrome.evaluate(`[...document.querySelectorAll('.mc-deck-item-name')].map((e) => e.textContent).join(', ')`));
+  await run(`const f = document.querySelector('#mc-decks-filter'); f.focus(); $fill(f, 'morning')`);
+  check('The filter narrows the list as you type', await ready(`document.querySelectorAll('.mc-deck-item').length === 1 && $deck('Morning tabs')`, 3000), await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length`));
+  check('…and it’s in the address', await ready(`new URLSearchParams(location.search).get('q') === 'morning'`, 3000), await chrome.evaluate('location.search'));
+  await run(`$fill(document.querySelector('#mc-decks-filter'), '')`);
 });
 
 /* ---------- Making and arranging ---------- */
@@ -182,50 +222,252 @@ await section('make', async () => {
   );
 });
 
-await section('cards', async () => {
-  // Two links filed in different spaces (and so never on one space's page together)
-  const filed = rows('profile_links');
-  const a = filed[0];
-  const b = filed.find((m) => m.profile_id !== a.profile_id);
-  const title = (linkId) => rows('links').find((l) => l.id === linkId).title;
-  await open('/library', `document.querySelectorAll('[data-item-key]').length > 2`);
-  for (const link of [a.link_id, b.link_id]) {
-    await run(`const f = $('#mc-cards-field'); f.focus(); $fill(f, ${JSON.stringify(title(link))})`);
-    await ready(`document.querySelector('[data-item-key="link:${link}"]')`);
-    await sleep(300);
+const EVERYTHING = '/everything?view=grid';
+const GRID = `document.querySelectorAll('.mc-grid [data-item-key]').length > 2`;
+/** A plain letter key, with the cursor in no field. */
+const letter = async (ch) => {
+  await run(`document.activeElement?.blur()`);
+  await chrome.key(ch, ch.toUpperCase().charCodeAt(0), ch);
+};
+const select = async (linkIds) => {
+  for (const link of linkIds) {
     await run(`document.querySelector('[data-item-key="link:${link}"]').dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true, ctrlKey: true }))`);
-    await sleep(200);
+    await sleep(120);
   }
-  check('Selected two cards from two spaces', await chrome.evaluate(`document.querySelector('.mc-selbar-count strong')?.textContent === '2'`), await chrome.evaluate(`document.querySelector('.mc-selbar-count')?.textContent`));
-  await press(`$has('.mc-selbar button', 'Save as deck').click()`, `document.querySelector('#mc-new-deck-name')`);
-  await run(`$fill(document.querySelector('#mc-new-deck-name'), 'mxdeck across')`);
-  await shot('save-as-deck');
+  await ready(`document.querySelector('.mc-selbar-count strong')?.textContent === '${linkIds.length}'`, 4000);
+};
+const firstLinks = (n, from = 0) => run(`return [...document.querySelectorAll('.mc-grid [data-item-key^="link:"]')].slice(${from}, ${from + n}).map((el) => el.dataset.itemKey.slice(5))`);
+const toastHas = (label) => chrome.evaluate(`Boolean($has('.mc-toast button', ${JSON.stringify(label)}))`);
+
+await section('S on a search', async () => {
+  await open(EVERYTHING, GRID);
+  await run(`const f = $('#mc-ev-field'); f.focus(); $fill(f, 'copper')`);
+  await sleep(700);
+  check('S does nothing while you type in the field', await chrome.evaluate(`!document.querySelector('#mc-save-deck-name')`));
+  await letter('s');
+  check('S opens Save as deck', await ready(`document.querySelector('#mc-save-deck-name')`, 4000));
+  check('…with the name prefilled from the search', (await chrome.evaluate(`document.querySelector('#mc-save-deck-name').value`)) === 'Copper', await chrome.evaluate(`document.querySelector('#mc-save-deck-name')?.value`));
+  check('…and “Keep following this search” on', await chrome.evaluate(`document.querySelector('.mc-save-deck [role="switch"]')?.getAttribute('aria-checked') === 'true'`));
+  await shot('save-as-deck-search');
+  const from = api.log.length;
   await action(
-    'Save as deck… (across spaces)',
-    `document.querySelector('.mc-deck-new-form').requestSubmit()`,
-    `$noDialog() && /mxdeck across/.test(document.querySelector('.mc-toast')?.textContent ?? '')`,
+    'S on a search: a deck that follows it',
+    `document.querySelector('.mc-save-deck form').requestSubmit()`,
+    `!document.querySelector('#mc-save-deck-name') && /^Deck “Copper” made · \\d/.test($toast().replace(/^\\s+/, ''))`,
+    { server: () => rows('decks').some((d) => d.name === 'Copper' && JSON.stringify(d.query?.words) === '["copper"]'), table: 'decks' },
+  );
+  const made = rows('decks').find((d) => d.name === 'Copper');
+  check('…nothing is copied into it (the rule finds its cards)', made && rows('deck_links').every((r) => r.deck_id !== made.id) && writesTo('deck_links', from).length === 0);
+  check('…and you stay where you were, the search still on', await chrome.evaluate(`location.pathname === '/everything' && document.querySelector('#mc-ev-field').value === 'copper'`));
+  check('The toast offers Open, Open tabs and Undo', (await toastHas('Open')) && (await toastHas('Open tabs')) && (await toastHas('Undo')), await chrome.evaluate('$toast()'));
+  const said = Number((await chrome.evaluate('$toast()')).match(/made · ([\d,]+)/)?.[1].replace(/,/g, ''));
+  await press(`[...document.querySelectorAll('.mc-toast button')].find((b) => b.textContent.trim() === 'Open').click()`, `location.pathname === '/decks/${made?.id}' && $titles().length > 0`);
+  const shown = await chrome.evaluate(`document.querySelectorAll('.mc-deck-row').length`);
+  check('Open goes to the deck, which shows what the toast counted', shown === said && shown > 0, `${shown} rows, toast said ${said}`);
+  check('…and its header says what it follows', await chrome.evaluate(`/^Follows .*copper/.test($summary())`), await chrome.evaluate('$summary()'));
+
+  // Undo takes the deck away again
+  await open(EVERYTHING, GRID);
+  await run(`const f = $('#mc-ev-field'); f.focus(); $fill(f, 'walnut')`);
+  await sleep(700);
+  await letter('s');
+  await ready(`document.querySelector('#mc-save-deck-name')`, 4000);
+  await run(`$fill(document.querySelector('#mc-save-deck-name'), 'mxdeck undone')`);
+  await press(`document.querySelector('.mc-save-deck form').requestSubmit()`, `/mxdeck undone/.test($toast())`);
+  await action('…and Undo takes the deck away', `$has('.mc-toast button', 'Undo').click()`, `!document.querySelector('.mc-toast:not(.is-exiting)')`, { server: () => !rows('decks').some((d) => d.name === 'mxdeck undone') });
+  check('Undo: no deck left behind', !rows('decks').some((d) => d.name === 'mxdeck undone'));
+});
+
+await section('S on a selection', async () => {
+  await open(EVERYTHING, GRID);
+  const [a, b] = await firstLinks(2);
+  await select([a, b]);
+  check('Selected two cards', await chrome.evaluate(`document.querySelector('.mc-selbar-count strong')?.textContent === '2'`), await chrome.evaluate(`document.querySelector('.mc-selbar-count')?.textContent`));
+  check('The selection bar: New deck, Add to deck…, Open 2, Copy, Delete', await chrome.evaluate(`['New deck', 'Add to deck', 'Open 2', 'Copy', 'Delete'].every((t) => $has('.mc-selbar button', t))`), await chrome.evaluate(`[...document.querySelectorAll('.mc-selbar button')].map((b) => b.textContent.trim()).join(' | ')`));
+  await letter('s');
+  check('S with a selection opens Save as deck', await ready(`document.querySelector('#mc-save-deck-name')`, 4000));
+  check('…for a fixed set (nothing to follow)', await chrome.evaluate(`/A fixed set of the 2 links selected/.test(document.querySelector('.mc-save-deck').textContent)`), await chrome.evaluate(`document.querySelector('.mc-save-deck-follow')?.textContent`));
+  await run(`$fill(document.querySelector('#mc-save-deck-name'), 'mxdeck picked')`);
+  await shot('save-as-deck-selection');
+  await action(
+    'S on a selection: a hand-picked deck',
+    `document.querySelector('.mc-save-deck form').requestSubmit()`,
+    `!document.querySelector('#mc-save-deck-name') && /mxdeck picked” made · 2/.test($toast())`,
     {
       server: () => {
-        const deck = rows('decks').find((d) => d.name === 'mxdeck across');
+        const deck = rows('decks').find((d) => d.name === 'mxdeck picked');
         const inIt = deck && rows('deck_links').filter((r) => r.deck_id === deck.id).sort((x, y) => x.position - y.position).map((r) => r.link_id);
-        return inIt && inIt.join() === [a.link_id, b.link_id].join() || (inIt && inIt.length === 2);
+        return Boolean(inIt) && deck.query == null && inIt.join() === [a, b].join();
       },
+      table: 'decks',
     },
   );
-  const across = rows('decks').find((d) => d.name === 'mxdeck across');
-  check('Save as deck…: no home space when Cards shows everything', across && across.space_id === null, across?.space_id);
+  const picked = rows('decks').find((d) => d.name === 'mxdeck picked');
+  check('…with no rule and no home space', picked && picked.query == null && picked.space_id === null, JSON.stringify(picked?.query));
+  await run(`window.__opened = []`);
+  const opened = await run(`$has('.mc-toast button', 'Open tabs').click(); return window.__opened`);
+  const want = [a, b].map((link) => rows('links').find((l) => l.id === link).url);
+  check('Open tabs (on the toast) opens the deck’s links, in order', JSON.stringify(opened) === JSON.stringify(want), `${opened.length} opened`);
+  await open(`/decks/${picked?.id}`, `$titles().length === 2`);
+  check('A hand-picked deck’s header: Hand-picked · 2 cards', (await chrome.evaluate('$summary()')) === 'Hand-picked · 2 cards', await chrome.evaluate('$summary()'));
+});
 
-  await open(`/library?link=${id(1, 20)}`, `document.querySelector('.mc-open-title')`);
+await section('A, the deck picker', async () => {
+  await open(EVERYTHING, GRID);
+  const [link] = await firstLinks(1, 4);
+  await select([link]);
+  await letter('a');
+  check('A opens the picker', await ready(`document.querySelector('#mc-deck-picker-field')`, 4000));
+  const all = await chrome.evaluate(`document.querySelectorAll('.mc-deck-pick [role="option"]').length`);
+  await run(`$fill(document.querySelector('#mc-deck-picker-field'), 'morn')`);
+  await sleep(150);
+  const names = await chrome.evaluate(`[...document.querySelectorAll('.mc-deck-pick .mc-deck-pick-name')].map((e) => e.textContent)`);
+  check('Typing filters the decks, and offers to create', all > 3 && names.length === 2 && names[0] === 'Morning tabs' && names[1] === 'Create “morn”', `${all} → ${names.join(' | ')}`);
+  await shot('deck-picker');
+  await action(
+    'A, then Enter: added to the first match',
+    `$key(document.querySelector('#mc-deck-picker-field'), 'Enter')`,
+    `!document.querySelector('#mc-deck-picker-field') && /Added 1 link to “Morning tabs”/.test($toast())`,
+    { server: () => rows('deck_links').some((r) => r.deck_id === id(10, 3) && r.link_id === link), table: 'deck_links' },
+  );
+  await action(
+    '…and Undo takes it back out',
+    `$has('.mc-toast button', 'Undo').click()`,
+    `!document.querySelector('.mc-toast:not(.is-exiting)')`,
+    { server: () => !rows('deck_links').some((r) => r.deck_id === id(10, 3) && r.link_id === link), table: 'deck_links' },
+  );
+
+  // One the deck holds already
+  const held = rows('deck_links').find((r) => r.deck_id === id(10, 3)).link_id;
+  await open(`${EVERYTHING}&link=${held}`, `document.querySelector('.mc-open-title')`);
+  await press(`$('[aria-label="More actions"]').click()`, item('Add to deck…'));
+  await press(`${item('Add to deck…')}.click()`, `document.querySelector('#mc-deck-picker-field')`);
+  let from = api.log.length;
+  await press(`$has('.mc-deck-pick-btn', 'Morning tabs').click()`, `/Already in “Morning tabs”/.test($toast())`);
+  await sleep(600);
+  check('A card the deck holds: “Already in…”, and nothing is written', (await chrome.evaluate(`/Already in “Morning tabs”/.test($toast())`)) && api.log.slice(from).every((r) => r.method === 'GET'), api.log.slice(from).map((r) => r.method).join(','));
+
+  // Create “<what you typed>”
+  await open(EVERYTHING, GRID);
+  const [other] = await firstLinks(1, 5);
+  await select([other]);
+  await letter('a');
+  await ready(`document.querySelector('#mc-deck-picker-field')`, 4000);
+  await run(`$fill(document.querySelector('#mc-deck-picker-field'), 'mxdeck typed')`);
+  await sleep(150);
+  from = api.log.length;
+  await action(
+    'A, a new name, Enter: Create “…”',
+    `$key(document.querySelector('#mc-deck-picker-field'), 'Enter')`,
+    `!document.querySelector('#mc-deck-picker-field') && /Deck “mxdeck typed” made · 1/.test($toast())`,
+    {
+      server: () => {
+        const deck = rows('decks').find((d) => d.name === 'mxdeck typed');
+        return Boolean(deck) && rows('deck_links').some((r) => r.deck_id === deck.id && r.link_id === other);
+      },
+      table: 'decks',
+    },
+  );
+
+  await open(`${EVERYTHING}&link=${id(1, 20)}`, `document.querySelector('.mc-open-title')`);
   await press(`$('[aria-label="More actions"]').click()`, item('Add to deck…'));
   await press(`${item('Add to deck…')}.click()`, `document.querySelector('.mc-deck-pick-btn')`);
   await action(
     'Add to deck… from an open card',
     `$has('.mc-deck-pick-btn', ${JSON.stringify(DECK.name)}).click()`,
-    `/Reading this week/.test(document.querySelector('.mc-toast')?.textContent ?? '')`,
+    `/Reading this week/.test($toast())`,
     { server: () => rows('deck_links').some((r) => r.deck_id === DECK.id && r.link_id === id(1, 20)), table: 'deck_links' },
   );
   const added = rows('deck_links').find((r) => r.deck_id === DECK.id && r.link_id === id(1, 20));
   check('…at the end of the deck', added?.position === 6, added?.position);
+  check('…and the open card names its deck', await ready(`$has('.mc-open-sheet a, dialog[open] a', ${JSON.stringify(DECK.name)})`, 3000));
+});
+
+/* ---------- A deck with a rule ---------- */
+
+await section('rule deck', async () => {
+  const RULE_ROWS = `document.querySelectorAll('.mc-deck-row').length`;
+  await open(`/decks/${RULE.id}`, `${RULE_ROWS} === 20`);
+  check('Header: Follows … · 1 added · 1 hidden', (await chrome.evaluate('$summary()')) === `Follows ${RULE.site} · 1 added · 1 hidden`, await chrome.evaluate('$summary()'));
+  check('The hidden card isn’t among its rows', !(await chrome.evaluate('$titles()')).includes(rows('links').find((l) => l.id === RULE.hidden).title));
+  await shot('rule-deck');
+
+  // Hide a match
+  const match = await run(`const b = [...document.querySelectorAll('.mc-deck-remove')].find((x) => x.getAttribute('aria-label').startsWith('Hide')); return b.closest('.mc-deck-row').querySelector('.mc-deck-title').textContent`);
+  const matchId = rows('links').find((l) => l.title === match).id;
+  const HIDE = `[...document.querySelectorAll('.mc-deck-row')].find((r) => r.querySelector('.mc-deck-title').textContent === ${JSON.stringify(match)}).querySelector('.mc-deck-remove')`;
+  await action(
+    'Hide a match',
+    `${HIDE}.click()`,
+    `!$titles().includes(${JSON.stringify(match)}) && /· 2 hidden$/.test($summary())`,
+    { server: () => ruleRows().some((r) => r.link_id === matchId && r.hidden === true), table: 'deck_links' },
+  );
+  check('…the card itself stays in Everything', rows('links').some((l) => l.id === matchId));
+  await action(
+    '…and Undo',
+    `$has('.mc-toast button', 'Undo').click()`,
+    `$titles().includes(${JSON.stringify(match)}) && /· 1 hidden$/.test($summary())`,
+    { server: () => !ruleRows().some((r) => r.link_id === matchId && r.hidden === true), table: 'deck_links' },
+  );
+
+  // Put the hidden one back
+  const hiddenTitle = rows('links').find((l) => l.id === RULE.hidden).title;
+  await press(`$has('.mc-deck-hidden button', 'hidden').click()`, `document.querySelector('.mc-deck-hidden-row')`);
+  check('“1 hidden · Show” lists what was hidden', await chrome.evaluate(`document.querySelector('.mc-deck-hidden-row .mc-deck-title')?.textContent === ${JSON.stringify(hiddenTitle)}`));
+  await action(
+    'Put a hidden card back',
+    `document.querySelector('.mc-deck-hidden-row button').click()`,
+    `$titles().includes(${JSON.stringify(hiddenTitle)}) && $summary() === 'Follows ${RULE.site} · 1 added'`,
+    { server: () => !ruleRows().some((r) => r.link_id === RULE.hidden && r.hidden === true), table: 'deck_links' },
+  );
+  await action(
+    '…and Undo hides it again',
+    `$has('.mc-toast button', 'Undo').click()`,
+    `!$titles().includes(${JSON.stringify(hiddenTitle)}) && /· 1 hidden$/.test($summary())`,
+    { server: () => ruleRows().some((r) => r.link_id === RULE.hidden && r.hidden === true), table: 'deck_links' },
+  );
+
+  // Take out the one added by hand
+  const addedTitle = rows('links').find((l) => l.id === RULE.added).title;
+  const TAKE = `[...document.querySelectorAll('.mc-deck-row')].find((r) => r.querySelector('.mc-deck-title').textContent === ${JSON.stringify(addedTitle)}).querySelector('.mc-deck-remove')`;
+  check('A card added by hand offers “Take out”, a match “Hide”', await chrome.evaluate(`${TAKE}.getAttribute('aria-label').startsWith('Take') && ${HIDE}.getAttribute('aria-label').startsWith('Hide')`));
+  await action(
+    'Take out a card added by hand',
+    `${TAKE}.click()`,
+    `!$titles().includes(${JSON.stringify(addedTitle)}) && $summary() === 'Follows ${RULE.site} · 1 hidden'`,
+    { server: () => !ruleRows().some((r) => r.link_id === RULE.added), table: 'deck_links' },
+  );
+  await action(
+    '…and Undo',
+    `$has('.mc-toast button', 'Undo').click()`,
+    `$titles().includes(${JSON.stringify(addedTitle)}) && $summary() === 'Follows ${RULE.site} · 1 added · 1 hidden'`,
+    { server: () => ruleRows().some((r) => r.link_id === RULE.added && !r.hidden), table: 'deck_links' },
+  );
+
+  // Freeze
+  const order = await chrome.evaluate('$titles()');
+  await press(`$('[aria-label="Deck actions"]').click()`, item('Freeze as a fixed set of 20'));
+  check('Freeze says what it does', await chrome.evaluate(`/Freeze keeps these cards and stops following the search/.test(document.querySelector('[role="menu"]').textContent)`));
+  await action(
+    'Freeze',
+    `${item('Freeze as a fixed set of 20')}.click()`,
+    `$summary() === 'Hand-picked · 20 cards' && $titles().length === 20`,
+    {
+      server: () => {
+        const deck = rows('decks').find((d) => d.id === RULE.id);
+        const kept = ruleRows().filter((r) => !r.hidden).sort((x, y) => x.position - y.position).map((r) => rows('links').find((l) => l.id === r.link_id).title);
+        return deck.query == null && JSON.stringify(kept) === JSON.stringify(order);
+      },
+      table: 'decks',
+    },
+  );
+  check('Freeze keeps the same cards in the same order', JSON.stringify(await chrome.evaluate('$titles()')) === JSON.stringify(order));
+  await action(
+    '…and Undo follows the search again',
+    `$has('.mc-toast button', 'Undo').click()`,
+    `$summary() === 'Follows ${RULE.site} · 1 added · 1 hidden' && $titles().length === 20`,
+    { server: () => JSON.stringify(rows('decks').find((d) => d.id === RULE.id).query?.sites) === JSON.stringify([RULE.site]), table: 'decks' },
+  );
 });
 
 await section('arrange', async () => {
@@ -279,7 +521,7 @@ await section('delete', async () => {
 /* ---------- ⌘K ---------- */
 
 await section('goto', async () => {
-  await open('/library', `document.querySelectorAll('[data-item-key]').length > 2`);
+  await open(EVERYTHING, GRID);
   await chrome.key('k', 75, '', MOD); // ⌘K (Ctrl+K off a Mac)
   await ready(`document.querySelector('dialog.mc-goto[open] input')`);
   await chrome.paste('Morning');

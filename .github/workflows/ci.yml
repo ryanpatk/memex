@@ -97,13 +97,15 @@ jobs:
         run: node scripts/check-capture.mjs
 
   decks:
-    # Decks (docs/decks.md): making and arranging them, share links and the
-    # public page, Open all (window.open stubbed) and density, in the
-    # production build in headless Chrome against the stand-in Supabase.
-    # Made-up data only; no secrets, no network.
-    name: Decks, Open all, density (headless Chrome)
+    # Everything (landing, nav, old addresses, the search bar's operators and
+    # chips, the Timeline) and Decks (docs/decks.md): making them with S and
+    # A, rules, hide, Freeze, share links and the public page, Open all
+    # (window.open stubbed) and density, in the production build in headless
+    # Chrome against the stand-in Supabase. Made-up data only; no secrets, no
+    # network.
+    name: Everything, Decks, Open all, density (headless Chrome)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       BUDGET: 250
     steps:
@@ -116,6 +118,9 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Everything
+        run: node scripts/check-everything.mjs
 
       - name: Decks
         run: node scripts/check-decks.mjs

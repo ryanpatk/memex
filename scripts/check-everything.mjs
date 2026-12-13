@@ -1,0 +1,488 @@
+#!/usr/bin/env node
+/* eslint-env node */
+/*
+ * Everything (the one page of every card; docs/library-views.md), end to
+ * end in the production bundle against the stand-in Supabase
+ * (scripts/lib/fake-supabase.mjs), like check-decks.mjs:
+ *
+ *   - landing: a desktop and a phone both open on /everything, the desktop
+ *     in the grid and the phone in the Timeline the first time; the layout
+ *     you choose is remembered on the device
+ *   - nav: Everything and Decks, no Journal or Tasks tab; on a phone the
+ *     bottom bar (Everything · Decks · +) fits 375px with 44px targets;
+ *     Tasks and the Timeline are in the account menu and ⌘K
+ *   - old addresses (/library, /journal, /home, /notes, /spaces/:id) land on
+ *     Everything and keep their filters
+ *   - the search bar: / focuses it; typing narrows the count; site: and
+ *     type: stack as chips (space, Enter) without opening the save sheet;
+ *     -word, a "quoted phrase" and a date word stack on Enter; a chip's ×
+ *     and Backspace take one off; Esc clears the selection, then the text,
+ *     then the chips
+ *   - the chips under the bar (type, site, saved, In a deck, Loose) write
+ *     the address, and the address alone restores them; type:task shows tasks
+ *   - the Timeline: renders, newest at the bottom, its composer docked; a
+ *     jot shows within 50ms on a slow network, reaches the server once, and
+ *     fetches no list again; the search bar filters the feed
+ *   - X selects the card under the pointer
+ *
+ *   node scripts/check-everything.mjs       (about two minutes)
+ *   NO_BUILD=<dir> …   reuse a build
+ *   BUDGET=250 …       a slower machine (CI)
+ *   ONLY=landing,nav,redirects,search,chips,timeline,select   some of it
+ *
+ * Local only: no account, no real data, no network. Exits 1 on any failure.
+ * CHROME=<path> overrides the browser; SHOTS=<dir> saves screenshots.
+ */
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startFakeSupabase } from './lib/fake-supabase.mjs';
+import { API_PORT, buildApp, serveApp, sleep, startChrome } from './lib/capture-lab.mjs';
+
+const BUDGET_MS = Number(process.env.BUDGET ?? 50);
+const here = fileURLToPath(new URL('.', import.meta.url));
+const SHOTS = process.env.SHOTS;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+const built = process.env.NO_BUILD ?? mkdtempSync(join(tmpdir(), 'memex-build-'));
+if (!process.env.NO_BUILD) buildApp(built);
+const api = await startFakeSupabase({ port: API_PORT, image: readFileSync(join(here, 'fixture-images/photo-0.75.jpg')), scrape: 400 });
+const app = await serveApp(built);
+const chrome = await startChrome(api);
+await chrome.send('Page.addScriptToEvaluateOnNewDocument', {
+  source: `
+    window.$ = (sel) => document.querySelector(sel);
+    window.$has = (sel, text) => [...document.querySelectorAll(sel)].find((el) => el.textContent.includes(text));
+    window.$fill = (el, value) => { const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(el, value); el.dispatchEvent(new Event('input', { bubbles: true })); };
+    window.$key = (el, key, more) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }));
+    // The count the page shows (beside the bar on a desktop, in the chip row on a phone)
+    window.$count = () => { const el = [...document.querySelectorAll('.mc-ev-count strong, .mc-ev-count-inline strong')].find((e) => e.getBoundingClientRect().width > 0); return el ? Number(el.textContent.replace(/\\D/g, '')) : null; };
+    window.$chips = () => [...document.querySelectorAll('.mc-ev-chip')].map((el) => el.dataset.chip);
+    window.$layout = () => ['grid', 'list', 'table', 'timeline', 'note'].find((v) => document.querySelector('.mc-ev-page')?.classList.contains('is-' + v));
+    window.$param = (name) => new URLSearchParams(location.search).get(name);
+    window.$entry = (text) => [...document.querySelectorAll('.jr-feed [data-item-key]')].find((el) => el.textContent.includes(text));
+    window.$time = (act, shown, limit = 12000) => new Promise((resolve) => {
+      const start = performance.now();
+      act();
+      const look = () => {
+        const now = performance.now();
+        let there = false;
+        try { there = Boolean(shown()); } catch {}
+        if (there) resolve(now - start);
+        else if (now - start > limit) resolve(null);
+        else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+  `,
+});
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok: Boolean(ok), detail: String(detail) });
+  if (!ok) console.error(`FAIL  ${name}  (${detail})`);
+};
+const shot = async (name) => { if (SHOTS) writeFileSync(join(SHOTS, `${name}.png`), await chrome.shot()); };
+const until = async (test, ms = 15000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await test()) return true;
+    await sleep(50);
+  }
+  return false;
+};
+const run = (code) => chrome.evaluate(`(() => { ${code} })()`);
+const get = (expression) => chrome.evaluate(expression);
+const ready = (expression, ms = 8000) => chrome.waitFor(expression, ms);
+/** ⌘ on a Mac, Ctrl elsewhere (DevTools modifier bits: Ctrl 2, Meta 4), as the app reads them. */
+const MOD = process.platform === 'darwin' ? 4 : 2;
+const id = (kind, n) => `${String(kind).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const rows = api.rows;
+
+const slow = (on) => (on ? chrome.throttle(400, 400) : chrome.throttle(0, 0));
+const screen = (width, height = 844) =>
+  chrome.send('Emulation.setDeviceMetricsOverride', width < 700 ? { width, height, deviceScaleFactor: 2, mobile: true } : { width, height: 900, deviceScaleFactor: 1, mobile: false });
+const LOADED = `document.querySelector('.mc-ev-page') && (document.querySelectorAll('[data-item-key]').length > 2)`;
+const open = async (path, there = LOADED) => {
+  await slow(false);
+  await chrome.go(app.url + path);
+  await sleep(300);
+  await ready(there, 30000);
+  await sleep(1200);
+};
+const GRID = '/everything?view=grid';
+const FIELD = `document.querySelector('#mc-ev-field')`;
+const isListFetch = ({ method, path, query }) =>
+  method === 'HEAD' ||
+  (method === 'GET' && /\/(tasks|self_messages|profiles|links|notes|profile_links|profile_notes|profile_tasks|decks|deck_links)$/.test(path) && !/=eq\.|limit=1(&|$)/.test(query));
+const synced = () => until(() => get(`Object.keys(localStorage).filter((k) => k.startsWith('memex.change:')).length === 0`), 20000);
+/** Types into the search bar as a person does: real key events, one a character. */
+const type = async (text) => {
+  await run(`${FIELD}.focus()`);
+  for (const ch of text) await chrome.key(ch, /[a-z0-9 ]/i.test(ch) ? ch.toUpperCase().charCodeAt(0) : 0, ch);
+  await sleep(120);
+};
+/** A plain letter key, with the cursor in no field. */
+const letter = async (ch) => {
+  await run(`document.activeElement?.blur()`);
+  await chrome.key(ch, ch.toUpperCase().charCodeAt(0), ch);
+  await sleep(150);
+};
+const value = () => get(`${FIELD}.value`);
+const count = () => get('$count()');
+const chips = () => get('$chips()');
+/** The count once it has stopped changing (typing filters after a beat). */
+const settled = async () => {
+  let last = await count();
+  for (let i = 0; i < 20; i++) {
+    await sleep(150);
+    const now = await count();
+    if (now === last && now !== null) return now;
+    last = now;
+  }
+  return last;
+};
+
+const only = process.env.ONLY?.split(',');
+const section = async (name, steps) => {
+  if (only && !only.includes(name)) return;
+  try {
+    await steps();
+  } catch (error) {
+    check(`${name}: could be gone through`, false, error.message.slice(0, 300));
+  }
+};
+
+/* ---------- Landing, and the layout a device remembers ---------- */
+
+await section('landing', async () => {
+  await screen(1440);
+  await open('/home', `location.pathname !== '/home' && ${LOADED}`);
+  check('A desktop opens on /everything', (await get('location.pathname')) === '/everything', await get('location.pathname + location.search'));
+  check('…in the grid the first time, Compact', (await get('$layout()')) === 'grid' && (await get(`$('.mc-ev-page').classList.contains('mc-density-compact')`)), await get('$layout()'));
+  check('…and the tab is titled Everything', (await get('document.title')) === 'Everything · memex', await get('document.title'));
+  await open('/', LOADED);
+  check('The root address opens Everything too', (await get('location.pathname')) === '/everything', await get('location.pathname'));
+
+  await run(`document.querySelector('[aria-label="View options"]').click()`);
+  await ready(`$has('.mc-view-layouts [role="radio"]', 'List')`);
+  check('The View panel offers Grid, List, Table and Timeline', await get(`['Grid', 'List', 'Table', 'Timeline'].every((t) => $has('.mc-view-layouts [role="radio"]', t))`), await get(`[...document.querySelectorAll('.mc-view-layouts [role="radio"]')].map((b) => b.textContent.trim()).join(' · ')`));
+  await run(`$has('.mc-view-layouts [role="radio"]', 'List').click()`);
+  await ready(`$layout() === 'list'`);
+  await open('/everything', LOADED);
+  check('The layout you chose is remembered on the device', (await get('$layout()')) === 'list', await get('$layout()'));
+  await run(`localStorage.removeItem('memex.stream-view')`);
+
+  await screen(390);
+  await open('/home', `location.pathname !== '/home' && document.querySelector('.mc-ev-page')`);
+  check('A phone opens on /everything', (await get('location.pathname')) === '/everything', await get('location.pathname + location.search'));
+  check('…in the Timeline the first time', await ready(`$layout() === 'timeline' && document.querySelector('.jr-composer-input')`, 8000), await get('$layout()'));
+  check('…and the tab is titled Timeline', (await get('document.title')) === 'Timeline · memex', await get('document.title'));
+  await shot('phone-landing');
+  await run(`document.querySelector('[aria-label="View options"]').click()`);
+  await ready(`$has('.mc-view-layouts [role="radio"]', 'Grid')`);
+  await run(`$has('.mc-view-layouts [role="radio"]', 'Grid').click()`);
+  await ready(`$layout() === 'grid' && ${LOADED}`);
+  await sleep(600);
+  check('A phone’s grid is Compact, two columns', (await get(`$('.mc-ev-page').classList.contains('mc-density-compact')`)) && (await get(`new Set([...document.querySelectorAll('.mc-grid .memex-masonry-cell')].map((el) => Math.round(el.getBoundingClientRect().left))).size`)) === 2);
+  await open('/everything', LOADED);
+  check('…and the phone remembers the grid', (await get('$layout()')) === 'grid', await get('$layout()'));
+  await run(`localStorage.removeItem('memex.stream-view')`);
+  await screen(1440);
+});
+
+/* ---------- Navigation ---------- */
+
+await section('nav', async () => {
+  await open(GRID);
+  const pill = await get(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())`);
+  check('The top bar’s tabs are Everything and Decks', JSON.stringify(pill) === JSON.stringify(['Everything', 'Decks']), pill.join(' · '));
+  check('…with no Journal or Tasks anywhere in the bar', !/Journal|Tasks/.test(await get(`document.querySelector('.mc-top').textContent`)));
+  check('…and the gold Pinned button, the Inbox and the account', await get(`Boolean($('.mc-top .mc-pins-btn')) && Boolean($('.mc-top .mc-inbox-btn')) && Boolean($('.mc-top .mc-avatar'))`));
+
+  await run(`$('.mc-avatar').click()`);
+  await ready(`document.querySelector('[role="menu"][aria-label="Account"]')`);
+  const menu = await get(`[...document.querySelectorAll('[role="menu"][aria-label="Account"] [role="menuitem"]')].map((el) => el.textContent.trim())`);
+  check('The account menu has Timeline and Tasks', menu.some((t) => t.startsWith('Timeline')) && menu.some((t) => t.startsWith('Tasks')), menu.join(' · '));
+  check('…Tasks with no count beside it', menu.filter((t) => t.startsWith('Tasks')).every((t) => !/\d/.test(t)), menu.find((t) => t.startsWith('Tasks')));
+  await run(`$has('[role="menu"][aria-label="Account"] [role="menuitem"]', 'Tasks').click()`);
+  check('…and Tasks opens the Tasks page', await ready(`location.pathname === '/tasks' && document.querySelector('[data-task-row]')`, 8000), await get('location.pathname'));
+
+  await open(GRID);
+  await run(`$('.mc-avatar').click()`);
+  await ready(`$has('[role="menu"][aria-label="Account"] [role="menuitem"]', 'Timeline')`);
+  await run(`$has('[role="menu"][aria-label="Account"] [role="menuitem"]', 'Timeline').click()`);
+  check('Timeline (account menu) opens Everything in the Timeline', await ready(`location.pathname === '/everything' && $layout() === 'timeline'`, 8000), await get('location.pathname + location.search'));
+
+  for (const [word, there, what] of [['Tasks', `location.pathname === '/tasks'`, 'the Tasks page'], ['Timeline', `location.pathname === '/everything' && $layout() === 'timeline'`, 'the Timeline']]) {
+    await open(GRID);
+    await chrome.key('k', 75, '', MOD); // ⌘K (Ctrl+K off a Mac)
+    await ready(`document.querySelector('dialog.mc-goto[open] input')`);
+    await chrome.paste(word);
+    const found = await ready(`$has('.mc-goto-row.is-active', '${word}')`, 4000);
+    await chrome.enter();
+    check(`⌘K finds ${word}, and Enter opens ${what}`, found && (await ready(there, 8000)), await get('location.pathname + location.search'));
+  }
+
+  for (const width of [375, 390, 430]) {
+    await screen(width);
+    await open(GRID);
+    const bar = await get(`(() => {
+      const items = [...document.querySelectorAll('.mc-seg a'), document.querySelector('.mc-phone-plus')].filter(Boolean);
+      return items.map((el) => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim() || el.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && r.top > innerHeight / 2 }; });
+    })()`);
+    const names = bar.map((b) => b.text);
+    check(`${width}px: the bottom bar is Everything · Decks · +`, JSON.stringify(names) === JSON.stringify(['Everything', 'Decks', 'Save something']), names.join(' · '));
+    check(`${width}px: it fits, each target at least 44px`, bar.length === 3 && bar.every((b) => b.inside && b.w >= 44 && b.h >= 44), JSON.stringify(bar));
+    check(`${width}px: the page doesn’t scroll sideways`, await get(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.mc-shell-main').scrollWidth <= innerWidth`), await get(`document.querySelector('.mc-shell-main').scrollWidth`));
+    if (width === 375) await shot('phone-375');
+  }
+  await screen(1440);
+});
+
+/* ---------- Old addresses ---------- */
+
+await section('redirects', async () => {
+  const SPACE = id(5, 2);
+  const lands = async (from, want, why) => {
+    await open(from, `location.pathname === '/everything' && document.querySelector('.mc-ev-page')`);
+    await sleep(600);
+    const at = await get('location.pathname + location.search');
+    const params = Object.fromEntries(new URLSearchParams(at.split('?')[1] ?? ''));
+    check(`${from} → ${why}`, at.startsWith('/everything') && Object.entries(want).every(([key, value]) => (value instanceof RegExp ? value.test(params[key] ?? '') : params[key] === value)), at);
+  };
+  await lands('/library?type=note&sort=title:asc', { type: 'note', sort: 'title:asc' }, 'Everything, filters kept');
+  await lands('/library?view=table&q=copper', { view: 'table', q: 'copper' }, 'Everything, layout and search kept');
+  await lands('/home', {}, 'Everything');
+  await lands('/notes', {}, 'Everything');
+  await lands('/journal', { view: 'timeline' }, 'the Timeline');
+  await open(`/spaces/${SPACE}`, `location.pathname === '/everything' && document.querySelector('.mc-ev-chip')`);
+  const spaceChips = await get(`[...document.querySelectorAll('.mc-ev-chip-label')].map((el) => el.textContent)`);
+  check('/spaces/:id → Everything, narrowed to that space’s cards (its deck, once it has one)', spaceChips.length === 1 && /^(Deck|Space): Design$/.test(spaceChips[0]), `${await get('location.pathname + location.search')} · ${spaceChips.join(', ')}`);
+  const inSpace = rows('profile_links').filter((m) => m.profile_id === SPACE).length;
+  check('…showing the cards filed there', (await settled()) >= inSpace && inSpace > 0, `${await count()} shown, ${inSpace} links filed`);
+  await open(`/library?space=${SPACE}&type=link`, `location.pathname === '/everything' && document.querySelectorAll('.mc-ev-chip').length === 2`);
+  check('/library?space=<id>&type=link → the same, with the type kept', (await settled()) === inSpace, `${await count()} of ${inSpace}`);
+});
+
+/* ---------- The search bar and its operators ---------- */
+
+await section('search', async () => {
+  await open(GRID);
+  const total = await settled();
+  check('The count is on screen', total > 1000, total);
+  await letter('/');
+  check('/ puts the cursor in the search bar', (await get(`document.activeElement?.id`)) === 'mc-ev-field' && (await value()) === '', `${await get('document.activeElement?.id')} “${await value()}”`);
+
+  await type('copper');
+  const copper = await settled();
+  check('Typing narrows the cards as you type', copper > 0 && copper < total, `${total} → ${copper}`);
+  check('…and the search goes in the address', await ready(`$param('q') === 'copper'`, 3000), await get('location.search'));
+
+  // site: then a space
+  await type(' site:site7.example.com');
+  const typedSite = await settled();
+  check('An operator filters while it’s still being typed', typedSite > 0 && typedSite < copper, `${copper} → ${typedSite}`);
+  await type(' ');
+  check('site:… and a space stack a chip', JSON.stringify(await chips()) === JSON.stringify(['site:site7.example.com']), (await chips()).join(', '));
+  check('…leaving only the words in the bar', (await value()).trim() === 'copper', `“${await value()}”`);
+  check('…and the address says site=', (await get(`$param('site')`)) === 'site7.example.com' && (await get(`$param('q')`)) === 'copper', await get('location.search'));
+  check('…with the same cards', (await settled()) === typedSite, `${await count()} vs ${typedSite}`);
+
+  // type: then Enter
+  await type('type:link');
+  await chrome.enter();
+  await sleep(300);
+  check('type:… and Enter stack a chip, and nothing is saved', JSON.stringify(await chips()) === JSON.stringify(['type:link', 'site:site7.example.com']) && !(await get(`Boolean(document.querySelector('dialog[open] #mc-capture-text'))`)), (await chips()).join(', '));
+  check('…and the address says type=', (await get(`$param('type')`)) === 'link', await get('location.search'));
+  await shot('operators');
+
+  // Esc: the words first, then the chips
+  await chrome.escape();
+  await sleep(250);
+  check('Esc clears what you typed, and keeps the chips', (await value()) === '' && (await chips()).length === 2, `“${await value()}” ${(await chips()).join(', ')}`);
+  const site7 = await settled();
+  check('…so the count is the chips’ alone', site7 === rows('links').filter((l) => l.url.startsWith('https://site7.example.com/')).length, site7);
+
+  // -word, a phrase, a date word: each alone, then Enter
+  await type('-copper');
+  await chrome.enter();
+  await sleep(300);
+  const without = await settled();
+  check('-word and Enter stack a “Not …” chip', (await chips()).includes('exclude:copper') && (await value()) === '' && without === site7 - typedSite, `${(await chips()).join(', ')} · ${site7} → ${without}`);
+  check('…and nothing is saved', !(await get(`Boolean(document.querySelector('dialog[open]'))`)));
+
+  // Backspace in the empty bar takes the last chip off
+  await run(`${FIELD}.focus()`);
+  await chrome.key('Backspace', 8);
+  await sleep(300);
+  check('Backspace in the empty bar takes the last chip off', !(await chips()).includes('exclude:copper') && (await chips()).length === 2, (await chips()).join(', '));
+  await run(`document.querySelector('.mc-ev-chip[data-chip="site:site7.example.com"] .mc-ev-chip-x').click()`);
+  await sleep(300);
+  check('A chip’s × takes it off', JSON.stringify(await chips()) === JSON.stringify(['type:link']) && (await get(`$param('site')`)) === null, (await chips()).join(', '));
+  const links = await settled();
+  check('type:link alone shows every link', links === rows('links').length, `${links} of ${rows('links').length}`);
+
+  await type('"paper walnut"');
+  const phrase = await settled();
+  await chrome.enter();
+  await sleep(300);
+  check('A "quoted phrase" and Enter stack a chip', (await chips()).includes('phrase:paper walnut') && (await value()) === '' && phrase > 0 && phrase < links, `${(await chips()).join(', ')} · ${links} → ${phrase}`);
+  await type('last month');
+  const month = await settled();
+  await chrome.enter();
+  await sleep(300);
+  check('A date word (last month) and Enter stack “Saved last month”', (await chips()).includes('saved:month') && (await get(`$param('saved')`)) === 'month' && month <= phrase, `${(await chips()).join(', ')} · ${phrase} → ${month}`);
+  check('…and still nothing was saved', !(await get(`Boolean(document.querySelector('dialog[open]'))`)) && rows('links').length === links);
+
+  // Esc with an empty bar clears the chips
+  await run(`${FIELD}.focus()`);
+  await chrome.escape();
+  await sleep(300);
+  check('Esc in the empty bar clears the chips', (await chips()).length === 0 && (await settled()) === total, `${(await chips()).join(', ')} · ${await count()}`);
+
+  // Plain words and Enter still save
+  await type('a plain thought mxplain');
+  await chrome.enter();
+  check('Plain words and Enter still open the save sheet', await ready(`document.querySelector('dialog[open] #mc-capture-text')`, 4000));
+  await chrome.escape();
+  await sleep(300);
+});
+
+/* ---------- The chips under the bar ---------- */
+
+await section('chips', async () => {
+  await open(GRID);
+  const total = await settled();
+  const facets = await get(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].map((b) => b.textContent.trim().replace(/S$/, ''))`);
+  check('Under the bar: All types, Site, Saved, In a deck, Loose', ['All types', 'Site', 'Saved', 'In a deck', 'Loose'].every((t) => facets.some((f) => f.startsWith(t))) && !facets.some((f) => /tag/i.test(f)), facets.join(' · '));
+
+  const pick = async (facet, entry) => {
+    await run(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(facet)})).click()`);
+    await ready(`document.querySelector('[role="menu"]')`);
+    await run(`[...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(entry)})).click()`);
+    await sleep(300);
+    // (a menu that stays open for more ticks is closed; with none open, Esc would clear the chips)
+    if (await get(`Boolean(document.querySelector('[role="menu"]'))`)) await chrome.escape();
+    await sleep(200);
+  };
+  await pick('All types', 'Tasks');
+  const tasks = await settled();
+  check('The type chip → Tasks: type=task in the address, only (open) tasks shown', (await get(`$param('type')`)) === 'task' && tasks === rows('tasks').filter((t) => !t.is_done).length, `${await get('location.search')} · ${tasks} of ${rows('tasks').filter((t) => !t.is_done).length} open`);
+  check('…and every card is a task', await get(`[...document.querySelectorAll('.mc-grid [data-item-key]')].every((el) => el.dataset.itemKey.startsWith('task:'))`));
+  await run(`document.querySelector('.mc-ev-chip[data-chip="type:task"] .mc-ev-chip-x').click()`);
+  await sleep(300);
+
+  await type('type:task');
+  const typed = await settled();
+  check('type:task typed in the bar shows the same tasks', typed === tasks, `${typed} vs ${tasks}`);
+  await chrome.escape();
+  await sleep(300);
+
+  await run(`$has('.mc-ev-chips .mc-ev-facet[aria-pressed]', 'Loose').click()`);
+  await sleep(300);
+  const loose = await settled();
+  const inDecks = new Set(rows('deck_links').filter((r) => !r.hidden).map((r) => r.link_id)).size;
+  // Jots can't go in a deck, so they leave any search that asks about decks
+  const deckable = rows('links').length + rows('notes').length + rows('tasks').filter((t) => !t.is_done).length;
+  check('Loose: in=loose in the address, the cards in no deck', (await get(`$param('in')`)) === 'loose' && loose === deckable - inDecks && loose < total, `${await get('location.search')} · ${deckable} − ${inDecks} = ${loose}`);
+  await run(`$has('.mc-ev-chips .mc-ev-facet[aria-pressed]', 'Loose').click()`);
+  await sleep(300);
+
+  await pick('In a deck', 'Morning tabs');
+  const deck = await settled();
+  check('In a deck → a deck: deck= in the address, that deck’s cards', (await get(`$param('deck')`)) === id(10, 3) && deck === rows('deck_links').filter((r) => r.deck_id === id(10, 3) && !r.hidden).length, `${await get('location.search')} · ${deck}`);
+  check('…with a “Deck: Morning tabs” chip', await get(`[...document.querySelectorAll('.mc-ev-chip-label')].some((el) => el.textContent === 'Deck: Morning tabs')`));
+  await run(`${FIELD}.focus()`);
+  await chrome.escape();
+  await sleep(300);
+
+  await pick('Saved', 'Last week');
+  const week = await settled();
+  check('Saved → Last week: saved=week in the address', (await get(`$param('saved')`)) === 'week' && week > 0 && week < total, `${await get('location.search')} · ${week}`);
+  await pick('Site', 'site1.example.com');
+  const both = await settled();
+  check('Site → a site: site= in the address, and the chips add up', (await get(`$param('site')`)) === 'site1.example.com' && both <= week && (await chips()).length === 2, `${await get('location.search')} · ${both}`);
+
+  const address = await get('location.pathname + location.search');
+  await open(address);
+  check('The address alone brings the chips and the cards back', JSON.stringify(await chips()) === JSON.stringify(['site:site1.example.com', 'saved:week']) && (await settled()) === both, `${(await chips()).join(', ')} · ${await count()} vs ${both}`);
+  await shot('chips');
+});
+
+/* ---------- The Timeline ---------- */
+
+await section('timeline', async () => {
+  await open('/everything?view=timeline', `document.querySelector('.jr-composer-input') && document.querySelectorAll('.jr-feed [data-item-key]').length > 2`);
+  check('The Timeline renders the feed', (await get('$layout()')) === 'timeline' && (await get(`document.querySelectorAll('.jr-feed [data-item-key]').length`)) > 2);
+  check('…with the search bar and its chips above it', await get(`Boolean(document.querySelector('#mc-ev-field')) && Boolean(document.querySelector('.mc-ev-chips'))`));
+  const dock = await get(`(() => { const c = document.querySelector('.jr-composer-input').getBoundingClientRect(); const s = document.querySelector('.jr-scroll'); return { bottom: Math.round(innerHeight - c.bottom), atEnd: s.scrollHeight - s.scrollTop - s.clientHeight < 4, pageScrolls: document.querySelector('.mc-shell-main').scrollHeight > document.querySelector('.mc-shell-main').clientHeight + 1 }; })()`);
+  check('The composer is docked at the foot, the feed scrolled to the newest', dock.bottom >= 0 && dock.bottom < 120 && dock.atEnd && !dock.pageScrolls, JSON.stringify(dock));
+  check('No filing into a space from the Timeline', await get(`!document.querySelector('.jr-feed [aria-label="File to…"]')`));
+  await shot('timeline');
+
+  const COMPOSER = `document.querySelector('.jr-composer-input')`;
+  await run(`${COMPOSER}.focus(); $fill(${COMPOSER}, 'a jot from the timeline mxjot')`);
+  await sleep(80);
+  await synced();
+  await slow(true);
+  const from = api.log.length;
+  const ms = await get(`$time(() => { $key(${COMPOSER}, 'Enter') }, () => $entry('mxjot'))`);
+  check(`A jot from the docked composer is on screen in under ${BUDGET_MS}ms`, ms !== null && ms < BUDGET_MS, ms === null ? 'never' : `${Math.round(ms)} ms`);
+  await slow(false);
+  const landed = await until(() => rows('self_messages').filter((m) => m.body.includes('mxjot')).length === 1);
+  await synced();
+  await sleep(300);
+  check('…reaches the server once, and stays', landed && (await get(`Boolean($entry('mxjot'))`)) && api.log.slice(from).filter((r) => r.method === 'POST' && r.path === '/rest/v1/self_messages').length === 1);
+  check('…as the last entry (newest at the bottom)', await get(`[...document.querySelectorAll('.jr-feed [data-item-key]')].at(-1) === $entry('mxjot')`));
+  const fetched = api.log.slice(from).filter(isListFetch);
+  check('…and no list is fetched again', fetched.length === 0, fetched.map((r) => `${r.method} ${r.path}`).join(', '));
+  check('…saved loose (Home), not in a space', rows('self_messages').find((m) => m.body.includes('mxjot'))?.profile_id == null);
+
+  const before = await count();
+  await type('mxjot');
+  const narrowed = await settled();
+  check('The search bar filters the Timeline', narrowed === 1 && before > 1 && (await get(`document.querySelectorAll('.jr-feed [data-item-key]').length`)) === 1, `${before} → ${narrowed}`);
+  check('…and the count says entries', /entr(y|ies)/.test(await get(`document.querySelector('.mc-ev-count').textContent`)), await get(`document.querySelector('.mc-ev-count').textContent`));
+  await chrome.escape();
+  await sleep(300);
+  await type('type:task ');
+  await sleep(400);
+  check('type:task in the Timeline shows only tasks', await get(`(() => { const all = [...document.querySelectorAll('.jr-feed [data-item-key]')]; return all.length > 0 && all.every((el) => el.dataset.itemKey.startsWith('task:')); })()`), await get(`[...new Set([...document.querySelectorAll('.jr-feed [data-item-key]')].map((el) => el.dataset.itemKey.split(':')[0]))].join(',')`));
+});
+
+/* ---------- Selecting ---------- */
+
+await section('select', async () => {
+  await open(GRID);
+  const spot = await get(`(() => { const el = document.querySelectorAll('.mc-grid [data-item-key^="link:"]')[1]; const r = el.getBoundingClientRect(); return { key: el.dataset.itemKey, x: r.left + r.width / 2, y: r.top + 20 }; })()`);
+  await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: spot.x, y: spot.y });
+  await sleep(150);
+  await letter('x');
+  check('X selects the card under the pointer', await ready(`document.querySelector('.mc-selbar-count strong')?.textContent === '1'`, 3000), await get(`document.querySelector('.mc-selbar')?.textContent`));
+  await type('copper');
+  await sleep(300);
+  await run(`${FIELD}.focus()`);
+  await chrome.escape();
+  await sleep(250);
+  check('Esc clears the selection first, and keeps the search', !(await get(`Boolean(document.querySelector('.mc-selbar'))`)) && (await value()) === 'copper', `“${await value()}”`);
+  await chrome.escape();
+  await sleep(250);
+  check('…then the search', (await value()) === '');
+  await run(`document.activeElement?.blur()`);
+  await chrome.key('a', 65, '', MOD);
+  check('⌘A selects every card (the grid’s list, not just what’s mounted)', await ready(`Number(document.querySelector('.mc-selbar-count strong')?.textContent.replace(/\\D/g, '')) > 1000`, 4000), await get(`document.querySelector('.mc-selbar-count')?.textContent`));
+  await chrome.escape();
+});
+
+check('No errors in the page', chrome.errors.length === 0, chrome.errors.join(' | '));
+
+await chrome.close();
+app.close();
+await api.close();
+if (!process.env.NO_BUILD) rmSync(built, { recursive: true, force: true });
+for (const { name, ok, detail } of results) console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

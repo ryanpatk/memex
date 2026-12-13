@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 /* eslint-env node */
 /*
- * The Library grid benchmark (docs/library-grid-performance.md). Launches
+ * The Everything grid benchmark (docs/library-grid-performance.md). Launches
  * headless Chrome on a fresh profile (cold caches), opens <url> and measures
  * over the DevTools protocol: load (long tasks, blocking time, CLS, DOM
  * size), fast scrolling down and back up (frames, drops, long tasks, cards
  * that move against the rest on screen, blank frames), filter toggles and
  * search typing. Prints JSON. No dependencies: Node's own WebSocket.
  *
- *   node scripts/bench-grid.mjs http://localhost:4173/library [label]
+ *   node scripts/bench-grid.mjs http://localhost:4173/everything?view=grid [label]
+ *   node scripts/bench-grid.mjs "http://localhost:4173/everything?view=timeline" [label]
  *
- * The page scrolls in `.mc-shell-main`, search is the Cards page's
- * save/search field and the filter toggles are the first two space pills
- * (the type chips live behind •••). The classic Library this once measured
- * is the tag `classic-design-final`.
+ * The page scrolls in `.mc-shell-main` (the Timeline in its own feed,
+ * `.jr-scroll`, which opens at the newest entry: it is scrolled up first,
+ * then down), search is Everything's search bar and the filter toggles are
+ * the Loose chip under it, pressed four times (on, off, on, off). The
+ * classic Library this once measured is the tag `classic-design-final`.
  *
  * Point it at fixture data only (`VITE_MEMEX_FIXTURES=large`), never at a
  * signed-in production account. CHROME=<path> overrides the browser.
@@ -69,8 +71,8 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
 ` });
 await send('Page.navigate', { url });
 const results = { label };
-const SCROLLER = `document.querySelector('.mc-shell-main')`;
-const SEARCH = `document.querySelector('#mc-cards-field')`;
+const SCROLLER = `(document.querySelector('.mc-ev-page.is-timeline .jr-scroll') ?? document.querySelector('.mc-shell-main'))`;
+const SEARCH = `document.querySelector('#mc-ev-field')`;
 await sleep(6000);
 if (process.env.SHIFTS === 'reload') { await send('Page.reload', {}); await sleep(6000); }
 if (process.env.SHIFTS) {
@@ -82,14 +84,15 @@ results.load = await evaluate(`(async () => {
   const lts = window.__lt;
   const lcp = performance.getEntriesByType('largest-contentful-paint').map((e) => Math.round(e.startTime)).pop();
   return { longTasks: lts.length, longestTask: Math.max(0, ...lts), totalBlockingMs: lts.reduce((s, d) => s + Math.max(0, d - 50), 0), lcp, cls: +window.__cls.toFixed(4),
-    domNodes: document.querySelectorAll('*').length, mountedCards: document.querySelectorAll('[data-item-key]').length };
+    domNodes: document.querySelectorAll('*').length, mountedCards: document.querySelectorAll('[data-item-key]').length,
+    layout: ['grid', 'list', 'table', 'timeline'].find((v) => document.querySelector('.mc-ev-page')?.classList.contains('is-' + v)), count: document.querySelector('.mc-ev-count')?.textContent ?? null };
 })()`);
 
 // 2. Scrolling: frames, drops, long tasks, visible shifts (cards moving against the rest), blank frames
 const scrollBench = (step, ms) => evaluate(`(async () => {
   const STEP = ${step}, MS = ${ms};
   const sc = ${SCROLLER};
-  const grid = document.querySelector('.memex-masonry') ?? document.querySelector('.mc-list') ?? document.querySelector('.memex-stream-body'); const sr = sc.getBoundingClientRect(); const gr = grid.getBoundingClientRect();
+  const grid = document.querySelector('.memex-masonry') ?? document.querySelector('.mc-list') ?? document.querySelector('.jr-feed') ?? document.querySelector('.memex-stream-body'); const sr = sc.getBoundingClientRect(); const gr = grid.getBoundingClientRect();
   const pts = []; for (let fx = 0.1; fx < 1; fx += 0.2) for (let fy = 0.1; fy < 1; fy += 0.2) pts.push([gr.left + gr.width * fx, sr.top + sr.height * fy]);
   const lts = []; const po = new PerformanceObserver((l) => l.getEntries().forEach((e) => lts.push(e.duration))); po.observe({ type: 'longtask' });
   let prev = new Map(); let shifts = 0, shiftPx = 0, blank = 0, maxNodes = 0, maxCards = 0; const deltas = []; let last = null; const t0 = performance.now();
@@ -107,27 +110,37 @@ const scrollBench = (step, ms) => evaluate(`(async () => {
     dropped: deltas.reduce((s, d) => s + Math.max(0, Math.round(d / 16.67) - 1), 0), p95Frame: Math.round(sorted[Math.floor(sorted.length * 0.95)]), longestFrame: Math.round(sorted[sorted.length - 1]),
     longTasks: lts.length, longestTask: Math.round(Math.max(0, ...lts)), visibleShifts: shifts, shiftPx: Math.round(shiftPx), blankFrames: blank, cls: +(window.__cls - clsStart).toFixed(4), maxDomNodes: maxNodes, maxMountedCards: maxCards };
 })()`);
-await evaluate(`${SCROLLER}.scrollTop = 0`);
-await sleep(500);
-results.scrollDown3000 = await scrollBench(50, 3000);
-results.scrollDown8400 = await scrollBench(140, 3000);
-await sleep(800);
-results.scrollUp6000 = await scrollBench(-100, 3000);
-await evaluate(`${SCROLLER}.scrollTop = 0`);
+if (await evaluate(`Boolean(document.querySelector('.mc-ev-page.is-timeline'))`)) {
+  // The Timeline opens at its newest entry, at the bottom: up first, then back down
+  await evaluate(`${SCROLLER}.scrollTop = ${SCROLLER}.scrollHeight`);
+  await sleep(500);
+  results.scrollUp6000 = await scrollBench(-100, 3000);
+  await sleep(800);
+  results.scrollDown3000 = await scrollBench(50, 3000);
+  results.scrollDown8400 = await scrollBench(140, 3000);
+  await evaluate(`${SCROLLER}.scrollTop = ${SCROLLER}.scrollHeight`);
+} else {
+  await evaluate(`${SCROLLER}.scrollTop = 0`);
+  await sleep(500);
+  results.scrollDown3000 = await scrollBench(50, 3000);
+  results.scrollDown8400 = await scrollBench(140, 3000);
+  await sleep(800);
+  results.scrollUp6000 = await scrollBench(-100, 3000);
+  await evaluate(`${SCROLLER}.scrollTop = 0`);
+}
 await sleep(1500);
 
 // 3. Filter toggles: time to next paint, long tasks, worst frame in the following 700ms
 results.filters = await evaluate(`(async () => {
-  // The first two space pills, each pressed twice (on, then back to All)
-  const pills = [...document.querySelectorAll('.mc-pills:not(.is-compact) a.mc-pill')].filter((a) => a.textContent.trim() !== 'All');
-  const chip = (t) => [...document.querySelectorAll('.mc-pills:not(.is-compact) a.mc-pill')].find((a) => a.textContent.trim() === t);
-  const labels = [0, 0, 1, 1].map((i) => pills[i].textContent.trim());
+  // The Loose chip under the search bar, pressed four times (on, off, on, off)
+  const chip = () => [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet[aria-pressed]')].find((b) => b.textContent.trim() === 'Loose');
+  const labels = ['Loose on', 'Loose off', 'Loose on', 'Loose off'];
   const out = [];
   for (const label of labels) {
     const lts = []; const po = new PerformanceObserver((l) => l.getEntries().forEach((e) => lts.push(Math.round(e.duration)))); po.observe({ type: 'longtask' });
     const deltas = []; let last = performance.now(); let stop = false; const f = (ts) => { deltas.push(ts - last); last = ts; if (!stop) requestAnimationFrame(f); }; requestAnimationFrame(f);
     await new Promise((r) => setTimeout(r, 100));
-    const t = performance.now(); chip(label).click();
+    const t = performance.now(); chip().click();
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); const toPaint = Math.round(performance.now() - t);
     await new Promise((r) => setTimeout(r, 700)); stop = true; po.disconnect();
     out.push({ toggle: label, toPaint, worstFrame: Math.round(Math.max(...deltas)), longTasks: lts, emptyStateShown: !!document.querySelector('.mc-empty') });

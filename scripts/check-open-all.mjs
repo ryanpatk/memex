@@ -12,7 +12,9 @@
  *   - Copy links / Copy as Markdown copy exactly the deck's links
  *   - more than 20 asks first, and opens nothing until you say so
  *   - a link that isn't http(s) is never opened, from Open all or its row
- *   - Open all from Cards (the selection bar) and ⌘↵ in ⌘K
+ *   - a deck with a rule opens what it shows now: its matches and what was
+ *     added by hand, never a hidden card
+ *   - Open all from Everything (the selection bar) and ⌘↵ in ⌘K
  *
  *   node scripts/check-open-all.mjs        NO_BUILD=<dir> to reuse a build
  *
@@ -47,6 +49,13 @@ api.rows('decks').push(
 api.rows('links').push({ ...api.rows('links')[0], id: id(1, 9001), url: 'javascript:alert(1)', title: 'mx not a web page', project_id: LIBRARY });
 for (let n = 1; n <= 25; n++) api.rows('deck_links').push({ id: id(14, n), user_id: USER, deck_id: id(10, 50), link_id: id(1, 30 + n), position: n, section: null, created_at: at });
 [[id(1, 40), 1], [id(1, 9001), 2], [id(1, 41), 3]].forEach(([link, position], i) => api.rows('deck_links').push({ id: id(15, i + 1), user_id: USER, deck_id: id(10, 51), link_id: link, position, section: null, created_at: at }));
+
+// A deck with a rule (every link from one made-up site: 20 of them), one more added by hand, one match hidden
+api.rows('decks').push({ id: id(10, 52), user_id: USER, name: 'mx rule deck', space_id: null, kind: 'smart', query: { sites: ['site7.example.com'] }, color: null, layout: {}, position: 52, last_opened_at: null, created_at: at, updated_at: at });
+api.rows('deck_links').push(
+  { id: id(17, 1), user_id: USER, deck_id: id(10, 52), link_id: id(1, 1), position: 1, hidden: false, section: null, created_at: at },
+  { id: id(17, 2), user_id: USER, deck_id: id(10, 52), link_id: id(1, 8), position: 2, hidden: true, section: null, created_at: at },
+);
 
 const DECK = id(10, 1);
 const urlsOf = (deck) => api.rows('deck_links').filter((r) => r.deck_id === deck).sort((a, b) => a.position - b.position).map((r) => api.rows('links').find((l) => l.id === r.link_id)).filter((l) => /^https?:/.test(l.url));
@@ -181,8 +190,21 @@ await section('never javascript:', async () => {
   check('…its row has no href at all', await chrome.evaluate(`!$has('.mc-deck-row-link', 'mx not a web page').hasAttribute('href')`));
 });
 
+await section('a deck with a rule', async () => {
+  await open(`/decks/${id(10, 52)}`, `document.querySelectorAll('.mc-deck-row').length === 20`);
+  check('A rule deck shows its matches, the one added by hand, and not the hidden one', await chrome.evaluate(`/^Follows site7\\.example\\.com · 1 added · 1 hidden$/.test($('.mc-deck-summary').textContent)`), await chrome.evaluate(`$('.mc-deck-summary')?.textContent`));
+  await reset();
+  const shown = await run(`return [...document.querySelectorAll('.mc-deck-row a.mc-deck-row-link')].map((a) => a.href)`);
+  const calls = await run(`$('.mc-deck-open').click(); return window.__opened.map((c) => c.url)`);
+  const hidden = api.rows('links').find((l) => l.id === id(1, 8)).url;
+  const matches = api.rows('links').filter((l) => l.url.startsWith('https://site7.example.com/') && l.url !== hidden).map((l) => l.url);
+  check('Open all on a rule deck opens what it shows now, in its order', calls.length === 20 && JSON.stringify(calls) === JSON.stringify(shown), `${calls.length} calls, ${shown.length} rows`);
+  check('…every match and the one added by hand', matches.every((url) => calls.includes(url)) && calls.includes(api.rows('links').find((l) => l.id === id(1, 1)).url));
+  check('…and never the hidden one', !calls.includes(hidden));
+});
+
 await section('cards and goto', async () => {
-  await open('/library', `document.querySelectorAll('[data-item-key^="link:"]').length > 2`);
+  await open('/everything?view=grid', `document.querySelectorAll('[data-item-key^="link:"]').length > 2`);
   const keys = await run(`return [...document.querySelectorAll('.mc-grid [data-item-key^="link:"]')].slice(0, 3).map((el) => el.dataset.itemKey)`);
   for (const key of keys) await run(`document.querySelector('[data-item-key="${key}"]').dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true, ctrlKey: true }))`);
   await ready(`$has('.mc-selbar button', 'Open 3')`, 4000);
@@ -190,7 +212,7 @@ await section('cards and goto', async () => {
   const calls = await run(`$has('.mc-selbar button', 'Open 3').click(); return window.__opened.map((c) => c.url)`);
   // Only the web links among them (the javascript: one never opens)
   const want = keys.map((key) => api.rows('links').find((l) => `link:${l.id}` === key).url).filter((url) => /^https?:/.test(url));
-  check('Cards: Open all for the selection, in the order shown', JSON.stringify(calls) === JSON.stringify(want), `${calls.length}: ${calls.join(' ')} want ${want.join(' ')} keys ${keys.join(' ')}`);
+  check('Everything: Open all for the selection, in the order shown', JSON.stringify(calls) === JSON.stringify(want), `${calls.length}: ${calls.join(' ')} want ${want.join(' ')} keys ${keys.join(' ')}`);
   await chrome.escape();
   await sleep(200);
   await reset();
