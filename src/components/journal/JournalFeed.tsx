@@ -69,7 +69,7 @@ interface JournalFeedProps {
 
 /** The feed while it loads: where the last few entries will sit. */
 const FeedSkeleton = () => (
-  <div className="mc-jr-sk" role="status" aria-label="Loading your Journal…">
+  <div className="mc-jr-sk" role="status" aria-label="Loading the Timeline…">
     {[60, 44, 72].map((w) => (
       <span key={w} className="mc-sk" style={{ width: `${w}%` }} aria-hidden="true" />
     ))}
@@ -226,7 +226,7 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
       (spaceIds: string[]) => {
         if (!scope || spaceIds.includes(scope.id)) return null;
         const names = spaces.filter((s) => spaceIds.includes(s.id)).map((s) => s.name);
-        return names.length ? names.join(', ') : 'your Journal';
+        return names.length ? names.join(', ') : 'the Timeline';
       },
       [scope, spaces],
     );

@@ -99,8 +99,8 @@ const InboxPage = () => {
       ) : count === 0 ? (
         <div className="mc-inbox-empty">
           <EmptySlot
-            title="Everything is filed"
-            body="Agents’ proposals and filing ideas land here."
+            title="Nothing waiting"
+            body="What agents propose lands here for you to approve."
             glyph={<Check />}
             color="var(--mc-green)"
           />

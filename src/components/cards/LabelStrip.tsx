@@ -18,7 +18,7 @@ interface LabelStripProps {
 /**
  * The label strip at the foot of every memory card (s05): the space's name on
  * the space's own colour, the source, kind or time on the right. An unfiled
- * item shows a grey “Unfiled” label that asks to be filed.
+ * item shows a grey “Loose” label (in no deck).
  */
 const LabelStrip = ({ label, meta }: LabelStripProps) => (
   <div
@@ -26,7 +26,7 @@ const LabelStrip = ({ label, meta }: LabelStripProps) => (
     style={label.color ? ({ '--c': label.color } as CSSProperties) : undefined}
   >
     <span translate={label.name ? 'no' : undefined}>
-      {label.name ?? 'Unfiled'}
+      {label.name ?? 'Loose'}
       {label.extra > 0 && ` +${label.extra}`}
     </span>
     {meta && <i translate="no">{meta}</i>}

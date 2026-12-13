@@ -85,3 +85,11 @@ export const JOT_PARAM = 'jot';
  * the link details panel keep working; flip to true to show tags again.
  */
 export const SHOW_TAGS_UI = false;
+
+/**
+ * Filing into spaces left the interface with Everything + Decks (decision
+ * 2026-12-12): the Inbox no longer suggests a space for a save. The filer
+ * (core `journal/filer.ts`) and the spaces tables stay; flip to bring the
+ * suggestions back.
+ */
+export const SHOW_FILING_SUGGESTIONS = false;

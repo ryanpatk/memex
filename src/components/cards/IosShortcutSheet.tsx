@@ -115,7 +115,7 @@ const IosShortcutSheet = ({ open, onClose, onShowTokens }: { open: boolean; onCl
           <p className="mc-body">
             In Safari or any app, tap Share, then <b>Save to memex</b> (under <b>View More</b> or <b>More</b> the first time; <b>Edit Actions…</b>{' '}
             moves it up). The first time for links and for text, iOS asks to let it reach memex: tap <b>Always Allow</b>, and{' '}
-            <b>Allow</b> its notifications. A link is saved as a card, text as a jot in your Journal.
+            <b>Allow</b> its notifications. A link is saved as a card, text as a jot in the Timeline.
           </p>
         </li>
       </ol>

@@ -6,55 +6,48 @@ const ALT = IS_MAC ? '⌥' : 'Alt ';
 
 const GROUPS: { title: string; rows: [string, string][] }[] = [
   {
-    title: 'Go',
+    title: 'Everything',
     rows: [
-      [`${MOD}K`, 'Go anywhere'],
-      ['/', 'Search cards'],
-      ['J', 'Journal'],
-      ['D', 'Cozy, Compact or Dense'],
-      [`${ALT}1–9`, 'Open a pinned site'],
-      ['↑↓', 'Move between rows'],
-      ['Esc', 'Close, stop selecting'],
-    ],
-  },
-  {
-    title: 'Make',
-    rows: [
-      ['↵', 'Save, or open'],
+      ['/', 'Search everything'],
+      ['↵', 'Save what you typed, or stack a chip'],
       [`${MOD}↵`, 'Save as a note'],
-      ['N', 'New task'],
-      ['␣', 'Tick a task'],
-    ],
-  },
-  {
-    title: 'Pick',
-    rows: [
-      [`${MOD} click`, 'Add to selection'],
+      ['S', 'Save as deck'],
+      ['A', 'Add to deck…'],
+      ['X', 'Pick the card under the pointer'],
       ['⇧ click', 'Pick a range'],
-      [`${MOD}A`, 'All on screen'],
-      ['X', 'Pick a row'],
-      ['⌫', 'Delete, with Undo'],
+      [`${MOD}A`, 'Pick all on screen'],
+      ['O', 'Open the card'],
+      ['⇧O', 'Open the picked cards'],
+      ['D', 'Cozy, Compact or Dense'],
+      ['J', 'Timeline'],
+      ['⌫', 'Delete the picked cards, with Undo'],
+      ['Esc', 'Stop picking, then clear the search'],
     ],
   },
   {
     title: 'Decks',
     rows: [
-      [`${MOD}↵`, 'Open the deck’s tabs'],
+      ['↵', 'Open the link'],
+      ['⇧O', 'Open the deck’s tabs'],
       ['⇧↑↓', 'Move a link in the deck'],
-      ['⌫', 'Take it out, with Undo'],
+      ['⌫', 'Hide or take out, with Undo'],
+      ['D', 'Cozy, Compact or Dense'],
     ],
   },
   {
-    title: 'Pins',
+    title: 'Anywhere',
     rows: [
+      [`${MOD}K`, 'Go anywhere'],
+      ['?', 'These keys'],
+      [`${ALT}1–9`, 'Open a pinned site'],
       ['⇧←→', 'Move the focused pin'],
-      ['⌫', 'Unpin it, with Undo'],
-      [`${ALT}↑↓`, 'Move a space in Edit spaces'],
+      ['N', 'New task, on Tasks'],
+      ['␣', 'Tick a task'],
     ],
   },
 ];
 
-/** Keys (d34): groups — Go, Make, Pick, Decks, Pins — of chunky 64px key caps. */
+/** Keys: Everything, Decks, Anywhere. */
 const ShortcutsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }) => (
   <Sheet open={open} onClose={onClose} title="Keys" width={1120}>
     <div className="mc-keys-grid">

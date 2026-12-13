@@ -30,7 +30,7 @@ const RouteError = ({ variant = 'page' }: { variant?: 'page' | 'panel' }) => {
             Reload
           </button>
           <a className="mc-btn" href="/">
-            Go to the Journal
+            Go to Everything
           </a>
         </div>
       }

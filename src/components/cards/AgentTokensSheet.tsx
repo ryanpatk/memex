@@ -267,7 +267,7 @@ export const NewAgentTokenSheet = ({ open, onClose, create }: NewAgentTokenSheet
         <div className="mc-token-scope" role="radiogroup" aria-labelledby="mc-agent-token-scope">
           {(
             [
-              ['read', 'Read', 'See cards, spaces and the Journal'],
+              ['read', 'Read', 'See cards, decks and the Timeline'],
               ['read_write', 'Read and write', 'Also save, and propose edits in the Inbox'],
             ] as const
           ).map(([value, title, detail]) => (

@@ -1,14 +1,12 @@
 import { useEffect, type ReactNode } from 'react';
-import { Outlet, useLocation, useParams } from 'react-router-dom';
-import { DECKS_PATH, TASKS_PATH } from '../constants/modules';
+import { Outlet, useLocation } from 'react-router-dom';
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, TASKS_PATH, VIEW_PARAM } from '../constants/modules';
 import GoToPalette from './GoToPalette';
 import ShellNotices from './ShellNotices';
-import { useProfiles } from '../hooks/useProfiles';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useItemDragSource } from '../hooks/useItemDragSource';
 import CardsTopBar from './cards/CardsTopBar';
 import DropTray from './cards/DropTray';
-import EditSpacesSheet from './cards/EditSpacesSheet';
 import PhoneCapture from './cards/PhoneCapture';
 import LaunchSheet from './decks/LaunchSheet';
 import { notices } from '../utils/notices';
@@ -17,27 +15,26 @@ import { usePhone } from '../hooks/usePhone';
 
 /**
  * The signed-in frame: the top bar over the current page (an Outlet, or the
- * Journal at `/`), one scrolling column. Also hosts what works on every
- * page: ⌘/Ctrl K (Go to), item drags (and the drop tray they open), Edit
- * spaces, the offline line, and what to say about changes that didn't save
+ * Everything), one scrolling column. Also hosts what works on every page:
+ * ⌘/Ctrl K (Go to), item drags (and the drop tray they open), the offline line, and what to say about changes that didn't save
  * (ShellNotices).
  */
 const MemexShell = ({ children }: { children?: ReactNode }) => {
-  const { spaceId } = useParams<{ spaceId?: string }>();
-  const { data: profiles } = useProfiles();
   useItemDragSource();
   useKeyboardInset();
   useDensityKey();
 
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const phone = usePhone();
 
   useEffect(() => {
     // The Decks page names itself (the deck that's open)
     if (pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`)) return;
-    const space = spaceId ? profiles?.find((p) => p.id === spaceId) : undefined;
-    document.title = space ? `${space.name} · memex` : pathname === TASKS_PATH ? 'Tasks · memex' : 'memex';
-  }, [pathname, profiles, spaceId]);
+    const timeline = pathname === EVERYTHING_PATH && new URLSearchParams(search).get(VIEW_PARAM) === 'timeline';
+    const name =
+      pathname === TASKS_PATH ? 'Tasks' : pathname === INBOX_PATH ? 'Inbox' : pathname === EVERYTHING_PATH ? (timeline ? 'Timeline' : 'Everything') : null;
+    document.title = name ? `${name} · memex` : 'memex';
+  }, [pathname, search]);
 
   // Memory Cards (x01): a top bar over one scrolling column, no sidebar
   return (
@@ -52,7 +49,6 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
       </div>
       <GoToPalette />
       <DropTray />
-      <EditSpacesSheet />
       <LaunchSheet say={notices.publish} />
       {phone && <PhoneCapture />}
     </div>

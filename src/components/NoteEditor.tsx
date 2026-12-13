@@ -2,14 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { MarkdownText } from './ui';
 import type { MarkdownEditorHandle } from './ui/MarkdownEditor';
 import { type NoteWithTags, type UpdateNoteData, itemKey, relativeTime } from '@memex/core';
-import { MoreHorizontal, Plus, Trash2, X } from 'lucide-react';
+import { MoreHorizontal, Trash2, X } from 'lucide-react';
 import { changes } from '../data/changes';
 import { useChangeState } from '../hooks/useRows';
-import { useCardLabels } from '../hooks/useCardLabels';
+import { useDeckLabels } from '../hooks/useDeckLabels';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { FeedbackToast } from './ui';
 import Menu from './cards/Menu';
-import MoveSheet from './cards/MoveSheet';
 
 const AUTOSAVE_DELAY_MS = 800;
 
@@ -32,8 +31,7 @@ const countWords = (text: string) => {
 };
 
 const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: NoteEditorProps) => {
-  const { labelFor } = useCardLabels();
-  const [moveOpen, setMoveOpen] = useState(false);
+  const { labelFor } = useDeckLabels();
   const cardsToast = useFeedbackToast();
   const [title, setTitle] = useState(note.title ?? '');
   const [body, setBody] = useState(note.body);
@@ -231,12 +229,9 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
         style={label.color ? ({ '--c': label.color } as React.CSSProperties) : undefined}
       >
         <span className="mc-note-space" translate={label.name ? 'no' : undefined}>
-          {label.name ?? 'Unfiled'}
+          {label.name ?? 'Note'}
           {label.extra > 0 && ` +${label.extra}`}
         </span>
-        <button type="button" className="mc-note-addspace" onClick={() => setMoveOpen(true)}>
-          <Plus aria-hidden="true" /> Space
-        </button>
         <span className={`mc-note-status${change === 'failed' ? ' is-error' : ''}`} role="status" aria-live="polite">
           {statusText}
         </span>
@@ -268,13 +263,6 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
         </p>
         {editorBody}
       </div>
-      <MoveSheet
-        open={moveOpen}
-        onClose={() => setMoveOpen(false)}
-        itemKeys={[itemKey('note', note.id)]}
-        onFeedback={cardsToast.flash}
-        title="File this note"
-      />
       {cardsToast.toast && (
         <FeedbackToast
           message={cardsToast.toast.message}

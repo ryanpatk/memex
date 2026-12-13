@@ -29,6 +29,8 @@ interface SpacePillRowProps {
   onNewSpace?: () => void;
   /** The sticky bar's smaller pills (48px). */
   compact?: boolean;
+  /** Pills only choose a space: no drops, no “Add N to…”, no Edit spaces (Tasks, since filing left the interface). */
+  readOnly?: boolean;
   /** Label for “All” (Tasks says “All tasks”); default “All”. */
   allLabel?: string;
 }
@@ -53,6 +55,7 @@ const SpacePillRow = ({
   onAdd,
   onNewSpace,
   compact = false,
+  readOnly = false,
   allLabel = 'All',
 }: SpacePillRowProps) => {
   const setSpaceRowFit = useAppStore((state) => state.setSpaceRowFit);
@@ -63,9 +66,9 @@ const SpacePillRow = ({
   const selectionMode = useAppStore((state) => state.selectionMode);
   const selectedItemKeys = useAppStore((state) => state.selectedItemKeys);
   const itemDrag = useAppStore((state) => state.itemDrag);
-  const dragKeys = itemDrag?.keys ?? [];
+  const dragKeys = readOnly ? [] : (itemDrag?.keys ?? []);
   const dropActive = dragKeys.length > 0;
-  const selecting = selectionMode && selectedItemKeys.length > 0;
+  const selecting = !readOnly && selectionMode && selectedItemKeys.length > 0;
   const targetMode = dropActive || selecting;
   const targetKeys = dropActive ? dragKeys : selectedItemKeys;
   const [overId, setOverId] = useState<string | null>(null);
@@ -172,7 +175,7 @@ const SpacePillRow = ({
       else navigate(hrefFor(space.id));
     },
   }));
-  if (!targetMode) {
+  if (!targetMode && !readOnly) {
     moreEntries.push(
       { kind: 'separator', id: 'sep-edit' },
       { id: 'edit-spaces', label: 'Edit spaces…', icon: <SlidersHorizontal />, onSelect: () => setEditSpacesOpen(true) },

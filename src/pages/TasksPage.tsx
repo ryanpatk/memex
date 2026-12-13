@@ -48,10 +48,8 @@ import { DONE_PARAM, GROUP_PARAM, SPACE_PARAM, TASKS_PATH } from '../constants/m
 import { cue } from '../utils/sound';
 import { TaskRow } from '../components/tasks/TaskRow';
 import CardsMenu, { type MenuEntry as CardsMenuEntry } from '../components/cards/Menu';
-import MoveSheet from '../components/cards/MoveSheet';
 import StickyBar from '../components/cards/StickyBar';
 import SpacePillRow from '../components/cards/SpacePillRow';
-import { useAddToSpace } from '../hooks/useAddToSpace';
 import { EmptySlot, ToggleGroup } from '../components/cards/Controls';
 import '../styles/journal.css';
 
@@ -112,11 +110,9 @@ const TasksPage = () => {
 
   const [doneLimit, setDoneLimit] = useState(DONE_PAGE);
   /** Memory Cards: the task whose “File in…” sheet is open. */
-  const [fileInKey, setFileInKey] = useState<string | null>(null);
   const composerRef = useRef<TaskComposerHandle>(null);
   // The sticky bar (StickyBar) slides in once the heading scrolls away
   const headRef = useRef<HTMLDivElement | null>(null);
-  const addToSpace = useAddToSpace(flash);
   const tasksHref = useCallback(
     (spaceId: string | null) => {
       const params = new URLSearchParams(searchParams);
@@ -303,7 +299,6 @@ const TasksPage = () => {
       renaming={renamingId === task.id}
       now={now}
       handlers={rowHandlers}
-      onFileIn={(t) => setFileInKey(`task:${t.id}`)}
     />
   );
 
@@ -321,7 +316,8 @@ const TasksPage = () => {
             selectedId={spaceFilter.length === 1 && spaceFilter[0] !== UNFILED_TASKS ? spaceFilter[0] : null}
             allOn={spaceFilter.length === 0}
             hrefFor={tasksHref}
-            onAdd={(id, keys) => addToSpace(id, keys)}
+            onAdd={() => 0}
+            readOnly
           />
         }
       />
@@ -388,7 +384,7 @@ const TasksPage = () => {
             glyph={<ListTodo />}
             color="var(--mc-blue)"
             title="Nothing to do yet"
-            body="Add one above. In the Journal, start a line with [] and it lands here too."
+            body="Add one above. In the Timeline, start a line with [] and it lands here too."
           />
         )}
 
@@ -458,14 +454,6 @@ const TasksPage = () => {
           </section>
         )}
       </div>
-
-      <MoveSheet
-        open={fileInKey !== null}
-        onClose={() => setFileInKey(null)}
-        itemKeys={fileInKey ? [fileInKey] : []}
-        onFeedback={flash}
-        title="File this task in…"
-      />
 
       {toast !== null && (
         <FeedbackToast message={toast.message} phase={toast.phase} action={toast.action} onAnimationEnd={handleAnimationEnd} />

@@ -1,44 +1,48 @@
-import { useCallback, useEffect, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
 import { Pin, Plus } from 'lucide-react';
-import { parseItemKey } from '@memex/core';
+import { useNavigate } from 'react-router-dom';
+import { decksByRecent, itemKey, parseItemKey } from '@memex/core';
 import { useAppStore } from '../../store';
-import { useProfiles } from '../../hooks/useProfiles';
-import { useSpaceColors } from '../../hooks/useSpaceColors';
-import { useAddToSpace } from '../../hooks/useAddToSpace';
+import { useDeckData } from '../../hooks/useDecks';
+import { useDeckColor } from '../../hooks/useDeckColor';
 import { useFeedbackToast } from '../../hooks/useFeedbackToast';
-import { usePinScope, usePins } from '../../hooks/usePins';
+import { usePins } from '../../hooks/usePins';
+import { addToDeck, createDeck, deleteDeck, removeFromDeck } from '../../data/writes';
+import { deckPath } from '../../constants/modules';
 import { ITEM_DRAG_TYPE, parseDragKeys } from '../../utils/itemDrag';
 import { cue } from '../../utils/sound';
 import { FeedbackToast } from '../ui';
 import SpacePill from './SpacePill';
-import NewSpaceSheet from './NewSpaceSheet';
 
 type Target = string | 'new' | 'pin';
 
+/** How many decks the tray offers: the ones opened last (A finds the rest). */
+const TRAY_DECKS = 12;
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 /**
- * The drop tray (design C, docs/spaces-row.md): the moment a card (or a
- * selection, a task row, a Journal entry) starts moving, a tray opens over
- * the top of the page with every space in your order, hidden ones and the
- * ones in More included, as full-size drop targets, plus “+ New space” and,
- * for links, the gold Pin. It works at any scroll position on every page,
- * and folds away when the drag ends (dropped, Esc, or let go elsewhere).
- * Mounted once by MemexShell. Filing goes through useAddToSpace, the same
- * path as the space pills, with its toast and Undo.
+ * The drop tray: the moment a card (or a selection, a row) starts moving, a
+ * tray opens over the top of the page with the decks opened last as
+ * full-size drop targets, plus “+ New deck” and the gold Pin. Only links go
+ * in a deck, so the tray opens only when the drag carries one. It works at
+ * any scroll position on every page, and folds away when the drag ends
+ * (dropped, Esc, or let go elsewhere). Mounted once by MemexShell. Every
+ * drop toasts with Undo.
  */
 const DropTray = () => {
   const itemDrag = useAppStore((state) => state.itemDrag);
-  const { data: spaces } = useProfiles();
-  const colors = useSpaceColors();
-  const { toast, flash, handleAnimationEnd } = useFeedbackToast();
-  const addToSpace = useAddToSpace(flash);
-  const { spaceId: pinScope, spaceName: pinScopeName } = usePinScope();
-  const { pin, unpin } = usePins(pinScope);
+  const navigate = useNavigate();
+  const { decks, index } = useDeckData();
+  const colorOf = useDeckColor();
+  const { toast, flash, dismiss, handleAnimationEnd } = useFeedbackToast();
+  const { pin, unpin } = usePins(null);
+  const recent = useMemo(() => decksByRecent(decks).slice(0, TRAY_DECKS), [decks]);
   const [over, setOver] = useState<Target | null>(null);
-  const [newSpaceKeys, setNewSpaceKeys] = useState<string[] | null>(null);
 
   const keys = itemDrag?.keys ?? [];
-  const open = keys.length > 0;
   const linkIds = keys.map((key) => parseItemKey(key)).filter((k) => k.type === 'link').map((k) => k.id);
+  const open = linkIds.length > 0;
 
   useEffect(() => {
     if (!open) setOver(null);
@@ -52,13 +56,53 @@ const DropTray = () => {
         return;
       }
       cue('confirm');
-      const where = pinScopeName ? ` in ${pinScopeName}` : '';
-      flash(added.length === 1 ? `Pinned${where}.` : `Pinned ${added.length} sites${where}.`, {
+      flash(added.length === 1 ? 'Pinned.' : `Pinned ${added.length} sites.`, {
         label: 'Undo',
         onClick: () => added.forEach((id) => unpin(id)),
       });
     },
-    [flash, pin, pinScopeName, unpin],
+    [flash, pin, unpin],
+  );
+
+  const dropOnDeck = useCallback(
+    (deckId: string, ids: string[]) => {
+      const deck = decks.find((d) => d.id === deckId);
+      if (!deck || !ids.length) return;
+      const added = addToDeck(deckId, ids.filter((id) => !index.deckHas(deckId, itemKey('link', id))));
+      if (!added.length) {
+        flash(ids.length === 1 ? `Already in “${deck.name}”.` : `Those are already in “${deck.name}”.`);
+        return;
+      }
+      cue('move');
+      flash(`Added ${plural(added.length, 'link')} to “${deck.name}”.`, {
+        label: 'Undo',
+        onClick: () => {
+          removeFromDeck(deckId, added);
+          dismiss();
+        },
+      });
+    },
+    [decks, dismiss, flash, index],
+  );
+
+  const dropOnNew = useCallback(
+    (ids: string[]) => {
+      if (!ids.length) return;
+      const deck = createDeck({ name: 'New deck' });
+      const added = addToDeck(deck.id, ids);
+      cue('confirm');
+      flash(`Deck “${deck.name}” made · ${added.length}`, [
+        { label: 'Open', onClick: () => navigate(deckPath(deck.id), { state: { rename: true } }) },
+        {
+          label: 'Undo',
+          onClick: () => {
+            deleteDeck(deck.id);
+            dismiss();
+          },
+        },
+      ]);
+    },
+    [dismiss, flash, navigate],
   );
 
   const target = (id: Target) => {
@@ -82,11 +126,10 @@ const DropTray = () => {
         setOver(null);
         const dropped = parseDragKeys(event.dataTransfer.getData(ITEM_DRAG_TYPE));
         if (!dropped.length) return;
-        if (id === 'new') setNewSpaceKeys(dropped);
-        else if (id === 'pin') {
-          const ids = dropped.map((key) => parseItemKey(key)).filter((k) => k.type === 'link').map((k) => k.id);
-          pinLinks(ids);
-        } else addToSpace(id, dropped);
+        const ids = dropped.map((key) => parseItemKey(key)).filter((k) => k.type === 'link').map((k) => k.id);
+        if (id === 'new') dropOnNew(ids);
+        else if (id === 'pin') pinLinks(ids);
+        else dropOnDeck(id, ids);
       },
     };
   };
@@ -94,46 +137,34 @@ const DropTray = () => {
   return (
     <>
       {open && (
-        <div className="mc-tray" role="region" aria-label="Drop on a space">
+        <div className="mc-tray" role="region" aria-label="Drop on a deck">
           <div className="mc-tray-head">
-            <h2 className="mc-tray-title">Drop on a space</h2>
+            <h2 className="mc-tray-title">Drop on a deck</h2>
             <span className="mc-tray-hint">Esc, or drop anywhere else, to cancel</span>
           </div>
           <div className="mc-tray-pills">
-            {(spaces ?? []).map((space) => (
+            {recent.map((deck) => (
               <SpacePill
-                key={space.id}
-                name={space.name}
-                color={colors.get(space.id)}
-                target={over === space.id ? 'over' : 'idle'}
-                ariaLabel={`File in ${space.name}`}
-                dropHandlers={target(space.id)}
+                key={deck.id}
+                name={deck.name}
+                color={colorOf(deck) ?? undefined}
+                target={over === deck.id ? 'over' : 'idle'}
+                ariaLabel={`Add to ${deck.name}`}
+                dropHandlers={target(deck.id)}
               />
             ))}
             <button type="button" className={`mc-pill is-slot mc-tray-new${over === 'new' ? ' is-drop' : ''}`} tabIndex={-1} {...target('new')}>
-              <Plus aria-hidden="true" /> New space
+              <Plus aria-hidden="true" /> New deck
             </button>
-            {linkIds.length > 0 && (
-              <button type="button" className={`mc-pill mc-tray-pin${over === 'pin' ? ' is-drop' : ''}`} tabIndex={-1} {...target('pin')}>
-                <span className="mc-tray-pin-disc" aria-hidden="true">
-                  <Pin />
-                </span>
-                {pinScopeName ? `Pin in ${pinScopeName}` : 'Pin'}
-              </button>
-            )}
+            <button type="button" className={`mc-pill mc-tray-pin${over === 'pin' ? ' is-drop' : ''}`} tabIndex={-1} {...target('pin')}>
+              <span className="mc-tray-pin-disc" aria-hidden="true">
+                <Pin />
+              </span>
+              Pin
+            </button>
           </div>
         </div>
       )}
-      <NewSpaceSheet
-        open={newSpaceKeys !== null}
-        onClose={() => setNewSpaceKeys(null)}
-        onFeedback={flash}
-        onCreated={(spaceId, name) => {
-          const pending = newSpaceKeys ?? [];
-          setNewSpaceKeys(null);
-          if (pending.length) addToSpace(spaceId, pending, name);
-        }}
-      />
       {toast !== null && (
         <FeedbackToast message={toast.message} phase={toast.phase} action={toast.action} onAnimationEnd={handleAnimationEnd} />
       )}

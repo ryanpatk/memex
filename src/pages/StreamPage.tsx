@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
-import { useCardLabels } from '../hooks/useCardLabels';
+import { useDeckLabels } from '../hooks/useDeckLabels';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
 import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
@@ -1374,7 +1374,7 @@ const StreamPage = () => {
 
   /* ---------- The Cards page (Memory Cards, design/memory-cards) ---------- */
 
-  const { labelFor } = useCardLabels(null);
+  const { labelFor } = useDeckLabels();
   const { data: allJots } = useAllSelfMessages();
   const captureRef = useRef<CaptureSheetHandle>(null);
   const closeCapture = useCallback(() => setSearchQuery(''), []);

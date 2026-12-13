@@ -54,7 +54,7 @@ interface ViewPanelProps {
 }
 
 const LAYOUTS: { value: LibraryLayout; label: string; icon: ReactNode }[] = [
-  { value: 'grid', label: 'Cards', icon: <LayoutGrid aria-hidden="true" /> },
+  { value: 'grid', label: 'Grid', icon: <LayoutGrid aria-hidden="true" /> },
   { value: 'list', label: 'List', icon: <Rows3 aria-hidden="true" /> },
   { value: 'table', label: 'Table', icon: <Table2 aria-hidden="true" /> },
   { value: 'timeline', label: 'Timeline', icon: <History aria-hidden="true" /> },

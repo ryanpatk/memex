@@ -10,6 +10,7 @@ import { useProfileTaskMembership } from './useProfileTasks';
 import { useSpaceColors } from './useSpaceColors';
 import { usePendingProposals } from './useProposals';
 import { buildEntries, createFiler, inboxOf, toJournalSpaces, type Entry } from '@memex/core';
+import { SHOW_FILING_SUGGESTIONS } from '../constants/modules';
 import { loadStateOf } from '../utils/loadState';
 import { useArriving } from './useArriving';
 import { useSettled } from './useSettled';
@@ -95,6 +96,7 @@ export const useInbox = () => {
   const entries = useMemo(() => buildEntries(source), [source]);
   const settled = useSettled(source, loadState === 'ready');
   const suggested = useMemo(() => {
+    if (!SHOW_FILING_SUGGESTIONS) return [];
     const then = buildEntries(settled);
     return inboxOf(then, createFiler(then, settled.spaces));
   }, [settled]);
@@ -119,7 +121,7 @@ export const useInboxSummary = () => {
   const settled = useSettled(source, loadState === 'ready');
   const inbox = useMemo(() => {
     // No count until there's one to keep
-    if (arriving) return [];
+    if (arriving || !SHOW_FILING_SUGGESTIONS) return [];
     const entries = buildEntries(settled);
     return inboxOf(entries, createFiler(entries, settled.spaces));
   }, [arriving, settled]);

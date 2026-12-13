@@ -303,7 +303,7 @@ const LibraryTable = ({
 
   return (
     <div className="memex-table-wrap">
-      <table className={`memex-table${selectionMode ? ' is-selecting' : ''}`} aria-label="Library" aria-rowcount={items.length + 1}>
+      <table className={`memex-table${selectionMode ? ' is-selecting' : ''}`} aria-label="Everything" aria-rowcount={items.length + 1}>
         <caption className="sr-only">
           Library items. Arrow keys move between rows; Enter opens; X selects; Delete removes, with Undo.
         </caption>
