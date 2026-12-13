@@ -11,7 +11,7 @@ export default defineConfig({
   // extension/, and nothing under test needs per-folder compiler options.
   esbuild: { tsconfigRaw: '{"compilerOptions":{"target":"ES2022","useDefineForClassFields":true}}' },
   test: {
-    include: ['packages/*/src/**/*.test.ts', 'src/**/*.test.ts', 'api/src/**/*.test.ts', 'extension/sources/**/*.test.ts', 'scraper/src/**/*.test.ts'],
+    include: ['packages/*/src/**/*.test.ts', 'src/**/*.test.ts', 'api/src/**/*.test.ts', 'extension/sources/**/*.test.ts', 'scraper/src/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',
     // Vitest blanks CSS imports by default; the token drift test reads the
     // theme stylesheets with `?raw`, so let those through.
