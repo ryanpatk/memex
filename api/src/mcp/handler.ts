@@ -18,7 +18,7 @@
  * data access goes through `userScope` for the token's user.
  */
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
-import { CaptureError, createCaptureService } from '../../../packages/core/src/capture';
+import { CaptureError, createCaptureService, createLinkEnricher } from '../../../packages/core/src/capture';
 import {
   AgentInputError,
   AgentNotFoundError,
@@ -33,7 +33,8 @@ import {
 import { createDb, userScope, type Db, type DbEnv } from '../db';
 import { BodyTooLargeError, MAX_BODY_BYTES, overLimit, readBodyLimited, type RateLimiter } from '../limits';
 import { authenticateAgent, type AgentPrincipal } from './auth';
-import { tryScrape } from '../scraper';
+import { scrapeContent } from '../scraper';
+import { fenceFetched } from './fence';
 import { createPostgrestCaptureStore } from '../store';
 import { createPostgrestAgentStore } from './store';
 import { READ_INSTRUCTIONS, TOOLS, WRITE_INSTRUCTIONS, type ToolContext, type ToolDef } from './tools';
@@ -47,7 +48,7 @@ export interface McpEnv extends DbEnv {
   /** Workers rate limiting binding for /mcp (wrangler.jsonc → ratelimits); optional. */
   MCP_RATE_LIMITER?: RateLimiter;
   /** memex-scraper, so save_link fills in titles and pictures like the extension's captures. */
-  SCRAPER?: { fetch(input: string): Promise<Response> };
+  SCRAPER?: { fetch(input: string, init?: RequestInit): Promise<Response> };
   SCRAPER_URL?: string;
 }
 
@@ -240,7 +241,8 @@ async function runTool(tool: ToolDef, args: unknown, principal: AgentPrincipal, 
     const result = await tool.run(ctx, args ?? {});
     outcome.count = tool.count(result);
     outcome.ref = tool.ref?.(result) ?? null;
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
+    // Counts and refs come from the raw result; what the model reads has fetched text fenced (fence.ts).
+    return { content: [{ type: 'text' as const, text: JSON.stringify(fenceFetched(result)) }] };
   } catch (err) {
     outcome.status = 'error';
     if (err instanceof AgentInputError || err instanceof AgentNotFoundError || err instanceof CaptureError) {
@@ -373,12 +375,19 @@ export async function handleMcp(
   const outcomes: ToolOutcome[] = [];
   const user = userScope(db, principal.userId);
   const reads = createAgentReadService(createPostgrestAgentStore(user), { now: () => now });
+  // save_link answers once the link is stored; the page is read after the reply.
+  // The agent's own words never become the link's excerpt: only the scraper's do.
+  const captureStore = createPostgrestCaptureStore(user);
+  const enrich = createLinkEnricher({
+    store: captureStore,
+    scrape: (url, known) => scrapeContent({ binding: env.SCRAPER, url: env.SCRAPER_URL ?? '' }, url, known),
+    fetchedBy: 'mcp',
+    log: (message) => console.warn(`memex-api mcp: ${message}`),
+  });
   const writes = scopeAllows(principal.scope, 'write')
     ? createAgentWriteService(createPostgrestAgentWriteStore(user), {
         writer: { clientName: principal.clientName, tokenId: principal.tokenId },
-        capture: createCaptureService(createPostgrestCaptureStore(user), {
-          enrich: (url) => tryScrape({ binding: env.SCRAPER, url: env.SCRAPER_URL ?? '' }, url),
-        }),
+        capture: createCaptureService(captureStore, { enrichLater: (job) => ctx.waitUntil(enrich(job)) }),
         now: () => now,
       })
     : null;

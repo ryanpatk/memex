@@ -11,8 +11,10 @@
  *                                    (src/share.ts, docs/ios-shortcut.md)
  *   POST   /api/capture            { url, title?, description?, image?, favicon?, note?,
  *                                    source?, sourceId?, list?, lists?, capturedBy?, client?,
- *                                    spaceId?, tagIds? } → created (201) or existing
- *                                    (200, duplicate: true) link
+ *                                    spaceId?, tagIds?, excerpt?, authorName?, authorHandle? }
+ *                                    → created (201) or existing (200, duplicate: true) link.
+ *                                    Answers at once; the page is read after the answer and
+ *                                    its text lands on the link (content_status pending → done)
  *   DELETE /api/links/:id          undo a capture
  *   POST   /api/links/:id/spaces   { spaceId } → file a saved link into a space
  *   GET    /api/lookup?url=        { found: false } or { found: true, link } — the saved
@@ -35,20 +37,20 @@
  * Storage is PostgREST with a service-role key, always through `userScope`
  * (src/db.ts). When the database moves, only this worker changes.
  */
-import { CaptureError, createCaptureService, isUuid, parseCaptureInput } from '../../packages/core/src/capture';
+import { CaptureError, createCaptureService, createLinkEnricher, isUuid, parseCaptureInput } from '../../packages/core/src/capture';
 import { handleAgentTokens } from './agentTokens';
 import { handleDeckShares } from './deckShares';
 import { createDb, userScope, type Db, type DbEnv } from './db';
 import { BodyTooLargeError, clientIp, overLimit, readBodyLimited, type RateLimiter } from './limits';
 import { handleMcp } from './mcp/handler';
 import { handlePublicDeck, SHARE_PATH_RE, shareTooMany } from './publicDeck';
-import { tryScrape } from './scraper';
+import { scrapeContent } from './scraper';
 import { handleShare } from './share';
 import { createPostgrestCaptureStore } from './store';
 
 export interface Env extends DbEnv {
   /** memex-scraper service binding (wrangler.jsonc → services); required on Cloudflare. */
-  SCRAPER?: { fetch(input: string): Promise<Response> };
+  SCRAPER?: { fetch(input: string, init?: RequestInit): Promise<Response> };
   /** Fallback for local dev without the binding. */
   SCRAPER_URL: string;
   /** Per-token limit for /api/* and /agent-tokens (wrangler.jsonc → ratelimits); optional. */
@@ -169,9 +171,16 @@ export default {
     if (await overLimit(env.RATE_LIMITER, auth.id)) return error('Too many requests, slow down', 429);
 
     const user = userScope(db, auth.user_id);
-    const capture = createCaptureService(createPostgrestCaptureStore(user), {
-      enrich: (url) => tryScrape({ binding: env.SCRAPER, url: env.SCRAPER_URL }, url),
+    // A capture answers as soon as the link is stored; the page is read after
+    // the answer (ctx.waitUntil) and its text written on the link then.
+    const store = createPostgrestCaptureStore(user);
+    const enrich = createLinkEnricher({
+      store,
+      scrape: (url, known) => scrapeContent({ binding: env.SCRAPER, url: env.SCRAPER_URL }, url, known),
+      fetchedBy: 'api',
+      log: (message) => console.warn(`memex-api: ${message}`),
     });
+    const capture = createCaptureService(store, { enrichLater: (job) => ctx.waitUntil(enrich(job)) });
 
     try {
       if (request.method === 'POST' && pathname === '/api/share') {

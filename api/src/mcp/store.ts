@@ -32,8 +32,8 @@ export const TYPES: Record<AgentItemType, TypeConfig> = {
   link: {
     table: 'links',
     columns:
-      'id,created_at,updated_at,title,description,url,source,source_id,lists,captured_by,captured_client,preview_image_url,favicon_url',
-    textColumns: ['title', 'description', 'url'],
+      'id,created_at,updated_at,title,description,url,source,source_id,lists,captured_by,captured_client,preview_image_url,favicon_url,excerpt,content_meta',
+    textColumns: ['title', 'description', 'url', 'excerpt'],
     spaceJoin: 'profile_links',
     tagJoin: 'link_tags',
   },
@@ -120,6 +120,8 @@ function toRecord(type: AgentItemType, row: Row): AgentRecord {
         captured_client: str(row.captured_client),
         preview_image_url: str(row.preview_image_url),
         favicon_url: str(row.favicon_url),
+        excerpt: str(row.excerpt),
+        content_meta: row.content_meta ?? null,
       };
     case 'note':
       return { ...base, title: str(row.title), text: str(row.body), captured_by: str(row.captured_by), captured_client: str(row.captured_client) };

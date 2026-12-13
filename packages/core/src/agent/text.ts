@@ -22,6 +22,8 @@ export const AGENT_LIMITS = {
   termChars: 64,
   titleChars: 300,
   excerptChars: 280,
+  /** A link's fetched text in a list; get_item returns all of it (a post is at most 4,000 characters). */
+  contentChars: 1500,
   /** get_item: longer note bodies come back cut, with `text_truncated: true`. */
   fullTextChars: 20_000,
   /** Rows a store is asked for per scan when the service post-filters (source). */

@@ -25,17 +25,51 @@ export const xWatcher: SaveWatcher = {
 const ownedBy = (article: Element) => (el: Element) =>
   el.closest('article') === article && !el.closest('article div[role="link"]');
 
+/** What the page showed of a bookmarked post. */
+export interface XPostParts {
+  id: string;
+  handle?: string;
+  name?: string;
+  text?: string;
+  image?: string;
+}
+
+/** X serves an author's avatar from here; it is never a post's picture. */
+const isAvatar = (url: string) => /^https?:\/\/pbs\.twimg\.com\/(default_)?profile_images\//i.test(url);
+
 /**
- * Read the bookmarked post from the page. X serves bots a login wall, so the
- * scraper gets nothing useful — this is the only place the text/author/media are visible.
+ * The capture for a post. Its text goes as `excerpt` (memex shows it on the
+ * card and searches it), with the author beside it; the description is left
+ * for the person's own note. The title keeps the "Name (@handle) on X" form
+ * older memex clients expect, and an avatar is never sent as the picture.
+ */
+export function xCapture({ id, handle, name, text, image }: XPostParts): CapturePayload {
+  const url = handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`;
+  const excerpt = text?.trim();
+  return {
+    url,
+    source: 'x',
+    sourceId: id,
+    list: 'bookmarked',
+    title: name ? `${name}${handle ? ` (@${handle})` : ''} on X` : handle ? `@${handle} on X` : undefined,
+    excerpt: excerpt || undefined,
+    authorName: name || undefined,
+    authorHandle: handle || undefined,
+    image: image && !isAvatar(image) ? image : undefined,
+  };
+}
+
+/**
+ * Read the bookmarked post from the page. X serves bots a login wall, so
+ * this is the surest place the text and author are visible; memex-scraper's
+ * chain fills in the rest afterwards (scraper/README.md).
  */
 export function xPayload(id: string): CapturePayload {
   const time = document.querySelector(`a[href*="/status/${id}"] time`);
   const href = time?.closest('a')?.getAttribute('href') ?? '';
   const handle = href.match(/^\/([A-Za-z0-9_]{1,15})\/status\//)?.[1];
-  const url = handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`;
   const article = time?.closest('article');
-  if (!article) return { url, source: 'x', sourceId: id, list: 'bookmarked' };
+  if (!article) return xCapture({ id, handle });
 
   const own = ownedBy(article);
   const first = (selector: string) => [...article.querySelectorAll(selector)].find(own) ?? null;
@@ -47,13 +81,5 @@ export function xPayload(id: string): CapturePayload {
   const cardImage = (first('[data-testid="card.wrapper"] img') as HTMLImageElement | null)?.src;
   const image = photo?.src.replace(/([?&]name=)\w+/, '$1large') || poster || cardImage || undefined;
 
-  return {
-    url,
-    source: 'x',
-    sourceId: id,
-    list: 'bookmarked',
-    title: name ? `${name}${handle ? ` (@${handle})` : ''} on X` : handle ? `@${handle} on X` : undefined,
-    description: text || undefined,
-    image,
-  };
+  return xCapture({ id, handle, name, text, image });
 }

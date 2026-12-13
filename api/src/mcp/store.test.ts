@@ -23,8 +23,8 @@ describe('agent store filters', () => {
     const conds = itemConditions({ type: 'link', terms: ['kyo"to', 'trip'], from: AT, to: null, after: null, direction: 'desc' });
     expect(conds).toEqual([
       `created_at.gte."${AT}"`,
-      'or(title.ilike."*kyo\\"to*",description.ilike."*kyo\\"to*",url.ilike."*kyo\\"to*")',
-      'or(title.ilike."*trip*",description.ilike."*trip*",url.ilike."*trip*")',
+      'or(title.ilike."*kyo\\"to*",description.ilike."*kyo\\"to*",url.ilike."*kyo\\"to*",excerpt.ilike."*kyo\\"to*")',
+      'or(title.ilike."*trip*",description.ilike."*trip*",url.ilike."*trip*",excerpt.ilike."*trip*")',
     ]);
   });
 

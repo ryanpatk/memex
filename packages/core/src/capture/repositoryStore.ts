@@ -34,6 +34,10 @@ export const toCapturedLink = (link: LinkWithTag): CapturedLink => ({
   captured_client: link.captured_client ?? null,
   url_key: link.url_key ?? null,
   created_at: link.created_at,
+  excerpt: link.excerpt ?? null,
+  content_meta: link.content_meta ?? null,
+  content_status: link.content_status ?? null,
+  content_fetched_at: link.content_fetched_at ?? null,
 });
 
 /** Postgres unique violation (Supabase / PostgREST surface it as code 23505). */
@@ -77,6 +81,10 @@ export function createRepositoryCaptureStore(repository: Repository, options: Re
           captured_by: link.captured_by,
           captured_client: link.captured_client,
           url_key: link.url_key,
+          // Only when the capture has something to say (service.ts)
+          ...(link.excerpt != null ? { excerpt: link.excerpt } : {}),
+          ...(link.content_meta != null ? { content_meta: link.content_meta } : {}),
+          ...(link.content_status != null ? { content_status: link.content_status } : {}),
         });
         return toCapturedLink(row);
       } catch (error) {
@@ -112,6 +120,22 @@ export function createRepositoryCaptureStore(repository: Repository, options: Re
       const link = await repository.links.getById(linkId);
       const current = (link?.link_tags ?? []).map((row) => row.tag_id ?? row.tag?.id).filter((id): id is string => Boolean(id));
       await repository.links.setTags(linkId, [...new Set([...current, ...tagIds])]);
+    },
+
+    async getLink(linkId) {
+      const row = await repository.links.getById(linkId);
+      return row ? toCapturedLink(row) : null;
+    },
+
+    async updateContent(linkId, update) {
+      const { title, description, favicon_url, preview_image_url, ...content } = update;
+      await repository.links.update(linkId, {
+        ...content,
+        ...(title != null ? { title } : {}),
+        ...(description != null ? { description } : {}),
+        ...(favicon_url != null ? { favicon_url } : {}),
+        ...(preview_image_url != null ? { preview_image_url } : {}),
+      });
     },
 
     async deleteLink(linkId) {

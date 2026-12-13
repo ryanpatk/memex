@@ -170,6 +170,15 @@ describe('toParts', () => {
     expect(toParts([], now)).toEqual([]);
   });
 
+  it('leaves a post with its words out of a run: it reads as a message of its own', () => {
+    const at = (h: number) => local(2026, 10, 25, h);
+    const parts = toParts(
+      linkEntries([xLink('1', at(9)), xLink('2', at(10)), xLink('3', at(11), { excerpt: 'Three thin coats.' }), xLink('4', at(12), { description: 'An older save’s words.' }), xLink('5', at(13))]),
+      now,
+    );
+    expect(kinds(parts)).toEqual(['day', 'run(2)', 'link', 'link', 'link']);
+  });
+
   it('starts each new day with a separator', () => {
     const parts = toParts(
       linkEntries([webLink('a', local(2026, 10, 24, 9)), webLink('b', local(2026, 10, 25, 9)), webLink('c', local(2026, 10, 25, 10))]),

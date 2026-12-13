@@ -84,6 +84,34 @@ describe('memory repository', () => {
   });
 });
 
+describe('memory repository: link content', () => {
+  const meta = { kind: 'x-post', source: 'fxtwitter', author: { name: 'Lee Sample', handle: 'lee_sample' }, attempts: 1 };
+
+  it('keeps the four content columns on a create and an update', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const created = await repo.links.create({ url: 'https://x.com/lee_sample/status/42', title: '[test] post', content_status: 'pending' });
+    expect(created).toMatchObject({ excerpt: null, content_meta: null, content_status: 'pending', content_fetched_at: null });
+
+    const fetchedAt = '2026-12-13T10:00:00.000Z';
+    await repo.links.update(created.id, { excerpt: 'Line one\nline two', content_meta: meta, content_status: 'done', content_fetched_at: fetchedAt });
+    const read = await repo.links.getById(created.id);
+    expect(read).toMatchObject({ title: '[test] post', excerpt: 'Line one\nline two', content_meta: meta, content_status: 'done', content_fetched_at: fetchedAt });
+    expect((await repo.links.getAll()).find((link) => link.id === created.id)?.excerpt).toBe('Line one\nline two');
+  });
+
+  it('a link saved with its text already known keeps it', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const created = await repo.links.create({ url: 'https://x.com/lee_sample/status/43', excerpt: 'Known at save', content_meta: meta, content_status: 'done' });
+    expect(created).toMatchObject({ excerpt: 'Known at save', content_meta: meta, content_status: 'done' });
+  });
+
+  it('a link saved the old way has none', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const created = await repo.links.create({ url: 'https://example.test/old' });
+    expect(created).toMatchObject({ excerpt: null, content_meta: null, content_status: null, content_fetched_at: null });
+  });
+});
+
 describe('memory repository: creates with a client-chosen id', () => {
   it('uses the id, and a second create with it returns the first row', async () => {
     const repo = createMemoryRepository(createDemoData());

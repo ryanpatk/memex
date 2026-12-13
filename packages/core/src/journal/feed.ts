@@ -1,5 +1,6 @@
 import { orderSpaces } from '../spaceOrder';
 import { stripMarkdown } from '../markdown';
+import { cardText, isXPost } from '../linkContent';
 import { sourceOf, type Source } from '../sources';
 import type { LinkWithTag, NoteWithTags, Profile, SelfMessage, TaskWithTags } from '../types';
 
@@ -151,6 +152,8 @@ export const dayLabel = (iso: string, now = new Date()) => {
   return `${weekdayFmt.format(date)}, ${dateFmt.format(date)}`;
 };
 
+const saysSomething = (entry: Extract<Entry, { kind: 'link' }>) => isXPost(entry.link) && cardText(entry.link) !== '';
+
 /**
  * Entries (oldest first) as feed parts: a day separator before each new day,
  * and back-to-back saves from one platform folded into a run.
@@ -165,12 +168,13 @@ export const toParts = (entries: Entry[], now = new Date()): Part[] => {
       lastDay = key;
     }
     const prev = parts[parts.length - 1];
-    if (entry.kind === 'link' && entry.source.key !== 'web') {
+    // A post with its words reads as a message of its own (docs/link-content.md); pictures and wordless saves fold
+    if (entry.kind === 'link' && entry.source.key !== 'web' && !saysSomething(entry)) {
       if (prev.kind === 'run' && prev.source.key === entry.source.key) {
         prev.entries.push(entry);
         return;
       }
-      if (prev.kind === 'link' && prev.source.key === entry.source.key) {
+      if (prev.kind === 'link' && prev.source.key === entry.source.key && !saysSomething(prev)) {
         parts[parts.length - 1] = { kind: 'run', id: `run:${prev.id}`, at: prev.at, source: entry.source, entries: [prev, entry] };
         return;
       }

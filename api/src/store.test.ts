@@ -61,4 +61,46 @@ describe('createPostgrestCaptureStore', () => {
     expect(calls[0].pathname).toBe('/rest/v1/profiles');
     expect(await s.ownedTagIds([])).toEqual([]);
   });
+
+  it('reads one link and writes a read’s result: only the content columns and the four fill fields, under the user', async () => {
+    const calls: { method: string; url: URL; body: unknown }[] = [];
+    const fetcher = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
+      const url = new URL(String(input));
+      calls.push({ method: init.method ?? 'GET', url, body: init.body ? JSON.parse(String(init.body)) : undefined });
+      return init.method === 'PATCH' ? new Response(null, { status: 204 }) : new Response(JSON.stringify([{ id: 'l1', url: 'https://example.com', excerpt: 'kept' }]));
+    });
+    const store = createPostgrestCaptureStore(userScope(createDb(env, fetcher as unknown as typeof fetch), USER));
+    const id = '22222222-2222-4222-8222-222222222222';
+
+    expect(await store.getLink(id)).toMatchObject({ id: 'l1', excerpt: 'kept' });
+    expect(calls[0].url.searchParams.get('id')).toBe(`eq.${id}`);
+    expect(calls[0].url.searchParams.get('user_id')).toBe(`eq.${USER}`);
+    expect(calls[0].url.searchParams.get('select')).toContain('excerpt,content_meta,content_status,content_fetched_at');
+    expect(calls[0].url.searchParams.get('select')).not.toContain('*');
+
+    await store.updateContent(id, {
+      excerpt: 'What it says',
+      content_meta: { kind: 'page', source: 'page', attempts: 1 },
+      content_status: 'done',
+      content_fetched_at: '2026-12-13T10:00:00.000Z',
+      title: 'Filled',
+      // Anything else a caller slips in is not a column this may write
+      ...({ user_id: 'someone-else', url: 'https://evil.example', updated_at: 'x', order_index: 9 } as object),
+    });
+    const patch = calls[1];
+    expect(patch.method).toBe('PATCH');
+    expect(patch.url.searchParams.get('id')).toBe(`eq.${id}`);
+    expect(patch.url.searchParams.get('user_id')).toBe(`eq.${USER}`);
+    expect(patch.body).toEqual({
+      excerpt: 'What it says',
+      content_meta: { kind: 'page', source: 'page', attempts: 1 },
+      content_status: 'done',
+      content_fetched_at: '2026-12-13T10:00:00.000Z',
+      title: 'Filled',
+    });
+
+    // Nothing to write: no request
+    await store.updateContent(id, {});
+    expect(calls).toHaveLength(2);
+  });
 });

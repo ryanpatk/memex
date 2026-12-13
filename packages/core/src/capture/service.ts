@@ -4,6 +4,7 @@
  * comes in through `CaptureStore`, already scoped to one user, so the service
  * never sees (or forgets) a user id.
  */
+import { xPostRef, type ContentStatus, type LinkContentMeta, type LinkContentPatch } from '../linkContent';
 import type { SourceKey } from '../sources';
 import { identifySource, legacyIdFragments } from './identify';
 import { httpUrl, isUuid, parseSourceTag, type CaptureInput, type CaptureList, type CapturedBy } from './input';
@@ -24,7 +25,16 @@ export interface CapturedLink {
   captured_client: string | null;
   url_key: string | null;
   created_at: string;
+  /** Link content (linkContent.ts): what the saved thing says, where that came from, and how the read went. */
+  excerpt?: string | null;
+  content_meta?: unknown;
+  content_status?: ContentStatus | null;
+  content_fetched_at?: string | null;
 }
+
+/** What a read of the page writes back: the content columns, and the title, description, icon and picture a link still lacked. */
+export type LinkContentUpdate = Partial<LinkContentPatch> &
+  Partial<Pick<CapturedLink, 'title' | 'description' | 'favicon_url' | 'preview_image_url'>>;
 
 export type NewCapturedLink = Omit<CapturedLink, 'id' | 'created_at'>;
 
@@ -77,6 +87,24 @@ export interface CaptureStore {
   addToSpace(linkId: string, spaceId: string): Promise<void>;
   addTags(linkId: string, tagIds: string[]): Promise<void>;
   deleteLink(linkId: string): Promise<boolean>;
+  /** The link as it is now (the read behind a capture checks what is still empty before it writes). */
+  getLink(linkId: string): Promise<CapturedLink | null>;
+  /** Write a read's result. Only the fields given change. */
+  updateContent(linkId: string, update: LinkContentUpdate): Promise<void>;
+}
+
+/** What the client already knew about the saved thing; sent to the scraper as `known`. */
+export interface KnownContent {
+  text?: string;
+  author_name?: string;
+  author_handle?: string;
+}
+
+/** A read to do after the capture has answered (capture/enrich.ts runs it). */
+export interface EnrichJob {
+  linkId: string;
+  url: string;
+  known: KnownContent;
 }
 
 export interface PageMetadata {
@@ -89,7 +117,29 @@ export interface PageMetadata {
 export interface CaptureServiceOptions {
   /** Fills gaps the client left (memex-scraper). Errors and timeouts count as "nothing". */
   enrich?: (url: string) => Promise<PageMetadata>;
+  /**
+   * Read the page after the answer instead of before it. When set, `enrich`
+   * is not awaited: the link is inserted at once with what the client sent
+   * and `content_status: 'pending'`, and the job is handed over (memex-api
+   * gives it to `ctx.waitUntil`). The service never waits for it; whatever
+   * this function throws is swallowed.
+   */
+  enrichLater?: (job: EnrichJob) => void;
 }
+
+/** The `known` a capture carries, without empty fields. */
+export const knownContent = (input: Pick<CaptureInput, 'excerpt' | 'authorName' | 'authorHandle'>): KnownContent => ({
+  ...(input.excerpt ? { text: input.excerpt } : {}),
+  ...(input.authorName ? { author_name: input.authorName } : {}),
+  ...(input.authorHandle ? { author_handle: input.authorHandle } : {}),
+});
+
+/** `content_meta` for text the client read itself (source "extension"), before any fetch. */
+export const knownContentMeta = (url: string, known: KnownContent): LinkContentMeta | null => {
+  if (!known.text) return null;
+  const author = known.author_name || known.author_handle ? { ...(known.author_name ? { name: known.author_name } : {}), ...(known.author_handle ? { handle: known.author_handle } : {}) } : null;
+  return { kind: xPostRef(url) ? 'x-post' : 'page', source: 'extension', ...(author ? { author } : {}) };
+};
 
 export interface CaptureResult {
   link: CapturedLink;
@@ -148,6 +198,16 @@ const ensureUuid = (value: string, what: string) => {
 export function createCaptureService(store: CaptureStore, options: CaptureServiceOptions = {}) {
   const find = async (match: LinkMatch) => pickMatch(await store.findCandidates(match), match);
 
+  /** Hand a read over without waiting; it can never fail the capture. */
+  const later = (job: EnrichJob) => {
+    if (!options.enrichLater) return;
+    try {
+      options.enrichLater(job);
+    } catch {
+      // the capture already succeeded
+    }
+  };
+
   /** Ownership check before any write: a bad id never leaves a half-done capture. */
   const verify = async (input: Pick<CaptureInput, 'spaceId' | 'tagIds'>): Promise<CaptureResult['attached']> => {
     const [spaces, tags] = await Promise.all([
@@ -172,6 +232,13 @@ export function createCaptureService(store: CaptureStore, options: CaptureServic
       await store.setLists(link.id, [...current, ...listsAdded]);
       link = { ...link, lists: [...current, ...listsAdded] };
     }
+    // Saved again: a link whose text is already there is left alone; one that
+    // never got it (an older row, a failed read) gets one more try, and text
+    // the client sends now fills an empty excerpt.
+    const known = knownContent(input);
+    const hasText = !!link.excerpt?.trim();
+    const again = link.content_status === 'done' ? !hasText : link.content_status === 'skipped' ? !!known.text : true;
+    if (again) later({ linkId: link.id, url: link.url, known });
     return { link, duplicate: true, listsAdded, attached: await attach(link.id, owned) };
   };
 
@@ -189,8 +256,16 @@ export function createCaptureService(store: CaptureStore, options: CaptureServic
       if (found) return existing(found, input, owned);
 
       const needsEnrich = !input.title || !input.description || !input.image;
-      const scraped: PageMetadata = needsEnrich && options.enrich ? await options.enrich(input.url).catch(() => ({})) : {};
+      const scraped: PageMetadata =
+        !options.enrichLater && needsEnrich && options.enrich ? await options.enrich(input.url).catch(() => ({})) : {};
       const fallbackImage = identifySource(input.url).fallbackImage;
+      const known = knownContent(input);
+      // Content columns are only sent when there is something to say, so a
+      // client without background reads writes rows exactly as before.
+      const content: Partial<NewCapturedLink> = {
+        ...(known.text ? { excerpt: known.text, content_meta: knownContentMeta(input.url, known) } : {}),
+        ...(options.enrichLater ? { content_status: 'pending' as const } : known.text ? { content_status: 'done' as const } : {}),
+      };
 
       let link: CapturedLink;
       try {
@@ -206,6 +281,7 @@ export function createCaptureService(store: CaptureStore, options: CaptureServic
           captured_by: input.capturedBy,
           captured_client: input.client,
           url_key: match.urlKey,
+          ...content,
         });
       } catch (err) {
         // Two captures of one item raced; the other one won.
@@ -214,6 +290,7 @@ export function createCaptureService(store: CaptureStore, options: CaptureServic
         if (!winner) throw err;
         return existing(winner, input, owned);
       }
+      later({ linkId: link.id, url: link.url, known });
       return { link, duplicate: false, listsAdded: [], attached: await attach(link.id, owned) };
     },
 

@@ -67,6 +67,14 @@ export function createMemoryCaptureStore(
       store.links = store.links.filter((l) => l.id !== linkId);
       return store.links.length < before;
     },
+    async getLink(linkId) {
+      const row = store.links.find((l) => l.id === linkId);
+      return row ? { ...row } : null;
+    },
+    async updateContent(linkId, update) {
+      const row = store.links.find((l) => l.id === linkId);
+      if (row) Object.assign(row, update);
+    },
   };
   return store;
 }

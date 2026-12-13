@@ -307,7 +307,7 @@ describe('matching', () => {
     const query = parseQueryText('from:@lee_sample ramen');
     expect(formatQueryParams(query).from).toBe('lee_sample');
     expect(sameQuery(parseQueryParams(formatQueryParams(query)), query)).toBe(true);
-    expect(sameQuery(parseStoredQuery(serializeQuery(query)), query)).toBe(true);
+    expect(sameQuery(parseStoredQuery(serializeQuery(query))!, query)).toBe(true);
     expect(describeQuery(query)).toBe('“ramen” · from @lee_sample');
     expect(formatQueryText(query)).toBe('from:@lee_sample ramen');
     expect(suggestDeckName(parseQueryText('from:@lee_sample'))).toBe('@lee_sample');

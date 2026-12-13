@@ -3,6 +3,7 @@
  * anything a client sends. Every id that reaches a database filter is checked
  * here first (UUIDs for spaces, tags and links; platform patterns for source ids).
  */
+import { capExcerpt, normalizeHandle, POST_EXCERPT_MAX } from '../linkContent';
 import type { SourceKey } from '../sources';
 import { identifySource, isValidSourceId, type PlatformKey } from './identify';
 
@@ -19,6 +20,9 @@ export const LIMITS = {
   description: 5000,
   client: 80,
   tagIds: 20,
+  /** The words of a post the client could read on the page (linkContent.ts). */
+  excerpt: POST_EXCERPT_MAX,
+  authorName: 100,
 } as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -80,6 +84,14 @@ export interface CaptureInput {
   favicon: string | null;
   spaceId: string | null;
   tagIds: string[];
+  /**
+   * What the saved thing says, read by the client where it was saved (the
+   * extension reads a post's text on X). Plain text, trimmed, capped.
+   */
+  excerpt?: string | null;
+  /** Who wrote it, when the client could see that: a display name and an X-style handle (no @). */
+  authorName?: string | null;
+  authorHandle?: string | null;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -171,6 +183,13 @@ export function parseCaptureInput(body: unknown, options: ParseCaptureOptions): 
   if (!tagValues.every(isUuid)) return fail('tagIds must be UUIDs');
   const tagIds = [...new Set(tagValues.map((t) => t.toLowerCase()))];
 
+  if (b.excerpt != null && typeof b.excerpt !== 'string') return fail('excerpt must be text');
+  if (b.authorName != null && typeof b.authorName !== 'string') return fail('authorName must be text');
+  if (b.authorHandle != null && typeof b.authorHandle !== 'string') return fail('authorHandle must be text');
+  // A handle that isn't one (too long, odd characters) is dropped, not an error: the text still saves.
+  const authorHandle = normalizeHandle(b.authorHandle) ?? null;
+  const authorName = typeof b.authorName === 'string' ? b.authorName.replace(/\s+/g, ' ').trim().slice(0, LIMITS.authorName) || null : null;
+
   const note = text(b.note, LIMITS.description);
   return {
     ok: true,
@@ -188,6 +207,9 @@ export function parseCaptureInput(body: unknown, options: ParseCaptureOptions): 
       favicon: httpUrl(b.favicon),
       spaceId,
       tagIds,
+      excerpt: capExcerpt(b.excerpt, LIMITS.excerpt) || null,
+      authorName,
+      authorHandle,
     },
   };
 }

@@ -30,6 +30,9 @@
  *   itself (its words, sites, spaces), the hidden rows and the deck's colour
  *   never leave the Worker: the answer is still `toPublicDeck`'s fields.
  *   A hidden row (`deck_links.hidden`) is never shown, with or without a rule.
+ * - A rule can ask about what a link says (`from:@handle`, `type:post`, words
+ *   found in a post's text): `excerpt` and `content_meta` are then read to
+ *   work the rule out, and never returned. The answer's shape is unchanged.
  * - What a rule needs is read with named columns under the owner's user_id:
  *   the owner's links (their spaces and tags only as embeds under those
  *   links, and only when a rule asks), the deck's rows, and the owner's other
@@ -133,6 +136,8 @@ interface LibraryLink {
   favicon_url: string | null;
   source: string | null;
   created_at: string;
+  excerpt?: string | null;
+  content_meta?: unknown;
   profile_links?: { profile_id: string; is_super_favorite: boolean | null; pin_position: number | null }[] | null;
   tag_id?: string | null;
   link_tags?: { tag_id: string }[] | null;
@@ -157,6 +162,10 @@ async function selectAll<T>(owner: UserDb, table: OwnedTable, params: Params): P
 const usesDecks = (rule: SearchQuery) => rule.decks.length > 0 || rule.in !== null;
 const usesSpaces = (rule: SearchQuery) => rule.spaces.length > 0;
 const usesTags = (rule: SearchQuery) => rule.tagIds.length > 0 || rule.untagged;
+/** Words are looked for in a link's fetched text and its author too (core query.ts). */
+const usesText = (rule: SearchQuery) => rule.words.length > 0 || rule.phrases.length > 0 || rule.exclude.length > 0;
+/** `from:@handle` and `type:post` read who wrote it and what kind of thing it is. */
+const usesAuthor = (rule: SearchQuery) => rule.authors.length > 0 || rule.kinds.includes('post');
 
 /** A hand-picked deck: its own rows, in order, never the hidden ones. */
 async function handPickedLinks(owner: UserDb, deckId: string): Promise<PublicLink[]> {
@@ -194,6 +203,8 @@ async function ruleDeckLinks(owner: UserDb, deck: DeckRow, rule: SearchQuery, no
   const links = await selectAll<LibraryLink>(owner, 'links', {
     select:
       'id,url,title,description,favicon_url,source,created_at' +
+      // Link content is read only for a rule that looks at it, and never leaves this function
+      (rules.some(usesText) ? ',excerpt,content_meta' : rules.some(usesAuthor) ? ',content_meta' : '') +
       (rules.some(usesSpaces) ? ',profile_links(profile_id,is_super_favorite,pin_position)' : '') +
       (rules.some(usesTags) ? ',tag_id,link_tags(tag_id)' : ''),
     order: 'id.asc',
@@ -209,6 +220,8 @@ async function ruleDeckLinks(owner: UserDb, deck: DeckRow, rule: SearchQuery, no
       description: link.description ?? undefined,
       favicon_url: link.favicon_url ?? undefined,
       source: link.source,
+      excerpt: link.excerpt ?? null,
+      content_meta: link.content_meta ?? null,
       created_at: link.created_at,
       updated_at: link.created_at,
       tags: [...(link.tag_id ? [link.tag_id] : []), ...(link.link_tags ?? []).map((join) => join.tag_id)].map((id) => ({ id })),

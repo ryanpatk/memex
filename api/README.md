@@ -44,7 +44,7 @@ All `/api/*` routes require `Authorization: Bearer mx_…` (create tokens in mem
 | Route                      | Method | Body / result |
 | -------------------------- | ------ | ------------- |
 | `/api/share`               | POST   | `{ text?, url?, title?, client? }`: what the iOS “Save to memex” Shortcut shared (`src/share.ts`, `docs/ios-shortcut.md`). Read like the iPhone app's share sheet (core `parseSharedContent`): a link is captured as `/api/capture` does (`captured_by: share`; 201 new, 200 `duplicate: true`), text becomes a jot. Every answer, errors included, has a one-line `message` for the Shortcut to show |
-| `/api/capture`             | POST   | `{ url, title?, description?, image?, favicon?, note?, source?, sourceId?, list? \| lists?, capturedBy?, client?, spaceId?, tagIds? }` → `{ link, duplicate, listsAdded, attached: { space, tags } }`: 201 when new, 200 with `duplicate: true` when the same item was already saved. Client metadata wins; memex-scraper fills the gaps when `SCRAPER_URL` is set |
+| `/api/capture`             | POST   | `{ url, title?, description?, image?, favicon?, note?, source?, sourceId?, list? \| lists?, capturedBy?, client?, spaceId?, tagIds? }` → `{ link, duplicate, listsAdded, attached: { space, tags } }`: 201 when new, 200 with `duplicate: true` when the same item was already saved. Also takes `excerpt?`, `authorName?`, `authorHandle?` (below). **Answers as soon as the link is stored**; memex-scraper reads the page after the answer (see “Reading the page after the answer”) |
 | `/api/links/:id`           | DELETE | undo a capture (the token's user only); 404 if there's nothing to delete |
 | `/api/links/:id/spaces`    | POST   | `{ spaceId }` → file a saved link into a space (idempotent) |
 | `/api/lookup?url=`         | GET    | `{ found: false }` or `{ found: true, link }`, read-only, same matching as capture |
@@ -54,7 +54,10 @@ All `/api/*` routes require `Authorization: Bearer mx_…` (create tokens in mem
 | `/share/decks/<token>`     | GET    | **Public**, no auth. `{ name, links: [{ title, url, favicon_url }] }` (200), or the same 404 `{ success: false, error: "Not found" }` for anything else |
 
 A `link` is `{ id, url, title, description, favicon_url, preview_image_url,
-source, source_id, lists, captured_by, captured_client, url_key, created_at }`.
+source, source_id, lists, captured_by, captured_client, url_key, created_at,
+excerpt, content_meta, content_status, content_fetched_at }`. In a capture's
+answer a new link has `content_status: "pending"` and whatever title the
+client sent (often none yet).
 
 **Capture fields** (vocabulary in `CONTEXT.md` → Sources):
 
@@ -66,6 +69,15 @@ source, source_id, lists, captured_by, captured_client, url_key, created_at }`.
 - `capturedBy`: `extension` · `resync` · `share` · `api` (default `api`). `app`
   and `agent` are set by servers, never claimed by a client.
 - `client`: free-form client name, e.g. `memex-extension/0.3.0`.
+- `excerpt`: what the saved thing says, read by the client where it was saved
+  (the extension sends a post's text). Plain text, tidied and capped at 4,000
+  characters; anything that isn't a string is a 400. Stored as the link's
+  excerpt with `content_meta.source: "extension"` and sent to the scraper as
+  `known.text`. It is not the description: `note` / `description` stay the
+  person's own words.
+- `authorName`, `authorHandle`: who wrote it, when the client could see that.
+  A handle that doesn't look like one (letters, digits, `_`, up to 15) is
+  dropped; the capture still goes through.
 - `spaceId`, `tagIds`: UUIDs, checked for ownership before anything is written
   (404 if not the user's). Applied to duplicates too.
 
@@ -84,7 +96,8 @@ and are still matched by URL.
   user data: it adds `user_id=eq.<token's user>` to every read, update and
   delete and stamps `user_id` on every insert
 - `src/store.ts`: the `CaptureStore` adapter over `userScope`
-- `src/scraper.ts`: memex-scraper enrichment
+- `src/scraper.ts`: `scrapeContent`, the one request to memex-scraper (`POST /api/scrape` with `{ url, known? }`, 9 s, never throws)
+- `src/mcp/fence.ts`: fetched text in MCP results is fenced as untrusted (`docs/mcp.md` → Security model)
 - `src/deckShares.ts`, `src/publicDeck.ts`: deck share links (making one; the
   public read). The public JSON's shape is core's `toPublicDeck`
   (`packages/core/src/decks.ts`)
@@ -108,7 +121,38 @@ npx wrangler secret put SUPABASE_SERVICE_KEY # paste the service-role key
 npm run deploy                              # → https://memex-api.<account>.workers.dev
 ```
 
-Captures get titles, descriptions and preview images from memex-scraper
+### Reading the page after the answer
+
+A capture (`/api/capture`, `/api/share`, the MCP `save_link` tool) no longer
+waits for memex-scraper. The link is inserted with what the client sent and
+`content_status: 'pending'`, the answer goes out, and the read runs behind it
+in `ctx.waitUntil` (core `capture/enrich.ts`, `createLinkEnricher`):
+
+1. One `POST /api/scrape` to memex-scraper with `{ url, known? }` (`known` =
+   the excerpt and author the client sent). 9 s at most; no retry.
+2. The link is read again, then written once: `excerpt`, `content_meta`
+   (`fetched_by: "api"` or `"mcp"`, `attempts`), `content_status`
+   (`done` · `skipped` when the page has nothing to read · `failed`),
+   `content_fetched_at`; and `title`, `description`, `favicon_url`,
+   `preview_image_url` **only where the link has none**. Nothing a person or
+   a client wrote is replaced, and an avatar is never stored as the picture.
+3. No answer from the scraper → `failed`, `attempts` + 1; text the client
+   sent is kept (`done`, source `extension`). The whole job is in a
+   try/catch: it can't change the capture's answer, and it logs a status or
+   an error name only (never the URL, a token or fetched text).
+
+Saving something that is already saved: a link that is `done` is not read
+again; one that never got its text (an older row, `pending`, `failed`) gets
+one more read, and an `excerpt` sent now fills an empty one. A failed read
+otherwise stays `failed` until Milestone B2's retry. The `links` table has an
+`updated_at` trigger, so this write bumps `updated_at` (the web app's own
+quiet update doesn't go through here).
+
+Because the answer no longer waits, a new link's `title` in the answer is
+what the client sent, or null: `/api/share` then names the site in its
+message (“Saved to memex: example.com”).
+
+memex-scraper is reached
 through the `SCRAPER` **service binding** in `wrangler.jsonc` (deploy
 `scraper/` first). Don't swap it for a URL fetch: Cloudflare refuses a
 Worker's fetch to another Worker's `workers.dev` URL on the same account

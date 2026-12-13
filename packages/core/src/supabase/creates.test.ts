@@ -126,4 +126,30 @@ describe('Supabase creates with a client id', () => {
     const plain = stubClient({ insert: { data: null, error: duplicate } })
     await expect(createLinksRepository(plain.client).create({ ...input, id: undefined })).rejects.toMatchObject(duplicate)
   })
+
+  it('links: the content columns go to the insert and the update as given', async () => {
+    const content = {
+      excerpt: 'Line one\nline two',
+      content_meta: { kind: 'x-post', source: 'extension', author: { handle: 'lee_sample' }, attempts: 1 },
+      content_status: 'done' as const,
+      content_fetched_at: '2026-12-13T10:00:00.000Z',
+    }
+    const input = { id: ID, url: 'https://x.com/lee_sample/status/42', project_id: 'p', order_index: 0, ...content }
+    const saved = { ...input, user_id: 'u1' }
+    const first = stubClient({ insert: { data: saved, error: null } })
+    expect(await createLinksRepository(first.client).create(input)).toBe(saved)
+    expect(first.inserted).toEqual([saved])
+
+    const updated: unknown[] = []
+    const client = {
+      from: () => ({
+        update: (values: unknown) => {
+          updated.push(values)
+          return { eq: () => ({ select: () => ({ single: async () => ({ data: saved, error: null }) }) }) }
+        },
+      }),
+    } as unknown as MemexSupabaseClient
+    expect(await createLinksRepository(client).update(ID, content)).toBe(saved)
+    expect(updated).toEqual([content])
+  })
 })

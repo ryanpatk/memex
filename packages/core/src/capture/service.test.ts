@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseCaptureInput, type CaptureInput } from './input';
 import { createMemoryCaptureStore } from './memoryStore';
-import { CaptureConflictError, CaptureError, createCaptureService, linkMatchFor, pickMatch, type CapturedLink } from './service';
+import { CaptureConflictError, CaptureError, createCaptureService, linkMatchFor, pickMatch, type CapturedLink, type EnrichJob } from './service';
 
 const SPACE = '6f1c2a4e-1d2b-4c3d-8e9f-0a1b2c3d4e5f';
 const OTHER_SPACE = '7f1c2a4e-1d2b-4c3d-8e9f-0a1b2c3d4e5f';
@@ -211,5 +211,102 @@ describe('pickMatch', () => {
     expect(pickMatch([byUrl, byId], match)?.id).toBe('by-id');
     expect(pickMatch([legacy('b', 'https://example.com', '2026-02-01T00:00:00Z'), legacy('a', 'https://example.com/', '2026-01-01T00:00:00Z')], linkMatchFor('https://example.com'))?.id).toBe('a');
     expect(pickMatch([legacy('other', 'https://example.org')], linkMatchFor('https://example.com'))).toBeNull();
+  });
+});
+
+/* ---------- Reading the page after the answer (Milestone B1) ---------- */
+
+describe('capture with the read handed over (enrichLater)', () => {
+  const POST = 'https://x.com/lee_sample/status/1860000000000000001';
+
+  it('inserts at once with what was captured, marked pending, and never waits for a read', async () => {
+    const store = createMemoryCaptureStore({}, tick);
+    const jobs: EnrichJob[] = [];
+    const enrich = vi.fn(async () => ({ title: 'never used' }));
+    const service = createCaptureService(store, { enrich, enrichLater: (job) => jobs.push(job) });
+
+    const { link, duplicate } = await service.capture(input({ url: 'https://example.com/page' }));
+    expect(duplicate).toBe(false);
+    expect(enrich).not.toHaveBeenCalled();
+    expect(link).toMatchObject({ title: null, description: null, preview_image_url: null, content_status: 'pending' });
+    expect(link.excerpt).toBeUndefined();
+    expect(jobs).toEqual([{ linkId: link.id, url: 'https://example.com/page', known: {} }]);
+  });
+
+  it('keeps the text the client read as the excerpt (source "extension") and passes it on as known', async () => {
+    const store = createMemoryCaptureStore({}, tick);
+    const jobs: EnrichJob[] = [];
+    const service = createCaptureService(store, { enrichLater: (job) => jobs.push(job) });
+    const { link } = await service.capture(input({ url: POST, excerpt: 'Limewash wants three thin coats.', authorName: 'Lee Sample', authorHandle: '@lee_sample', capturedBy: 'extension' }));
+    expect(link).toMatchObject({
+      excerpt: 'Limewash wants three thin coats.',
+      content_meta: { kind: 'x-post', source: 'extension', author: { name: 'Lee Sample', handle: 'lee_sample' } },
+      content_status: 'pending',
+      description: null,
+    });
+    expect(jobs[0].known).toEqual({ text: 'Limewash wants three thin coats.', author_name: 'Lee Sample', author_handle: 'lee_sample' });
+  });
+
+  it('a hand-over that throws cannot fail the capture', async () => {
+    const store = createMemoryCaptureStore({}, tick);
+    const service = createCaptureService(store, {
+      enrichLater: () => {
+        throw new Error('no context');
+      },
+    });
+    const result = await service.capture(input({ url: 'https://example.com/a' }));
+    expect(result.duplicate).toBe(false);
+    expect(store.links).toHaveLength(1);
+  });
+
+  it('saved again: a link whose text is there is left alone; one without it gets another read', async () => {
+    const store = createMemoryCaptureStore({}, tick);
+    const jobs: EnrichJob[] = [];
+    const service = createCaptureService(store, { enrichLater: (job) => jobs.push(job) });
+    const first = await service.capture(input({ url: 'https://example.com/a' }));
+    jobs.length = 0;
+
+    // Still pending or failed: one more try
+    for (const status of ['pending', 'failed', null] as const) {
+      store.links[0].content_status = status;
+      expect((await service.capture(input({ url: 'https://example.com/a?utm_source=x' }))).duplicate).toBe(true);
+    }
+    expect(jobs).toHaveLength(3);
+    expect(jobs.every((job) => job.linkId === first.link.id)).toBe(true);
+
+    // Done, with its text: no second read
+    jobs.length = 0;
+    Object.assign(store.links[0], { content_status: 'done', excerpt: 'What the page says' });
+    await service.capture(input({ url: 'https://example.com/a' }));
+    expect(jobs).toEqual([]);
+
+    // A page with nothing to read stays skipped, unless the client brings its text now
+    Object.assign(store.links[0], { content_status: 'skipped', excerpt: null });
+    await service.capture(input({ url: 'https://example.com/a' }));
+    expect(jobs).toEqual([]);
+    await service.capture(input({ url: 'https://example.com/a', excerpt: 'Read on the page' }));
+    expect(jobs).toEqual([{ linkId: first.link.id, url: 'https://example.com/a', known: { text: 'Read on the page' } }]);
+  });
+
+  it('a row saved before link content existed gets its text when the same post is saved again', async () => {
+    const old = legacy('00000000-0000-4000-8000-00000000aaaa', POST, '2026-01-01T00:00:00Z', 'x');
+    const store = createMemoryCaptureStore({ links: [old] }, tick);
+    const jobs: EnrichJob[] = [];
+    const service = createCaptureService(store, { enrichLater: (job) => jobs.push(job) });
+    const result = await service.capture(input({ url: POST, excerpt: 'The words of the post' }));
+    expect(result.duplicate).toBe(true);
+    expect(jobs).toEqual([{ linkId: old.id, url: POST, known: { text: 'The words of the post' } }]);
+    // The service itself changed nothing on the old row
+    expect(store.links[0]).toMatchObject({ title: 'old', description: null });
+    expect(store.links[0].excerpt).toBeUndefined();
+  });
+
+  it('without a hand-over nothing changes for older clients: the blocking read, and no content columns', async () => {
+    const store = createMemoryCaptureStore({}, tick);
+    const service = createCaptureService(store, { enrich: async () => ({ title: 'Scraped' }) });
+    const { link } = await service.capture(input({ url: 'https://example.com/b' }));
+    expect(link.title).toBe('Scraped');
+    expect('content_status' in link).toBe(false);
+    expect('excerpt' in link).toBe(false);
   });
 });

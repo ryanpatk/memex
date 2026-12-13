@@ -12,6 +12,7 @@ import {
   fitContentMeta,
   isAvatarUrl,
   isXPost,
+  linkCardTitle,
   normalizeHandle,
   parseContentMeta,
   postTitle,
@@ -239,5 +240,13 @@ describe('the matcher', () => {
   it('finds a word that is only in the excerpt, accents ignored', () => {
     expect(scoreLink(link('e', { excerpt: 'Crème fraîche' }), ['creme'])).toBeGreaterThan(0);
     expect(scoreLink(link('e', { excerpt: 'Crème fraîche' }), ['creme', 'butter'])).toBe(0);
+  });
+});
+
+describe('linkCardTitle', () => {
+  it('is a post’s first words, and any other link’s title', () => {
+    expect(linkCardTitle({ url: 'https://x.com/lee_sample/status/1', title: 'Lee Sample (@lee_sample) on X', excerpt: 'Three thin coats.' })).toBe('Three thin coats.');
+    expect(linkCardTitle({ url: 'https://x.com/lee_sample/status/1', title: 'Lee Sample (@lee_sample) on X' })).toBe('Lee Sample (@lee_sample) on X');
+    expect(linkCardTitle({ url: 'https://example.test/a', title: 'A page', excerpt: 'Its words.' })).toBe('A page');
   });
 });

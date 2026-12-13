@@ -206,3 +206,45 @@ describe('createDeckIndex', () => {
     expect(keys(spaced.contents('s'))).toEqual(['link:r1', 'link:r2', 'link:r3']);
   });
 });
+
+describe('a rule about who posted (link content)', () => {
+  const posts = [
+    // The handle from the fetched author
+    linkToItem(link('p1', { url: 'https://x.com/i/web/status/101', title: 'Lee Sample (@lee_sample) on X', source: 'x', excerpt: 'Three thin coats.', content_meta: { kind: 'x-post', source: 'fxtwitter', author: { name: 'Lee Sample', handle: 'Lee_Sample' } }, created_at: day(3) })),
+    // An older row: only its address says who
+    linkToItem(link('p2', { url: 'https://twitter.com/lee_sample/status/102', title: 'Lee Sample (@lee_sample) on X', description: 'An older post.', created_at: day(2) })),
+    linkToItem(link('p3', { url: 'https://x.com/sam_invented/status/103', title: 'Sam Invented (@sam_invented) on X', source: 'x', excerpt: 'A good tool disappears.', content_meta: { kind: 'x-post', author: { handle: 'sam_invented' } }, created_at: day(4) })),
+    linkToItem(link('page', { url: 'https://example.test/lee_sample', title: 'About lee_sample', created_at: day(5) })),
+    noteToItem(note('n9', { title: 'lee_sample said', created_at: day(6) })),
+  ];
+
+  it('from:@handle follows that author’s posts, new rows and old', () => {
+    const deck = { id: 'd', name: 'Lee', query: rule('from:@lee_sample') };
+    const contents = evaluateDeck({ deck, rows: [], items: posts });
+    expect(keys(contents)).toEqual(['link:p1', 'link:p2']);
+    expect(deckSummary(contents)).toBe('Follows from @lee_sample');
+    expect(deckFollows(deck)).toBe('Follows from @lee_sample');
+    // The @ is optional and case doesn't matter
+    expect(keys(evaluateDeck({ deck: { id: 'd', name: 'Lee', query: rule('from:LEE_SAMPLE') }, rows: [], items: posts }))).toEqual(['link:p1', 'link:p2']);
+  });
+
+  it('type:post follows every post and nothing else; hidden and added still apply', () => {
+    const deck = { id: 'd', name: 'Posts', query: rule('type:post') };
+    expect(keys(evaluateDeck({ deck, rows: [], items: posts }))).toEqual(['link:p3', 'link:p1', 'link:p2']);
+    const contents = evaluateDeck({ deck, rows: [row('d', 'page', 1), row('d', 'p3', 0, true)], items: posts });
+    expect(keys(contents)).toEqual(['link:page', 'link:p1', 'link:p2']);
+    expect(deckSummary(contents)).toBe(`${deckFollows(deck)} · 1 added · 1 hidden`);
+  });
+
+  it('a word with from: narrows by the post’s text', () => {
+    const deck = { id: 'd', name: 'Coats', query: rule('coats from:@lee_sample') };
+    const contents = evaluateDeck({ deck, rows: [], items: posts });
+    expect(keys(contents)).toEqual(['link:p1']);
+    expect(deckSummaryParts(contents).lead).toBe('Follows “coats” · from @lee_sample');
+  });
+
+  it('the rule survives being stored and read back', () => {
+    const stored = JSON.parse(JSON.stringify(rule('from:@lee_sample type:post')));
+    expect(keys(evaluateDeck({ deck: { id: 'd', name: 'D', query: stored }, rows: [], items: posts }))).toEqual(['link:p1', 'link:p2']);
+  });
+});

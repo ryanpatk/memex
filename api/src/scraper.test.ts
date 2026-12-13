@@ -1,40 +1,56 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tryScrape } from './scraper';
+import { scrapeContent } from './scraper';
 
 const ok = (data: unknown) => new Response(JSON.stringify({ success: true, data }));
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('tryScrape', () => {
-  it('goes through the service binding when there is one', async () => {
-    const binding = { fetch: vi.fn<(input: string) => Promise<Response>>(async () => ok({ title: 'T', description: 'D', image: 'https://i/x.jpg', logo: 'https://i/f.ico' })) };
+type BindingFetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+describe('scrapeContent', () => {
+  const known = { text: 'Read on the page', author_handle: 'lee_sample' };
+
+  it('posts the address and what the client knew through the service binding', async () => {
+    const binding = { fetch: vi.fn<BindingFetch>(async () => ok({ title: 'T', excerpt: 'What it says', kind: 'x-post', source: 'fxtwitter' })) };
     const fetcher = vi.fn();
-    const meta = await tryScrape({ binding, url: 'https://memex-scraper.example.workers.dev' }, 'https://example.com/a?b=1', fetcher as unknown as typeof fetch);
-    expect(meta).toEqual({ title: 'T', description: 'D', image: 'https://i/x.jpg', favicon: 'https://i/f.ico' });
-    expect(new URL(binding.fetch.mock.calls[0][0]).pathname).toBe('/api/scrape');
-    expect(new URL(binding.fetch.mock.calls[0][0]).searchParams.get('url')).toBe('https://example.com/a?b=1');
+    const data = await scrapeContent({ binding, url: 'https://memex-scraper.example.workers.dev' }, 'https://x.com/lee_sample/status/1', known, fetcher as unknown as typeof fetch);
+    expect(data).toEqual({ title: 'T', excerpt: 'What it says', kind: 'x-post', source: 'fxtwitter' });
     expect(fetcher).not.toHaveBeenCalled();
+    const [input, init] = binding.fetch.mock.calls[0];
+    expect(input).toBe('https://memex-scraper/api/scrape');
+    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    expect(JSON.parse(String(init?.body))).toEqual({ url: 'https://x.com/lee_sample/status/1', known });
   });
 
-  it('falls back to the URL without a binding (local dev)', async () => {
+  it('sends no `known` when the client knew nothing, and falls back to the URL without a binding', async () => {
     const fetcher = vi.fn(async () => ok({ title: 'T' }));
-    expect(await tryScrape({ url: 'https://scraper.example/' }, 'https://example.com', fetcher as unknown as typeof fetch)).toMatchObject({ title: 'T' });
-    expect(String(fetcher.mock.calls[0])).toContain('https://scraper.example/api/scrape?url=');
+    expect(await scrapeContent({ url: 'https://scraper.example/' }, 'https://example.com/a?b=1', {}, fetcher as unknown as typeof fetch)).toEqual({ title: 'T' });
+    const [input, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(input).toBe('https://scraper.example/api/scrape');
+    expect(JSON.parse(String(init.body))).toEqual({ url: 'https://example.com/a?b=1' });
   });
 
-  it('treats Cloudflare’s 1042 (Worker → workers.dev fetch refused) as no metadata, and logs it', async () => {
+  it('answers null (never throws) for a failed scrape, a non-JSON body, a throwing binding and an unset scraper', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const fetcher = vi.fn(async () => new Response('error code: 1042\n', { status: 404 }));
-    expect(await tryScrape({ url: 'https://scraper.example' }, 'https://example.com', fetcher as unknown as typeof fetch)).toEqual({});
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('404'), 'non-JSON response');
+    const failing = vi.fn(async () => new Response(JSON.stringify({ success: false, error: 'blocked https://example.com/a?token=sekrit' }), { status: 502 }));
+    expect(await scrapeContent({ url: 'https://scraper.example' }, 'https://example.com/a?token=sekrit', {}, failing as unknown as typeof fetch)).toBeNull();
+    const html = vi.fn(async () => new Response('<html>error code: 1042</html>', { status: 404 }));
+    expect(await scrapeContent({ url: 'https://scraper.example' }, 'https://example.com', {}, html as unknown as typeof fetch)).toBeNull();
+    const binding = { fetch: vi.fn<BindingFetch>(async () => Promise.reject(new Error('binding down for https://example.com/a?token=sekrit'))) };
+    expect(await scrapeContent({ binding }, 'https://example.com/a?token=sekrit')).toBeNull();
+    expect(await scrapeContent({}, 'https://example.com')).toBeNull();
+    // What it logged holds a status or an error name, never the address or the scraper's words
+    const said = JSON.stringify(warn.mock.calls);
+    expect(warn).toHaveBeenCalled();
+    expect(said).not.toContain('sekrit');
+    expect(said).not.toContain('example.com');
   });
 
-  it('survives a throwing binding and an unset scraper', async () => {
+  it('gives up on a scraper that takes too long', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const binding = { fetch: async () => Promise.reject(new Error('no such service')) };
-    expect(await tryScrape({ binding }, 'https://example.com')).toEqual({});
-    expect(await tryScrape({}, 'https://example.com')).toEqual({});
+    const binding = { fetch: vi.fn<BindingFetch>(() => new Promise<Response>(() => {})) };
+    expect(await scrapeContent({ binding }, 'https://example.com', {}, fetch, 20)).toBeNull();
   });
 });
 

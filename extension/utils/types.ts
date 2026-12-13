@@ -23,6 +23,11 @@ export interface CapturePayload {
   description?: string;
   image?: string;
   favicon?: string;
+  /** What the saved thing says, read on the page (a post's text). memex keeps it as the link's excerpt. */
+  excerpt?: string;
+  /** Who wrote it, when the page shows that. The handle has no @. */
+  authorName?: string;
+  authorHandle?: string;
 }
 
 export interface SavedLink {

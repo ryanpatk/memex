@@ -7,6 +7,7 @@
 import {
   CaptureConflictError,
   type CapturedLink,
+  type LinkContentUpdate,
   type CaptureList,
   type CaptureStore,
   type LinkMatch,
@@ -16,7 +17,10 @@ import { DbError, inList, pgQuote, type UserDb } from './db';
 
 /** Columns capture reads and returns (also the API's link shape). */
 export const LINK_COLUMNS =
-  'id,url,title,description,favicon_url,preview_image_url,source,source_id,lists,captured_by,captured_client,url_key,created_at';
+  'id,url,title,description,favicon_url,preview_image_url,source,source_id,lists,captured_by,captured_client,url_key,created_at,excerpt,content_meta,content_status,content_fetched_at';
+
+/** The only columns the read behind a capture may write (capture/enrich.ts). */
+const CONTENT_COLUMNS = ['excerpt', 'content_meta', 'content_status', 'content_fetched_at', 'title', 'description', 'favicon_url', 'preview_image_url'] as const;
 
 const DEFAULT_PROJECT_NAME = 'Library';
 const MAX_CANDIDATES = 25;
@@ -114,6 +118,17 @@ export function createPostgrestCaptureStore(db: UserDb): CaptureStore {
         tagIds.map((tag_id) => ({ link_id: linkId, tag_id })),
         'link_id,tag_id',
       );
+    },
+
+    async getLink(linkId) {
+      const rows = await db.select<CapturedLink>('links', { id: `eq.${linkId}`, select: LINK_COLUMNS, limit: '1' });
+      return rows[0] ?? null;
+    },
+
+    async updateContent(linkId, update: LinkContentUpdate) {
+      const patch: Record<string, unknown> = {};
+      for (const column of CONTENT_COLUMNS) if (update[column] !== undefined) patch[column] = update[column];
+      if (Object.keys(patch).length) await db.update('links', { id: `eq.${linkId}` }, patch);
     },
 
     async deleteLink(linkId) {

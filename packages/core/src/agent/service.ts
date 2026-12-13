@@ -27,10 +27,30 @@ import {
   type PageKey,
   type ScanDirection,
 } from './types';
+import { normalizeHandle, parseContentMeta } from '../linkContent';
 
 export interface SpaceRef {
   id: string;
   name: string;
+}
+
+/**
+ * What a saved link says: the post's text, or the start of the page's
+ * readable text, fetched from the web after the save. Every string here was
+ * written by whoever wrote the page, not by the user: the MCP server fences
+ * it as untrusted (api/src/mcp/fence.ts).
+ */
+export interface AgentLinkContent {
+  text: string;
+  /** True when `text` was cut for a list; get_item has all of it. */
+  text_truncated: boolean;
+  kind?: 'x-post' | 'page';
+  /** Where the text came from: extension, fxtwitter, syndication, oembed, meta or page. */
+  source?: string;
+  author_name?: string;
+  author_handle?: string;
+  quoted_text?: string;
+  quoted_author_handle?: string;
 }
 
 /** An item in a list: enough to decide whether to open it with get_item. */
@@ -42,6 +62,8 @@ export interface AgentItemSummary {
   /** Links: the saved URL and where it came from (x · pinterest · youtube · web). */
   url?: string | null;
   source?: SourceKey;
+  /** Links whose text has been fetched. */
+  content?: AgentLinkContent;
   /** Tasks. */
   done?: boolean;
   due_date?: string | null;
@@ -196,6 +218,25 @@ function excerptOf(r: AgentRecord, title: string): string | null {
   return clip(text.replace(/\s+/g, ' '), E);
 }
 
+/** A link's fetched text and who wrote it; `max` cuts the text (lists), null keeps it whole. No counts, no pictures. */
+function contentOf(r: AgentRecord, max: number | null): AgentLinkContent | undefined {
+  if (r.type !== 'link') return undefined;
+  const text = r.excerpt?.trim();
+  if (!text) return undefined;
+  const meta = parseContentMeta(r.content_meta);
+  const cut = max !== null && text.length > max;
+  const content: AgentLinkContent = { text: cut ? clip(text, max) : text, text_truncated: cut };
+  if (meta?.kind) content.kind = meta.kind;
+  if (meta?.source) content.source = meta.source;
+  if (meta?.author?.name) content.author_name = meta.author.name;
+  const handle = normalizeHandle(meta?.author?.handle);
+  if (handle) content.author_handle = handle;
+  if (meta?.quoted?.text) content.quoted_text = meta.quoted.text;
+  const quotedHandle = normalizeHandle(meta?.quoted?.author_handle);
+  if (quotedHandle) content.quoted_author_handle = quotedHandle;
+  return content;
+}
+
 /** A record's http(s) pictures: a link's preview, then images in its text. */
 function imagesOf(r: AgentRecord): AgentImage[] {
   const out: AgentImage[] = [];
@@ -219,7 +260,7 @@ export function createAgentReadService(store: AgentReadStore, deps: { now?: () =
     return space;
   };
 
-  const summarize = (r: AgentRecord, names: Map<string, string>): AgentItemSummary => {
+  const summarize = (r: AgentRecord, names: Map<string, string>, contentMax: number | null = AGENT_LIMITS.contentChars): AgentItemSummary => {
     const title = titleOf(r);
     const item: AgentItemSummary = {
       type: r.type,
@@ -234,6 +275,8 @@ export function createAgentReadService(store: AgentReadStore, deps: { now?: () =
     if (r.type === 'link') {
       item.url = r.url ?? null;
       item.source = sourceOf({ url: r.url ?? '', source: r.source ?? null }).key;
+      const content = contentOf(r, contentMax);
+      if (content) item.content = content;
     }
     if (r.type === 'task') {
       item.done = !!r.is_done;
@@ -343,7 +386,7 @@ export function createAgentReadService(store: AgentReadStore, deps: { now?: () =
       const text = record.text ?? null;
       const max = AGENT_LIMITS.fullTextChars;
       const detail: AgentItemDetail = {
-        ...summarize(record, names),
+        ...summarize(record, names, null),
         text: text && text.length > max ? text.slice(0, max) : text,
         text_length: text?.length ?? 0,
         text_truncated: !!text && text.length > max,

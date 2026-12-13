@@ -30,6 +30,8 @@ interface Link {
   source?: string | null;
   created_at?: string;
   tag_id?: string | null;
+  excerpt?: string | null;
+  content_meta?: unknown;
 }
 interface DeckLinkRow {
   user_id: string;
@@ -119,6 +121,9 @@ function fakeDb(state: State, opts: { failOn?: string; maxRows?: number } = {}) 
             source: l.source ?? null,
             created_at: l.created_at ?? '2026-11-01T00:00:00Z',
             notes: l.notes,
+            // Only when asked for, as PostgREST would
+            ...(select.split(',').includes('excerpt') ? { excerpt: l.excerpt ?? null } : {}),
+            ...(select.split(',').includes('content_meta') ? { content_meta: l.content_meta ?? null } : {}),
             ...(select.includes('profile_links(')
               ? { profile_links: (state.profileLinks ?? []).filter((r) => r.link_id === l.id).map((r) => ({ profile_id: r.profile_id, is_super_favorite: r.is_super_favorite ?? false, pin_position: r.pin_position ?? null })) }
               : {}),
@@ -577,7 +582,7 @@ describe('GET /share/decks/<token> for a deck with a rule', () => {
     }
     const selects = new Set(reads.slice(1).map((c) => `${c.url.pathname.replace('/rest/v1/', '')}: ${c.url.searchParams.get('select')}`));
     expect([...selects]).toEqual(['decks: id,name,query,layout', 'deck_links: deck_id,link_id,position,created_at,hidden', // Another of the owner's decks follows a space, so spaces ride along under the owner's links
-      'links: id,url,title,description,favicon_url,source,created_at,profile_links(profile_id,is_super_favorite,pin_position)',
+      'links: id,url,title,description,favicon_url,source,created_at,excerpt,content_meta,profile_links(profile_id,is_super_favorite,pin_position)',
     ]);
     expect(JSON.stringify(calls.map((c) => [c.url.href, c.body]))).not.toContain(tokens.follows);
   });
@@ -590,7 +595,8 @@ describe('GET /share/decks/<token> for a deck with a rule', () => {
     // A plain rule: this deck's rows only, no other decks, no spaces, no tags
     expect(reads.filter((c) => c.url.pathname.endsWith('/decks'))).toHaveLength(1);
     expect(reads.filter((c) => c.url.pathname.endsWith('/deck_links')).every((c) => c.url.searchParams.get('deck_id') === `eq.${DECK_R}`)).toBe(true);
-    expect(reads.find((c) => c.url.pathname.endsWith('/links'))!.url.searchParams.get('select')).toBe('id,url,title,description,favicon_url,source,created_at');
+    // Its rule has words, and words are looked for in a link's fetched text too
+    expect(reads.find((c) => c.url.pathname.endsWith('/links'))!.url.searchParams.get('select')).toBe('id,url,title,description,favicon_url,source,created_at,excerpt,content_meta');
 
     calls.length = 0;
     await get(tokens.space);
@@ -689,5 +695,66 @@ describe('GET /share/decks/<token> for a deck with a rule', () => {
     const body = JSON.parse((await get(tokens.ramen)).text);
     expect(body.links.map((l: { url: string }) => l.url)).toEqual(['https://bread.example/sourdough']);
     expect(calls.some((c) => c.url.pathname.endsWith('/links'))).toBe(false);
+  });
+
+  /* ---------- Rules that ask about what a link says (Milestone B1) ---------- */
+
+  const POSTS = [
+    { n: 11, url: 'https://x.com/lee_sample/status/1860000000000000001', title: 'Lee Sample (@lee_sample) on X', at: '2026-12-02T00:00:00Z', excerpt: 'Limewash wants three thin coats.', content_meta: { kind: 'x-post', source: 'fxtwitter', author: { name: 'Lee Sample', handle: 'Lee_Sample', avatar: 'https://pbs.twimg.com/profile_images/1/a_normal.jpg' }, quoted: { text: 'quoted-secret words', author_handle: 'dana_example' } } },
+    // An older row: no content yet, the handle is only in the address
+    { n: 12, url: 'https://twitter.com/lee_sample/status/1860000000000000002', title: 'An older post', at: '2026-12-01T00:00:00Z' },
+    { n: 13, url: 'https://x.com/sam_invented/status/1860000000000000003', title: 'Sam Invented (@sam_invented) on X', at: '2026-12-03T00:00:00Z', excerpt: 'A good tool disappears.', content_meta: { kind: 'x-post', source: 'extension', author: { name: 'Sam Invented', handle: 'sam_invented' } } },
+    // A page whose only mention of the word is in its fetched text
+    { n: 14, url: 'https://walls.example/guide', title: 'A guide to walls', at: '2026-11-30T00:00:00Z', excerpt: 'Start with limewash on a damp wall.', content_meta: { kind: 'page', source: 'page' } },
+  ];
+
+  async function contentWorld(query: unknown) {
+    const { state, tokens } = await ruleWorld();
+    state.decks[0].query = query;
+    state.deckLinks = [];
+    for (const post of POSTS) {
+      state.links.push({ id: linkId(post.n), user_id: OWNER, url: post.url, title: post.title, favicon_url: null, created_at: post.at, excerpt: post.excerpt, content_meta: post.content_meta });
+    }
+    // Another user's post by the same author: never read
+    state.links.push({ id: linkId(20), user_id: OTHER, url: 'https://x.com/lee_sample/status/1860000000000000009', title: 'Not the owner’s', favicon_url: null, created_at: '2026-12-04T00:00:00Z' });
+    return { state, token: tokens.ramen };
+  }
+
+  const urlsOf = (text: string) => (JSON.parse(text) as { links: { url: string }[] }).links.map((l) => l.url);
+
+  it('works out from:@handle, for new rows by their author and old rows by the address', async () => {
+    const { state, token } = await contentWorld({ authors: ['lee_sample'] });
+    const calls = fakeDb(state);
+    const { res, text } = await get(token);
+    expect(res.status).toBe(200);
+    expect(urlsOf(text)).toEqual([POSTS[0].url, POSTS[1].url]);
+    // The author is read; the text isn't needed for this rule
+    expect(calls.find((c) => c.url.pathname.endsWith('/links'))!.url.searchParams.get('select')).toBe('id,url,title,description,favicon_url,source,created_at,content_meta');
+  });
+
+  it('works out type:post and words found only in a link’s fetched text', async () => {
+    const posts = await contentWorld({ kinds: ['post'] });
+    fakeDb(posts.state);
+    expect(urlsOf((await get(posts.token)).text)).toEqual([POSTS[2].url, POSTS[0].url, POSTS[1].url]);
+
+    const words = await contentWorld({ words: ['limewash'] });
+    fakeDb(words.state);
+    expect(urlsOf((await get(words.token)).text)).toEqual([POSTS[0].url, POSTS[3].url]);
+  });
+
+  it('never lets a link’s text, author or content details out: the answer is still name and links of title, url and icon', async () => {
+    for (const query of [{ authors: ['lee_sample'] }, { kinds: ['post'] }, { words: ['limewash'] }]) {
+      const { state, token } = await contentWorld(query);
+      fakeDb(state);
+      const { text } = await get(token);
+      const body = JSON.parse(text);
+      expect(Object.keys(body)).toEqual(['name', 'links']);
+      expect(body.links.length).toBeGreaterThan(0);
+      for (const link of body.links) expect(Object.keys(link)).toEqual(['title', 'url', 'favicon_url']);
+      expect([...keysDeep(body)].sort()).toEqual(['favicon_url', 'links', 'name', 'title', 'url']);
+      for (const secret of ['excerpt', 'content_meta', 'content_status', 'author', 'avatar', 'pbs.twimg.com', 'fxtwitter', 'quoted', 'quoted-secret', 'thin coats', 'damp wall', 'x-post', 'handle']) {
+        expect(text).not.toContain(secret);
+      }
+    }
   });
 });

@@ -57,6 +57,39 @@ export const withBulkItems = (base: MemoryData, count: number, nowMs: number = D
     return words.join(' ').replace(/^./, (c) => c.toUpperCase());
   };
   const ago = (ms: number) => new Date(nowMs - ms).toISOString();
+  /*
+   * What a link says (linkContent.ts), from its number alone so the seeded
+   * sequence above stays what it was: every post has its words and author
+   * (a third quote another, some run long), and most pages have the first of
+   * their text.
+   */
+  const words = (i: number, n: number) => Array.from({ length: n }, (_, k) => WORDS[(i * 7 + k * 13 + ((k * k) % 5)) % WORDS.length]).join(' ');
+  const sentence = (i: number, n: number) => `${words(i, n).replace(/^./, (c) => c.toUpperCase())}.`;
+  const says = (i: number, post: boolean): Partial<Link> => {
+    if (post) {
+      const handle = `${WORDS[i % WORDS.length].replace(/\W/g, '_')}_${i % 23}`;
+      const long = i % 9 === 0;
+      return {
+        excerpt: long ? Array.from({ length: 6 }, (_, k) => sentence(i + k, 14 + ((i + k) % 9))).join('\n\n') : sentence(i, 6 + (i % 30)),
+        content_meta: {
+          kind: 'x-post',
+          source: 'fxtwitter',
+          author: { name: `${WORDS[(i * 3) % WORDS.length]} ${WORDS[(i * 5) % WORDS.length]}`.replace(/\b./g, (c) => c.toUpperCase()), handle },
+          ...(i % 3 === 0 ? { quoted: { text: sentence(i + 1, 10 + (i % 20)), author_handle: `${WORDS[(i + 4) % WORDS.length].replace(/\W/g, '_')}_${i % 7}` } } : {}),
+          attempts: 1,
+        },
+        content_status: 'done',
+        content_fetched_at: ago(0),
+      };
+    }
+    if (i % 10 < 3) return {};
+    return {
+      excerpt: Array.from({ length: 2 + (i % 5) }, (_, k) => sentence(i + k, 10 + ((i + k) % 14))).join(' '),
+      content_meta: { kind: 'page', source: 'page', attempts: 1 },
+      content_status: 'done',
+      content_fetched_at: ago(0),
+    };
+  };
   const favicons = new Map(HOSTS.map((h) => [h.host, favicon(h.letter, h.hue)]));
 
   const links: Link[] = [];
@@ -98,6 +131,7 @@ export const withBulkItems = (base: MemoryData, count: number, nowMs: number = D
       favicon_url: random() < 0.85 ? favicons.get(host.host) : undefined,
       preview_image_url: hasImage ? picture(pick(RATIOS), i) : undefined,
       source: host.source,
+      ...says(i, host.source === 'x'),
       created_at: ago(at),
       updated_at: ago(at),
     });

@@ -133,6 +133,40 @@ describe('parseCaptureInput', () => {
   });
 });
 
+describe('parseCaptureInput: what the client read on the page', () => {
+  const url = 'https://x.com/lee_sample/status/1860000000000000001';
+
+  it('takes an excerpt as tidied plain text, capped at 4,000 characters', () => {
+    expect(ok({ url, excerpt: '  Limewash wants   three thin coats.\r\n\r\n\r\n\r\nMist first. \u0007 ' }).excerpt).toBe('Limewash wants three thin coats.\n\nMist first.');
+    expect(ok({ url, excerpt: 'x'.repeat(5000) }).excerpt).toHaveLength(4000);
+    expect(ok({ url, excerpt: '   ' }).excerpt).toBeNull();
+    expect(ok({ url }).excerpt).toBeNull();
+    // Markup is kept as the characters it is; nothing here renders it
+    expect(ok({ url, excerpt: '<script>alert(1)</script>' }).excerpt).toBe('<script>alert(1)</script>');
+  });
+
+  it('takes an author name and a handle that looks like one', () => {
+    expect(ok({ url, authorName: '  Lee \n Sample ', authorHandle: '@Lee_Sample' })).toMatchObject({ authorName: 'Lee Sample', authorHandle: 'Lee_Sample' });
+    expect(ok({ url, authorName: 'n'.repeat(300) }).authorName).toHaveLength(100);
+    // Not a handle: dropped, and the capture still goes through
+    for (const bad of ['a b', 'way_too_long_for_a_handle', '../etc', 'lee<script>', '']) expect(ok({ url, authorHandle: bad }).authorHandle).toBeNull();
+    expect(ok({ url })).toMatchObject({ authorName: null, authorHandle: null });
+  });
+
+  it('refuses anything that is not text', () => {
+    expect(err({ url, excerpt: 7 })).toBe('excerpt must be text');
+    expect(err({ url, excerpt: { text: 'x' } })).toBe('excerpt must be text');
+    expect(err({ url, authorName: ['Lee'] })).toBe('authorName must be text');
+    expect(err({ url, authorHandle: 12 })).toBe('authorHandle must be text');
+  });
+
+  it('leaves the description for the person’s own note', () => {
+    const value = ok({ url, excerpt: 'The post', note: 'Why I kept it' });
+    expect(value.description).toBe('Why I kept it');
+    expect(value.excerpt).toBe('The post');
+  });
+});
+
 describe('parseSourceTag (unknown tags)', () => {
   it('ignores tags from unknown platforms', () => {
     expect(parseSourceTag('myspace')).toEqual({ source: null, lists: [], capturedBy: null });

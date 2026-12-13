@@ -46,6 +46,9 @@ export interface AgentRecord {
   captured_client?: string | null;
   preview_image_url?: string | null;
   favicon_url?: string | null;
+  /** Links: what the saved thing says and where that came from (linkContent.ts). Fetched from the web. */
+  excerpt?: string | null;
+  content_meta?: unknown;
   is_done?: boolean;
   due_date?: string | null;
   space_ids: string[];

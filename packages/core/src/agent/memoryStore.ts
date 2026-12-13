@@ -15,7 +15,7 @@ export interface MemoryAgentStore extends AgentReadStore {
   calls: { method: string; query?: unknown }[];
 }
 
-const textFields = (r: AgentRecord) => [r.title, r.text, r.type === 'link' ? r.url : null];
+const textFields = (r: AgentRecord) => [r.title, r.text, r.type === 'link' ? r.url : null, r.type === 'link' ? r.excerpt : null];
 
 export function createMemoryAgentStore(seed: {
   items?: AgentRecord[];

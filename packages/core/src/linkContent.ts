@@ -11,7 +11,7 @@
  * shared by the web app, memex-api and tests. Fetched text is data from the
  * web: it is only ever shown as plain text.
  */
-import { getHostname } from './links';
+import { getHostname, getLinkTitle } from './links';
 import type { Link } from './types';
 
 export type ContentStatus = 'pending' | 'done' | 'failed' | 'skipped';
@@ -100,7 +100,7 @@ export const tidyText = (raw: string): string =>
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
     .split('\n')
-    .map((line) => line.replace(/[ \t ]+/g, ' ').trim())
+    .map((line) => line.replace(/[ \t\u00a0]+/g, ' ').trim())
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -243,7 +243,9 @@ export const fitContentMeta = (meta: LinkContentMeta): LinkContentMeta => {
   if (bytes(fitted) > CONTENT_META_MAX_BYTES && fitted.media && fitted.media.length > 1) fitted = { ...fitted, media: fitted.media.slice(0, 1) };
   if (bytes(fitted) > CONTENT_META_MAX_BYTES && fitted.quoted) fitted = { ...fitted, quoted: { ...fitted.quoted, text: fitted.quoted.text.slice(0, 120) } };
   if (bytes(fitted) > CONTENT_META_MAX_BYTES) {
-    const { quoted: _quoted, media: _media, ...rest } = fitted;
+    const rest = { ...fitted };
+    delete rest.quoted;
+    delete rest.media;
     fitted = rest;
   }
   return fitted;
@@ -415,3 +417,6 @@ export const contentSourceLabel = (link: { content_meta?: unknown }): string | n
     default: return null;
   }
 };
+
+/** What a card is called on screen: a post's first words, else the link's title (the stored title is unchanged). */
+export const linkCardTitle = (link: CardLink): string => postTitle(link) ?? getLinkTitle(link);
