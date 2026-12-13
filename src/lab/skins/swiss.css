@@ -1,0 +1,384 @@
+/*
+ * Direction 1: Swiss grid (design/explorations/swiss/RATIONALE.md).
+ * Over base.css: rules instead of boxes, everything left-aligned, a deck's
+ * colour as a small square beside its name, and one round blue + button.
+ * Lab only.
+ */
+
+/* ---------- The top bar: one ink rule; the nav sits left, beside the wordmark ---------- */
+html[data-lab='swiss'] .mc-top {
+  justify-content: flex-start;
+  gap: var(--x-s6);
+  border-bottom: var(--x-bw) solid var(--x-rule);
+}
+html[data-lab='swiss'] .mc-top-right {
+  margin-left: auto;
+}
+html[data-lab='swiss'] .mc-seg {
+  gap: var(--x-s4);
+}
+html[data-lab='swiss'] .mc-seg :is(a, button) {
+  padding: 0;
+  color: var(--x-ink-2);
+}
+/* Where you are: ink and a 2px underline (not colour, not a fill) */
+html[data-lab='swiss'] .mc-seg .is-on {
+  background: transparent;
+  color: var(--x-ink);
+  box-shadow: inset 0 -2px 0 var(--x-ink);
+}
+
+/* ---------- Signature: the + button. The one circle, the one blue, the one thing that moves ---------- */
+html[data-lab='swiss'] .mc-plus {
+  border-radius: 50%;
+  background: var(--x-accent);
+  color: var(--x-on-accent);
+  /* a 2px ledge it sits on; pressing takes it away */
+  box-shadow: 0 2px 0 var(--x-accent-ink);
+  transform: translateY(-1px);
+  transition:
+    transform var(--x-m-press) cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow var(--x-m-press) cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color var(--x-m-press) linear;
+}
+html[data-lab='swiss'] .mc-plus svg {
+  stroke-width: 2.5;
+  transition: transform var(--x-m-base) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab='swiss'] .mc-plus:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--x-accent) 90%, #fff);
+    box-shadow: 0 3px 0 var(--x-accent-ink);
+    transform: translateY(-2px);
+  }
+  html[data-lab='swiss'] .mc-plus:hover:not(:disabled) svg {
+    transform: rotate(90deg);
+  }
+}
+html[data-lab='swiss'] .mc-plus.is-lab-hover {
+  background: color-mix(in srgb, var(--x-accent) 90%, #fff);
+  box-shadow: 0 3px 0 var(--x-accent-ink);
+  transform: translateY(-2px);
+}
+html[data-lab='swiss'] .mc-plus.is-lab-hover svg {
+  transform: rotate(90deg);
+}
+html[data-lab='swiss'] .mc-plus:active:not(:disabled),
+html[data-lab='swiss'] .mc-plus.is-lab-press {
+  background: var(--x-accent-ink);
+  box-shadow: 0 0 0 var(--x-accent-ink);
+  transform: translateY(1px);
+}
+html[data-lab='swiss'] .mc-plus:focus-visible,
+html[data-lab='swiss'] .mc-plus.is-lab-focus {
+  outline: var(--x-ring-w) solid var(--x-ink);
+  outline-offset: 3px;
+}
+html[data-lab='swiss'] .mc-plus:is(:disabled, .is-lab-disabled) {
+  background: var(--x-well);
+  color: var(--x-ink-3);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-lab='swiss'] .mc-plus,
+  html[data-lab='swiss'] .mc-plus:hover:not(:disabled),
+  html[data-lab='swiss'] .mc-plus:active:not(:disabled) {
+    transform: none;
+    transition: background-color var(--x-m-press) linear;
+  }
+  html[data-lab='swiss'] .mc-plus:hover:not(:disabled) svg {
+    transform: none;
+  }
+}
+/* In the search field the circle keeps a full 36px; the field is 44px so it clears the edge */
+html[data-lab='swiss'] .mc-field.mc-ev-field {
+  box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+}
+
+/* ---------- Cards: ruled, not boxed ---------- */
+html[data-lab='swiss'] .mc-card,
+html[data-lab='swiss'] .mc-density-compact .mc-card,
+html[data-lab='swiss'] .mc-density-compact .mc-card.is-jot,
+html[data-lab='swiss'] .mc-density-compact .mc-card.is-task,
+html[data-lab='swiss'] .mc-density-compact .mc-card:not(.is-jot):not(.is-selected),
+html[data-lab='swiss'] .mc-density-compact .mc-card.is-jot:not(.is-selected) {
+  padding: 0;
+  background: transparent;
+  border-top: var(--x-bw) solid var(--x-rule);
+  box-shadow: none;
+  overflow: visible;
+}
+html[data-lab='swiss'] .mc-card:active {
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  /* Hover: the rule over the card doubles (no fill, nothing moves) */
+  html[data-lab='swiss'] .mc-card:hover,
+  html[data-lab='swiss'] :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card,
+  html[data-lab='swiss'] .is-work .mc-card:not(.memex-masonry-cell > *, .mc-sp-cell > *):hover,
+  html[data-lab='swiss'] .is-work :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card {
+    box-shadow: inset 0 1px 0 var(--x-rule);
+  }
+}
+html[data-lab='swiss'] .mc-card.is-selected,
+html[data-lab='swiss'] .mc-density-compact .mc-card.is-selected,
+html[data-lab='swiss'] :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card.is-selected {
+  border-top-color: var(--x-sel);
+  background: var(--x-sel-bg);
+  box-shadow: inset 0 1px 0 var(--x-sel);
+}
+html[data-lab='swiss'] .mc-card-pic,
+html[data-lab='swiss'] .mc-density-compact .mc-card-pic {
+  border-radius: 0;
+}
+html[data-lab='swiss'] .mc-density-compact :is(.mc-card-body, .mc-card.is-plain .mc-card-body, .mc-card.is-note .mc-card-body, .mc-card-task),
+html[data-lab='swiss'] :is(.mc-card-body, .mc-card.is-note .mc-card-body) {
+  padding: var(--x-s2) 0 var(--x-s1);
+}
+html[data-lab='swiss'] .mc-card.is-task,
+html[data-lab='swiss'] .mc-card.is-jot {
+  padding: 0;
+}
+/* The label strip becomes a label line: a square in the deck's colour, the deck's name, the source */
+html[data-lab='swiss'] .mc-lb,
+html[data-lab='swiss'] .mc-density-compact :is(.mc-lb, .mc-card.is-jot .mc-lb, .mc-card.is-task .mc-lb),
+html[data-lab='swiss'] .mc-card.is-jot .mc-lb,
+html[data-lab='swiss'] .mc-deck-item .mc-deck-item-link .mc-lb {
+  justify-content: flex-start;
+  gap: 6px;
+  height: var(--x-card-strip);
+  margin: auto 0 0;
+  padding: 0;
+  background: transparent;
+  color: var(--x-ink-2);
+  font: 400 var(--x-t-sm) / 1.4 var(--x-font-ui);
+}
+html[data-lab='swiss'] .mc-lb:not(.is-unfiled)::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: color-mix(in oklab, var(--c, var(--x-ink-3)) var(--x-deck-mix), var(--x-ink));
+}
+html[data-lab='swiss'] .mc-lb > span:first-child {
+  max-width: none;
+  flex: 0 1 auto;
+  color: var(--x-ink);
+}
+html[data-lab='swiss'] .mc-lb i {
+  margin-left: auto;
+  padding-left: var(--x-s2);
+  color: var(--x-ink-2);
+}
+html[data-lab='swiss'] .mc-lb.is-unfiled > span:first-child:empty {
+  display: none;
+}
+html[data-lab='swiss'] .mc-lb.is-unfiled i {
+  margin-left: 0;
+  padding-left: 0;
+}
+html[data-lab='swiss'] .mc-density-compact .mc-card .mc-pin,
+html[data-lab='swiss'] .mc-density-compact .mc-card.is-link .mc-pin,
+html[data-lab='swiss'] .mc-pin {
+  left: auto;
+  right: 0;
+  top: 0;
+}
+html[data-lab='swiss'] .mc-density-compact .mc-card:has(.mc-pin):not(.is-picture) .mc-card-title {
+  padding-right: 28px;
+}
+html[data-lab='swiss'] .mc-density-compact .mc-card .mc-tick,
+html[data-lab='swiss'] .mc-tick {
+  right: 0;
+  top: 0;
+}
+html[data-lab='swiss'] .mc-card-hover {
+  right: 0;
+  top: var(--x-s1);
+}
+
+/* ---------- Lists: ink rule on top, hairlines between, metadata in a right-hand column ---------- */
+html:root[data-lab='swiss'] .mc-density-dense .mc-list .memex-row,
+html:root[data-lab='swiss'] .mc-list .memex-row {
+  padding-inline: 0;
+}
+html:root[data-lab='swiss'] .mc-density-dense .mc-list .memex-row-text {
+  justify-content: space-between;
+}
+html:root[data-lab='swiss'] .mc-density-dense .mc-list .memex-row-title {
+  flex: 1 1 auto;
+}
+html:root[data-lab='swiss'] .mc-density-dense .mc-list .memex-row-meta {
+  flex: 0 0 auto;
+  width: 30ch;
+  max-width: 40%;
+  text-align: left;
+}
+html[data-lab='swiss'] .mc-density-dense .memex-row-dot {
+  border-radius: 0;
+  margin-left: 0;
+}
+html[data-lab='swiss'] .mc-density-dense .memex-row-dot:not(.is-none) {
+  filter: saturate(1.1) brightness(0.92);
+}
+html:root[data-lab='swiss'][data-theme='dark'] .mc-density-dense .memex-row-dot:not(.is-none) {
+  filter: none;
+}
+
+/* ---------- Decks: the panel is the page, not a box on it ---------- */
+html[data-lab='swiss'] .mc-deck,
+html[data-lab='swiss'] .is-work .mc-deck {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+html[data-lab='swiss'] .mc-deck:not(:has(> .mc-deck-lb)) {
+  padding-bottom: 0;
+}
+html[data-lab='swiss'] .mc-deck .mc-lb.mc-deck-lb {
+  margin: var(--x-s4) 0 0;
+  padding: 0;
+  border-top: var(--x-bw) solid var(--x-line);
+  height: 32px;
+}
+html[data-lab='swiss'] .mc-deck-row-link,
+html[data-lab='swiss'] .mc-deck.mc-density-compact .mc-deck-row-link,
+html[data-lab='swiss'] .mc-deck.mc-density-dense .mc-deck-row-link {
+  padding-left: 0;
+}
+html[data-lab='swiss'] .mc-deck-dot {
+  border-radius: 0;
+}
+html[data-lab='swiss'] .mc-deck-item-link {
+  background: transparent;
+  box-shadow: none;
+  border-top: var(--x-bw) solid var(--x-rule);
+  overflow: visible;
+}
+html[data-lab='swiss'] .mc-deck-item-body {
+  padding: var(--x-s2) 0 var(--x-s1);
+}
+html[data-lab='swiss'] .mc-deck-item.is-on .mc-deck-item-link {
+  box-shadow: inset 0 2px 0 var(--x-ink);
+  background: var(--x-well);
+}
+html[data-lab='swiss'] .mc-deck-item.is-on .mc-deck-item-body,
+html[data-lab='swiss'] .mc-deck-item.is-on .mc-deck-item-link .mc-lb {
+  padding-inline: var(--x-s2);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab='swiss'] .mc-deck-item-link:hover {
+    box-shadow: inset 0 1px 0 var(--x-rule);
+  }
+  html[data-lab='swiss'] .mc-deck-item.is-on .mc-deck-item-link:hover {
+    box-shadow: inset 0 2px 0 var(--x-ink);
+  }
+}
+html[data-lab='swiss'] .mc-deck-items {
+  gap: var(--x-s4);
+}
+
+/* ---------- The Timeline: entries are lines of text on the page, not bubbles ---------- */
+html:root[data-lab='swiss'] .jr-bubble {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html:root[data-lab='swiss'] .jr-day {
+  padding-bottom: var(--x-s1);
+  border-bottom: var(--x-bw) solid var(--x-rule);
+}
+
+/* ---------- Empty: left-aligned, like everything else ---------- */
+html[data-lab='swiss'] .mc-empty:not(.is-search) {
+  align-items: flex-start;
+  text-align: left;
+  padding-inline: 0;
+}
+html[data-lab='swiss'] .mc-slot {
+  border-style: solid;
+  border-color: var(--x-rule);
+  border-width: var(--x-bw) 0 0;
+}
+html[data-lab='swiss'] .mc-slot::after {
+  background: transparent;
+  border-top: var(--x-bw) solid var(--x-line);
+}
+
+/* ---------- The share page ---------- */
+html[data-lab='swiss'] .mc-shared-top {
+  border-bottom-color: var(--x-rule);
+}
+
+@media (max-width: 760px) {
+  html[data-lab='swiss'] .mc-top .mc-seg,
+  html[data-lab='swiss'] .mc-shell:has(.mc-phone-plus) .mc-top .mc-seg {
+    gap: var(--x-s6);
+    box-shadow: 0 -1px 0 var(--x-rule);
+  }
+  html[data-lab='swiss'] .mc-top .mc-seg :is(a, button) {
+    flex: none;
+    text-align: left;
+  }
+  html[data-lab='swiss'] .mc-top .mc-seg .is-on {
+    box-shadow: inset 0 2px 0 var(--x-ink);
+  }
+  html[data-lab='swiss'] .mc-plus.mc-phone-plus {
+    box-shadow: 0 2px 0 var(--x-accent-ink);
+  }
+  html[data-lab='swiss'] .mc-deck,
+  html[data-lab='swiss'] .is-work .mc-deck {
+    padding: 0;
+  }
+  html[data-lab='swiss'] .mc-deck .mc-lb.mc-deck-lb {
+    margin: var(--x-s4) 0 0;
+    padding: 0;
+  }
+}
+
+/* The filing strip in the Timeline: a square and a name, like the label line */
+html[data-lab='swiss'] .mc-strip,
+html[data-lab='index'] .mc-strip {
+  padding: 0;
+  background: transparent;
+  color: var(--x-ink);
+  font-weight: 400;
+}
+html[data-lab='swiss'] .mc-strip > b,
+html[data-lab='index'] .mc-strip > b {
+  display: block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--c, var(--x-ink-3)) var(--x-deck-mix), var(--x-ink));
+  box-shadow: none;
+}
+html:root[data-lab='swiss'] .mc-list .memex-list-label {
+  padding-left: 0;
+}
+html[data-lab='swiss'] .lab-xpost .mc-card,
+html[data-lab='swiss'] .mc-density-compact .lab-xpost .mc-card {
+  padding: var(--x-s2) 0 0;
+}
+html[data-lab='swiss'] .lab-xpost .mc-card .mc-lb,
+html[data-lab='swiss'] .mc-density-compact .lab-xpost .mc-card .mc-lb {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+html[data-lab='swiss'] .lab-xpost-author {
+  margin-inline: 0;
+}
+html[data-lab='swiss'] .lab-xpost .mc-card .mc-card-body {
+  padding-inline: 0;
+}
+html[data-lab='swiss'] .mc-deck-item .mc-deck-item-link .mc-lb {
+  margin: 0;
+}
+html[data-lab='swiss'] .mc-trow {
+  padding-inline: 0;
+  background: transparent;
+  box-shadow: none;
+}
