@@ -21,7 +21,7 @@ Last export: 2026-11-01T12:00:00.000Z. This folder is rewritten by `scripts/expo
 - `links/`, `notes/`, `tasks/`: one file per item
 - `spaces/`: one index note per space, plus its `.board.json` (membership and order)
 - `views/`: saved Library views (filters, sort, layout), one JSON file each
-- `decks/<id>.json`: decks, each an ordered list of link ids with its name, home space and layout
+- `decks/<id>.json`: decks, each with its name, colour, home space, layout, its rule (`query`, a saved search, or null), the link ids added by hand in order, and the link ids hidden from the rule
 - `settings/tags.json`, `legacy/projects.json`: structured data
 - `assets/<item key>/`: downloaded preview images and favicons
 - `.memex/manifest.json`: machine-readable list of every file, count and image download

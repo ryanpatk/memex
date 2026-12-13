@@ -51,14 +51,14 @@ const seed = ({ links, notes, tasks, jots, imageBase }) => {
     api_tokens: [], agent_tokens: [],
     // Decks (docs/decks.md): two at home in a space, one across spaces
     decks: [
-      { id: uuid(10, 1), user_id: USER.id, name: 'Reading this week', space_id: profiles[0].id, kind: 'manual', query: null, layout: {}, position: 1, last_opened_at: iso(120), created_at: iso(5000), updated_at: iso(5000) },
-      { id: uuid(10, 2), user_id: USER.id, name: 'Design references', space_id: profiles[1].id, kind: 'manual', query: null, layout: {}, position: 2, last_opened_at: null, created_at: iso(4000), updated_at: iso(4000) },
-      { id: uuid(10, 3), user_id: USER.id, name: 'Morning tabs', space_id: null, kind: 'manual', query: null, layout: {}, position: 3, last_opened_at: iso(1440), created_at: iso(3000), updated_at: iso(3000) },
+      { id: uuid(10, 1), user_id: USER.id, name: 'Reading this week', space_id: profiles[0].id, kind: 'manual', query: null, color: null, layout: {}, position: 1, last_opened_at: iso(120), created_at: iso(5000), updated_at: iso(5000) },
+      { id: uuid(10, 2), user_id: USER.id, name: 'Design references', space_id: profiles[1].id, kind: 'manual', query: null, color: null, layout: {}, position: 2, last_opened_at: null, created_at: iso(4000), updated_at: iso(4000) },
+      { id: uuid(10, 3), user_id: USER.id, name: 'Morning tabs', space_id: null, kind: 'manual', query: null, color: null, layout: {}, position: 3, last_opened_at: iso(1440), created_at: iso(3000), updated_at: iso(3000) },
     ],
     deck_links: [
-      ...[1, 2, 3, 5, 6].map((n, i) => ({ id: uuid(11, n), user_id: USER.id, deck_id: uuid(10, 1), link_id: uuid(1, n), position: i + 1, section: null, created_at: iso(5000) })),
-      ...[7, 9, 10].map((n, i) => ({ id: uuid(12, n), user_id: USER.id, deck_id: uuid(10, 2), link_id: uuid(1, n), position: i + 1, section: null, created_at: iso(4000) })),
-      ...[11, 4, 13, 14].map((n, i) => ({ id: uuid(13, n), user_id: USER.id, deck_id: uuid(10, 3), link_id: uuid(1, n), position: i + 1, section: null, created_at: iso(3000) })),
+      ...[1, 2, 3, 5, 6].map((n, i) => ({ id: uuid(11, n), user_id: USER.id, deck_id: uuid(10, 1), link_id: uuid(1, n), position: i + 1, hidden: false, section: null, created_at: iso(5000) })),
+      ...[7, 9, 10].map((n, i) => ({ id: uuid(12, n), user_id: USER.id, deck_id: uuid(10, 2), link_id: uuid(1, n), position: i + 1, hidden: false, section: null, created_at: iso(4000) })),
+      ...[11, 4, 13, 14].map((n, i) => ({ id: uuid(13, n), user_id: USER.id, deck_id: uuid(10, 3), link_id: uuid(1, n), position: i + 1, hidden: false, section: null, created_at: iso(3000) })),
     ],
     deck_shares: [],
   };
@@ -131,7 +131,8 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
       const deck = share && db.decks.find((row) => row.id === share.deck_id && row.user_id === share.user_id);
       if (!deck) return gone();
       const links = db.deck_links
-        .filter((row) => row.deck_id === deck.id && row.user_id === share.user_id)
+        // A hidden row is never shared. (A rule's matches aren't worked out here: memex-api does that.)
+        .filter((row) => row.deck_id === deck.id && row.user_id === share.user_id && !row.hidden)
         .sort((a, b) => a.position - b.position)
         .map((row) => db.links.find((link) => link.id === row.link_id))
         .filter((link) => link && /^https?:\/\//.test(link.url))
@@ -184,6 +185,11 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
     /** What a row points at has to be there (the database's foreign keys). */
     const pointsAt = { profile_id: 'profiles', link_id: 'links', note_id: 'notes', task_id: 'tasks', deck_id: 'decks', space_id: 'profiles' };
     const dangling = (value) => Object.entries(pointsAt).find(([column, target]) => value[column] && !db[target].some((row) => row.id === value[column]));
+    /** decks.color is #rrggbb or NULL (migration 20261213120000_deck_rules.sql). */
+    const badColor = (value) => table === 'decks' && value && value.color != null && !/^#[0-9a-f]{6}$/.test(String(value.color));
+    if ((req.method === 'POST' || req.method === 'PATCH') && (Array.isArray(body) ? body : [body]).some(badColor)) {
+      return reply(400, { code: '23514', message: 'new row for relation "decks" violates check constraint "decks_color_check"' });
+    }
     if (req.method === 'POST') {
       const added = [];
       for (const value of Array.isArray(body) ? body : [body]) {
@@ -197,7 +203,7 @@ export const startFakeSupabase = async ({ port = 0, image, latency = 120, scrape
         if (dangling(value)) return reply(409, { code: '23503', message: `made-up: ${table} points at something that isn't there (${dangling(value)[0]})` });
         if (clash) return reply(409, { code: '23505', message: `duplicate key value violates unique constraint "${table}_pkey"` });
         const now = new Date().toISOString();
-        added.push({ id: randomUUID(), created_at: now, updated_at: now, ...(table === 'decks' ? { kind: 'manual', query: null, layout: {}, position: null, last_opened_at: null, space_id: null } : {}), ...(table === 'links' ? { is_super_favorite: false, pin_position: null, lists: [], link_tags: [], tag: null } : {}), ...(table === 'profile_links' ? { is_super_favorite: false, pin_position: null } : {}), ...(table === 'profiles' ? { color: null, position: null, hidden: false } : {}), ...(table === 'tasks' ? { is_done: false, due_date: null, detail: null } : {}), ...value });
+        added.push({ id: randomUUID(), created_at: now, updated_at: now, ...(table === 'decks' ? { kind: 'manual', query: null, color: null, layout: {}, position: null, last_opened_at: null, space_id: null } : {}), ...(table === 'deck_links' ? { position: 0, hidden: false, section: null } : {}), ...(table === 'links' ? { is_super_favorite: false, pin_position: null, lists: [], link_tags: [], tag: null } : {}), ...(table === 'profile_links' ? { is_super_favorite: false, pin_position: null } : {}), ...(table === 'profiles' ? { color: null, position: null, hidden: false } : {}), ...(table === 'tasks' ? { is_done: false, due_date: null, detail: null } : {}), ...value });
       }
       db[table].push(...added);
       return prefer.includes('return=representation') ? send(added, 201) : reply(201);

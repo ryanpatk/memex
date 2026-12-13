@@ -4,13 +4,15 @@
 -- nothing made twice, no existing row changed, RLS and the same-owner
 -- triggers as before.
 --
--- Run with scripts/test-db.sh --since 20261212000000. Everything happens
+-- Run with scripts/test-db.sh --since 20261213000000 (a backup's schema from
+-- 2026-12-12 on already has the decks tables; --since 20261212000000 on an
+-- older one). Everything happens
 -- inside one transaction that is rolled back.
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(30);
+SELECT plan(36);
 
 -- ── the columns ─────────────────────────────────────────────────────────────
 SELECT has_column('public', 'deck_links', 'hidden', 'deck_links.hidden exists');
@@ -94,6 +96,9 @@ SELECT is(
 -- A deck whose rule was changed or frozen still counts as that space's deck
 UPDATE decks SET query = NULL, kind = 'manual' WHERE layout->>'from_space' = 'aaaaaaaa-0000-4000-8000-0000000000a3';
 SELECT is(public.memex_fold_spaces_into_decks(), 0, 'a frozen space deck isn’t made again');
+-- …and so does one that lost its marker but still follows exactly that space
+UPDATE decks SET layout = '{}'::jsonb WHERE layout->>'from_space' = 'aaaaaaaa-0000-4000-8000-0000000000a2';
+SELECT is(public.memex_fold_spaces_into_decks(), 0, 'a deck that follows exactly one space is that space’s deck, marker or not');
 -- A new space gets its deck on the next run
 INSERT INTO profiles (id, user_id, name) VALUES
   ('aaaaaaaa-0000-4000-8000-0000000000a9', 'aaaaaaaa-0000-4000-8000-000000000001', '[test] Later space');
@@ -116,6 +121,9 @@ SELECT throws_ok(
 SELECT throws_ok(
   $$UPDATE decks SET color = 'red' WHERE id = 'aaaaaaaa-0000-4000-8000-0000000000d1'$$,
   '23514', NULL, 'a colour is #rrggbb or nothing');
+SELECT throws_ok(
+  $$UPDATE decks SET color = '#FF5A4D' WHERE id = 'aaaaaaaa-0000-4000-8000-0000000000d1'$$,
+  '23514', NULL, 'a colour is lower case');
 
 -- ── RLS, as before ──────────────────────────────────────────────────────────
 SET LOCAL ROLE authenticated;
@@ -127,6 +135,10 @@ SELECT lives_ok(
   'A can give their deck a rule and a colour');
 SELECT set_config('request.jwt.claims', '{"sub":"bbbbbbbb-0000-4000-8000-000000000001","role":"authenticated"}', true);
 SELECT is((SELECT count(*)::int FROM deck_links WHERE hidden), 0, 'B sees none of A’s hidden rows');
+SELECT throws_ok(
+  $$INSERT INTO deck_links (user_id, deck_id, link_id, position, hidden) VALUES
+    ('aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-0000000000d1', 'aaaaaaaa-0000-4000-8000-0000000000a4', 0, true)$$,
+  '42501', NULL, 'B can’t hide a card in A’s deck');
 SELECT throws_ok(
   $$SELECT public.memex_fold_spaces_into_decks()$$,
   '42501', NULL, 'a signed-in user can’t run the fold');

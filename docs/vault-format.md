@@ -19,7 +19,7 @@ memex-vault/
   spaces/<name-slug>.md               one index note per space
   spaces/<name-slug>.board.json       the space's membership: which items, order, pinned
   views/<name-slug>.json              a saved Library view: filters, sort, layout
-  decks/<id>.json                     a deck: name, home space, layout, its link ids in order
+  decks/<id>.json                     a deck: name, colour, home space, layout, its rule, the link ids added by hand in order, the link ids hidden
   settings/tags.json                  the tag vocabulary (id, name, slug, colour)
   legacy/projects.json                pre-spaces “projects” every link still points at
   assets/<key>/preview.<ext>          a link's downloaded preview image
@@ -171,15 +171,32 @@ Spaces are index notes, not folders, because an item can be in several spaces. M
 
 ## Decks
 
-`decks/<id>.json`, one per deck (Milestone 1, `docs/decks.md`; tables `decks` and `deck_links`), named by the deck's id since 2026-12-12:
+`decks/<id>.json`, one per deck (`docs/decks.md`; tables `decks` and `deck_links`), named by the deck's id since 2026-12-12:
 
 ```json
-{ "schema": 1, "type": "deck", "id": "…", "name": "Hallway plaster", "kind": "manual",
-  "space": "<home space id or null>", "position": 1, "layout": { "density": "compact" },
-  "links": ["<link id>", "<link id>"], "lastOpened": "…", "created": "…", "updated": "…" }
+{ "schema": 1, "type": "deck", "id": "…", "name": "Weeknight ramen", "kind": "smart",
+  "space": "<home space id or null>", "position": 1, "color": "#2bb673",
+  "query": { "words": ["ramen"], "exclude": ["pork"] }, "layout": { "density": "compact" },
+  "links": ["<link id>", "<link id>"], "hidden": ["<link id>"],
+  "lastOpened": "…", "created": "…", "updated": "…" }
 ```
 
-`links` is the deck's order (first to open first); each id is a link file's `id`, and a link can be in several decks. `space` is a reference: a home space that no longer exists means the deck is across spaces. `layout` is read forgivingly (`parseDeckLayout`): only `density` is meaningful today. `kind` is `manual`; `session` and `smart` are reserved. **Share links are never exported**: no token, no hash, no labels (they live in `deck_shares` and its backups). This is an additive change to schema 1: readers that don't know `decks/` ignore it.
+A deck's cards are **(what its rule matches) + (links added by hand) − (links hidden from the rule)**. The file holds the three parts, not the answer; a reader works the cards out from the rest of the vault.
+
+- `query` is the rule: a saved search, exactly as stored in `decks.query`, or `null` for a hand-picked deck. Its shape is the one `serializeQuery` writes and `parseStoredQuery` reads in `@memex/core` (`query.ts`): `words`, `phrases`, `exclude`, `sites`, `kinds`, `saved`, `decks`, `in`, and `filters` (`types`, `sources`, `spaces`, `tagIds`, `untagged`), each left out when empty. Ids inside it (spaces, tags, decks) are references: one that no longer exists matches nothing, never an error. Readers are forgiving: unknown fields are ignored, and a rule with nothing in it counts as no rule. A rule can match notes and tasks as well as links.
+- `links` is the links added by hand, in the deck's order (first to open first). Each id is a link file's `id`, and a link can be in several decks. Hand-added links come first in the deck, then the rule's matches, newest saved first.
+- `hidden` is the links the rule matches that this deck leaves out (a `deck_links` row with `hidden` true). Each id is a link file's `id`; an id is never in both `links` and `hidden`. With no rule, `hidden` has no effect.
+- `color` is the deck's own colour, `#rrggbb` in lower case, or `null` (its home space's colour, else neutral).
+- `kind` is derived from the rule: `smart` when there is one, `manual` when not (`session` is reserved). Trust `query`, not `kind`.
+- `space` is a reference: a home space that no longer exists means the deck is across spaces.
+- `layout` is read forgivingly (`parseDeckLayout`): `density`, and `from_space` (the id of the space a deck was made from; each space has one such deck, whose rule is `{ "filters": { "spaces": ["<space id>"] } }`).
+
+**Share links are never exported**: no token, no hash, no labels (they live in `deck_shares` and its backups).
+
+Changes, all additive to schema 1 (readers that don't know `decks/` ignore it):
+
+- 2026-12-12: `decks/` added.
+- 2026-12-13: `color`, `query` and `hidden` added, and `kind` can be `smart`. A file from before has none of the three: read a missing `color` or `query` as `null` and a missing `hidden` as `[]`. Before this, `links` was the whole deck; it still is for a deck with no rule.
 
 ## Tags, legacy projects
 
@@ -250,7 +267,7 @@ scripts/install-export-agent.sh uninstall   # unload + remove (vault and log sta
 
 ## Fixture vault
 
-[`docs/vault-fixture/`](vault-fixture/) is a complete vault generated from invented data in [`docs/vault-fixture-source/`](vault-fixture-source/): 4 links (an X bookmark, a Pinterest save, a web link whose image fails, an untitled YouTube link), 2 notes, 2 tasks, 5 jots (one-line, multi-line, filed into a space, one needing a `text` override, one after midnight UTC), 2 spaces, 3 tags, a legacy project and 2 decks (one at home in a space with its own density, one across spaces). It's the reference for readers and the future round-trip test in `packages/core` (ROADMAP Phase 2). Regenerate and check it with:
+[`docs/vault-fixture/`](vault-fixture/) is a complete vault generated from invented data in [`docs/vault-fixture-source/`](vault-fixture-source/): 4 links (an X bookmark, a Pinterest save, a web link whose image fails, an untitled YouTube link), 2 notes, 2 tasks, 5 jots (one-line, multi-line, filed into a space, one needing a `text` override, one after midnight UTC), 2 spaces, 3 tags, a legacy project and 4 decks (a hand-picked one at home in a space with its own density, a hand-picked one across spaces, one that follows a search with a colour, a link added by hand and a link hidden, and one made from a space). It's the reference for readers and the future round-trip test in `packages/core` (ROADMAP Phase 2). Regenerate and check it with:
 
 ```bash
 node scripts/export-vault.mjs --from-json docs/vault-fixture-source/data.json \

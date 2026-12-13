@@ -184,9 +184,24 @@ for (const rel of files.filter((f) => f.endsWith('.md'))) {
   }
 }
 
-// Decks: JSON files with their fields, links that point at link files, and
-// nothing from share links (no token, no hash) anywhere in them.
-const DECK_FIELDS = ['schema', 'type', 'id', 'name', 'kind', 'space', 'position', 'layout', 'links', 'lastOpened', 'created', 'updated'];
+// Decks: JSON files with their fields, links and hidden links that point at
+// link files (never the same link in both), a rule that is null or an object,
+// a colour that is null or #rrggbb, and nothing from share links (no token, no
+// hash) anywhere in them.
+const DECK_FIELDS = ['schema', 'type', 'id', 'name', 'kind', 'space', 'position', 'color', 'query', 'layout', 'links', 'hidden', 'lastOpened', 'created', 'updated'];
+const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+// A field named like share-link data, at any depth. (Names and rules are the
+// user's words: a deck that follows “hash browns” is fine.)
+const shareKey = (value) => {
+  if (Array.isArray(value)) return value.map(shareKey).find(Boolean) ?? null;
+  if (!isPlainObject(value)) return null;
+  for (const [key, inner] of Object.entries(value)) {
+    if (/token|hash|share/i.test(key)) return key;
+    const found = shareKey(inner);
+    if (found) return found;
+  }
+  return null;
+};
 for (const rel of files.filter((f) => f.startsWith('decks/') && f.endsWith('.json'))) {
   const text = fs.readFileSync(path.join(vault, rel), 'utf8');
   let deck;
@@ -201,8 +216,23 @@ for (const rel of files.filter((f) => f.startsWith('decks/') && f.endsWith('.jso
   if (deck.type !== 'deck' || deck.schema !== 1) problem(`${rel}: not a schema-1 deck`);
   if (rel !== `decks/${deck.id}.json`) problem(`${rel}: named differently from its id`);
   if (!Array.isArray(deck.links)) problem(`${rel}: links isn't a list`);
-  else for (const id of deck.links) if (!linkIds.has(id)) problem(`${rel}: link ${id} has no file`);
-  if (/mxd_|token|hash/i.test(text)) problem(`${rel}: holds share-link data`);
+  else {
+    for (const id of deck.links) if (!linkIds.has(id)) problem(`${rel}: link ${id} has no file`);
+    if (new Set(deck.links).size !== deck.links.length) problem(`${rel}: a link is listed twice`);
+  }
+  if (!Array.isArray(deck.hidden)) problem(`${rel}: hidden isn't a list`);
+  else {
+    const shown = new Set(Array.isArray(deck.links) ? deck.links : []);
+    for (const id of deck.hidden) {
+      if (!linkIds.has(id)) problem(`${rel}: hidden link ${id} has no file`);
+      if (shown.has(id)) problem(`${rel}: link ${id} is both in links and hidden`);
+    }
+    if (new Set(deck.hidden).size !== deck.hidden.length) problem(`${rel}: a hidden link is listed twice`);
+  }
+  if (deck.query !== null && !isPlainObject(deck.query)) problem(`${rel}: query is neither null nor an object`);
+  if (deck.color !== null && !(typeof deck.color === 'string' && /^#[0-9a-f]{6}$/.test(deck.color))) problem(`${rel}: color is neither null nor #rrggbb`);
+  if (!['manual', 'smart', 'session'].includes(deck.kind)) problem(`${rel}: unknown kind ${deck.kind}`);
+  if (/mxd_/.test(text) || shareKey(deck)) problem(`${rel}: holds share-link data`);
   if (manifest.files?.[rel] && manifest.files[rel].id !== deck.id) problem(`${rel}: id differs from manifest`);
 }
 

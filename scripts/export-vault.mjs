@@ -231,7 +231,7 @@ select json_build_object(
   'views',         (select coalesce(json_agg(to_jsonb(t) - 'user_id' order by t.position, t.created_at, t.id), '[]') from public.saved_views t),
   -- Decks and their links; never deck_shares (tokens and hashes stay in the database)
   'decks',         (select coalesce(json_agg(to_jsonb(t) - 'user_id' order by t.created_at, t.id), '[]') from public.decks t),
-  'deck_links',    (select coalesce(json_agg(json_build_object('deck_id', t.deck_id, 'link_id', t.link_id, 'position', t.position, 'created_at', t.created_at) order by t.deck_id, t.position, t.created_at, t.link_id), '[]') from public.deck_links t),
+  'deck_links',    (select coalesce(json_agg(json_build_object('deck_id', t.deck_id, 'link_id', t.link_id, 'position', t.position, 'created_at', t.created_at, 'hidden', coalesce((to_jsonb(t)->>'hidden')::boolean, false)) order by t.deck_id, t.position, t.created_at, t.link_id), '[]') from public.deck_links t),
   'counts', json_build_object(
     'links', (select count(*) from public.links),
     'notes', (select count(*) from public.notes),
@@ -687,22 +687,30 @@ function viewFiles(rows) {
     });
 }
 
-// Decks (docs/decks.md): one JSON file each, named by id. The links are ids,
-// in the deck's order; the link files carry the rest. Share links (tokens,
-// hashes) are never exported.
+// Decks (docs/decks.md): one JSON file each, named by id. A deck's cards are
+// (matches of its rule) + (links added by hand) − (links hidden from the
+// rule): `query` is the rule as stored, `links` the hand-added link ids in the
+// deck's order, `hidden` the link ids left out. The link files carry the
+// rest. Share links (tokens, hashes) are never exported.
 function deckFiles(decks, deckLinks) {
   const rowsOf = new Map();
   for (const row of deckLinks ?? []) {
     if (!rowsOf.has(row.deck_id)) rowsOf.set(row.deck_id, []);
     rowsOf.get(row.deck_id).push(row);
   }
+  const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   return [...(decks ?? [])]
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)))
     .map((row) => {
-      const links = (rowsOf.get(row.id) ?? [])
+      const rows = rowsOf.get(row.id) ?? [];
+      const links = rows
+        .filter((r) => !r.hidden)
         .sort((a, b) => a.position - b.position || String(a.created_at).localeCompare(String(b.created_at)) || String(a.link_id).localeCompare(String(b.link_id)))
         .map((r) => r.link_id);
-      const layout = row.layout && typeof row.layout === 'object' && !Array.isArray(row.layout) ? row.layout : {};
+      const hidden = rows
+        .filter((r) => r.hidden)
+        .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || String(a.link_id).localeCompare(String(b.link_id)))
+        .map((r) => r.link_id);
       const deck = {
         schema: SCHEMA,
         type: 'deck',
@@ -711,8 +719,11 @@ function deckFiles(decks, deckLinks) {
         kind: row.kind ?? 'manual',
         space: row.space_id ?? null,
         position: row.position ?? null,
-        layout,
+        color: typeof row.color === 'string' && row.color ? row.color : null,
+        query: isObject(row.query) ? row.query : null,
+        layout: isObject(row.layout) ? row.layout : {},
         links,
+        hidden,
         lastOpened: row.last_opened_at ?? null,
         created: row.created_at,
         updated: row.updated_at,
@@ -753,7 +764,7 @@ function renderReadme(model, counts, exportedAt) {
     '- `links/`, `notes/`, `tasks/`: one file per item',
     '- `spaces/`: one index note per space, plus its `.board.json` (membership and order)',
     '- `views/`: saved Library views (filters, sort, layout), one JSON file each',
-    '- `decks/<id>.json`: decks, each an ordered list of link ids with its name, home space and layout',
+    '- `decks/<id>.json`: decks, each with its name, colour, home space, layout, its rule (`query`, a saved search, or null), the link ids added by hand in order, and the link ids hidden from the rule',
     '- `settings/tags.json`, `legacy/projects.json`: structured data',
     '- `assets/<item key>/`: downloaded preview images and favicons',
     '- `.memex/manifest.json`: machine-readable list of every file, count and image download',

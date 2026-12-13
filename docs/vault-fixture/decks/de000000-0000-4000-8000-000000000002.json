@@ -6,12 +6,15 @@
   "kind": "manual",
   "space": null,
   "position": 2,
+  "color": null,
+  "query": null,
   "layout": {},
   "links": [
     "1a4f3c9e-0000-4000-8000-000000000004",
     "1a1f3c9e-0000-4000-8000-000000000001",
     "1a3f3c9e-0000-4000-8000-000000000003"
   ],
+  "hidden": [],
   "lastOpened": null,
   "created": "2026-10-25T09:00:00+00:00",
   "updated": "2026-10-25T09:00:00+00:00"

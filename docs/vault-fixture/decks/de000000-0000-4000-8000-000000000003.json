@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "type": "deck",
+  "id": "de000000-0000-4000-8000-000000000003",
+  "name": "Desks and kitchens",
+  "kind": "smart",
+  "space": null,
+  "position": 3,
+  "color": "#2bb673",
+  "query": {
+    "words": [
+      "fake"
+    ],
+    "exclude": [
+      "draft"
+    ]
+  },
+  "layout": {},
+  "links": [
+    "1a4f3c9e-0000-4000-8000-000000000004"
+  ],
+  "hidden": [
+    "1a2f3c9e-0000-4000-8000-000000000002"
+  ],
+  "lastOpened": null,
+  "created": "2026-10-28T09:00:00+00:00",
+  "updated": "2026-10-29T09:00:00+00:00"
+}

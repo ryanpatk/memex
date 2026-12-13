@@ -17,7 +17,7 @@
     "tags": 3,
     "legacyProjects": 1,
     "views": 1,
-    "decks": 2,
+    "decks": 4,
     "journalDays": 3
   },
   "databaseCounts": {
@@ -29,7 +29,7 @@
     "tags": 3,
     "legacyProjects": 1,
     "views": 1,
-    "decks": 2
+    "decks": 4
   },
   "images": {
     "total": 5,
@@ -41,12 +41,22 @@
     "decks/de000000-0000-4000-8000-000000000001.json": {
       "type": "deck",
       "id": "de000000-0000-4000-8000-000000000001",
-      "sha256": "508dd1cc80b9f015fc1ec0baf517668a8b617fe2d61eb8ffc42fb776d503a423"
+      "sha256": "5c56b52aeb3817ef2e5bab90947e8bdaae3100a5094e40bb0baff035acd5cdac"
     },
     "decks/de000000-0000-4000-8000-000000000002.json": {
       "type": "deck",
       "id": "de000000-0000-4000-8000-000000000002",
-      "sha256": "50bcd2d97621742c3c2db8e4b4daeec40c03fc285101f1d03e627a153c711aaf"
+      "sha256": "5c82acfaebbf45c60a5f0d2479b87ecfba5cda0fc03088089eaf7a8702670cd0"
+    },
+    "decks/de000000-0000-4000-8000-000000000003.json": {
+      "type": "deck",
+      "id": "de000000-0000-4000-8000-000000000003",
+      "sha256": "b5d8722db9d0fb73eb08ef68e3d35c7d12ce346bb52ab442e350e58090b50ead"
+    },
+    "decks/de000000-0000-4000-8000-000000000004.json": {
+      "type": "deck",
+      "id": "de000000-0000-4000-8000-000000000004",
+      "sha256": "0c23629329b917498e78bd5a72555a4146adeab888f1b236737a0f8864e72308"
     },
     "journal/2026/2026-10-24.md": {
       "type": "journal-day",

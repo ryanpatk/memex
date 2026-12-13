@@ -85,7 +85,7 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
     { id: 'ln-17', at: 15 * DAY, url: 'https://x.com/pmcraft/status/1830', source: 'x:bookmark', title: 'How I structure a portfolio case study in five slides', favicon_url: X },
     { id: 'ln-18', at: 20 * DAY, url: 'https://www.youtube.com/watch?v=brewratios', title: 'Pour-over: four brew ratios tasted side by side', favicon_url: Y, preview_image_url: picture(45, 30, 'sun', 0.5625) },
     { id: 'ln-19', at: 26 * DAY, url: 'https://www.japan-guide.com/e/e3900.html', title: 'Arashiyama bamboo grove: when to go to beat the crowds' },
-    { id: 'ln-20', at: 34 * DAY, url: 'https://www.pinterest.com/pin/330017', source: 'pinterest:save', title: 'Fluted kitchen island in sage green', favicon_url: P, preview_image_url: picture(150, 130, 'grid', 1.25) },
+    { id: 'ln-20', at: 34 * DAY, url: 'https://www.pinterest.com/pin/330017', source: 'pinterest:save', title: 'Fluted kitchen island in sage green against a lime plaster wall', favicon_url: P, preview_image_url: picture(150, 130, 'grid', 1.25) },
     { id: 'ln-21', at: 45 * DAY, url: 'https://read.example.org/essays/the-desk', title: 'The desk as an instrument: notes on working memory', description: 'An essay on keeping thinking visible.' },
   ];
   const links: Link[] = seeds.map(({ at, edited, ...rest }, index) => ({
@@ -194,24 +194,45 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
     proposal({ id: 'pr-3', kind: 'edit', item_type: 'task', item_id: 'tk-4', changes: { title: 'Call the electrician about the island outlet and the pendant circuit', due_date: new Date(nowMs + 3 * DAY).toISOString().slice(0, 10) }, base_updated_at: ago(4 * DAY) }, 1 * HOUR),
   ];
 
-  // Three decks: two at home in a space, one across spaces (docs/decks.md)
-  const deck = (id: string, name: string, space_id: string | null, position: number, opened: number | null, created: number): Deck => ({
-    id, user_id: USER, name, space_id, kind: 'manual', layout: {}, position, last_opened_at: opened === null ? null : ago(opened), ...stamp(created),
+  // Six decks (docs/decks.md). Three hand-picked ones from before rules: two
+  // at home in a space, one across spaces. Then one of each kind of the one
+  // deck concept, (rule's matches) + (added by hand) − (hidden):
+  //   dk-plaster  follows a search and nothing else: “plaster” matches three
+  //               links and a task, and whatever is saved later
+  //   dk-pins     follows a site (six pins), with one video added by hand
+  //               that the rule doesn't match and one pin hidden
+  //   dk-watch    frozen: no rule, four links exactly as picked
+  const deck = (id: string, name: string, space_id: string | null, position: number, opened: number | null, created: number, more: Pick<Deck, 'query' | 'color'> = {}): Deck => ({
+    id, user_id: USER, name, space_id, kind: more.query ? 'smart' : 'manual', query: null, color: null, layout: {}, position, last_opened_at: opened === null ? null : ago(opened), ...stamp(created), ...more,
   });
   const decks: Deck[] = [
     deck('dk-tiles', 'Tile & plaster research', 'sp-kitchen', 1, 2 * HOUR, 20 * DAY),
     deck('dk-kyoto', 'Kyoto, day one', 'sp-kyoto', 2, 3 * DAY, 18 * DAY),
     deck('dk-morning', 'Morning reading', null, 3, 20 * HOUR, 10 * DAY),
+    deck('dk-plaster', 'Plaster', null, 4, null, 7 * DAY, { query: { words: ['plaster'] }, color: '#e79c45' }),
+    deck('dk-pins', 'Pinterest finds', null, 5, 6 * DAY, 6 * DAY, { query: { sites: ['pinterest.com'] }, color: '#d9534f' }),
+    deck('dk-watch', 'Watch later', null, 6, null, 4 * DAY, { color: '#3d8fd6' }),
   ];
   const deckOrder: Record<string, string[]> = {
     'dk-tiles': ['ln-1', 'ln-5', 'ln-15', 'ln-8', 'ln-20'],
     'dk-kyoto': ['ln-4', 'ln-19', 'ln-16', 'ln-9'],
     // Across spaces: Reading, Job search and an unfiled save
     'dk-morning': ['ln-10', 'ln-6', 'ln-2', 'ln-14', 'ln-11', 'ln-21'],
+    // Added by hand to a deck that follows a site: a video, not a pin
+    'dk-pins': ['ln-3'],
+    // Frozen: the four videos, as they stood
+    'dk-watch': ['ln-14', 'ln-3', 'ln-18', 'ln-8'],
   };
-  const deckLinks: DeckLink[] = Object.entries(deckOrder).flatMap(([deck_id, ids]) =>
-    ids.map((link_id, i) => ({ id: `dl-${deck_id}-${link_id}`, user_id: USER, deck_id, link_id, position: i + 1, section: null, created_at: ago(9 * DAY - i * HOUR) })),
-  );
+  // Left out of a deck its rule would show (a hidden row has position 0)
+  const deckHidden: Record<string, string[]> = { 'dk-pins': ['ln-12'] };
+  const deckLinks: DeckLink[] = [
+    ...Object.entries(deckOrder).flatMap(([deck_id, ids]) =>
+      ids.map((link_id, i) => ({ id: `dl-${deck_id}-${link_id}`, user_id: USER, deck_id, link_id, position: i + 1, hidden: false, section: null, created_at: ago(9 * DAY - i * HOUR) })),
+    ),
+    ...Object.entries(deckHidden).flatMap(([deck_id, ids]) =>
+      ids.map((link_id) => ({ id: `dl-${deck_id}-${link_id}`, user_id: USER, deck_id, link_id, position: 0, hidden: true, section: null, created_at: ago(5 * DAY) })),
+    ),
+  ];
   const deckShares: DeckShare[] = [
     { id: 'ds-1', user_id: USER, deck_id: 'dk-morning', label: 'Studio laptop', created_at: ago(5 * DAY), expires_at: ago(-25 * DAY), revoked_at: null, last_viewed_at: ago(DAY) },
     { id: 'ds-2', user_id: USER, deck_id: 'dk-morning', label: null, created_at: ago(40 * DAY), expires_at: ago(33 * DAY), revoked_at: null, last_viewed_at: null },

@@ -1,5 +1,6 @@
-import type { InboxProposal, Link, Note, Profile, SavedView, SelfMessage, Task } from '../types';
+import type { Deck, InboxProposal, Link, Note, Profile, SavedView, SelfMessage, Task } from '../types';
 import type { MemoryData } from './repository';
+import { deckKindFor } from '../deckRules';
 import { toDayKey } from '../time';
 
 /*
@@ -166,17 +167,39 @@ export const createWorstData = (nowMs: number = Date.now()): MemoryData => {
     views,
     proposals,
     // Decks: a name at the 80-character limit holding every link, an empty
-    // one, a one-letter one, and one in a space whose name is long
-    decks: [
-      { id: 'wd-0', name: 'Every tab I need to close out the Platform Infrastructure interviews, round four!!', space_id: null, position: 1 },
-      { id: 'wd-1', name: 'J', space_id: 'ws-1', position: 2 },
-      { id: 'wd-2', name: 'Nothing in this one yet', space_id: 'ws-0', position: 3 },
-      { id: 'wd-3', name: '王秀英的厨房装修 · Benachrichtigungseinstellungen', space_id: 'ws-0', position: 4 },
-    ].map((deck, i) => ({ ...deck, name: deck.name.slice(0, 80), user_id: USER, kind: 'manual' as const, layout: {}, last_opened_at: i === 0 ? ago(MINUTE) : null, ...stamp((30 - i) * DAY) })),
+    // one, a one-letter one, and one in a space whose name is long. Then the
+    // one deck concept at its worst (docs/decks.md):
+    //   wd-4  follows a search that matches dozens of links, notes and tasks,
+    //         under a name at the 80-character limit
+    //   wd-5  follows a site, with a link added by hand that doesn't match and
+    //         two matches hidden, under a name in Arabic and Japanese
+    //   wd-6  frozen (no rule, five links), named in emoji
+    //   wd-7  follows a search nothing matches, with a hidden row left over
+    //         and a rule on a space that no longer exists
+    decks: (
+      [
+        { id: 'wd-0', name: 'Every tab I need to close out the Platform Infrastructure interviews, round four!!', space_id: null, position: 1 },
+        { id: 'wd-1', name: 'J', space_id: 'ws-1', position: 2 },
+        { id: 'wd-2', name: 'Nothing in this one yet', space_id: 'ws-0', position: 3 },
+        { id: 'wd-3', name: '王秀英的厨房装修 · Benachrichtigungseinstellungen', space_id: 'ws-0', position: 4 },
+        { id: 'wd-4', name: 'Everything ordinary that anyone in this household has ever saved, noted or meant to do', space_id: null, position: 5, query: { words: ['ordinary'] }, color: '#2bb673' },
+        { id: 'wd-5', name: 'كل ما حفظته من هذا الموقع · このサイトから保存したものすべて', space_id: 'ws-0', position: 6, query: { sites: ['example.org'], exclude: ['beginning'] }, color: '#ff5a4d' },
+        { id: 'wd-6', name: '👩🏽‍💻🇺🇸🏳️‍🌈 ❄️', space_id: null, position: 7, color: '#000000' },
+        { id: 'wd-7', name: 'Ø', space_id: null, position: 8, query: { words: ['zzyzx-nothing-here'], filters: { spaces: ['ws-gone'] } }, color: '#ffffff' },
+      ] as (Pick<Deck, 'id' | 'name' | 'space_id' | 'position'> & Pick<Deck, 'query' | 'color'>)[]
+    ).map((deck, i) => ({ query: null, color: null, ...deck, name: deck.name.slice(0, 80), user_id: USER, kind: deckKindFor(deck.query), layout: {}, last_opened_at: i === 0 ? ago(MINUTE) : null, ...stamp((30 - i) * DAY) })),
     deckLinks: [
       ...links.map((link, i) => ({ id: `wdl-0-${i}`, user_id: USER, deck_id: 'wd-0', link_id: link.id, position: i + 1, section: null, created_at: ago(DAY) })),
       { id: 'wdl-1-0', user_id: USER, deck_id: 'wd-1', link_id: links[1].id, position: 1, section: null, created_at: ago(DAY) },
       ...links.slice(0, 3).map((link, i) => ({ id: `wdl-3-${i}`, user_id: USER, deck_id: 'wd-3', link_id: link.id, position: i + 1, section: null, created_at: ago(DAY) })),
+      // wd-5: the one-letter link added by hand (it isn't on the site), two matches hidden
+      { id: 'wdl-5-0', user_id: USER, deck_id: 'wd-5', link_id: 'wl-0', position: 1, hidden: false, section: null, created_at: ago(DAY) },
+      { id: 'wdl-5-1', user_id: USER, deck_id: 'wd-5', link_id: 'wl-5', position: 0, hidden: true, section: null, created_at: ago(DAY) },
+      { id: 'wdl-5-2', user_id: USER, deck_id: 'wd-5', link_id: 'wl-9', position: 0, hidden: true, section: null, created_at: ago(DAY) },
+      // wd-6: frozen, the oddest five in a row
+      ...[1, 6, 7, 12, 13].map((n, i) => ({ id: `wdl-6-${i}`, user_id: USER, deck_id: 'wd-6', link_id: `wl-${n}`, position: i + 1, hidden: false, section: null, created_at: ago(DAY) })),
+      // wd-7: hides a link its rule doesn't match any more
+      { id: 'wdl-7-0', user_id: USER, deck_id: 'wd-7', link_id: 'wl-2', position: 0, hidden: true, section: null, created_at: ago(DAY) },
     ],
     deckShares: [],
     agentTokens: [
