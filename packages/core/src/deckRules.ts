@@ -118,16 +118,28 @@ export const evaluateDeck = ({ deck, rows, items, itemsByKey, context, lead }: E
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
+ * A deck's header in two parts, so a narrow screen can shorten the rule and
+ * still show the counts: `lead` is `Follows “ramen”` or `Hand-picked`, `counts`
+ * is what follows it (`2 added`, `1 hidden`, or `12 cards`).
+ */
+export const deckSummaryParts = (
+  contents: Pick<DeckContents, 'rule' | 'entries' | 'added' | 'hidden'>,
+  names: QueryNames = {},
+): { lead: string; counts: string[] } => {
+  if (!contents.rule) return { lead: 'Hand-picked', counts: [plural(contents.entries.length, 'card')] };
+  return {
+    lead: `Follows ${describeQuery(contents.rule, names)}`,
+    counts: [...(contents.added ? [`${contents.added} added`] : []), ...(contents.hidden ? [`${contents.hidden} hidden`] : [])],
+  };
+};
+
+/**
  * A deck's header, always in plain words:
  * `Follows “ramen” · 2 added · 1 hidden`, or `Hand-picked · 12 cards`.
  */
 export const deckSummary = (contents: Pick<DeckContents, 'rule' | 'entries' | 'added' | 'hidden'>, names: QueryNames = {}): string => {
-  if (!contents.rule) return `Hand-picked · ${plural(contents.entries.length, 'card')}`;
-  return [
-    `Follows ${describeQuery(contents.rule, names)}`,
-    ...(contents.added ? [`${contents.added} added`] : []),
-    ...(contents.hidden ? [`${contents.hidden} hidden`] : []),
-  ].join(' · ');
+  const { lead, counts } = deckSummaryParts(contents, names);
+  return [lead, ...counts].join(' · ');
 };
 
 /** The short line a deck's tile carries: `Follows “ramen”`, or nothing for a hand-picked deck. */

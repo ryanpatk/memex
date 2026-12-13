@@ -8,7 +8,7 @@ import {
   defaultDeckDensity,
   deckLinkEntries,
   deckLinkTitle,
-  deckSummary,
+  deckSummaryParts,
   noteDisplayTitle,
   getHostname,
   linksAsMarkdown,
@@ -128,6 +128,7 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
 
   const n = links.length;
   const total = entries.length;
+  const summary = deckSummaryParts(contents, names);
   const open = () => openAll(links, { name: deck.name, say: flash, onOpened: () => markDeckOpened(deck.id) });
   const openRef = useRef(open);
   openRef.current = open;
@@ -343,13 +344,21 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
             </h1>
           )}
           <p className="mc-lab mc-deck-meta">
-            <span className="mc-deck-summary">{deckSummary(contents, names)}</span>
-            {rule && (
-              <span>
-                {total} card{total === 1 ? '' : 's'}
+            {/* One line at any width: a long rule shortens, the counts always show */}
+            <span className="mc-deck-summary" title={[summary.lead, ...summary.counts].join(' · ')}>
+              <span className="mc-deck-summary-lead">{summary.lead}</span>
+              {summary.counts.length > 0 && <span className="mc-deck-summary-counts">{` · ${summary.counts.join(' · ')}`}</span>}
+            </span>
+            {(rule || deck.last_opened_at) && (
+              <span className="mc-deck-meta-line">
+                {rule && (
+                  <span className="mc-deck-total">
+                    {total} card{total === 1 ? '' : 's'}
+                  </span>
+                )}
+                {deck.last_opened_at && <span className="mc-deck-opened">opened {relativeTime(deck.last_opened_at)}</span>}
               </span>
             )}
-            {deck.last_opened_at && <span>opened {relativeTime(deck.last_opened_at)}</span>}
           </p>
         </div>
         <div className="mc-deck-actions">

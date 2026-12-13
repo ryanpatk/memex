@@ -1149,3 +1149,56 @@ html:root .mc-density-compact .mc-list .memex-row-thumb {
     padding-right: 64px;
   }
 }
+
+/* The deck's header lines never wrap, so they hold their height whichever
+   font has arrived: a long rule shortens with an ellipsis and the counts
+   after it always show; “opened …” shortens the same way on the line below */
+.mc-deck-meta {
+  flex-wrap: nowrap;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.mc-deck-summary {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.mc-deck-summary-lead {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-deck-summary-counts {
+  flex: none;
+  white-space: pre;
+}
+.mc-deck-meta-line {
+  display: flex;
+  gap: 16px;
+  min-width: 0;
+  white-space: nowrap;
+}
+.mc-deck-total {
+  flex: none;
+}
+.mc-deck-opened {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compact rows on a phone: one line of title, so a row is the same height
+   before and after the heading font arrives (Cozy keeps two lines) */
+@media (max-width: 760px) {
+  html:root .mc-density-compact .mc-list .memex-row-title {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+  }
+}

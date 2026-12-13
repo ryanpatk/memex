@@ -8,7 +8,7 @@ const LOOSE: CardLabel = { name: null, color: null, extra: 0 };
 /**
  * What each memory card's label strip says on Everything: an item key
  * (`link:<id>`, `note:<id>`, `task:<id>`) → the first deck that shows it
- * (name and colour) plus how many more do. A card in no deck reads “Loose”.
+ * (name and colour) plus how many more do. A card in no deck gets no words (the strip stays).
  * Decks are worked out once by the shared index (rule matches + added −
  * hidden), so the label agrees with the deck page and the “In a deck” chip.
  */

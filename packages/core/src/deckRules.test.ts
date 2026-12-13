@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDeckIndex, deckFollows, deckKindFor, deckLinkEntries, deckRule, deckSpaceId, deckSummary, evaluateDeck, freezeRows } from './deckRules';
+import { createDeckIndex, deckFollows, deckKindFor, deckLinkEntries, deckRule, deckSpaceId, deckSummary, deckSummaryParts, evaluateDeck, freezeRows } from './deckRules';
 import { deckCounts, deckRows, decksOfLink } from './decks';
 import { parseQueryText, serializeQuery } from './query';
 import { linkToItem, noteToItem } from './stream/items';
@@ -94,6 +94,13 @@ describe('the header, in plain words', () => {
   it('says what a deck follows, what was added and what is hidden', () => {
     expect(summary(rule('ramen'), [])).toBe('Follows “ramen”');
     expect(summary(rule('ramen'), [row('d', 'tile', 1), row('d', 'paint', 2), row('d', 'r1', 0, true)])).toBe('Follows “ramen” · 2 added · 1 hidden');
+  });
+
+  it('comes in two parts, the rule and the counts after it', () => {
+    const parts = (query: unknown, rows: DeckLink[]) => deckSummaryParts(evaluateDeck({ deck: { id: 'd', name: 'D', query }, rows, items }));
+    expect(parts(rule('ramen'), [row('d', 'tile', 1), row('d', 'r1', 0, true)])).toEqual({ lead: 'Follows “ramen”', counts: ['1 added', '1 hidden'] });
+    expect(parts(rule('ramen'), [])).toEqual({ lead: 'Follows “ramen”', counts: [] });
+    expect(parts(null, [row('d', 'tile', 1)])).toEqual({ lead: 'Hand-picked', counts: ['1 card'] });
   });
 
   it('says a hand-picked deck is one, and how many cards', () => {

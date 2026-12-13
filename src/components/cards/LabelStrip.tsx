@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 export interface CardLabel {
-  /** The first space's name, or null when the item isn't filed. */
+  /** The first deck's (or space's) name, or null when the card is in none: the strip then says nothing. */
   name: string | null;
   /** That space's colour. */
   color: string | null;
@@ -17,17 +17,18 @@ interface LabelStripProps {
 
 /**
  * The label strip at the foot of every memory card (s05): the space's name on
- * the space's own colour, the source, kind or time on the right. An unfiled
- * item shows a grey “Loose” label (in no deck).
+ * the space's own colour, the source, kind or time on the right. A card in no
+ * deck keeps the strip (same height, neutral) with no words on the left.
  */
 const LabelStrip = ({ label, meta }: LabelStripProps) => (
   <div
     className={`mc-lb${label.name ? '' : ' is-unfiled'}`}
     style={label.color ? ({ '--c': label.color } as CSSProperties) : undefined}
   >
+    {/* The span stays when there's no deck to name, so the source or time keeps to the right */}
     <span translate={label.name ? 'no' : undefined}>
-      {label.name ?? 'Loose'}
-      {label.extra > 0 && ` +${label.extra}`}
+      {label.name}
+      {label.name && label.extra > 0 && ` +${label.extra}`}
     </span>
     {meta && <i translate="no">{meta}</i>}
   </div>
