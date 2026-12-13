@@ -2,7 +2,8 @@
  * One search for everything you saved (ROADMAP Milestone 3): the same rules
  * in ⌘K and in Cards' field. Every word of the query must be found (any
  * order; case and accents ignored), and results are ranked: a title that
- * starts with a word beats a word inside the title, which beats the site's
+ * starts with a word beats a word inside the title (a post's author counts
+ * like a title), which beats what the link says (its excerpt), the site's
  * name, the address, and last the description or body. Ties go to the most
  * recently changed.
  *
@@ -10,6 +11,7 @@
  * well under a frame.
  */
 import { stripMarkdown } from './markdown';
+import { cardText, linkContentMeta } from './linkContent';
 import { getHostname, getLinkTitle } from './links';
 import type { LinkWithTag, NoteWithTags, TaskWithTags } from './types';
 
@@ -65,16 +67,27 @@ export const scoreFields = (words: readonly string[], fields: readonly Field[]):
 };
 
 const TITLE = { start: 100, word: 70, inside: 45 };
+/** What the link says: under its title, over its site. */
+const EXCERPT = { start: 80, word: 60, inside: 38 };
 const HOST = { start: 60, word: 50, inside: 30 };
 const ADDRESS = { start: 20, word: 20, inside: 15 };
 const TEXT = { start: 12, word: 12, inside: 8 };
 
+const authorText = (link: LinkWithTag): string | undefined => {
+  const author = linkContentMeta(link)?.author;
+  return author ? [author.name, author.handle && `@${author.handle}`].filter(Boolean).join(' ') : undefined;
+};
+
 export const scoreLink = (link: LinkWithTag, words: readonly string[]): number =>
   scoreFields(words, [
     { text: getLinkTitle(link), ...TITLE },
+    // Who wrote it counts like a title: “lee” finds Lee's posts first
+    { text: authorText(link), ...TITLE },
+    { text: cardText(link), ...EXCERPT },
     { text: getHostname(link.url), ...HOST },
     { text: link.url, ...ADDRESS },
     { text: link.description, ...TEXT },
+    { text: linkContentMeta(link)?.quoted?.text, ...TEXT },
   ]);
 
 export const scoreNote = (note: NoteWithTags, words: readonly string[]): number =>

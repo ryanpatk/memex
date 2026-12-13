@@ -11,6 +11,7 @@ import { toDayKey } from '../time';
  */
 
 const USER = 'demo-user';
+const MINUTE = 60_000;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -88,6 +89,41 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
     { id: 'ln-20', at: 34 * DAY, url: 'https://www.pinterest.com/pin/330017', source: 'pinterest:save', title: 'Fluted kitchen island in sage green against a lime plaster wall', favicon_url: P, preview_image_url: picture(150, 130, 'grid', 1.25) },
     { id: 'ln-21', at: 45 * DAY, url: 'https://read.example.org/essays/the-desk', title: 'The desk as an instrument: notes on working memory', description: 'An essay on keeping thinking visible.' },
   ];
+  // Posts and pages that say what was saved (Milestone B1, linkContent.ts).
+  // Invented people and words; the avatar addresses are made up and load nothing.
+  const avatar = (n: number, handle: string) => `https://pbs.twimg.com/profile_images/100000000000000000${n}/${handle}_normal.jpg`;
+  const post = (handle: string, name: string, n: number, source: 'fxtwitter' | 'syndication' | 'extension' = 'fxtwitter') => ({
+    kind: 'x-post', source, author: { name, handle, avatar: avatar(n, handle) }, attempts: 1, fetched_by: 'app',
+  });
+  seeds.push(
+    // Saved before B1: the post's words went to the description, and X's og:image for a post with no photo is the author's avatar
+    { id: 'ln-30', at: 100 * MINUTE, url: 'https://x.com/lee_sample/status/1860000000000000001', source: 'x', title: 'Lee Sample (@lee_sample) on X', description: 'Limewash wants three thin coats, never one thick one. Mist the wall first and keep a wet edge.', favicon_url: X, preview_image_url: avatar(1, 'lee_sample') },
+    // Text only
+    { id: 'ln-31', at: 80 * MINUTE, url: 'https://x.com/sam_invented/status/1860000000000000002', source: 'x', title: 'Sam Invented (@sam_invented) on X', favicon_url: X, excerpt: 'A good tool disappears while you use it. You only notice the bad ones.', content_meta: { ...post('sam_invented', 'Sam Invented', 2), lang: 'en', created_at: ago(3 * DAY) }, content_status: 'done', content_fetched_at: ago(80 * MINUTE) },
+    // With its own photo
+    { id: 'ln-32', at: 70 * MINUTE, url: 'https://x.com/kiln_notes/status/1860000000000000003', source: 'x', title: 'Kiln Notes (@kiln_notes) on X', favicon_url: X, preview_image_url: picture(180, 200, 'arch', 0.8), excerpt: 'Celadon over porcelain slip, cone 6, slow cool. The crackle came up overnight.', content_meta: { ...post('kiln_notes', 'Kiln Notes', 3, 'syndication'), media: [{ type: 'photo', url: 'https://pbs.twimg.com/media/InventedKiln01.jpg' }], created_at: ago(2 * DAY) }, content_status: 'done', content_fetched_at: ago(70 * MINUTE) },
+    // A long one, from a thread
+    {
+      id: 'ln-33', at: 60 * MINUTE, url: 'https://x.com/lee_sample/status/1860000000000000004', source: 'x', title: 'Lee Sample (@lee_sample) on X', favicon_url: X,
+      excerpt: 'What I learned finishing four rooms in lime this year.\n\n1. The wall decides the schedule, not you. Lime cures by taking carbon from the air, and it does that at its own pace.\n\n2. Mist before every coat. A dry wall pulls the water out of the mix before it can bond, and the coat dusts off a week later.\n\n3. Thin coats. Three you can nearly see through beat one that looks finished on the day.\n\n4. Keep a wet edge and work to a corner or a line. Stopping in the middle of a wall leaves a mark you will look at for ten years.\n\n5. Burnish late, with a clean steel trowel, when a thumbprint no longer shows.\n\n6. It looks wrong for a week. It dries lighter and more even than you fear. Leave it alone.',
+      content_meta: { ...post('lee_sample', 'Lee Sample', 1), thread: true, created_at: ago(9 * DAY) }, content_status: 'done', content_fetched_at: ago(60 * MINUTE),
+    },
+    // Quoting another post
+    { id: 'ln-34', at: 50 * MINUTE, url: 'https://x.com/sam_invented/status/1860000000000000005', source: 'x', title: 'Sam Invented (@sam_invented) on X', favicon_url: X, excerpt: 'This, and it is also why I stopped adding settings.', content_meta: { ...post('sam_invented', 'Sam Invented', 2, 'extension'), quoted: { text: 'Every option you add is a decision you handed to someone who came to get something done.', author_name: 'Dana Example', author_handle: 'dana_example', url: 'https://x.com/dana_example/status/1850000000000000009' }, created_at: ago(1 * DAY) }, content_status: 'done', content_fetched_at: ago(50 * MINUTE) },
+  );
+  /** What some of the pages above say: the start of their readable text. */
+  const excerpts: Record<string, string> = {
+    'ln-4': 'Start at Kiyomizu-dera before the tour buses, when the wooden stage is still in shade. From there the lanes of Sannenzaka and Ninenzaka run downhill past teahouses that open at nine. Allow a morning; the walk is short but everything asks you to stop.',
+    'ln-6': 'Technology should require the smallest possible amount of attention. A calm tool informs and creates calm: it moves to the edge of your attention when it has nothing to say, and comes back only when it does. The scarce resource is not technology. It is attention.',
+    'ln-10': 'Cloud apps are easy to share and hard to own. When the service goes away, so does your work. Local-first software keeps the primary copy on your own device and treats the server as a helper: it is fast, it works offline, and it is still yours in ten years.',
+    'ln-11': 'You will own the design system used by forty engineers and six designers, and the tools they use to ship with it. We care about craft that survives contact with real data: long names, empty states, slow networks.',
+    'ln-19': 'The grove is at its quietest before eight and after five. Midday in November it is shoulder to shoulder. Enter from the north side by Okochi Sanso and walk it downhill.',
+  };
+  seeds.forEach((seed) => {
+    const excerpt = excerpts[seed.id];
+    if (!excerpt) return;
+    Object.assign(seed, { excerpt, content_meta: { kind: 'page', source: 'page', attempts: 1, fetched_by: 'app' }, content_status: 'done', content_fetched_at: ago(seed.at) });
+  });
   const links: Link[] = seeds.map(({ at, edited, ...rest }, index) => ({
     ...rest,
     user_id: USER,

@@ -19,6 +19,7 @@
  */
 import { SOURCE_KEYS } from './capture/input';
 import { isItemType, type ItemType } from './itemTypes';
+import { authorHandle, isXPost, linkContentMeta, normalizeHandle } from './linkContent';
 import { getHostname, getLinkTitle } from './links';
 import { stripMarkdown } from './markdown';
 import { foldText } from './search';
@@ -26,9 +27,9 @@ import { sourceOf, type SourceKey } from './sources';
 import type { StreamItem } from './stream/items';
 import { itemSavedAt } from './stream/sort';
 
-/** What `type:` can name beyond the three item types: links that are pictures or videos. */
-export type MediaKind = 'image' | 'video';
-export const MEDIA_KINDS: readonly MediaKind[] = ['image', 'video'];
+/** What `type:` can name beyond the three item types: links that are pictures, videos or posts (a post is still a link). */
+export type MediaKind = 'image' | 'video' | 'post';
+export const MEDIA_KINDS: readonly MediaKind[] = ['image', 'video', 'post'];
 export type SavedRange = 'today' | 'yesterday' | 'week' | 'month';
 export const SAVED_RANGES: readonly SavedRange[] = ['today', 'yesterday', 'week', 'month'];
 export const SAVED_LABELS: Record<SavedRange, string> = { today: 'Today', yesterday: 'Yesterday', week: 'Last week', month: 'Last month' };
@@ -43,6 +44,8 @@ export interface SearchQuery {
   words: string[];
   phrases: string[];
   exclude: string[];
+  /** Authors' handles, lower case, without the `@` (`from:@handle`). Any of them. */
+  authors: string[];
   /** Hosts, lower case, without `www.`. Any of them. */
   sites: string[];
   /** Item types. With `kinds`: any of either. */
@@ -61,7 +64,7 @@ export interface SearchQuery {
 }
 
 export const EMPTY_QUERY: SearchQuery = {
-  words: [], phrases: [], exclude: [], sites: [], types: [], kinds: [], sources: [], saved: null, decks: [], in: null, spaces: [], tagIds: [], untagged: false,
+  words: [], phrases: [], exclude: [], authors: [], sites: [], types: [], kinds: [], sources: [], saved: null, decks: [], in: null, spaces: [], tagIds: [], untagged: false,
 };
 
 const unique = <T>(values: readonly T[]): T[] => Array.from(new Set(values));
@@ -99,6 +102,7 @@ const SAVED_WORDS: Record<string, SavedRange> = {
 const TYPE_WORDS: Record<string, ItemType | MediaKind> = {
   link: 'link', links: 'link', note: 'note', notes: 'note', task: 'task', tasks: 'task', todo: 'task',
   image: 'image', images: 'image', picture: 'image', pictures: 'image', video: 'video', videos: 'video',
+  post: 'post', posts: 'post', tweet: 'post', tweets: 'post',
 };
 
 const OPERATORS = ['site', 'type', 'deck', 'saved', 'in', 'is', 'source', 'from', 'space'] as const;
@@ -142,9 +146,16 @@ const withValue = (query: SearchQuery, operator: Operator, value: string): boole
       return true;
     case 'source':
     case 'from': {
+      // `from:x` is still the source; `from:@lee` (or any other word) is who wrote it
       const source = lower === 'twitter' ? 'x' : lower;
-      if (!isSource(source)) return false;
-      query.sources.push(source);
+      if (isSource(source)) {
+        query.sources.push(source);
+        return true;
+      }
+      if (operator === 'source') return false;
+      const handle = normalizeHandle(lower);
+      if (!handle) return false;
+      query.authors.push(handle);
       return true;
     }
     case 'space':
@@ -160,7 +171,7 @@ const withValue = (query: SearchQuery, operator: Operator, value: string): boole
  * the saved date; quote them to search for the words.
  */
 export const parseQueryText = (text: string): SearchQuery => {
-  const query: SearchQuery = { ...EMPTY_QUERY, words: [], phrases: [], exclude: [], sites: [], types: [], kinds: [], sources: [], decks: [], spaces: [], tagIds: [] };
+  const query: SearchQuery = { ...EMPTY_QUERY, words: [], phrases: [], exclude: [], authors: [], sites: [], types: [], kinds: [], sources: [], decks: [], spaces: [], tagIds: [] };
   const tokens: { minus: boolean; operator: string | undefined; quoted: string | undefined; bare: string | undefined; raw: string }[] = [];
   for (const match of text.matchAll(TOKEN)) {
     tokens.push({ minus: match[1] === '-', operator: match[2]?.toLowerCase(), quoted: match[3], bare: match[4], raw: match[0] });
@@ -214,6 +225,7 @@ const dedupe = (query: SearchQuery): SearchQuery => ({
   words: query.words,
   phrases: unique(query.phrases),
   exclude: unique(query.exclude),
+  authors: unique(query.authors),
   sites: unique(query.sites),
   types: unique(query.types),
   kinds: unique(query.kinds),
@@ -235,6 +247,7 @@ export const formatQueryWords = (query: Pick<SearchQuery, 'words' | 'phrases' | 
 /** A query as you'd type it; `deckName` turns a deck id into its name. */
 export const formatQueryText = (query: SearchQuery, names: { deck?: (id: string) => string | undefined } = {}): string =>
   [
+    ...query.authors.map((handle) => `from:@${handle}`),
     ...query.sites.map((site) => `site:${site}`),
     ...query.types.map((type) => `type:${type}`),
     ...query.kinds.map((kind) => `type:${kind}`),
@@ -254,6 +267,7 @@ export const mergeQueries = (a: SearchQuery, b: SearchQuery): SearchQuery =>
     words: [...a.words, ...b.words],
     phrases: [...a.phrases, ...b.phrases],
     exclude: [...a.exclude, ...b.exclude],
+    authors: [...a.authors, ...b.authors],
     sites: [...a.sites, ...b.sites],
     types: [...a.types, ...b.types],
     kinds: [...a.kinds, ...b.kinds],
@@ -276,6 +290,7 @@ export const isEmptyQuery = (query: SearchQuery): boolean =>
   query.words.length === 0 &&
   query.phrases.length === 0 &&
   query.exclude.length === 0 &&
+  query.authors.length === 0 &&
   query.sites.length === 0 &&
   query.types.length === 0 &&
   query.kinds.length === 0 &&
@@ -293,6 +308,7 @@ export const sameQuery = (a: SearchQuery, b: SearchQuery): boolean =>
   sameList(a.words.map(foldText), b.words.map(foldText)) &&
   sameList(a.phrases.map(foldText), b.phrases.map(foldText)) &&
   sameList(a.exclude.map(foldText), b.exclude.map(foldText)) &&
+  sameList(a.authors, b.authors) &&
   sameList(a.sites, b.sites) &&
   sameList(a.types, b.types) &&
   sameList(a.kinds, b.kinds) &&
@@ -306,7 +322,7 @@ export const sameQuery = (a: SearchQuery, b: SearchQuery): boolean =>
 
 /* ---------- Chips ---------- */
 
-export type ChipKind = 'phrase' | 'exclude' | 'site' | 'type' | 'kind' | 'source' | 'saved' | 'deck' | 'in' | 'space' | 'tag' | 'untagged';
+export type ChipKind = 'phrase' | 'exclude' | 'author' | 'site' | 'type' | 'kind' | 'source' | 'saved' | 'deck' | 'in' | 'space' | 'tag' | 'untagged';
 
 export interface QueryChip {
   /** Stable while the query is: `site:example.com`. */
@@ -316,7 +332,7 @@ export interface QueryChip {
   label: string;
 }
 
-const TYPE_LABELS: Record<ItemType | MediaKind, string> = { link: 'Links', note: 'Notes', task: 'Tasks', image: 'Images', video: 'Videos' };
+const TYPE_LABELS: Record<ItemType | MediaKind, string> = { link: 'Links', note: 'Notes', task: 'Tasks', image: 'Images', video: 'Videos', post: 'Posts' };
 const SOURCE_LABELS: Record<SourceKey, string> = { x: 'X', youtube: 'YouTube', pinterest: 'Pinterest', web: 'Other sites' };
 export const sourceLabel = (source: SourceKey): string => SOURCE_LABELS[source];
 export const typeLabel = (type: ItemType | MediaKind): string => TYPE_LABELS[type];
@@ -333,6 +349,7 @@ export const queryChips = (query: SearchQuery, names: QueryNames = {}): QueryChi
   return [
     ...query.types.map((type) => chip('type', type, TYPE_LABELS[type])),
     ...query.kinds.map((kind) => chip('kind', kind, TYPE_LABELS[kind])),
+    ...query.authors.map((handle) => chip('author', handle, `From @${handle}`)),
     ...query.sites.map((site) => chip('site', site, site)),
     ...query.sources.map((source) => chip('source', source, `From ${SOURCE_LABELS[source]}`)),
     ...(query.saved ? [chip('saved', query.saved, `Saved ${SAVED_LABELS[query.saved].toLowerCase()}`)] : []),
@@ -353,6 +370,7 @@ export const removeChip = (query: SearchQuery, chip: Pick<QueryChip, 'kind' | 'v
   switch (chip.kind) {
     case 'phrase': return { ...query, phrases: without(query.phrases, chip.value) };
     case 'exclude': return { ...query, exclude: without(query.exclude, chip.value) };
+    case 'author': return { ...query, authors: without(query.authors, chip.value) };
     case 'site': return { ...query, sites: without(query.sites, chip.value) };
     case 'type': return { ...query, types: without(query.types, chip.value) };
     case 'kind': return { ...query, kinds: without(query.kinds, chip.value) };
@@ -377,6 +395,8 @@ export interface QueryParams {
   tags: string | null;
   untagged: string | null;
   site: string | null;
+  /** Authors' handles (`from:@handle`), comma-separated, without the `@`. */
+  from?: string | null;
   saved: string | null;
   deck: string | null;
   in: string | null;
@@ -397,6 +417,7 @@ export const parseQueryParams = (params: QueryParams): SearchQuery => {
     tagIds: list(params.tags),
     untagged: params.untagged === '1',
     sites: list(params.site).map(normalizeSite).filter(Boolean),
+    authors: list(params.from ?? null).map((handle) => normalizeHandle(handle)?.toLowerCase()).filter((handle): handle is string => Boolean(handle)),
     saved: isSavedRange(params.saved) ? params.saved : null,
     decks: list(params.deck),
     in: params.in === 'deck' || params.in === 'loose' ? params.in : null,
@@ -414,6 +435,7 @@ export const formatQueryParams = (query: SearchQuery): QueryParams => {
     tags: join(query.tagIds),
     untagged: query.untagged ? '1' : null,
     site: join(query.sites),
+    from: join(query.authors),
     saved: query.saved,
     // A deck's name can hold a comma; ids never do
     deck: join(query.decks.map((deck) => deck.replace(/,/g, ' '))),
@@ -439,6 +461,7 @@ export const parseStoredQuery = (raw: unknown): SearchQuery | null => {
     phrases: strings(raw.phrases),
     exclude: strings(raw.exclude),
     sites: strings(raw.sites).map(normalizeSite).filter(Boolean),
+    authors: strings(raw.authors).map((handle) => normalizeHandle(handle)?.toLowerCase()).filter((handle): handle is string => Boolean(handle)),
     types: strings(filters.types).filter(isItemType),
     kinds: strings(raw.kinds).filter(isMediaKind),
     sources: strings(filters.sources).filter(isSource),
@@ -466,6 +489,7 @@ export const serializeQuery = (query: SearchQuery): Record<string, unknown> => {
     ...(query.phrases.length ? { phrases: [...query.phrases] } : {}),
     ...(query.exclude.length ? { exclude: [...query.exclude] } : {}),
     ...(query.sites.length ? { sites: [...query.sites] } : {}),
+    ...(query.authors.length ? { authors: [...query.authors] } : {}),
     ...(query.kinds.length ? { kinds: [...query.kinds] } : {}),
     ...(query.saved ? { saved: query.saved } : {}),
     ...(query.decks.length ? { decks: [...query.decks] } : {}),
@@ -481,6 +505,7 @@ export const describeQuery = (query: SearchQuery, names: QueryNames = {}): strin
   const text = [...query.phrases, ...query.words].join(' ');
   if (text) parts.push(`“${text}”`);
   query.exclude.forEach((word) => parts.push(`not ${word}`));
+  query.authors.forEach((handle) => parts.push(`from @${handle}`));
   query.sites.forEach((site) => parts.push(site));
   [...query.types, ...query.kinds].forEach((type) => parts.push(TYPE_LABELS[type].toLowerCase()));
   query.sources.forEach((source) => parts.push(`from ${SOURCE_LABELS[source]}`));
@@ -496,7 +521,7 @@ export const describeQuery = (query: SearchQuery, names: QueryNames = {}): strin
 /** A name to offer for a deck made from a search: its words, else its site, else nothing. */
 export const suggestDeckName = (query: SearchQuery, names: QueryNames = {}): string | null => {
   const text = [...query.phrases, ...query.words].join(' ').trim();
-  const pick = text || query.sites[0] || (query.decks[0] && (names.deck?.(query.decks[0]) ?? query.decks[0])) || [...query.types, ...query.kinds].map((type) => TYPE_LABELS[type])[0] || '';
+  const pick = text || (query.authors[0] && `@${query.authors[0]}`) || query.sites[0] || (query.decks[0] && (names.deck?.(query.decks[0]) ?? query.decks[0])) || [...query.types, ...query.kinds].map((type) => TYPE_LABELS[type])[0] || '';
   return pick ? pick.charAt(0).toUpperCase() + pick.slice(1) : null;
 };
 
@@ -532,6 +557,20 @@ export const savedRangeBounds = (range: SavedRange, now: number): [number, numbe
   return [today - (range === 'week' ? 6 : 29) * DAY, Infinity];
 };
 
+const linkHaystack = (link: Extract<StreamItem, { type: 'link' }>['link']): string => {
+  const meta = linkContentMeta(link);
+  return [
+    getLinkTitle(link),
+    link.excerpt ?? '',
+    meta?.author?.name ?? '',
+    meta?.author?.handle ? `@${meta.author.handle}` : '',
+    getHostname(link.url),
+    link.url,
+    link.description ?? '',
+    meta?.quoted?.text ?? '',
+  ].join('\n');
+};
+
 /** All of a card's text, folded, one field per line (so a phrase never spans two fields). Worked out once per card. */
 const haystacks = new WeakMap<object, string>();
 export const itemHaystack = (item: StreamItem): string => {
@@ -540,7 +579,7 @@ export const itemHaystack = (item: StreamItem): string => {
   if (text === undefined) {
     text = foldText(
       item.type === 'link'
-        ? [getLinkTitle(item.link), getHostname(item.link.url), item.link.url, item.link.description ?? ''].join('\n')
+        ? linkHaystack(item.link)
         : item.type === 'note'
           ? [item.note.title ?? '', stripMarkdown(item.note.body ?? '')].join('\n')
           : [item.task.title, item.task.detail ?? ''].join('\n'),
@@ -590,10 +629,19 @@ export const compileQuery = (query: SearchQuery, context: QueryContext = {}): ((
   return (item) => {
     if (anyType) {
       const byType = query.types.includes(item.type);
-      const byKind = !byType && query.kinds.length > 0 && item.type === 'link' && query.kinds.includes(mediaKindOf(item.link) as MediaKind);
+      const byKind =
+        !byType &&
+        query.kinds.length > 0 &&
+        item.type === 'link' &&
+        query.kinds.some((kind) => (kind === 'post' ? isXPost(item.link) : mediaKindOf(item.link) === kind));
       if (!byType && !byKind) return false;
     }
     if (query.sources.length && !(item.type === 'link' && query.sources.includes(sourceOf(item.link).key))) return false;
+    if (query.authors.length) {
+      if (item.type !== 'link') return false;
+      const handle = authorHandle(item.link);
+      if (!handle || !query.authors.includes(handle)) return false;
+    }
     if (query.sites.length) {
       if (item.type !== 'link') return false;
       const host = siteOf(item.link.url);
@@ -640,7 +688,7 @@ export const compileJotQuery = (
   context: Pick<QueryContext, 'now'> = {},
 ): ((jot: { body: string; created_at: string; profile_id?: string | null }) => boolean) => {
   if (isEmptyQuery(query)) return () => true;
-  if (query.types.length || query.kinds.length || query.sources.length || query.sites.length || query.decks.length || query.in || query.tagIds.length || query.untagged) {
+  if (query.types.length || query.kinds.length || query.authors.length || query.sources.length || query.sites.length || query.decks.length || query.in || query.tagIds.length || query.untagged) {
     return () => false;
   }
   const words = query.words.flatMap((word) => foldText(word).split(/\s+/)).filter(Boolean);

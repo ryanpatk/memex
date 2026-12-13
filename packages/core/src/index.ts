@@ -11,6 +11,7 @@ export * from './time';
 export * from './url';
 export * from './tlds';
 export * from './links';
+export * from './linkContent';
 export * from './search';
 export * from './query';
 export * from './deckRules';

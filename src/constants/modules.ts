@@ -64,6 +64,8 @@ export const timelineJotPath = (jotId: string) => `${TIMELINE_PATH}&jot=${encode
 export const QUERY_PARAM = 'q';
 /** Sites (comma-separated hosts). */
 export const SITE_PARAM = 'site';
+/** Authors' handles (`from:@handle`). */
+export const FROM_PARAM = 'from';
 /** Saved date: today, yesterday, week, month. */
 export const SAVED_PARAM = 'saved';
 /** Decks (ids or names, comma-separated). */

@@ -29,7 +29,7 @@ import { linkToItem, noteToItem, taskToItem } from './stream/items';
 import { link, note, task } from './testing/fixtures';
 
 const q = (over: Partial<SearchQuery>): SearchQuery => ({ ...EMPTY_QUERY, ...over });
-const NO_PARAMS: QueryParams = { q: null, type: null, source: null, space: null, tags: null, untagged: null, site: null, saved: null, deck: null, in: null };
+const NO_PARAMS: QueryParams = { q: null, type: null, source: null, space: null, tags: null, untagged: null, site: null, from: null, saved: null, deck: null, in: null };
 
 describe('parseQueryText', () => {
   it('keeps plain words as typed', () => {
@@ -128,6 +128,7 @@ describe('the URL', () => {
       tags: null,
       untagged: null,
       site: 'a.com,b.org',
+      from: null,
       saved: 'today',
       deck: 'd1',
       in: 'deck',
@@ -218,7 +219,7 @@ const items = [
   linkToItem(link('veg', { url: 'https://www.recipes.example/veg-ramen', title: 'Vegetable ramen', description: 'No meat at all', created_at: at(1) })),
   linkToItem(link('video', { url: 'https://www.youtube.com/watch?v=abc', title: 'Ramen from scratch', source: 'youtube', created_at: at(5) })),
   linkToItem(link('pin', { url: 'https://www.pinterest.com/pin/1', title: 'Tile ideas', source: 'pinterest', created_at: at(20) })),
-  linkToItem(link('post', { url: 'https://x.com/someone/status/1', title: 'A thread on plaster', source: 'x', created_at: at(40) })),
+  linkToItem(link('post', { url: 'https://x.com/lee_sample/status/1', title: 'A thread on plaster', source: 'x', created_at: at(40) })),
   linkToItem(link('photo', { url: 'https://files.example/pictures/wall.JPG', title: 'The wall', created_at: at(40) })),
   noteToItem(note('n1', { title: 'Ramen notes', body: 'Try the **slow cooker** method', created_at: at(2) })),
   taskToItem(task('t1', { title: 'Buy ramen bowls', created_at: at(0, 9) })),
@@ -272,6 +273,45 @@ describe('matching', () => {
   it('filters by source', () => {
     expect(ids('source:x')).toEqual(['post']);
     expect(ids('from:youtube')).toEqual(['video']);
+  });
+
+  it('filters by who wrote it: from:@handle, the @ optional, from content_meta or an old X address', () => {
+    expect(ids('from:@lee_sample')).toEqual(['post']);
+    expect(ids('from:LEE_SAMPLE')).toEqual(['post']);
+    expect(ids('from:@nobody')).toEqual([]);
+    expect(parseQueryText('from:@Lee_Sample').authors).toEqual(['lee_sample']);
+    // `from:x` is still the source
+    expect(parseQueryText('from:x')).toMatchObject({ sources: ['x'], authors: [] });
+    expect(parseQueryText('from:@x').authors).toEqual(['x']);
+    const withMeta = linkToItem(link('m', { url: 'https://x.com/i/web/status/9', content_meta: { kind: 'x-post', author: { handle: 'Sam_Invented', name: 'Sam' } } }));
+    expect(matchesQuery(withMeta, parseQueryText('from:sam_invented'))).toBe(true);
+    expect(matchesQuery(withMeta, parseQueryText('from:lee_sample'))).toBe(false);
+    expect(matchesQuery(noteToItem(note('n9', { title: 'lee_sample' })), parseQueryText('from:lee_sample'))).toBe(false);
+  });
+
+  it('type:post is X posts, which are still links', () => {
+    expect(ids('type:post')).toEqual(['post']);
+    expect(ids('type:tweet')).toEqual(['post']);
+    expect(ids('type:link')).toContain('post');
+    expect(queryChips(parseQueryText('type:post from:@lee_sample')).map((chip) => chip.label)).toEqual(['Posts', 'From @lee_sample']);
+  });
+
+  it('searches what a link says and who wrote it', () => {
+    const said = linkToItem(link('e', { url: 'https://example.com/a', title: 'A plain title', excerpt: 'Limewash needs three thin coats', content_meta: { author: { name: 'Dana Example' } } }));
+    expect(matchesQuery(said, parseQueryText('limewash coats'))).toBe(true);
+    expect(matchesQuery(said, parseQueryText('dana'))).toBe(true);
+    expect(matchesQuery(said, parseQueryText('tadelakt'))).toBe(false);
+  });
+
+  it('writes from: to its own parameter, a stored rule and plain words', () => {
+    const query = parseQueryText('from:@lee_sample ramen');
+    expect(formatQueryParams(query).from).toBe('lee_sample');
+    expect(sameQuery(parseQueryParams(formatQueryParams(query)), query)).toBe(true);
+    expect(sameQuery(parseStoredQuery(serializeQuery(query)), query)).toBe(true);
+    expect(describeQuery(query)).toBe('“ramen” · from @lee_sample');
+    expect(formatQueryText(query)).toBe('from:@lee_sample ramen');
+    expect(suggestDeckName(parseQueryText('from:@lee_sample'))).toBe('@lee_sample');
+    expect(removeChip(query, queryChips(query)[0]).authors).toEqual([]);
   });
 
   it('filters by when it was saved', () => {

@@ -113,6 +113,18 @@ export interface Link {
   captured_client?: string | null
   /** Normalized URL (normalizeUrlKey), the dedupe fallback; null on older rows. */
   url_key?: string | null
+  /**
+   * What the link says (Milestone B1, linkContent.ts): an X post's text (up to
+   * 4,000 characters) or the start of a page's readable text (1,500). Fetched
+   * once in the background; null until then and on rows saved before B1.
+   * Never the person's own note: that is `description`.
+   */
+  excerpt?: string | null
+  /** Small JSON about the excerpt: author, pictures, quoted post, which source answered, tries. Read it with parseContentMeta. */
+  content_meta?: unknown
+  /** 'pending' · 'done' · 'failed' · 'skipped'; null = never fetched. */
+  content_status?: 'pending' | 'done' | 'failed' | 'skipped' | null
+  content_fetched_at?: string | null
   created_at: string
   updated_at: string
   order_index: number
@@ -473,6 +485,10 @@ export interface CreateLinkData {
   preview_image_url?: string
   tag_id?: string
   order_index?: number
+  excerpt?: string | null
+  content_meta?: unknown
+  content_status?: 'pending' | 'done' | 'failed' | 'skipped' | null
+  content_fetched_at?: string | null
 }
 
 export interface UpdateLinkData {
@@ -488,6 +504,10 @@ export interface UpdateLinkData {
   order_index?: number
   is_super_favorite?: boolean
   pin_position?: number | null
+  excerpt?: string | null
+  content_meta?: unknown
+  content_status?: 'pending' | 'done' | 'failed' | 'skipped' | null
+  content_fetched_at?: string | null
 }
 
 export interface CreateNoteData {
