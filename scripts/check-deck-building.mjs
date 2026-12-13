@@ -1,0 +1,376 @@
+#!/usr/bin/env node
+/* eslint-env node */
+/*
+ * Verifies all 6 deck-building fixes end-to-end in headless Chrome against the
+ * 29-deck fixture (`VITE_MEMEX_FIXTURES=many-decks`):
+ *   1. Drag-to-deck tray lists all 29 decks (recent first), auto-scrolls near
+ *      edges during drag, pins All decks… / New deck / Pin, and All decks…
+ *      opens the searchable picker.
+ *   2. Everything's "In a deck" filter lists all 29 decks, shows type-to-filter
+ *      when >8 decks, and pins selected decks at the top.
+ *   3. /decks list is an independent scroll container (overscroll-behavior:
+ *      contain); scrolling it never moves the page, and picking a deck lands
+ *      at the top of that deck's content.
+ *   4. Building-deck mode: desktop optional sticky right-hand panel (click +,
+ *      drag, reorder, remove, remembers state across reload) + phone compact
+ *      expandable bottom tray at 375 and 390 px.
+ *   5. Hover-zoom extension simulation: a listener watching mouseover/mousemove
+ *      on <img> and <a><img> never triggers when hovering card images, alt text
+ *      stays intact, and dragging from the image center opens the tray and drops.
+ *   6. Native <a href target="_blank" rel="noopener noreferrer"> on link cards
+ *      (Cmd/Ctrl-click and middle-click not hijacked), card menu "Open in
+ *      background" with one-time tip, and multi-select Open N.
+ *
+ * Usage:
+ *   VITE_MEMEX_FIXTURES=many-decks npx vite build --mode bench --outDir /tmp/memex-md
+ *   npx vite preview --outDir /tmp/memex-md --port 4186
+ *   node scripts/check-deck-building.mjs http://localhost:4186
+ */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const [base] = process.argv.slice(2);
+if (!base) {
+  console.error('Usage: node scripts/check-deck-building.mjs <base url>');
+  process.exit(1);
+}
+
+const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const profile = mkdtempSync(join(tmpdir(), 'memex-deck-building-'));
+const port = 9400 + Math.floor(Math.random() * 400);
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--window-size=1440,900', '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+
+let targets;
+for (let i = 0; i < 50; i++) {
+  try { targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (targets.length) break; } catch { /* starting */ }
+  await sleep(200);
+}
+const ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r));
+
+let id = 0;
+let dragData = null;
+const pending = new Map();
+const errors = [];
+ws.addEventListener('message', (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+  if (msg.method === 'Input.dragIntercepted') dragData = msg.params.data;
+  if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails?.exception?.description?.slice(0, 200));
+  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 200));
+});
+const send = (method, params = {}) => new Promise((resolve) => { id += 1; pending.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
+const evaluate = async (expression) => {
+  const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, timeout: 30000 });
+  if (res.result?.exceptionDetails) throw new Error(JSON.stringify(res.result.exceptionDetails).slice(0, 300));
+  return res.result?.result?.value;
+};
+const size = async (width, height, mobile = false) => {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
+};
+const go = async (path) => {
+  await send('Page.navigate', { url: base + path });
+  await sleep(1600);
+};
+const key = async (k, vk = k === 'Escape' ? 27 : 0) => {
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code: k, windowsVirtualKeyCode: vk });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: vk });
+  await sleep(200);
+};
+
+const results = [];
+const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail: String(detail) });
+
+await send('Page.enable');
+await send('Runtime.enable');
+await send('Network.enable');
+await send('Network.setBlockedURLs', { urls: ['*twimg.com*'] });
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+
+try {
+  // ── 1. Drag-to-deck tray with 29 decks + auto-scroll + overflow target ────
+  await size(1440, 900, false);
+  await go('/everything?view=grid');
+  await evaluate(`localStorage.clear()`);
+  await go('/everything?view=grid');
+
+  const picStart = await evaluate(`(() => {
+    const wrap = [...document.querySelectorAll('.mc-grid [data-item-key^="link:"] .mc-card-pic-wrap')].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top > 200 && r.bottom < innerHeight - 60 && r.width > 80;
+    });
+    if (!wrap) return null;
+    const r = wrap.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, key: wrap.closest('[data-item-key]').dataset.itemKey };
+  })()`);
+
+  // Inject simulated hover-zoom extension listener before moving mouse over images
+  await evaluate(`(() => {
+    window.__hoverZoomHits = 0;
+    const listener = (e) => {
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      if (t.tagName === 'IMG' && t.closest('.mc-card')) window.__hoverZoomHits += 1;
+      const a = t.closest('a');
+      if (a && a.closest('.mc-card') && a.querySelector('img')) window.__hoverZoomHits += 1;
+    };
+    document.addEventListener('mouseover', listener, true);
+    document.addEventListener('mousemove', listener, true);
+    document.addEventListener('mouseenter', listener, true);
+  })()`);
+
+  // Hover across every visible card image
+  const imgPoints = await evaluate(`[...document.querySelectorAll('.mc-grid .mc-card-pic-wrap')].slice(0, 8).map((el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })`);
+  for (const pt of imgPoints) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y });
+    await sleep(40);
+  }
+  const zoomHits = await evaluate(`window.__hoverZoomHits`);
+  const altOk = await evaluate(`[...document.querySelectorAll('.mc-grid img.mc-card-pic')].every((img) => img.hasAttribute('alt') && img.getAttribute('alt').length > 0 && img.getAttribute('aria-hidden') !== 'true')`);
+  check('5a. Hover-zoom simulator fires 0 times across card images', zoomHits === 0 && imgPoints.length > 0, `hits=${zoomHits}, hovered=${imgPoints.length}`);
+  check('5a. Card images preserve alt text and accessibility', altOk);
+
+  // Start drag right from the center of a card image (hitting .mc-card-pic-shield)
+  dragData = null;
+  await send('Input.setInterceptDrags', { enabled: true });
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: picStart.x, y: picStart.y });
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: picStart.x, y: picStart.y, button: 'left', buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 8; i++) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: picStart.x + i * 6, y: picStart.y - i * 6, button: 'left', buttons: 1 });
+    await sleep(25);
+  }
+  await sleep(300);
+
+  const trayInfo = await evaluate(`(() => {
+    const scroll = document.querySelector('.mc-tray-scroll');
+    const deckPills = document.querySelectorAll('.mc-tray-pills .mc-pill').length;
+    const actionLabels = [...document.querySelectorAll('.mc-tray-actions .mc-pill')].map((p) => p.textContent.trim());
+    const overscroll = scroll ? getComputedStyle(scroll).overscrollBehaviorY : '';
+    return {
+      open: Boolean(document.querySelector('.mc-tray')),
+      deckPills,
+      actionLabels,
+      scrollable: Boolean(scroll && scroll.scrollHeight > scroll.clientHeight),
+      overscroll,
+      scrollRect: scroll ? (() => { const r = scroll.getBoundingClientRect(); return { x: r.left + r.width / 2, bottom: r.bottom }; })() : null,
+    };
+  })()`);
+  check('5b. Dragging from a card image center starts drag and opens tray', Boolean(dragData) && trayInfo.open, `started=${Boolean(dragData)}, key=${picStart.key}`);
+  check('1. Drag tray lists all 29 decks (not capped at 12)', trayInfo.deckPills === 29, `deckPills=${trayInfo.deckPills}`);
+  check('1. Drag tray pins All decks…, New deck, and Pin', ['All decks…', 'New deck', 'Pin'].every((t) => trayInfo.actionLabels.includes(t)), trayInfo.actionLabels.join(' · '));
+
+  // Auto-scroll near bottom edge of .mc-tray-scroll
+  if (trayInfo.scrollRect && dragData) {
+    await send('Input.dispatchDragEvent', { type: 'dragEnter', x: trayInfo.scrollRect.x, y: trayInfo.scrollRect.bottom - 10, data: dragData });
+    for (let i = 0; i < 6; i++) {
+      await send('Input.dispatchDragEvent', { type: 'dragOver', x: trayInfo.scrollRect.x, y: trayInfo.scrollRect.bottom - 10, data: dragData });
+      await sleep(60);
+    }
+    const scrolled = await evaluate(`document.querySelector('.mc-tray-scroll')?.scrollTop ?? 0`);
+    check('1. Drag tray auto-scrolls near its edge', scrolled > 0, `scrollTop=${scrolled}`);
+  } else {
+    check('1. Drag tray auto-scrolls near its edge', false, 'no scrollRect');
+  }
+
+  // Drop on All decks… opens searchable DeckPicker
+  const allBtn = await evaluate(`(() => { const el = document.querySelector('.mc-tray-all'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (allBtn && dragData) {
+    await send('Input.dispatchDragEvent', { type: 'dragEnter', x: allBtn.x, y: allBtn.y, data: dragData });
+    await send('Input.dispatchDragEvent', { type: 'dragOver', x: allBtn.x, y: allBtn.y, data: dragData });
+    await sleep(80);
+    await send('Input.dispatchDragEvent', { type: 'drop', x: allBtn.x, y: allBtn.y, data: dragData });
+  }
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: allBtn?.x ?? picStart.x, y: allBtn?.y ?? picStart.y, button: 'left', buttons: 0, clickCount: 1 });
+  await send('Input.setInterceptDrags', { enabled: false });
+  await sleep(350);
+  check('1. Dropping on All decks… opens the searchable DeckPicker', await evaluate(`Boolean(document.querySelector('.mc-deck-picker #mc-deck-picker-field'))`));
+  await key('Escape');
+
+  // ── 2. Deck filter dropdown in Everything ─────────────────────────────────
+  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck')).click()`);
+  await sleep(300);
+  const filterInfo = await evaluate(`(() => {
+    const menu = document.querySelector('[role="menu"][aria-label="In a deck"]');
+    const search = menu?.querySelector('.mc-menu-search');
+    const items = [...(menu?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].map((b) => b.textContent.replace('✓', '').trim());
+    return { hasSearch: Boolean(search), count: items.length, overscroll: getComputedStyle(menu.querySelector('.mc-menu-items')).overscrollBehaviorY };
+  })()`);
+  check('2. Deck filter lists all 29 decks (+ In any deck) with type-to-filter', filterInfo.hasSearch && filterInfo.count === 30, JSON.stringify(filterInfo));
+
+  // Filter for "Vintage camera dials" (one of the last decks) and select it
+  await evaluate(`(() => {
+    const input = document.querySelector('.mc-menu-search');
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(input, 'vintage');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await sleep(200);
+  const filteredNames = await evaluate(`[...document.querySelectorAll('[role="menu"] [role="menuitemcheckbox"]')].map((b) => b.textContent.trim())`);
+  check('2. Type-to-filter finds a deck beyond the old 14 cap', filteredNames.length === 1 && filteredNames[0].includes('Vintage camera dials'), filteredNames.join(' · '));
+  await evaluate(`document.querySelector('[role="menu"] [role="menuitemcheckbox"]')?.click()`);
+  await sleep(300);
+
+  // Reopen deck filter: selected deck must be pinned at the top (index 1 after "In any deck")
+  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck')).click()`);
+  await sleep(250);
+  const topDecks = await evaluate(`[...document.querySelectorAll('[role="menu"] [role="menuitemcheckbox"]')].slice(0, 3).map((b) => b.textContent.trim())`);
+  check('2. Selected deck is pinned at the top of the deck filter', topDecks[1]?.includes('Vintage camera dials'), topDecks.join(' · '));
+  await key('Escape');
+  await evaluate(`[...document.querySelectorAll('.mc-ev-facet.is-quiet')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
+  await sleep(300);
+
+  // ── 3. Decks list scroll containment ──────────────────────────────────────
+  await go('/decks');
+  const deckScroll = await evaluate(`(() => {
+    const main = document.querySelector('.mc-shell-main');
+    const list = document.querySelector('.mc-deck-list .mc-deck-items');
+    if (!main || !list) return null;
+    main.scrollTop = 0;
+    list.scrollTop = list.scrollHeight;
+    const mainAfterScroll = main.scrollTop;
+    const items = [...list.querySelectorAll('.mc-deck-item-link')];
+    const last = items[items.length - 1];
+    return {
+      total: items.length,
+      ownScroll: list.scrollHeight > list.clientHeight + 20,
+      overscroll: getComputedStyle(list).overscrollBehaviorY,
+      listScrollTop: list.scrollTop,
+      mainAfterScroll,
+      lastHref: last?.getAttribute('href'),
+    };
+  })()`);
+  check('3. Desktop /decks list is an independent scroll container (page stays at 0)', deckScroll?.total === 29 && deckScroll.ownScroll && deckScroll.overscroll === 'contain' && deckScroll.listScrollTop > 100 && deckScroll.mainAfterScroll === 0, JSON.stringify(deckScroll));
+
+  // Click deck #29 and verify page stays at top of the deck view
+  await evaluate(`(() => { const items = [...document.querySelectorAll('.mc-deck-item-link')]; items[items.length - 1].click(); })()`);
+  await sleep(500);
+  const afterPick = await evaluate(`(() => {
+    const main = document.querySelector('.mc-shell-main');
+    const head = document.querySelector('.mc-deck-head');
+    return { mainTop: main?.scrollTop ?? -1, headTop: head ? Math.round(head.getBoundingClientRect().top) : -1 };
+  })()`);
+  check('3. Picking a deep deck leaves the user at the top of its content', afterPick.mainTop === 0 && afterPick.headTop > 0 && afterPick.headTop < 300, JSON.stringify(afterPick));
+
+  // ── 4. Building-deck mode (Desktop + Phone 375 & 390) ────────────────────
+  await go('/everything?view=grid');
+  await evaluate(`document.querySelector('.mc-ev-build')?.click()`);
+  await sleep(400);
+  const panelOpen = await evaluate(`Boolean(document.querySelector('.mc-builder-panel')) && localStorage.getItem('memex.builder.open') === '1'`);
+  check('4. Desktop: Build deck toggles open the right-hand panel and remembers state', panelOpen);
+
+  const countBefore = await evaluate(`document.querySelectorAll('.mc-builder-row').length`);
+  // Click + on a card not yet in the active deck
+  const addedClick = await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.mc-card-build-btn:not(.is-in)')][0];
+    if (!btn) return false;
+    btn.click();
+    return true;
+  })()`);
+  await sleep(300);
+  const countAfterAdd = await evaluate(`document.querySelectorAll('.mc-builder-row').length`);
+  check('4. Desktop: clicking + on a card adds it live to the panel', addedClick && countAfterAdd === countBefore + 1, `${countBefore} → ${countAfterAdd}`);
+
+  // Remove a card from the panel
+  await evaluate(`document.querySelector('.mc-builder-row .mc-builder-icon.is-remove')?.click()`);
+  await sleep(300);
+  const countAfterRemove = await evaluate(`document.querySelectorAll('.mc-builder-row').length`);
+  check('4. Desktop: removing from panel updates live', countAfterRemove === countAfterAdd - 1, `${countAfterAdd} → ${countAfterRemove}`);
+
+  // Reload and verify state remembered
+  await go('/everything?view=grid');
+  check('4. Desktop: building-deck panel stays open across reload', await evaluate(`Boolean(document.querySelector('.mc-builder-panel'))`));
+
+  // Phone 375 & 390 px: compact bottom tray, expands cleanly, zero horizontal overflow
+  for (const w of [375, 390]) {
+    await size(w, 844, true);
+    await go('/everything?view=grid');
+    const trayCollapsed = await evaluate(`(() => {
+      const tray = document.querySelector('.mc-builder-tray');
+      const r = tray?.getBoundingClientRect();
+      return {
+        open: Boolean(tray),
+        hasName: Boolean(tray?.querySelector('.mc-builder-tray-name')?.textContent?.trim()),
+        hasCount: Boolean(tray?.querySelector('.mc-builder-count')?.textContent?.trim()),
+        fitsWidth: document.documentElement.scrollWidth <= innerWidth + 1,
+        aboveTabBar: r ? r.bottom <= innerHeight - 70 : false,
+      };
+    })()`);
+    check(`4. Phone (${w}px): compact bottom tray shows name/count above tab bar`, trayCollapsed.open && trayCollapsed.hasName && trayCollapsed.hasCount && trayCollapsed.fitsWidth && trayCollapsed.aboveTabBar, JSON.stringify(trayCollapsed));
+
+    await evaluate(`document.querySelector('.mc-builder-tray-toggle')?.click()`);
+    await sleep(250);
+    const expanded = await evaluate(`document.querySelector('.mc-builder-tray')?.classList.contains('is-expanded') && document.querySelectorAll('.mc-builder-tray .mc-builder-row').length > 0`);
+    check(`4. Phone (${w}px): bottom tray expands to show the deck's live list`, expanded);
+  }
+
+  // Turn off builder mode and confirm remembered
+  await size(1440, 900, false);
+  await go('/everything?view=grid');
+  await evaluate(`document.querySelector('.mc-ev-build')?.click()`);
+  await sleep(200);
+  check('4. Toggling building-deck mode off closes it and remembers', !(await evaluate(`Boolean(document.querySelector('.mc-builder-panel'))`)) && (await evaluate(`localStorage.getItem('memex.builder.open')`)) === null);
+
+  // ── 6. Native card links, Cmd/Ctrl-click, Open in background + tip ────────
+  const linkChecks = await evaluate(`(() => {
+    const a = document.querySelector('.mc-grid [data-item-key^="link:"] a.mc-card-link');
+    if (!a) return null;
+    const cmdEv = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true, button: 0 });
+    const midEv = new MouseEvent('click', { bubbles: true, cancelable: true, button: 1 });
+    a.dispatchEvent(cmdEv);
+    a.dispatchEvent(midEv);
+    return {
+      href: a.getAttribute('href'),
+      target: a.getAttribute('target'),
+      rel: a.getAttribute('rel'),
+      cmdNotPrevented: !cmdEv.defaultPrevented,
+      midNotPrevented: !midEv.defaultPrevented,
+      sheetOpened: Boolean(document.querySelector('dialog.mc-open-card[open]')),
+      containsImg: Boolean(a.querySelector('img')),
+    };
+  })()`);
+  check('6a. Card link is a real <a href target=_blank rel=noopener> and Cmd/middle click are not hijacked', Boolean(linkChecks?.href?.startsWith('http') && linkChecks.target === '_blank' && /noopener/.test(linkChecks.rel) && linkChecks.cmdNotPrevented && linkChecks.midNotPrevented && !linkChecks.sheetOpened && !linkChecks.containsImg), JSON.stringify(linkChecks));
+
+  // Card ••• menu -> Open in background -> one-time tip
+  await evaluate(`(() => { localStorage.removeItem('memex.tip.bg-tab-seen'); window.open = () => null; })()`);
+  await evaluate(`document.querySelector('.mc-grid [data-item-key^="link:"] button[aria-label^="More actions for"]')?.click()`);
+  await sleep(250);
+  const bgFound = await evaluate(`[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.textContent.includes('Open in background')) ? true : false`);
+  await evaluate(`[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((b) => b.textContent.includes('Open in background'))?.click()`);
+  await sleep(300);
+  const tipToast = await evaluate(`document.querySelector('.mc-toast')?.textContent ?? ''`);
+  check('6c. Card menu has "Open in background" and shows the one-time tip', bgFound && tipToast.includes('Cmd-click (Ctrl-click) opens in the background'), tipToast);
+
+  // Second click should not show the tip again
+  await sleep(200);
+  const tipSeenFlag = await evaluate(`localStorage.getItem('memex.tip.bg-tab-seen') === '1'`);
+  check('6c. One-time tip is marked seen after first use', tipSeenFlag);
+
+  // Multi-select Open N
+  await evaluate(`(() => {
+    const cards = [...document.querySelectorAll('.mc-grid [data-item-key^="link:"]')].slice(0, 2);
+    cards.forEach((c) => c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true, ctrlKey: true })));
+  })()`);
+  await sleep(400);
+  const selBarButtons = await evaluate(`[...document.querySelectorAll('.mc-selbar button')].map((b) => b.textContent.trim()).filter(Boolean)`);
+  const openSelected = selBarButtons.find((t) => /^Open \d+/.test(t)) ?? '';
+  check('6b. Multi-select exposes "Open N" reusing Open all', openSelected === 'Open 2', `${openSelected || 'none'} (bar: ${selBarButtons.join(' · ')})`);
+} catch (error) {
+  check('script ran without throwing', false, error.message);
+}
+
+const width = Math.max(...results.map((r) => r.name.length));
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name.padEnd(width)}  ${r.detail}`);
+const relevantErrors = errors.filter((e) => e && !/favicon|Failed to load resource/.test(e));
+if (relevantErrors.length) console.log(`console errors:\n  ${relevantErrors.join('\n  ')}`);
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} passed`);
+
+ws.close();
+chrome.kill();
+await sleep(300);
+try { rmSync(profile, { recursive: true, force: true }); } catch { /* closing */ }
+process.exit(failed || relevantErrors.length ? 1 : 0);

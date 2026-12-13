@@ -242,7 +242,7 @@ html:root .mc-jr-card .mc-card.is-open .mc-post-text {
   font-size: 9px !important;
 }
 .mc-density-compact .mc-post-text {
-  font: 500 14px / 20px var(--mc-font-ui);
+  font: 400 14px / 20px var(--mc-font-ui);
   -webkit-line-clamp: 4;
   flex: 1 1 0;
 }
@@ -342,7 +342,7 @@ html:root .mc-density-dense .mc-list .memex-row.is-post .memex-row-date {
 /* A column of its own, so the words line up down the list */
 html:root .mc-density-dense .mc-list .memex-row.is-post .memex-row-by {
   order: -1;
-  width: 15ch;
+  width: 116px;
   overflow: hidden;
   text-overflow: ellipsis;
   flex: none;
@@ -352,7 +352,7 @@ html:root .mc-density-dense .mc-list .memex-row.is-post .memex-row-title {
 }
 @media (max-width: 760px) {
   html:root .mc-density-dense .mc-list .memex-row.is-post .memex-row-by {
-    width: 8ch;
+    width: 68px;
   }
   html:root .mc-density-dense .mc-list .memex-row.is-post .memex-row-text {
     gap: 8px;

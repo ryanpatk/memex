@@ -247,6 +247,15 @@ const DecksPage = () => {
     document.title = chosen && deckId ? `${chosen.name} · memex` : 'Decks · memex';
   }, [chosen, deckId]);
 
+  // Picking a deck brings the deck view to the top without moving the decks list
+  const lastDeckIdRef = useRef<string | undefined>(deckId);
+  useEffect(() => {
+    if (lastDeckIdRef.current === deckId) return;
+    lastDeckIdRef.current = deckId;
+    const main = document.querySelector<HTMLElement>('.mc-shell-main');
+    if (main && main.scrollTop > 0) main.scrollTop = 0;
+  }, [deckId]);
+
   const showList = !phone || !deckId;
   // The deck once everything's in (its links too), so it takes the skeleton's place in one frame
   const showDeck = !isPending && Boolean(chosen) && (!phone || Boolean(deckId));

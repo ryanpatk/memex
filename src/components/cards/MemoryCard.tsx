@@ -15,6 +15,8 @@ export interface MemoryCardProps {
   metaDate?: string;
   /** `${type}:${id}`: lets the page resolve ⌘/⇧-clicks, ⌘A and drags. */
   itemKey?: string;
+  /** Real destination URL for link cards: enables native Cmd/Ctrl-click and middle-click background tabs. */
+  href?: string;
   onActivate?: () => void;
   selected?: boolean;
   selectionMode?: boolean;
@@ -56,6 +58,7 @@ const MemoryCard = ({
   meta,
   metaDate,
   itemKey,
+  href,
   onActivate,
   selected = false,
   selectionMode = false,
@@ -78,6 +81,13 @@ const MemoryCard = ({
   const handleClick = (event: MouseEvent<HTMLElement>) => {
     if (!interactive) return;
     if ((event.target as HTMLElement).closest('button, a, input')) return;
+    onActivate();
+  };
+
+  const handleLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (!interactive) return;
+    event.preventDefault();
     onActivate();
   };
 
@@ -135,7 +145,14 @@ const MemoryCard = ({
       ) : (
         <div className="mc-card-body">
           {agent && textKind && <AgentBadge name={agent} />}
-          {content ?? <p className="mc-card-title">{title}</p>}
+          {content ??
+            (href ? (
+              <a className="mc-card-link" href={href} target="_blank" rel="noopener noreferrer" onClick={handleLinkClick}>
+                <p className="mc-card-title">{title}</p>
+              </a>
+            ) : (
+              <p className="mc-card-title">{title}</p>
+            ))}
           {excerpt && <p className="mc-card-excerpt">{excerpt}</p>}
           {below}
         </div>

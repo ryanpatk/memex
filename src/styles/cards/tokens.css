@@ -38,9 +38,9 @@
   font-family: 'Nunito Fallback';
   src: local('Arial Bold'), local('Arial-BoldMT');
   font-weight: 900;
-  size-adjust: 101.4%;
-  ascent-override: 99.7%;
-  descent-override: 34.81%;
+  size-adjust: 99.5%;
+  ascent-override: 101.6%;
+  descent-override: 35.48%;
   line-gap-override: 0%;
 }
 /* Inter gets wider with each weight and Arial has two: one stand-in a weight,

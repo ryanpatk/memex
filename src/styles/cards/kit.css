@@ -1363,6 +1363,54 @@ textarea.mc-inp {
 .mc-menu[hidden] {
   display: none;
 }
+.mc-menu.is-searchable {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.mc-menu-search-wrap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  margin-bottom: 8px;
+  min-height: 44px;
+  border-radius: 14px;
+  background: var(--mc-well);
+  color: var(--mc-mut);
+}
+.mc-menu-search-wrap svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.mc-menu-search {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--mc-ink);
+  font: 600 16px / 1.3 var(--mc-font-ui);
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  outline: none;
+}
+.mc-menu-search::placeholder {
+  color: var(--mc-mut);
+}
+.mc-menu-items {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mc-menu-empty {
+  margin: 0;
+  padding: 16px;
+  font: 600 15px / 1.4 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
 .mc-mi {
   appearance: none;
   border: 0;
@@ -2619,26 +2667,46 @@ html[data-theme='dark'] .mc-diff .is-ins {
   font: 500 18px / 1.3 var(--mc-font-ui);
   color: var(--mc-mut);
 }
+.mc-tray-scroll {
+  max-height: var(--mc-tray-scroll-max-h, min(36dvh, 260px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin: -4px;
+}
 .mc-tray-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
 }
-.mc-tray-pills .mc-pill.is-drop {
-  transform: scale(1.08);
+.mc-tray-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1.5px solid var(--mc-line);
 }
-.mc-tray .mc-pill.mc-tray-new {
+.mc-tray-pills .mc-pill.is-drop,
+.mc-tray-actions .mc-pill.is-drop {
+  transform: scale(1.06);
+}
+.mc-tray .mc-pill.mc-tray-new,
+.mc-tray .mc-pill.mc-tray-all {
   width: auto;
   padding: 0 24px;
   gap: 8px;
   font: 800 20px / 1 var(--mc-font-display);
   color: var(--mc-mut);
 }
-.mc-tray .mc-pill.mc-tray-new svg {
+.mc-tray .mc-pill.mc-tray-new svg,
+.mc-tray .mc-pill.mc-tray-all svg {
   width: 22px;
   height: 22px;
 }
-.mc-tray .mc-pill.mc-tray-new.is-drop {
+.mc-tray .mc-pill.mc-tray-new.is-drop,
+.mc-tray .mc-pill.mc-tray-all.is-drop {
   color: var(--mc-ink);
   outline-style: solid;
 }

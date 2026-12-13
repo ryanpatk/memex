@@ -19,6 +19,7 @@ interface SpacePillProps {
   ariaLabel?: string;
   ariaPressed?: boolean;
   dropHandlers?: {
+    'data-tray-target'?: string;
     onDragEnter: (event: DragEvent) => void;
     onDragOver: (event: DragEvent) => void;
     onDragLeave: (event: DragEvent) => void;

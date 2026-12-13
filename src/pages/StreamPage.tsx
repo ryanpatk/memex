@@ -6,10 +6,12 @@ import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
 import { saveLink } from '../data/linkSaves';
-import { createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, updateLink, updateNote, updateTask, updateView } from '../data/writes';
+import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import { openAll } from '../utils/openAll';
 import SaveAsDeck from '../components/decks/SaveAsDeck';
 import DeckPicker from '../components/decks/DeckPicker';
+import DeckBuilderPanel from '../components/decks/DeckBuilderPanel';
+import { consumeBackgroundTabTip, readBuilderPreference, resolveBuilderDeck, writeBuilderDeckId, writeBuilderOpen } from '../utils/deckBuilder';
 import EverythingBar from '../components/cards/EverythingBar';
 import TimelineView from '../components/cards/TimelineView';
 import DensityButton from '../components/decks/DensityButton';
@@ -306,8 +308,36 @@ const StreamPage = () => {
   const { data: noteMembership } = useProfileNoteMembership();
   const { data: taskMembership } = useProfileTaskMembership();
   const { toast, flash, dismiss: dismissToast, handleAnimationEnd } = useFeedbackToast();
-  const { decks, index: deckIndex, settled: decksSettled } = useDeckData();
+  const { decks, rows: deckRows, index: deckIndex, settled: decksSettled } = useDeckData();
   const deckColor = useDeckColor();
+
+  // Optional building-deck mode: desktop right-hand live panel / phone compact bottom tray
+  const [builderOpen, setBuilderOpen] = useState(() => readBuilderPreference().open);
+  const [builderDeckId, setBuilderDeckId] = useState<string | null>(() => readBuilderPreference().deckId);
+  const toggleBuilder = useCallback(() => {
+    setBuilderOpen((prev) => {
+      const next = !prev;
+      writeBuilderOpen(next);
+      return next;
+    });
+  }, []);
+  const selectBuilderDeck = useCallback((id: string) => {
+    setBuilderDeckId(id);
+    writeBuilderDeckId(id);
+  }, []);
+  const activeBuilderDeck = useMemo(() => resolveBuilderDeck(decks, builderDeckId), [builderDeckId, decks]);
+  const activeBuilderContents = useMemo(
+    () => (builderOpen && activeBuilderDeck ? deckIndex.contents(activeBuilderDeck.id) : null),
+    [activeBuilderDeck, builderOpen, deckIndex],
+  );
+  const builderLinkIds = useMemo(() => {
+    const set = new Set<string>();
+    if (!activeBuilderContents) return set;
+    for (const entry of activeBuilderContents.entries) {
+      if (entry.item.type === 'link') set.add(entry.item.link.id);
+    }
+    return set;
+  }, [activeBuilderContents]);
 
   /* ---------- URL state: type filter, tag filter, open note ---------- */
 
@@ -1164,6 +1194,62 @@ const StreamPage = () => {
   });
   const previewBroken = useStableCallback(markPreviewBroken);
   const removeLinkCard = useStableCallback(handleDeleteLink);
+  const handleCardBackgroundOpen = useStableCallback(() => {
+    const tip = consumeBackgroundTabTip();
+    if (tip) flash(tip);
+  });
+  const handleCardAddToDeck = useStableCallback((link: LinkWithTag, anchor: HTMLElement | null) => {
+    setPickFor({ linkIds: [link.id], anchor });
+  });
+  const handleCardCopyLink = useStableCallback(async (link: LinkWithTag) => {
+    try {
+      await navigator.clipboard.writeText(link.url);
+      cue('confirm');
+      flash('Link copied.');
+    } catch {
+      flash('Couldn’t copy the link.');
+    }
+  });
+  const toggleLinkInBuilder = useStableCallback((link: LinkWithTag) => {
+    let target = activeBuilderDeck;
+    if (!target) {
+      target = createDeck({ name: 'New deck' });
+      selectBuilderDeck(target.id);
+    }
+    const existing = activeBuilderContents?.entries.find((entry) => entry.item.type === 'link' && entry.item.link.id === link.id);
+    if (existing) {
+      cue('dismiss');
+      if (existing.origin === 'rule') {
+        hideInDeck(target.id, [link.id]);
+        flash(`Hidden from “${target.name}”.`, {
+          label: 'Undo',
+          onClick: () => {
+            unhideInDeck(target.id, [link.id]);
+            dismissToast();
+          },
+        });
+      } else {
+        removeFromDeck(target.id, [link.id]);
+        flash(`Removed from “${target.name}”.`, {
+          label: 'Undo',
+          onClick: () => {
+            addToDeck(target.id, [link.id]);
+            dismissToast();
+          },
+        });
+      }
+      return;
+    }
+    addToDeck(target.id, [link.id]);
+    cue('move');
+    flash(`Added to “${target.name}”.`, {
+      label: 'Undo',
+      onClick: () => {
+        removeFromDeck(target.id, [link.id]);
+        dismissToast();
+      },
+    });
+  });
 
   /** What the stream shows: a new value is a new query (scroll to top, crossfade). */
   const gridQueryKey = useMemo(
@@ -1601,6 +1687,11 @@ const StreamPage = () => {
           selected={isSelected}
           selectionMode={selectionMode}
           pinned={pinsApi.isPinned(item.link.id)}
+          inBuilderDeck={builderOpen && builderLinkIds.has(item.link.id)}
+          onToggleBuilderDeck={builderOpen ? toggleLinkInBuilder : undefined}
+          onAddToDeck={handleCardAddToDeck}
+          onBackgroundOpen={handleCardBackgroundOpen}
+          onCopyLink={handleCardCopyLink}
         />
       );
     }
@@ -1663,7 +1754,7 @@ const StreamPage = () => {
   const chips = useMemo(() => queryChips(shownChipQuery, queryNames), [queryNames, shownChipQuery]);
   const facetSites = useMemo(() => topSites(allItems, 10), [allItems]);
   const facetDecks = useMemo(
-    () => decksByRecent(decks).slice(0, 14).map((deck) => ({ id: deck.id, name: deck.name, color: deckColor(deck) })),
+    () => decksByRecent(decks).map((deck) => ({ id: deck.id, name: deck.name, color: deckColor(deck) })),
     [deckColor, decks],
   );
   const removeQueryChip = useCallback((chip: QueryChip) => setChipQuery(removeChip(chipQuery, chip)), [chipQuery, setChipQuery]);
@@ -1892,6 +1983,7 @@ const StreamPage = () => {
       if (!key || event.touches.length !== 1 || !(event.target as HTMLElement).closest('.memex-stream-body:not(.is-timeline)')) return;
       press = setTimeout(() => {
         press = null;
+        if (document.documentElement.classList.contains('is-item-dragging')) return;
         const item = itemsRef.current.get(key);
         if (!item || isPendingItem(item)) return;
         pressed = true;
@@ -2119,7 +2211,7 @@ const StreamPage = () => {
     }
 
     return (
-      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}`}>
+      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}`}>
         {openNoteItem ? (
           <NoteEditor
             note={openNoteItem}
@@ -2155,6 +2247,8 @@ const StreamPage = () => {
               saveDeckRef={saveDeckButtonRef}
               onSaveAsDeck={openSaveAsDeck}
               canSaveDeck={searching || selectedLinks.length > 0}
+              builderOpen={builderOpen}
+              onToggleBuilder={toggleBuilder}
               tools={
                 <>
                   <DensityButton density={density} onChange={setDeviceDensity} />
@@ -2247,9 +2341,41 @@ const StreamPage = () => {
                   </p>
                 ))
               ))}
-            <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream is-${view}`}>
-              {body}
+            <div className={`mc-ev-workspace${builderOpen && !phone ? ' has-builder' : ''}`}>
+              <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream is-${view}`}>
+                {body}
+              </div>
+              {builderOpen && !phone && (
+                <DeckBuilderPanel
+                  phone={false}
+                  decks={decks}
+                  activeDeck={activeBuilderDeck}
+                  contents={activeBuilderContents}
+                  rows={deckRows}
+                  colorOf={deckColor}
+                  onSelectDeck={selectBuilderDeck}
+                  onClose={toggleBuilder}
+                  onOpenLink={handleOpenLinkDetails}
+                  flash={flash}
+                  dismiss={dismissToast}
+                />
+              )}
             </div>
+            {builderOpen && phone && (
+              <DeckBuilderPanel
+                phone
+                decks={decks}
+                activeDeck={activeBuilderDeck}
+                contents={activeBuilderContents}
+                rows={deckRows}
+                colorOf={deckColor}
+                onSelectDeck={selectBuilderDeck}
+                onClose={toggleBuilder}
+                onOpenLink={handleOpenLinkDetails}
+                flash={flash}
+                dismiss={dismissToast}
+              />
+            )}
           </>
         )}
 

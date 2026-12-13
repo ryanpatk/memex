@@ -1,0 +1,596 @@
+/*
+ * Building-deck mode (desktop optional right-hand panel + phone compact
+ * expandable bottom tray) and card interaction enhancements (image hover-zoom
+ * shield, native card links, quick add-to-deck button).
+ *
+ * Layout values use CSS variables so alternative themes or restyles can
+ * override width, spacing, surfaces and radii without changing components.
+ */
+
+:root {
+  --mc-builder-w: clamp(300px, 27vw, 376px);
+  --mc-builder-gap: 24px;
+  --mc-builder-top: 124px;
+  --mc-builder-radius: 22px;
+  --mc-builder-bg: var(--mc-paper);
+  --mc-builder-border: var(--mc-line);
+  --mc-builder-tray-bottom: calc(84px + env(safe-area-inset-bottom));
+  --mc-builder-tray-h: 64px;
+}
+
+/* ---------- Workspace split (desktop) ---------- */
+
+.mc-ev-workspace {
+  min-width: 0;
+}
+.mc-ev-page.is-timeline .mc-ev-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 761px) {
+  .mc-ev-workspace.has-builder {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--mc-builder-w);
+    gap: var(--mc-builder-gap);
+    align-items: start;
+  }
+  .mc-ev-page.is-timeline .mc-ev-workspace.has-builder {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+/* ---------- Desktop right-hand panel ---------- */
+
+.mc-builder-panel {
+  position: sticky;
+  top: var(--mc-builder-top);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--mc-builder-top) - 24px);
+  margin-top: 12px;
+  border-radius: var(--mc-builder-radius);
+  background: var(--mc-builder-bg);
+  box-shadow: var(--mc-bevel), var(--mc-sh2), 0 0 0 1.5px var(--mc-builder-border) inset;
+  overflow: hidden;
+  transition: box-shadow var(--mc-m-fast) var(--mc-ease);
+}
+.mc-builder-panel.is-drop,
+.mc-builder-tray.is-drop {
+  box-shadow: 0 0 0 3px var(--mc-pri), var(--mc-sh3);
+}
+.mc-builder-head {
+  flex: none;
+  padding: 14px 14px 12px;
+  border-bottom: 1.5px solid var(--mc-builder-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mc-builder-head-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mc-builder-head-top .mc-anchor {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.mc-builder-pick-btn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--mc-well);
+  color: var(--mc-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 16px / 1.2 var(--mc-font-display);
+  cursor: pointer;
+  text-align: left;
+}
+.mc-builder-pick-btn span:nth-child(2) {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-builder-pick-btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--mc-mut);
+}
+.mc-builder-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mc-builder-c, var(--mc-pri));
+  flex: none;
+}
+.mc-builder-close {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mc-mut);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.mc-builder-close svg {
+  width: 18px;
+  height: 18px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-builder-close:hover,
+  .mc-builder-icon:hover {
+    background: var(--mc-well);
+    color: var(--mc-ink);
+  }
+}
+.mc-builder-head-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 600 13px / 1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+.mc-builder-sub strong {
+  color: var(--mc-ink);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.mc-builder-head-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.mc-builder-action,
+.mc-builder-open-link {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mc-pri-ink, var(--mc-pri));
+  font: 700 13px / 1.2 var(--mc-font-ui);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.mc-builder-action svg,
+.mc-builder-open-link svg {
+  width: 14px;
+  height: 14px;
+}
+.mc-builder-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.mc-builder-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--mc-mut);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.mc-builder-empty svg {
+  width: 24px;
+  height: 24px;
+  opacity: 0.6;
+}
+.mc-builder-empty p {
+  margin: 0;
+  font: 700 15px / 1.3 var(--mc-font-ui);
+  color: var(--mc-ink);
+}
+.mc-builder-empty span {
+  font: 500 13px / 1.4 var(--mc-font-ui);
+}
+.mc-builder-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mc-builder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-builder-row:hover {
+    background: var(--mc-well);
+  }
+}
+.mc-builder-row-main {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--mc-ink);
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.mc-builder-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--mc-bg);
+  flex: none;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font: 800 14px / 1 var(--mc-font-display);
+  color: var(--mc-mut);
+}
+.mc-builder-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mc-builder-thumb img.is-fav {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+.mc-builder-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 0;
+}
+.mc-builder-row-title {
+  font: 700 14px / 1.25 var(--mc-font-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-builder-row-host {
+  font: 500 12px / 1.25 var(--mc-font-ui);
+  color: var(--mc-mut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mc-builder-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.mc-builder-icon {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mc-mut);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.mc-builder-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.mc-builder-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Phone compact bottom tray ---------- */
+
+.mc-builder-tray {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: var(--mc-builder-tray-bottom);
+  z-index: calc(var(--mc-z-bar, 40) + 2);
+  border-radius: 20px;
+  background: var(--mc-builder-bg);
+  color: var(--mc-ink);
+  box-shadow: var(--mc-bevel), var(--mc-sh3), 0 0 0 1.5px var(--mc-builder-border) inset;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: min(62dvh, 460px);
+}
+.mc-builder-tray-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 54px;
+  padding: 6px 8px 6px 12px;
+}
+.mc-builder-tray-toggle {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.mc-builder-tray-name {
+  font: 800 15px / 1.2 var(--mc-font-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1 1 0;
+}
+.mc-builder-count {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mc-well);
+  color: var(--mc-ink);
+  font: 800 13px / 1.3 var(--mc-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.mc-builder-tray-thumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.mc-builder-mini {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--mc-bg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font: 800 11px / 1 var(--mc-font-display);
+  color: var(--mc-mut);
+  box-shadow: 0 0 0 1px var(--mc-line) inset;
+}
+.mc-builder-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mc-builder-mini img.is-fav {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+.mc-builder-chevron {
+  display: grid;
+  place-items: center;
+  color: var(--mc-mut);
+  flex: none;
+}
+.mc-builder-chevron svg {
+  width: 18px;
+  height: 18px;
+}
+.mc-builder-tray-bar .mc-builder-close {
+  width: 44px;
+  height: 44px;
+}
+.mc-builder-tray-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1.5px solid var(--mc-builder-border);
+}
+.mc-builder-tray-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+}
+.mc-builder-tray-controls .mc-anchor {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.mc-builder-tray .mc-builder-icon {
+  width: 40px;
+  height: 40px;
+}
+
+/* Keep the bottom tray from covering the phone Cards grid tail or Timeline composer */
+@media (max-width: 760px) {
+  .mc-ev-page.has-builder .memex-stream-body.mc-stream {
+    padding-bottom: calc(var(--mc-builder-tray-h) + 28px);
+  }
+  .mc-ev-page.has-builder.is-timeline .jr-composer {
+    margin-bottom: calc(var(--mc-builder-tray-h) + 12px);
+  }
+  .mc-ev-page.has-selection-bar .mc-builder-tray {
+    bottom: calc(156px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- Card image hover-zoom shield (item 5) ---------- */
+
+.mc-card-pic-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  flex: none;
+  border-radius: var(--mc-r-pic);
+  overflow: hidden;
+  background: var(--mc-well);
+  /* A pale picture keeps its edge on the white card */
+  outline: 1px solid var(--mc-pic-edge);
+  outline-offset: -1px;
+}
+.mc-card-pic-wrap > .mc-card-pic {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto !important;
+  border-radius: 0;
+  outline: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.mc-card-pic-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: transparent;
+  pointer-events: auto;
+  user-select: none;
+}
+.mc-card.is-post .mc-card-pic-wrap.mc-post-pic {
+  border-radius: 14px;
+}
+.mc-density-compact .mc-card-pic-wrap {
+  aspect-ratio: 16 / 10 !important;
+  border-radius: 12px;
+}
+.mc-density-compact .mc-card.is-post .mc-card-pic-wrap.mc-post-pic {
+  width: 56px;
+  height: 56px;
+  aspect-ratio: auto !important;
+  border-radius: 10px;
+  order: 2;
+}
+@media (max-width: 760px) {
+  .mc-density-compact .mc-card.is-post .mc-card-pic-wrap.mc-post-pic {
+    width: 100%;
+  }
+}
+/* List row thumbnail shield */
+.memex-row-thumb {
+  position: relative;
+}
+.memex-row-thumb img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.memex-row-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+/* ---------- Native card link (item 6a) ---------- */
+
+.mc-card-link {
+  color: inherit;
+  text-decoration: none;
+  display: block;
+  min-width: 0;
+}
+.mc-density-compact .mc-post-main > .mc-card-link {
+  flex: 1 1 0;
+}
+@media (max-width: 760px) {
+  .mc-density-compact .mc-post-main > .mc-card-link {
+    flex: none;
+  }
+}
+.mc-card-link:focus-visible {
+  outline: 3px solid var(--mc-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ---------- Quick add/remove button in building-deck mode ---------- */
+
+.mc-card-build-btn {
+  order: 3;
+  background: var(--mc-paper);
+  color: var(--mc-ink);
+  box-shadow: 0 2px 8px color-mix(in srgb, #000 18%, transparent), 0 0 0 1.5px var(--mc-line) inset;
+}
+.mc-card-build-btn.is-in {
+  background: var(--mc-pri);
+  color: #fff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--mc-pri) 35%, transparent);
+}
+.mc-ev-page.has-builder .mc-card-hover {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mc-ev-page.has-builder .mc-card:not(:hover, :focus-within) .mc-card-hover > :not(.mc-card-build-btn.is-in) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mc-ev-page.has-builder .mc-card:hover .mc-card-hover > *,
+  .mc-ev-page.has-builder .mc-card:focus-within .mc-card-hover > * {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .mc-ev-page.has-builder .mc-card-hover {
+    display: flex;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    right: 6px;
+    top: 6px;
+  }
+  .mc-ev-page.has-builder .mc-card-hover > :not(.mc-card-build-btn) {
+    display: none !important;
+  }
+  .mc-ev-page.has-builder .mc-card-build-btn {
+    position: relative;
+    width: 34px;
+    height: 34px;
+  }
+  /* 44px minimum touch target without crowding 2-column phone cards */
+  .mc-ev-page.has-builder .mc-card-build-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+  .mc-ev-page.has-builder .mc-card.is-post .mc-post-by {
+    padding-right: 36px;
+  }
+}

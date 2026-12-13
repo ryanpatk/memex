@@ -7,4 +7,5 @@ export { createMemoryRepository } from './repository';
 export type { MemoryData, MemoryRepositoryOptions } from './repository';
 export { createDemoData } from './demoData';
 export { withBulkItems, bulkCountFor } from './bulkData';
+export { withManyDecks } from './manyDecks';
 export { createEmptyData, createOneData, createWorstData } from './worstData';

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowUpRight,
   Copy,
+  ExternalLink,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -32,6 +33,8 @@ import { useProfiles } from '../../hooks/useProfiles';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
 import { useProfileLinkMembership } from '../../hooks/useProfileLinks';
 import { cue } from '../../utils/sound';
+import { consumeBackgroundTabTip } from '../../utils/deckBuilder';
+import { openUrlInBackgroundTab } from '../../utils/openUrlInBackgroundTab';
 import EditLinkSheet from './EditLinkSheet';
 import Menu from './Menu';
 import Sheet from './Sheet';
@@ -155,6 +158,12 @@ const OpenCardSheet = ({
     onFeedback(isPinned ? 'Unpinned.' : pinSpaceName ? `Pinned in ${pinSpaceName}.` : 'Pinned.');
   };
 
+  const openInBackground = () => {
+    openUrlInBackgroundTab(link.url);
+    const tip = consumeBackgroundTabTip();
+    if (tip) onFeedback(tip);
+  };
+
   return (
     <>
       <Sheet open={open && !editing} onClose={onClose} label={title} width={1120} initialFocus={openRef} className="mc-open-card">
@@ -250,6 +259,7 @@ const OpenCardSheet = ({
                 label="Card actions"
                 align="start"
                 entries={[
+                  { id: 'bg', label: 'Open in background', icon: <ExternalLink />, onSelect: openInBackground },
                   { id: 'copy', label: 'Copy link', icon: <Copy />, onSelect: () => void copy() },
                   {
                     id: 'pin',

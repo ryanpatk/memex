@@ -28,7 +28,22 @@
   }
   .mc-deck-list {
     position: sticky;
-    top: 96px;
+    top: var(--mc-deck-list-top, 96px);
+    display: flex;
+    flex-direction: column;
+    max-height: var(--mc-deck-list-max-h, calc(100dvh - 128px));
+    overflow: hidden;
+  }
+  .mc-deck-list .mc-deck-items {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    margin: -4px;
+  }
+  .mc-deck-list .mc-deck-new {
+    flex: none;
   }
 }
 .mc-deck-group + .mc-deck-group {

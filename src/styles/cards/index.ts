@@ -17,5 +17,6 @@ import './space.css';
 import './settings.css';
 import './decks.css';
 import './content.css';
+import './builder.css';
 import './palette.css';
 import './auth.css';

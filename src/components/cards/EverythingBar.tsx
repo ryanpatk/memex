@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
-import { ArrowDownUp, ChevronDown, Layers, Plus, Search, X } from 'lucide-react';
+import { ArrowDownUp, ChevronDown, Layers, PanelRight, Plus, Search, X } from 'lucide-react';
 import {
   MEDIA_KINDS,
   SAVED_LABELS,
@@ -19,6 +19,7 @@ import {
 } from '@memex/core';
 import Menu, { type MenuEntry } from './Menu';
 import PasteButton from './PasteButton';
+import { orderFilterDecks } from '../../utils/deckBuilder';
 
 /*
  * Everything's head (docs/library-views.md → The bar): the search field is
@@ -67,6 +68,9 @@ interface EverythingBarProps {
   saveDeckRef: Ref<HTMLButtonElement>;
   onSaveAsDeck: () => void;
   canSaveDeck: boolean;
+  /** Optional building-deck mode toggle. */
+  builderOpen?: boolean;
+  onToggleBuilder?: () => void;
 }
 
 const EverythingBar = (props: EverythingBarProps) => {
@@ -93,17 +97,20 @@ const EverythingBar = (props: EverythingBarProps) => {
     { kind: 'separator', id: 'sep' },
     ...SAVED_RANGES.map((range): MenuEntry => ({ id: range, label: SAVED_LABELS[range], checked: query.saved === range, onSelect: () => onQuery({ ...query, saved: query.saved === range ? null : range }) })),
   ];
+  const orderedDecks = orderFilterDecks(props.decks, query.decks);
   const deckEntries: MenuEntry[] = [
     { id: 'any', label: 'In any deck', checked: query.in === 'deck', onSelect: () => onQuery({ ...query, in: query.in === 'deck' ? null : 'deck' }) },
-    ...(props.decks.length ? [{ kind: 'separator', id: 'sep' } as MenuEntry] : []),
-    ...props.decks.map((deck): MenuEntry => ({ id: deck.id, label: deck.name, color: deck.color, checked: query.decks.includes(deck.id), onSelect: () => onQuery({ ...query, in: query.in === 'deck' ? null : query.in, decks: toggle(query.decks, deck.id) }) })),
+    ...(orderedDecks.length ? [{ kind: 'separator', id: 'sep' } as MenuEntry] : []),
+    ...orderedDecks.map((deck): MenuEntry => ({ id: deck.id, label: deck.name, color: deck.color, checked: query.decks.includes(deck.id), onSelect: () => onQuery({ ...query, in: query.in === 'deck' ? null : query.in, decks: toggle(query.decks, deck.id) }) })),
   ];
 
-  const facet = (label: string, on: boolean, entries: MenuEntry[]) => (
+  const facet = (label: string, on: boolean, entries: MenuEntry[], options?: { searchable?: boolean; searchPlaceholder?: string }) => (
     <Menu
       label={label}
       align="start"
       entries={entries}
+      searchable={options?.searchable}
+      searchPlaceholder={options?.searchPlaceholder}
       trigger={(triggerProps) => (
         <button {...triggerProps} type="button" className={`mc-ev-facet${on ? ' is-on' : ''}`}>
           <span>{label}</span>
@@ -205,7 +212,7 @@ const EverythingBar = (props: EverythingBarProps) => {
         {facet(typeName, typeOn > 0, typeEntries)}
         {facet('Site', query.sites.length + query.sources.length > 0, siteEntries)}
         {facet('Saved', query.saved !== null, savedEntries)}
-        {facet('In a deck', query.in === 'deck' || query.decks.length > 0, deckEntries)}
+        {facet('In a deck', query.in === 'deck' || query.decks.length > 0, deckEntries, { searchable: props.decks.length > 8, searchPlaceholder: 'Filter decks…' })}
         <button type="button" className={`mc-ev-facet${query.in === 'loose' ? ' is-on' : ''}`} aria-pressed={query.in === 'loose'} onClick={() => onQuery({ ...query, in: query.in === 'loose' ? null : 'loose', decks: query.in === 'loose' ? query.decks : [] })}>
           Loose
         </button>
@@ -219,6 +226,17 @@ const EverythingBar = (props: EverythingBarProps) => {
           <span>Save as deck</span>
           <kbd className="mc-kb" aria-hidden="true">S</kbd>
         </button>
+        {props.onToggleBuilder && (
+          <button
+            type="button"
+            className={`mc-ev-facet mc-ev-build${props.builderOpen ? ' is-on' : ''}`}
+            aria-pressed={Boolean(props.builderOpen)}
+            onClick={props.onToggleBuilder}
+          >
+            <PanelRight aria-hidden="true" />
+            <span>Build deck</span>
+          </button>
+        )}
       </div>
     </div>
   );

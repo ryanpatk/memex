@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { Check, ExternalLink } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
+import { Check, Copy, ExternalLink, Layers, MoreHorizontal, Plus } from 'lucide-react';
 import {
   type LinkWithTag,
   type NoteWithTags,
@@ -13,6 +13,7 @@ import {
   getLinkTitle,
   isXPost,
   linkContentMeta,
+  openableUrl,
   postTitle,
   hostOf,
   isOverdue,
@@ -25,10 +26,11 @@ import { guessImageRatio } from '../../utils/imageRatios';
 import { MC_MAX_PICTURE_RATIO, withoutBlankLines } from '../../utils/memoryCardEstimates';
 import { useImageRatio } from '../../hooks/useImageRatio';
 import { useShownRatio } from '../../hooks/useShownRatio';
-import { handleBackgroundLinkClick } from '../../utils/openUrlInBackgroundTab';
+import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../../utils/openUrlInBackgroundTab';
 import SaveState from './SaveState';
 import { isUnsaved } from '../../utils/saveState';
 import MemoryCard from './MemoryCard';
+import Menu from './Menu';
 import { linkLabelMeta } from './cardMeta';
 import type { CardLabel } from './LabelStrip';
 import { AuthorLine, QuotedPost } from './PostParts';
@@ -71,6 +73,15 @@ interface LinkMemoryCardProps {
   pinned?: boolean;
   /** In the Timeline a card reads like a message: more of the words, with a “more” control. */
   variant?: 'grid' | 'timeline';
+  /** Building-deck mode: whether this link is already in the active deck, and one-click toggle. */
+  inBuilderDeck?: boolean;
+  onToggleBuilderDeck?: (link: LinkWithTag) => void;
+  /** Quick “Add to deck…” from the card menu. */
+  onAddToDeck?: (link: LinkWithTag, anchor: HTMLElement | null) => void;
+  /** Called after “Open in background” from the card menu (shows the one-time tip). */
+  onBackgroundOpen?: (link: LinkWithTag) => void;
+  /** Called after “Copy link” from the card menu. */
+  onCopyLink?: (link: LinkWithTag) => void;
 }
 
 /** Roughly how many lines some words take at ~44 characters a line (enough to know a “more” is worth showing). */
@@ -104,6 +115,11 @@ const LinkMemoryCardBase = ({
   selectionMode = false,
   pinned = false,
   variant = 'grid',
+  inBuilderDeck = false,
+  onToggleBuilderDeck,
+  onAddToDeck,
+  onBackgroundOpen,
+  onCopyLink,
 }: LinkMemoryCardProps) => {
   const text = cardText(link);
   // Just saved, its words on their way (a row left pending long ago isn't waiting for anything)
@@ -140,39 +156,121 @@ const LinkMemoryCardBase = ({
     [imageRef],
   );
 
+  const safeHref = openableUrl(link.url) ? link.url : undefined;
+  const pictureAspect = `1 / ${Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.45, shownRatio))}`;
+  // Wrap the <img> with a transparent pointer shield so hover-zoom browser
+  // extensions listening for mouseover on <img> never steal the cursor during drags.
   const picture = imageUrl ? (
-    <img
-      ref={setImage}
-      className={`mc-card-pic${post ? ' mc-post-pic' : ''}${loaded ? ' is-loaded' : ''}`}
-      src={imageUrl}
-      alt=""
-      decoding="async"
-      // Picture cards hold the same 28px card at a 12px inset: the picture
-      // box keeps its ratio, clamped so one tall pin can’t fill a column
-      style={{ aspectRatio: `1 / ${Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.45, shownRatio))}` } as CSSProperties}
-      onLoad={(event) => reveal(event.currentTarget)}
-      onError={() => onImageError?.(link.id)}
-    />
+    <span className={`mc-card-pic-wrap${post ? ' mc-post-pic' : ''}`} style={{ aspectRatio: pictureAspect } as CSSProperties}>
+      <img
+        ref={setImage}
+        className={`mc-card-pic${post ? ' mc-post-pic' : ''}${loaded ? ' is-loaded' : ''}`}
+        src={imageUrl}
+        alt={title}
+        draggable={false}
+        decoding="async"
+        onLoad={(event) => reveal(event.currentTarget)}
+        onError={() => onImageError?.(link.id)}
+      />
+      <span className="mc-card-pic-shield" aria-hidden="true" />
+    </span>
   ) : null;
+
+  const handlePostTextLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onActivate(link);
+  };
 
   const unsaved = isUnsaved(link.save_state) ? <SaveState table="links" id={link.id} state={link.save_state} onRemove={onRemove && (() => onRemove(link))} /> : undefined;
   const hover = (
-    <a
-      className="mc-rb is-small"
-      href={link.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={handleBackgroundLinkClick}
-      aria-label={`Open ${title} in a new tab`}
-      title="Open link"
-    >
-      <ExternalLink aria-hidden="true" />
-    </a>
+    <>
+      {onToggleBuilderDeck && (
+        <button
+          type="button"
+          className={`mc-rb is-small mc-card-build-btn${inBuilderDeck ? ' is-in' : ''}`}
+          aria-pressed={inBuilderDeck}
+          aria-label={inBuilderDeck ? `Remove ${title} from active deck` : `Add ${title} to active deck`}
+          title={inBuilderDeck ? 'In active deck (click to remove)' : 'Add to active deck'}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleBuilderDeck(link);
+          }}
+        >
+          {inBuilderDeck ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+        </button>
+      )}
+      {safeHref && (
+        <a
+          className="mc-rb is-small"
+          href={safeHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={handleBackgroundLinkClick}
+          aria-label={`Open ${title} in a new tab`}
+          title="Open link"
+        >
+          <ExternalLink aria-hidden="true" />
+        </a>
+      )}
+      {safeHref && (
+        <Menu
+          label="Card actions"
+          align="end"
+          entries={[
+            {
+              id: 'open-bg',
+              label: 'Open in background',
+              icon: <ExternalLink />,
+              onSelect: () => {
+                openUrlInBackgroundTab(safeHref);
+                onBackgroundOpen?.(link);
+              },
+            },
+            ...(onAddToDeck
+              ? [
+                  {
+                    id: 'add-deck',
+                    label: 'Add to deck…',
+                    icon: <Layers />,
+                    onSelect: () => onAddToDeck(link, null),
+                  },
+                ]
+              : []),
+            {
+              id: 'copy',
+              label: 'Copy link',
+              icon: <Copy />,
+              onSelect: () => {
+                if (onCopyLink) onCopyLink(link);
+                else void navigator.clipboard?.writeText(safeHref).catch(() => {});
+              },
+            },
+          ]}
+          trigger={(triggerProps) => (
+            <button
+              {...triggerProps}
+              type="button"
+              className="mc-rb is-small"
+              aria-label={`More actions for ${title}`}
+              title="Card actions"
+              onClick={(event) => {
+                event.stopPropagation();
+                triggerProps.onClick();
+              }}
+            >
+              <MoreHorizontal aria-hidden="true" />
+            </button>
+          )}
+        />
+      )}
+    </>
   );
   const shared = {
     label,
     meta,
     itemKey: itemKey('link', link.id),
+    href: safeHref,
     onActivate: () => onActivate(link),
     selected,
     selectionMode,
@@ -186,6 +284,13 @@ const LinkMemoryCardBase = ({
   if (post) {
     const quoted = held ? undefined : linkContentMeta(link)?.quoted;
     const long = variant === 'timeline' && !held && roughLines(text) > TIMELINE_LINES;
+    const postTextNode = text ? (
+      <span className="mc-post-text" dir="auto">
+        {variant === 'timeline' ? text : withoutBlankLines(text)}
+      </span>
+    ) : (
+      <span className="mc-post-text is-waiting" aria-hidden="true" />
+    );
     return (
       <MemoryCard
         {...shared}
@@ -198,12 +303,12 @@ const LinkMemoryCardBase = ({
           <>
             <AuthorLine link={link} />
             <span className="mc-post-main">
-              {text ? (
-                <span className="mc-post-text" dir="auto">
-                  {variant === 'timeline' ? text : withoutBlankLines(text)}
-                </span>
+              {safeHref ? (
+                <a className="mc-card-link" href={safeHref} target="_blank" rel="noopener noreferrer" onClick={handlePostTextLinkClick}>
+                  {postTextNode}
+                </a>
               ) : (
-                <span className="mc-post-text is-waiting" aria-hidden="true" />
+                postTextNode
               )}
               {picture}
             </span>
