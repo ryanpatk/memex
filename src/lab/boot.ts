@@ -11,7 +11,7 @@
  * lab's pages show the real app in frames, one direction each, and keeps the
  * direction while you click around inside one:
  *
- *   window.name = "lab:<direction>|<light or dark>|<cozy, compact or dense>"
+ *   window.name = "lab:<direction>|<light or dark>|<cozy, compact or dense>|<optional dial>"
  *
  * `?theme=dark` and `?density=dense` in the address do the same as the name.
  */
@@ -20,7 +20,7 @@ import { setDeviceDensity } from '../utils/density';
 import { LAB_SHARE_DECK, LAB_SHARE_TOKEN } from './data';
 import './skins';
 
-export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2'] as const;
+export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3'] as const;
 export type LabDirection = (typeof LAB_DIRECTIONS)[number];
 const isDirection = (value: unknown): value is LabDirection => (LAB_DIRECTIONS as readonly unknown[]).includes(value);
 
@@ -32,10 +32,12 @@ const direction = [fromPath, params.get('lab'), named[0]].find(isDirection) ?? n
 const theme = params.get('theme') ?? named.find((part) => part === 'dark' || part === 'light') ?? null;
 const density = params.get('density') ?? named.find((part) => part === 'cozy' || part === 'compact' || part === 'dense') ?? null;
 
+const dial = (params.get('dial') ?? named[3]) === 'calm' ? 'calm' : 'lively';
 const root = document.documentElement;
 
 const wear = () => {
   if (!direction) return;
+  if (direction === 'round-3') root.dataset.dial = dial;
   if (root.dataset.lab !== direction) root.dataset.lab = direction;
   if (direction !== 'current' && root.dataset.labSkin === undefined) root.dataset.labSkin = '';
   if (theme === 'dark' && root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
@@ -44,7 +46,7 @@ const wear = () => {
 
 if (direction) {
   // Remembered for this window (or frame), so the direction survives a click through the app
-  if (!fromPath) window.name = `lab:${[direction, theme, density].filter(Boolean).join('|')}`;
+  if (!fromPath) window.name = `lab:${[direction, theme, density, direction === 'round-3' ? dial : ''].join('|')}`;
   wear();
   // The app's own dark-mode switch writes the same attribute; in a lab frame the lab's choice holds
   if (theme) new MutationObserver(wear).observe(root, { attributes: true, attributeFilter: ['data-theme'] });

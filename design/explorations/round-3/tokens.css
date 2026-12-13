@@ -1,0 +1,147 @@
+/* Pocket Cards. Lively and Calm share dimensions so switching never reflows the grid. */
+html[data-lab='round-3'] {
+  --x-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --x-font-display: var(--x-font-ui);
+  --x-font-meta: var(--x-font-ui);
+  --x-font-mark: 'Nunito', 'Nunito Fallback', ui-rounded, system-ui, sans-serif;
+  --x-t-display: 36px;
+  --x-t-h1: 26px;
+  --x-t-h2: 20px;
+  --x-t-h3: 18px;
+  --x-t-lg: 15px;
+  --x-t-md: 14px;
+  --x-t-body: 13px;
+  --x-t-sm: 12px;
+  --x-lh-display: 1;
+  --x-lh-head: 1.15;
+  --x-lh-body: 1.4;
+  --x-track-display: -0.03em;
+  --x-track-head: -0.015em;
+  --x-track-caps: 0.06em;
+  --x-w-500: 400;
+  --x-w-600: 500;
+  --x-w-700: 600;
+  --x-w-800: 600;
+  --x-w-900: 700;
+
+  --x-s1: 4px;
+  --x-s2: 8px;
+  --x-s3: 12px;
+  --x-s4: 16px;
+  --x-s5: 20px;
+  --x-s6: 24px;
+  --x-s8: 32px;
+  --x-s10: 40px;
+  --x-s12: 48px;
+  --x-page-x: 24px;
+  --x-gutter: 16px;
+
+  --x-r-1: 4px;
+  --x-r-2: 7px;
+  --x-r-3: 10px;
+  --x-r-pill: 999px;
+
+  --x-bw: 1px;
+  --x-ring-w: 2px;
+  --x-ring-off: 2px;
+
+  --x-sh-pop: 0 0 0 1px var(--x-line), 0 8px 22px #11193620;
+  --x-sh-card: 0 1px 1px #101b350a;
+
+  --x-ctl: 36px;
+  --x-ctl-sm: 28px;
+  --x-field: 48px;
+  --x-hit: 44px;
+  --x-row-dense: 34px;
+  --x-row-touch: 44px;
+  --x-icon: 16px;
+
+  --x-grid-gap: 12px;
+  --x-card-pad: 6px;
+  --x-card-title: 670 14px/18px var(--x-font-ui);
+  --x-card-strip: 28px;
+
+  --x-m-press: 90ms;
+  --x-m-base: 160ms;
+  --x-m-write: 210ms;
+
+  --x-font-name: var(--x-font-mark);
+  --x-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --x-key-depth: 3px;
+  --x-step: 2px;
+  --x-bg: #e8effd;
+  --x-paper: #ffffff;
+  --x-well: #eef2f9;
+  --x-note: #fff2b5;
+  --x-ink: #172039;
+  --x-ink-2: #45516a;
+  --x-ink-3: #53607a;
+  --x-line: #c9d2e5;
+  --x-line-strong: #73809a;
+  --x-rule: var(--x-line);
+  --x-accent: #5077ff;
+  --x-accent-ink: #244bc8;
+  --x-on-accent: #ffffff;
+  --x-pri: #3056db;
+  --x-on-pri: #ffffff;
+  --x-key-base: #183aab;
+  --x-link: #0033cc;
+  --x-link-visited: #641dae;
+  --x-ring: var(--x-accent-ink);
+  --x-sel: var(--x-ring);
+  --x-sel-bg: #e4ecff;
+  --x-ok: #136d46;
+  --x-warn: #855300;
+  --x-err: #bd2732;
+  --x-err-bg: #fdecec;
+  --x-gold: #ffc928;
+  --x-on-gold: #392900;
+  --x-gold-edge: #967000;
+  --x-strip-ink: #111629;
+  --x-deck-coral: #ff5a6f;
+  --x-deck-cyan: #00b8f0;
+  --x-deck-gold: var(--x-gold);
+  --x-deck-blue: #5077ff;
+  --x-deck-violet: #b38cfd;
+  --x-deck-green: #2fbf71;
+  --x-deck-orange: #ff9f2e;
+  --x-deck-pink: #ff8fc8;
+  color-scheme: light;
+}
+
+html[data-lab='round-3'][data-theme='dark'] {
+  --x-bg: #10182b;
+  --x-paper: #1d273d;
+  --x-well: #29354d;
+  --x-note: #40371f;
+  --x-ink: #f5f7ff;
+  --x-ink-2: #c3cde1;
+  --x-ink-3: #a8b6d0;
+  --x-line: #404e68;
+  --x-line-strong: #8493ae;
+  --x-accent-ink: #acc2ff;
+  --x-pri: #3d60df;
+  --x-link: #90b4ff;
+  --x-link-visited: #d4a7ff;
+  --x-sel-bg: #243969;
+  --x-ok: #6ee5a8;
+  --x-warn: #ffd171;
+  --x-err: #ff939c;
+  --x-err-bg: #432833;
+  color-scheme: dark;
+}
+
+html[data-lab='round-3'][data-dial='calm'] {
+  --x-bg: #f2f4f8;
+  --x-note: #fff9e2;
+  --x-key-depth: 1px;
+  --x-step: 1px;
+  --x-m-write: 150ms;
+  --x-pri: var(--x-ink);
+  --x-on-pri: var(--x-paper);
+}
+
+html[data-lab='round-3'][data-theme='dark'][data-dial='calm'] {
+  --x-bg: #151a23;
+  --x-note: #343126;
+}

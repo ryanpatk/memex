@@ -31,6 +31,7 @@ const labRoutes: RouteObject[] =
     ? [
         { path: "/lab", lazy: async () => ({ Component: (await import("../lab/LabPages.tsx")).LabIndex }) },
         { path: "/lab/round-2/:view", lazy: async () => ({ Component: (await import("../lab/Round2Mocks.tsx")).LabRound2View }) },
+        { path: "/lab/round-3/:view", lazy: async () => ({ Component: (await import("../lab/round3/Workspace.tsx")).Workspace }) },
         { path: "/lab/:direction", lazy: async () => ({ Component: (await import("../lab/LabPages.tsx")).LabDirection }) },
       ]
     : [];

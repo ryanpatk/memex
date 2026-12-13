@@ -5,6 +5,7 @@ import { DEFAULT_SORT, EMPTY_QUERY, queryChips, type SearchQuery } from '@memex/
 import EverythingBar from '../components/cards/EverythingBar';
 import { EmptySlot } from '../components/cards/Controls';
 import Wordmark from '../components/ui/Wordmark';
+import { Gallery } from './round3/Gallery';
 import { LAB_POSTS, LAB_SHARE_TOKEN } from './data';
 import { XPostCard, XPostRow } from './XPostCard';
 
@@ -24,6 +25,7 @@ export const LAB = {
   index: { name: 'Utilitarian index', line: 'Ruled lists, monospaced metadata, colour only for state. One gold key.', signature: 'pinned' },
   signal: { name: 'Joyful signal', line: 'A neutral, crisp base; the palette in its named places. The wordmark plays.', signature: 'wordmark' },
   'round-2': { name: 'Round 2 · Swiss Hyperlink', line: "Ryan's references synthesized onto Swiss: sharp 0px cards & square images, 2px controls, raw HTML hyperlink Share page, 2-panel deck builder, sharp Card Detail.", signature: 'plus' },
+  'round-3': { name: 'Round 3 · Pocket Cards', line: 'A pressable save key, coloured labels and a deck that fits under your thumb. Try Calm and Lively.', signature: 'plus' },
 } as const;
 type Direction = keyof typeof LAB;
 const isDirection = (value: string | undefined): value is Direction => Boolean(value && value in LAB);
@@ -198,7 +200,7 @@ const MC_SIZES = ['ctl', 'ctl-sm', 'hit', 'label-h', 'm-press', 'm-base', 'm-wri
 const Tokens = ({ direction }: { direction: Direction }) => {
   const now = direction === 'current';
   const p = now ? '--mc-' : '--x-';
-  const xColours = direction === 'round-2' ? X_COLOURS_R2 : X_COLOURS_R2.filter((c) => c !== 'link' && c !== 'link-visited');
+  const xColours = direction.startsWith('round-') ? X_COLOURS_R2 : X_COLOURS_R2.filter((c) => c !== 'link' && c !== 'link-visited');
   const [values, setValues] = useState<Record<string, string>>({});
   const names = now ? [...MC_COLOURS, ...MC_DECKS, ...MC_TYPE, ...MC_SPACE, ...MC_RADII, ...MC_SIZES] : [...xColours, ...X_DECKS.map((d) => `deck-${d}`), ...X_TYPE.map((t) => `t-${t}`), ...X_SPACE, ...X_RADII, ...X_SIZES];
   const theme = useSearchParams()[0].get('theme');
@@ -323,7 +325,7 @@ export const LabIndex = () => (
     <Nav theme="light" />
     <h1>Swiss minimal + Joyful accents</h1>
     <p className="lab-lead">
-      Three alternative directions for memex, each on the real components with made-up data. Exploration only: nothing here ships. The write-up is in <code>design/explorations/README.md</code>.
+      Design directions for memex, each on the real components with made-up data. Exploration only: nothing here ships. The write-up is in <code>design/explorations/README.md</code>.
     </p>
     <ul className="lab-index">
       {(Object.keys(LAB) as Direction[]).map((key) => (
@@ -348,6 +350,7 @@ export const LabDirection = () => {
     if (isDirection(direction)) document.title = `${LAB[direction].name} · design lab · memex`;
   }, [direction]);
   if (!isDirection(direction)) return <LabIndex />;
+  if (direction === 'round-3') return <Gallery theme={theme} tokens={<Tokens direction={direction} />} />;
   const lab = LAB[direction];
   const frame = { direction, theme };
 
