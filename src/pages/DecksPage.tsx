@@ -1,74 +1,54 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import {
-  ACROSS_SPACES,
-  DENSITIES,
-  DENSITY_LABELS,
-  decksInSpace,
+  compileQuery,
+  deckFollows,
+  decksByRecent,
+  foldText,
   getHostname,
-  groupDecksBySpace,
-  orderDecks,
   relativeTime,
+  searchWords,
   type Deck,
-  type DeckGroup,
-  type Density,
   type LinkWithTag,
+  type QueryNames,
+  type StreamItem,
 } from '@memex/core';
-import { DECKS_PATH, SPACE_PARAM, deckPath } from '../constants/modules';
+import { DECKS_PATH, QUERY_PARAM, deckPath } from '../constants/modules';
 import { useDeckData } from '../hooks/useDecks';
+import { useDeckColor } from '../hooks/useDeckColor';
 import { useProfiles } from '../hooks/useProfiles';
-import { useSpaceColors } from '../hooks/useSpaceColors';
-import { useAddToSpace } from '../hooks/useAddToSpace';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { usePhone } from '../hooks/usePhone';
 import { addToDeck, createDeck, deleteDeck } from '../data/writes';
-import { setDeviceDensity, useDeviceDensity, useWorkMode } from '../utils/density';
+import { useDeviceDensity, useWorkMode } from '../utils/density';
 import { openAll } from '../utils/openAll';
 import { markDeckOpened } from '../data/writes';
 import { ITEM_DRAG_TYPE, parseDragKeys } from '../utils/itemDrag';
 import { cue } from '../utils/sound';
-import SpacePillRow from '../components/cards/SpacePillRow';
-import { ToggleGroup } from '../components/cards/Controls';
 import { FeedbackToast } from '../components/ui';
 import DeckView from '../components/decks/DeckView';
 
 /*
- * Decks (Milestone 1, docs/decks.md): where a desktop opens. The space pills
- * choose a space (All shows every deck, grouped by home space, the ones
- * without a home last under “Across spaces”); on the left that space's
- * decks (name, how many links, when last opened) and + New deck, on the
- * right the chosen deck's page. On a phone the list and a deck are pages of
- * their own. The chosen space is remembered on this device.
+ * Decks (docs/decks.md): the only way to organise. One list, the decks you
+ * opened last first (then their own order), with a field that filters it by
+ * name; no folders. Each deck is a small memory card: its name, the first
+ * few icons, and a label strip in its colour that says `Follows “ramen”` or
+ * `Hand-picked` and how many cards. On the left the list and + New deck, on
+ * the right the chosen deck's page; on a phone they're pages of their own.
  */
 
 const UNDO_WINDOW_MS = 6000;
-const SPACE_KEY = 'memex.decks.space';
-
-const rememberSpace = (spaceId: string | null) => {
-  try {
-    if (spaceId) localStorage.setItem(SPACE_KEY, spaceId);
-    else localStorage.removeItem(SPACE_KEY);
-  } catch {
-    // Storage unavailable: Everything next time
-  }
-};
-const rememberedSpace = () => {
-  try {
-    return localStorage.getItem(SPACE_KEY);
-  } catch {
-    return null;
-  }
-};
+const NO_MATCH = () => false;
 
 interface DeckItemProps {
   deck: Deck;
   count: number;
   /** Its links in order: the first few show as icons */
   links: LinkWithTag[];
-  /** Its home space's name; none = across spaces */
-  spaceName?: string;
-  color?: string;
+  /** `Follows “ramen”`, or nothing for a hand-picked deck */
+  follows: string | null;
+  color: string;
   current: boolean;
   href: string;
   onAdd: (deck: Deck, linkIds: string[]) => void;
@@ -78,16 +58,16 @@ const SHOWN_ICONS = 5;
 
 /**
  * One deck in the list, as a small memory card: its name, the first few
- * links' icons, and the label strip naming its home space on that space's
- * colour. A link to its page, and a place to drop cards.
+ * links' icons, and the label strip in the deck's colour saying what it
+ * follows. A link to its page, and a place to drop cards.
  */
-const DeckItem = ({ deck, count, links, spaceName, color, current, href, onAdd }: DeckItemProps) => {
+const DeckItem = ({ deck, count, links, follows, color, current, href, onAdd }: DeckItemProps) => {
   const [over, setOver] = useState(false);
   const accepts = (event: DragEvent) => event.dataTransfer.types.includes(ITEM_DRAG_TYPE);
   return (
     <li
       className={`mc-deck-item${current ? ' is-on' : ''}${over ? ' is-drop' : ''}`}
-      style={color ? ({ '--c': color } as React.CSSProperties) : undefined}
+      style={{ '--c': color } as React.CSSProperties}
       onDragOver={(event) => {
         if (!accepts(event)) return;
         event.preventDefault();
@@ -116,14 +96,14 @@ const DeckItem = ({ deck, count, links, spaceName, color, current, href, onAdd }
                 {link.favicon_url ? <img src={link.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" /> : getHostname(link.url).charAt(0).toUpperCase()}
               </span>
             ))}
-            {count > SHOWN_ICONS && <span className="mc-deck-item-more">+{count - SHOWN_ICONS}</span>}
-            {count === 0 && <span className="mc-deck-item-more">No links yet</span>}
+            {links.length > SHOWN_ICONS && <span className="mc-deck-item-more">+{links.length - SHOWN_ICONS}</span>}
+            {count === 0 && <span className="mc-deck-item-more">{follows ? 'Nothing matches yet' : 'No cards yet'}</span>}
           </span>
         </span>
-        <span className={`mc-lb${spaceName ? '' : ' is-unfiled'}`}>
-          <span>{spaceName ?? ACROSS_SPACES}</span>
+        <span className="mc-lb">
+          <span>{follows ?? 'Hand-picked'}</span>
           <i>
-            {count} link{count === 1 ? '' : 's'}
+            {count} card{count === 1 ? '' : 's'}
             {deck.last_opened_at ? ` · ${relativeTime(deck.last_opened_at)}` : ''}
           </i>
         </span>
@@ -134,29 +114,26 @@ const DeckItem = ({ deck, count, links, spaceName, color, current, href, onAdd }
 
 const DecksPage = () => {
   const { deckId } = useParams<{ deckId?: string }>();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
   const phone = usePhone();
   const { data: spaces } = useProfiles();
-  const colors = useSpaceColors();
-  const { decks, rows, countOf, linksOf, isPending } = useDeckData();
+  const { decks, rows, items, index, countOf, linksOf, spacesOf, isPending } = useDeckData();
+  const colorOf = useDeckColor();
   const { toast, flash, dismiss, handleAnimationEnd } = useFeedbackToast();
-  const addToSpace = useAddToSpace(flash);
   const density = useDeviceDensity();
   const work = useWorkMode(density);
+  const filter = params.get(QUERY_PARAM) ?? '';
 
-  // The chosen space: the URL's, else the one this device last chose
-  const asked = params.get(SPACE_PARAM);
-  const spaceId = asked && (spaces ?? []).some((space) => space.id === asked) ? asked : null;
-  useEffect(() => {
-    if (asked !== null || deckId) return;
-    const kept = rememberedSpace();
-    if (kept) navigate(`${DECKS_PATH}?${SPACE_PARAM}=${encodeURIComponent(kept)}`, { replace: true });
-  }, [asked, deckId, navigate]);
-  useEffect(() => {
-    if (spaces && (asked === null || spaceId)) rememberSpace(spaceId);
-  }, [asked, spaceId, spaces]);
+  /** Names for a deck's words: a deck it follows, the space it was made from. */
+  const names = useMemo<QueryNames>(
+    () => ({
+      deck: (value) => decks.find((deck) => deck.id === value)?.name,
+      space: (id) => (spaces ?? []).find((space) => space.id === id)?.name,
+    }),
+    [decks, spaces],
+  );
 
   // Deleting: gone at once, for good after the Undo window (leaving commits it)
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -173,16 +150,35 @@ const DecksPage = () => {
   }, []);
 
   const visible = useMemo(() => decks.filter((deck) => !hidden.has(deck.id)), [decks, hidden]);
-  const groups: DeckGroup[] = useMemo(
-    () => (spaceId ? [{ space: (spaces ?? []).find((s) => s.id === spaceId) ?? null, decks: decksInSpace(visible, spaceId) }] : groupDecksBySpace(visible, spaces ?? [])),
-    [spaceId, spaces, visible],
-  );
-  const listed = useMemo(() => groups.flatMap((group) => group.decks), [groups]);
+  // The order is taken when the page opens (or the decks change), not on
+  // every open: opening a deck here mustn't make the list jump under you
+  const orderKey = visible.map((deck) => deck.id).join(' ');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const recent = useMemo(() => decksByRecent(visible).map((deck) => deck.id), [orderKey]);
+  const listed = useMemo(() => {
+    const byId = new Map(visible.map((deck) => [deck.id, deck]));
+    const words = searchWords(filter);
+    return recent
+      .flatMap((id) => byId.get(id) ?? [])
+      .filter((deck) => words.every((word) => foldText(deck.name).includes(word)));
+  }, [filter, recent, visible]);
 
   const chosen = deckId ? visible.find((deck) => deck.id === deckId) : phone ? undefined : listed[0];
   const renameFirst = Boolean((location.state as { rename?: boolean } | null)?.rename) && chosen?.id === deckId;
+  const contents = chosen ? index.contents(chosen.id) : null;
+  const matchesRule = useMemo(
+    () => (contents?.rule ? compileQuery(contents.rule, { spacesOf, decksOf: index.decksOf, deckHas: index.deckHas, resolveDeck: index.resolveDeck }) : (NO_MATCH as (item: StreamItem) => boolean)),
+    [contents?.rule, index, spacesOf],
+  );
+  const linkById = useMemo(() => {
+    const map = new Map<string, LinkWithTag>();
+    items.forEach((item) => {
+      if (item.type === 'link') map.set(item.id, item.link);
+    });
+    return (id: string) => map.get(id);
+  }, [items]);
 
-  const hrefFor = useCallback((deck: Deck) => deckPath(deck.id, spaceId), [spaceId]);
+  const hrefFor = useCallback((deck: Deck) => `${deckPath(deck.id)}${filter ? `?${QUERY_PARAM}=${encodeURIComponent(filter)}` : ''}`, [filter]);
 
   const remove = useCallback(
     (deck: Deck) => {
@@ -193,8 +189,8 @@ const DecksPage = () => {
         deleteDeck(deck.id);
       }, UNDO_WINDOW_MS);
       pending.current.set(deck.id, timer);
-      if (deckId === deck.id) navigate(`${DECKS_PATH}${spaceId ? `?${SPACE_PARAM}=${encodeURIComponent(spaceId)}` : ''}`, { replace: true });
-      flash(`Deleted “${deck.name}”. Its links stay in Cards.`, {
+      if (deckId === deck.id) navigate(DECKS_PATH, { replace: true });
+      flash(`Deleted “${deck.name}”. Its cards stay in Everything.`, {
         label: 'Undo',
         onClick: () => {
           const waiting = pending.current.get(deck.id);
@@ -211,13 +207,13 @@ const DecksPage = () => {
         },
       });
     },
-    [deckId, dismiss, flash, navigate, spaceId],
+    [deckId, dismiss, flash, navigate],
   );
 
   const newDeck = () => {
-    const deck = createDeck({ name: 'New deck', space_id: spaceId });
+    const deck = createDeck({ name: 'New deck' });
     cue('confirm');
-    navigate(deckPath(deck.id, spaceId), { state: { rename: true } });
+    navigate(deckPath(deck.id), { state: { rename: true } });
   };
 
   const addCards = useCallback(
@@ -265,27 +261,42 @@ const DecksPage = () => {
               <span>Decks</span>
               {!isPending && <sup aria-label={`${total} decks`}>{total}</sup>}
             </h1>
-            <ToggleGroup<Density>
-              label="Density"
-              value={density}
-              options={DENSITIES.map((value) => ({ value, label: DENSITY_LABELS[value] }))}
-              onChange={setDeviceDensity}
-            />
+            <form className="mc-field mc-ev-field mc-decks-filter" role="search" onSubmit={(event) => event.preventDefault()}>
+              <span className="mc-field-glyph" aria-hidden="true">
+                <Search />
+              </span>
+              <label className="mc-sr-only" htmlFor="mc-decks-filter">
+                Filter decks by name
+              </label>
+              <input
+                id="mc-decks-filter"
+                type="text"
+                name="deck-filter"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Filter decks…"
+                value={filter}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setParams(
+                    (prev) => {
+                      const next = new URLSearchParams(prev);
+                      if (value) next.set(QUERY_PARAM, value);
+                      else next.delete(QUERY_PARAM);
+                      return next;
+                    },
+                    { replace: true },
+                  );
+                }}
+              />
+            </form>
           </div>
-          <SpacePillRow
-            spaces={spaces}
-            colors={colors}
-            selectedId={spaceId}
-            allOn={!spaceId}
-            hrefFor={(id) => (id ? `${DECKS_PATH}?${SPACE_PARAM}=${encodeURIComponent(id)}` : `${DECKS_PATH}?${SPACE_PARAM}=`)}
-            onAdd={(id, keys) => addToSpace(id, keys)}
-          />
         </>
       )}
       {/* A desktop keeps both columns while decks load, so nothing reflows when they arrive */}
       <div className={`mc-decks${(showDeck || (isPending && !phone)) && showList ? ' has-deck' : ''}`}>
         {showList && (
-          <nav className="mc-deck-list" aria-label={spaceId ? 'Decks in this space' : 'All decks'}>
+          <nav className="mc-deck-list" aria-label="Decks">
             {isPending ? (
               <ul className="mc-deck-items" aria-busy="true">
                 {[0, 1, 2].map((i) => (
@@ -295,27 +306,25 @@ const DecksPage = () => {
                 ))}
               </ul>
             ) : listed.length === 0 ? (
-              <p className="mc-body mc-deck-none">{spaceId ? 'No decks in this space yet.' : 'No decks yet. A deck is a set of links you open together.'}</p>
+              <p className="mc-body mc-deck-none">
+                {filter ? `No deck is called “${filter}”.` : 'No decks yet. Search in Everything and press S to make one.'}
+              </p>
             ) : (
-              groups.map((group) => (
-                <section key={group.space?.id ?? 'across'} className="mc-deck-group" aria-label={group.space?.name ?? ACROSS_SPACES}>
-                  <ul className="mc-deck-items">
-                    {orderDecks(group.decks).map((deck) => (
-                      <DeckItem
-                        key={deck.id}
-                        deck={deck}
-                        count={countOf(deck.id)}
-                        links={linksOf(deck.id)}
-                        spaceName={deck.space_id ? (spaces ?? []).find((space) => space.id === deck.space_id)?.name : undefined}
-                        color={deck.space_id ? colors.get(deck.space_id) : undefined}
-                        current={chosen?.id === deck.id}
-                        href={hrefFor(deck)}
-                        onAdd={addCards}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))
+              <ul className="mc-deck-items">
+                {listed.map((deck) => (
+                  <DeckItem
+                    key={deck.id}
+                    deck={deck}
+                    count={countOf(deck.id)}
+                    links={linksOf(deck.id)}
+                    follows={deckFollows(deck, names)}
+                    color={colorOf(deck)}
+                    current={chosen?.id === deck.id}
+                    href={hrefFor(deck)}
+                    onAdd={addCards}
+                  />
+                ))}
+              </ul>
             )}
             {/* After the list has loaded, so it never moves */}
             {!isPending && (
@@ -337,17 +346,19 @@ const DecksPage = () => {
             </ol>
           </section>
         )}
-        {showDeck && chosen && (
+        {showDeck && chosen && contents && (
           <DeckView
             deck={chosen}
-            links={linksOf(chosen.id)}
+            contents={contents}
             rows={rows}
-            spaces={spaces ?? []}
-            colors={colors}
+            color={colorOf(chosen)}
+            names={names}
+            matchesRule={matchesRule}
+            linkById={linkById}
             flash={flash}
             dismiss={dismiss}
             onDelete={remove}
-            backHref={phone ? `${DECKS_PATH}${spaceId ? `?${SPACE_PARAM}=${encodeURIComponent(spaceId)}` : ''}` : undefined}
+            showBack={phone}
             renameFirst={renameFirst}
           />
         )}

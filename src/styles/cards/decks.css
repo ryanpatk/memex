@@ -1070,3 +1070,70 @@ html:root .mc-density-compact .mc-list .memex-row-thumb {
   width: 22px;
   height: 22px;
 }
+
+/* ---------- Milestone A: one deck concept ---------- */
+
+/* The list's filter field sits beside the hero */
+.mc-decks-head {
+  align-items: center;
+}
+.mc-field.mc-decks-filter {
+  flex: 0 1 360px;
+}
+.mc-deck-summary {
+  color: var(--mc-ink);
+  font-weight: 700;
+}
+/* A task a rule shows: a row, not a link */
+.mc-deck-row-link.is-plain {
+  cursor: default;
+}
+.mc-deck-fav svg {
+  width: 16px;
+  height: 16px;
+}
+/* “2 hidden · Show”, then the hidden cards with Put back */
+.mc-deck-hidden {
+  margin-top: 16px;
+}
+.mc-deck-hidden-rows {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mc-deck-hidden-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 4px 4px 16px;
+  border-radius: 14px;
+  background: var(--mc-well);
+  color: var(--mc-mut);
+}
+.mc-deck-hidden-row .mc-deck-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .mc-field.mc-decks-filter {
+    flex: 1 1 100%;
+  }
+}
+.mc-deck-summary {
+  flex-basis: 100%;
+}
+@media (max-width: 760px) {
+  .mc-deck .mc-deck-remove {
+    opacity: 1;
+  }
+  .mc-deck .mc-deck-row-link {
+    padding-right: 64px;
+  }
+}

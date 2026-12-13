@@ -229,6 +229,14 @@ export const hideInDeck = (deckId: string, linkIds: readonly string[]) => {
   });
 };
 
+/**
+ * A hand-added link the rule matches too: taking it out has to hide it, or
+ * it would stay as a match. Its one row turns into a hidden one; `position`
+ * turns it back (the Undo).
+ */
+export const setDeckRowHidden = (deckId: string, linkId: string, hidden: boolean, position = 0) =>
+  changes.update('deckLinks', filingKey(deckId, linkId), { hidden, position: hidden ? 0 : position });
+
 /** Lets the rule show them again (the hide's Undo, and “Show hidden”). */
 export const unhideInDeck = (deckId: string, linkIds: readonly string[]) =>
   linkIds.forEach((linkId) => changes.remove('deckLinks', filingKey(deckId, linkId)));

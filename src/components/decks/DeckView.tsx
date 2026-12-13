@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Copy, FolderInput, GripVertical, Link2, MoreHorizontal, Trash2, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, CheckSquare, Copy, EyeOff, GripVertical, Link2, MoreHorizontal, Snowflake, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import {
   DENSITIES,
   DENSITY_LABELS,
+  MC_SPACE_COLORS,
+  defaultDeckDensity,
+  deckLinkEntries,
   deckLinkTitle,
-  deckPositionUpdates,
+  deckSummary,
+  noteDisplayTitle,
   getHostname,
   linksAsMarkdown,
   linksAsText,
@@ -15,12 +19,17 @@ import {
   parseDeckLayout,
   relativeTime,
   type Deck,
+  type DeckContents,
+  type DeckEntry,
   type DeckLink,
   type Density,
   type LinkWithTag,
-  type Profile,
+  type QueryNames,
+  type StreamItem,
 } from '@memex/core';
-import { addToDeck, markDeckOpened, putBackInDeck, removeFromDeck, renameDeck, reorderDeck, updateDeck } from '../../data/writes';
+import { addToDeck, freezeDeck, hideInDeck, markDeckOpened, putBackInDeck, removeFromDeck, renameDeck, reorderDeck, setDeckRowHidden, unhideInDeck, updateDeck } from '../../data/writes';
+import { DECKS_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
+import { usePhone } from '../../hooks/usePhone';
 import { useDensity, useDensityKeyTarget, useWorkMode } from '../../utils/density';
 import { openAll, openOne } from '../../utils/openAll';
 import { ITEM_DRAG_TYPE, parseDragKeys } from '../../utils/itemDrag';
@@ -28,15 +37,19 @@ import { cue } from '../../utils/sound';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import Menu from '../cards/Menu';
 import { ToggleGroup } from '../cards/Controls';
-import MoveDeckSheet from './MoveDeckSheet';
 import ShareDeckSheet from './ShareDeckSheet';
 
 /*
- * The deck page (docs/decks.md): the name (rename in place), Open N tabs,
- * and the links in the deck's order as rows: number, icon, title, host
- * (the saved date on hover). Enter or a click opens one. Reorder by drag or
- * Shift+↑/↓; remove with Undo. Its ••• has Copy links, Share link…, Move to
- * space… and Delete. The density switch here is this deck's own.
+ * The deck page (docs/decks.md). One kind of deck: what its rule matches,
+ * plus what was added by hand, minus what's hidden. The header says which in
+ * plain words (`Follows “ramen” · 2 added · 1 hidden`, or `Hand-picked · 12
+ * cards`), then Open N tabs and the cards in the deck's order as rows:
+ * hand-placed ones first, then the rule's matches, newest first. Enter or a
+ * click opens one. ✕ (or Backspace) hides a match (it stays in Everything)
+ * and takes a hand-added card out, each with Undo. Dragging reorders the
+ * hand-placed cards; dragging a match pins it among them. ••• has Copy,
+ * Share link…, the colour, Freeze (a rule deck becomes a fixed set) and
+ * Delete. The density switch here is this deck's own.
  */
 
 const DECK_ROW_TYPE = 'application/x-memex-deck-row';
@@ -46,34 +59,47 @@ const savedDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'num
 
 interface DeckViewProps {
   deck: Deck;
-  links: LinkWithTag[];
+  /** What the deck shows right now (core evaluateDeck). */
+  contents: DeckContents;
   rows: DeckLink[];
-  spaces: Profile[];
-  colors: Map<string, string>;
+  /** The deck's colour (its own, else its space's, else neutral). */
+  color: string;
+  /** Names for the header's words (a deck a rule follows, a space). */
+  names: QueryNames;
+  /** Whether the deck's rule matches a card: taking out a hand-added match has to hide it. */
+  matchesRule: (item: StreamItem) => boolean;
+  /** Every link by id: the hidden ones' titles. */
+  linkById: (id: string) => LinkWithTag | undefined;
   flash: (message: string, action?: ToastAction) => void;
   dismiss: () => void;
   onDelete: (deck: Deck) => void;
-  /** Phones: back to the list. */
-  backHref?: string;
+  /** Phones: a way back (to Decks or Everything, wherever you came from). */
+  showBack?: boolean;
   /** Start with the name being edited (a deck just made). */
   renameFirst?: boolean;
 }
 
-const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete, backHref, renameFirst = false }: DeckViewProps) => {
-  const own = parseDeckLayout(deck.layout).density ?? null;
+const entryTitle = (entry: DeckEntry) =>
+  entry.item.type === 'link' ? deckLinkTitle(entry.item.link) : entry.item.type === 'note' ? noteDisplayTitle(entry.item.note) : entry.item.task.title;
+
+const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, flash, dismiss, onDelete, showBack = false, renameFirst = false }: DeckViewProps) => {
+  const navigate = useNavigate();
+  const phone = usePhone();
+  const own = parseDeckLayout(deck.layout).density ?? defaultDeckDensity(phone);
   const density = useDensity(own);
   const work = useWorkMode(density);
   const [renaming, setRenaming] = useState(renameFirst);
   const [draft, setDraft] = useState(deck.name);
   const [shareOpen, setShareOpen] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const [cardsOver, setCardsOver] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const home = deck.space_id ? spaces.find((space) => space.id === deck.space_id) : undefined;
-  const color = home ? colors.get(home.id) : undefined;
+  const entries = contents.entries;
+  const links = useMemo(() => deckLinkEntries(contents).map((entry) => entry.item.link), [contents]);
+  const rule = contents.rule;
 
   useEffect(() => {
     if (renaming) nameRef.current?.select();
@@ -101,7 +127,23 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
   };
 
   const n = links.length;
+  const total = entries.length;
   const open = () => openAll(links, { name: deck.name, say: flash, onOpened: () => markDeckOpened(deck.id) });
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  // ⇧O opens the deck's tabs (what it shows now; more than 20 asks first)
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'o' || !event.shiftKey || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      openRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -112,25 +154,79 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
     }
   };
 
+  /**
+   * Moves a row. Only hand-placed cards have a place of their own, so the
+   * new order is written for those; a match that's dragged is pinned (added
+   * by hand) where it was dropped among them.
+   */
   const move = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= n) return;
+    if (from === to || to < 0 || to >= total) return;
+    const moved = entries[from];
+    if (!moved || moved.item.type !== 'link') return flash('Only links can be placed by hand.');
     const order = moveInDeck(
-      links.map((link) => link.id),
+      entries.map((entry) => entry.key),
       from,
       to,
     );
-    reorderDeck(deck.id, deckPositionUpdates(order, positions));
+    const placed = new Set(entries.filter((entry) => entry.origin === 'added' && positions.has(entry.item.id)).map((entry) => entry.key));
+    if (moved.origin === 'rule' || !positions.has(moved.item.id)) {
+      addToDeck(deck.id, [moved.item.id]);
+      placed.add(moved.key);
+    }
+    const ids = order.filter((key) => placed.has(key)).map((key) => key.slice(key.indexOf(':') + 1));
+    reorderDeck(
+      deck.id,
+      ids.map((id, index) => ({ id, position: index + 1 })).filter(({ id, position }) => positions.get(id) !== position),
+    );
     cue('move');
   };
 
-  const remove = (link: LinkWithTag) => {
-    const position = positions.get(link.id) ?? n;
-    removeFromDeck(deck.id, [link.id]);
-    cue('dismiss');
-    flash(`Took “${deckLinkTitle(link)}” out of the deck.`, {
+  /** ✕ on a row: a match is hidden (it stays in Everything), a hand-added card is taken out. One Undo each. */
+  const remove = (entry: DeckEntry) => {
+    if (entry.item.type !== 'link') return flash('Notes and tasks follow the rule. Change the rule, or freeze the deck, to leave them out.');
+    const link = entry.item.link;
+    const title = deckLinkTitle(link);
+    const position = positions.get(link.id);
+    const undo = (back: () => void) => ({
       label: 'Undo',
       onClick: () => {
-        putBackInDeck(deck.id, [{ link_id: link.id, position }]);
+        back();
+        cue('confirm');
+        dismiss();
+      },
+    });
+    cue('dismiss');
+    if (position === undefined) {
+      hideInDeck(deck.id, [link.id]);
+      flash(`Hid “${title}” from this deck. It’s still in Everything.`, undo(() => unhideInDeck(deck.id, [link.id])));
+    } else if (rule && matchesRule(entry.item)) {
+      setDeckRowHidden(deck.id, link.id, true);
+      flash(`Hid “${title}” from this deck. It’s still in Everything.`, undo(() => setDeckRowHidden(deck.id, link.id, false, position)));
+    } else {
+      removeFromDeck(deck.id, [link.id]);
+      flash(`Took “${title}” out of the deck.`, undo(() => putBackInDeck(deck.id, [{ link_id: link.id, position }])));
+    }
+  };
+
+  const unhide = (linkId: string) => {
+    unhideInDeck(deck.id, [linkId]);
+    cue('confirm');
+    flash('Back in the deck.', {
+      label: 'Undo',
+      onClick: () => {
+        hideInDeck(deck.id, [linkId]);
+        dismiss();
+      },
+    });
+  };
+
+  const freeze = () => {
+    const undo = freezeDeck(deck.id, contents);
+    cue('confirm');
+    flash(`“${deck.name}” is a fixed set of ${n} now. It no longer follows the search.`, {
+      label: 'Undo',
+      onClick: () => {
+        undo();
         cue('confirm');
         dismiss();
       },
@@ -140,24 +236,24 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
   const focusRow = (index: number) =>
     requestAnimationFrame(() => listRef.current?.querySelectorAll<HTMLElement>('.mc-deck-row-link')[index]?.focus());
 
-  const rowKeys = (event: KeyboardEvent<HTMLAnchorElement>, index: number, link: LinkWithTag) => {
+  const rowKeys = (event: KeyboardEvent<HTMLElement>, index: number, entry: DeckEntry) => {
     if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
       const to = index + (event.key === 'ArrowUp' ? -1 : 1);
-      if (to < 0 || to >= n) return;
+      if (to < 0 || to >= total) return;
       move(index, to);
       focusRow(to);
     } else if (!event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
-      focusRow(Math.max(0, Math.min(n - 1, index + (event.key === 'ArrowUp' ? -1 : 1))));
+      focusRow(Math.max(0, Math.min(total - 1, index + (event.key === 'ArrowUp' ? -1 : 1))));
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      remove(link);
-      focusRow(Math.min(index, n - 2));
+      remove(entry);
+      focusRow(Math.min(index, total - 2));
     }
   };
 
-  // Cards dragged in from elsewhere (Cards, a space's board) join the deck at the end
+  // Cards dragged in from Everything join the deck, added by hand
   const cardDrop = {
     onDragOver: (event: DragEvent) => {
       if (!event.dataTransfer.types.includes(ITEM_DRAG_TYPE)) return;
@@ -197,12 +293,21 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
     <section
       className={`mc-deck mc-density-${density}${work ? ' is-work' : ''}${cardsOver ? ' is-drop' : ''}`}
       aria-labelledby={`deck-${deck.id}`}
-      style={color ? ({ '--mc-deck-c': color, '--c': color } as React.CSSProperties) : undefined}
+      style={{ '--mc-deck-c': color, '--c': color } as React.CSSProperties}
       {...cardDrop}
     >
-      {backHref && (
-        <Link to={backHref} className="mc-btn is-small is-quiet mc-deck-back">
-          <ArrowLeft aria-hidden="true" /> Decks
+      {showBack && (
+        <Link
+          to={DECKS_PATH}
+          className="mc-btn is-small is-quiet mc-deck-back"
+          onClick={(event) => {
+            // Back to wherever you came from (Decks, Everything); a deck opened cold goes to Decks
+            if (event.metaKey || event.ctrlKey || event.shiftKey || (window.history.state?.idx ?? 0) === 0) return;
+            event.preventDefault();
+            navigate(-1);
+          }}
+        >
+          <ArrowLeft aria-hidden="true" /> Back
         </Link>
       )}
       <header className="mc-deck-head">
@@ -238,9 +343,12 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
             </h1>
           )}
           <p className="mc-lab mc-deck-meta">
-            <span>
-              {n} link{n === 1 ? '' : 's'}
-            </span>
+            <span className="mc-deck-summary">{deckSummary(contents, names)}</span>
+            {rule && (
+              <span>
+                {total} card{total === 1 ? '' : 's'}
+              </span>
+            )}
             {deck.last_opened_at && <span>opened {relativeTime(deck.last_opened_at)}</span>}
           </p>
         </div>
@@ -261,7 +369,23 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
               { id: 'copy', label: 'Copy links', icon: <Copy />, disabled: n === 0, onSelect: () => void copy(linksAsText(links), `${n} link${n === 1 ? '' : 's'}`) },
               { id: 'md', label: 'Copy as Markdown', icon: <Copy />, disabled: n === 0, onSelect: () => void copy(linksAsMarkdown(links), 'as Markdown') },
               { id: 'share', label: 'Share link…', icon: <Link2 />, onSelect: () => setShareOpen(true) },
-              { id: 'move', label: 'Move to space…', icon: <FolderInput />, onSelect: () => setMoveOpen(true) },
+              ...(rule
+                ? [
+                    { kind: 'separator' as const, id: 'sep-freeze' },
+                    { kind: 'header' as const, id: 'freeze-why', label: 'Freeze keeps these cards and stops following the search' },
+                    { id: 'freeze', label: `Freeze as a fixed set of ${n}`, icon: <Snowflake />, onSelect: freeze },
+                  ]
+                : []),
+              { kind: 'separator', id: 'sep-colour' },
+              { kind: 'header', id: 'colour', label: 'Colour' },
+              ...MC_SPACE_COLORS.map((option) => ({
+                id: `colour-${option.key}`,
+                label: option.label,
+                color: option.value,
+                checked: deck.color === option.value,
+                onSelect: () => updateDeck(deck.id, { color: option.value }),
+              })),
+              ...(deck.color ? [{ id: 'colour-none', label: 'No colour of its own', onSelect: () => updateDeck(deck.id, { color: null }) }] : []),
               { kind: 'separator', id: 'sep' },
               { id: 'delete', label: 'Delete deck', icon: <Trash2 />, danger: true, onSelect: () => onDelete(deck) },
             ]}
@@ -274,21 +398,52 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
         </div>
       </header>
 
-      {n === 0 ? (
-        <p className="mc-body mc-deck-empty">No links yet. Select cards in Cards and choose Save as deck…, or drag cards here.</p>
+      {total === 0 ? (
+        <p className="mc-body mc-deck-empty">
+          {rule ? 'Nothing matches yet. Cards that fit will show up here as you save them.' : 'No cards yet. Press A on a card in Everything, or drag cards here.'}
+        </p>
       ) : (
-        <ol ref={listRef} className="mc-deck-rows" aria-label={`Links in ${deck.name}, in order`}>
-          {links.map((link, index) => {
-            const title = deckLinkTitle(link);
+        <ol ref={listRef} className="mc-deck-rows" aria-label={`Cards in ${deck.name}, in order`}>
+          {entries.map((entry, index) => {
+            const title = entryTitle(entry);
+            const link = entry.item.type === 'link' ? entry.item.link : null;
+            const hides = entry.origin === 'rule' || (link ? !positions.has(link.id) : true);
+            const inner = (
+              <>
+                <span className="mc-deck-n" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span className="mc-deck-fav" aria-hidden="true">
+                  {link ? (
+                    link.favicon_url ? (
+                      <img src={link.favicon_url} alt="" width={20} height={20} loading="lazy" referrerPolicy="no-referrer" />
+                    ) : (
+                      getHostname(link.url).charAt(0).toUpperCase()
+                    )
+                  ) : entry.item.type === 'note' ? (
+                    <StickyNote />
+                  ) : (
+                    <CheckSquare />
+                  )}
+                </span>
+                <span className="mc-deck-text">
+                  <span className="mc-deck-title">{title}</span>
+                  <span className="mc-deck-host" translate={link ? 'no' : undefined}>
+                    {link ? getHostname(link.url) : entry.item.type}
+                    {entry.origin === 'added' && rule ? ' · added' : ''}
+                  </span>
+                </span>
+              </>
+            );
             return (
               <li
-                key={link.id}
-                className={`mc-deck-row${dragId === link.id ? ' is-dragging' : ''}${dropAt === index ? ' is-drop-before' : ''}`}
-                draggable
+                key={entry.key}
+                className={`mc-deck-row${dragId === entry.key ? ' is-dragging' : ''}${dropAt === index ? ' is-drop-before' : ''}`}
+                draggable={Boolean(link)}
                 onDragStart={(event) => {
-                  event.dataTransfer.setData(DECK_ROW_TYPE, link.id);
+                  event.dataTransfer.setData(DECK_ROW_TYPE, entry.key);
                   event.dataTransfer.effectAllowed = 'move';
-                  setDragId(link.id);
+                  setDragId(entry.key);
                 }}
                 onDragEnd={() => {
                   setDragId(null);
@@ -305,7 +460,7 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
                   if (!event.dataTransfer.types.includes(DECK_ROW_TYPE)) return;
                   event.preventDefault();
                   event.stopPropagation();
-                  const from = links.findIndex((l) => l.id === event.dataTransfer.getData(DECK_ROW_TYPE));
+                  const from = entries.findIndex((one) => one.key === event.dataTransfer.getData(DECK_ROW_TYPE));
                   const at = dropAt ?? index;
                   setDropAt(null);
                   setDragId(null);
@@ -313,70 +468,88 @@ const DeckView = ({ deck, links, rows, spaces, colors, flash, dismiss, onDelete,
                 }}
               >
                 <span className="mc-deck-grip" aria-hidden="true">
-                  <GripVertical />
+                  {link && <GripVertical />}
                 </span>
-                <a
-                  className="mc-deck-row-link"
-                  href={openableUrl(link.url) ?? undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(event) => {
-                    const safe = openableUrl(link.url);
-                    // Only http(s) ever opens; anything else does nothing
-                    if (!safe) return event.preventDefault();
-                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                    event.preventDefault();
-                    if (!openOne(safe)) window.location.assign(safe);
-                  }}
-                  onKeyDown={(event) => rowKeys(event, index, link)}
-                  aria-keyshortcuts={ROW_SHORTCUTS}
-                  title={`Saved ${savedDate.format(new Date(link.created_at))}`}
-                >
-                  <span className="mc-deck-n" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span className="mc-deck-fav" aria-hidden="true">
-                    {link.favicon_url ? <img src={link.favicon_url} alt="" width={20} height={20} loading="lazy" referrerPolicy="no-referrer" /> : getHostname(link.url).charAt(0).toUpperCase()}
-                  </span>
-                  <span className="mc-deck-text">
-                    <span className="mc-deck-title">{title}</span>
-                    <span className="mc-deck-host" translate="no">
-                      {getHostname(link.url)}
+                {link ? (
+                  <a
+                    className="mc-deck-row-link"
+                    href={openableUrl(link.url) ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => {
+                      const safe = openableUrl(link.url);
+                      // Only http(s) ever opens; anything else does nothing
+                      if (!safe) return event.preventDefault();
+                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                      event.preventDefault();
+                      if (!openOne(safe)) window.location.assign(safe);
+                    }}
+                    onKeyDown={(event) => rowKeys(event, index, entry)}
+                    aria-keyshortcuts={ROW_SHORTCUTS}
+                    title={`Saved ${savedDate.format(new Date(link.created_at))}`}
+                  >
+                    {inner}
+                    <span className="mc-deck-date" aria-hidden="true">
+                      {savedDate.format(new Date(link.created_at))}
                     </span>
+                  </a>
+                ) : entry.item.type === 'note' ? (
+                  <Link className="mc-deck-row-link" to={`${LIBRARY_PATH}?${NOTE_PARAM}=${entry.item.id}`} onKeyDown={(event) => rowKeys(event, index, entry)}>
+                    {inner}
+                  </Link>
+                ) : (
+                  <span className="mc-deck-row-link is-plain" tabIndex={0} onKeyDown={(event) => rowKeys(event, index, entry)}>
+                    {inner}
                   </span>
-                  <span className="mc-deck-date" aria-hidden="true">
-                    {savedDate.format(new Date(link.created_at))}
-                  </span>
-                </a>
-                <button type="button" className="mc-rb is-small mc-deck-remove" aria-label={`Take “${title}” out of the deck`} onClick={() => remove(link)}>
-                  <X aria-hidden="true" />
-                </button>
+                )}
+                {link && (
+                  <button
+                    type="button"
+                    className="mc-rb is-small mc-deck-remove"
+                    aria-label={hides ? `Hide “${title}” from this deck` : `Take “${title}” out of the deck`}
+                    title={hides ? 'Hide from this deck' : 'Take out of the deck'}
+                    onClick={() => remove(entry)}
+                  >
+                    {hides ? <EyeOff aria-hidden="true" /> : <X aria-hidden="true" />}
+                  </button>
+                )}
               </li>
             );
           })}
         </ol>
       )}
 
-      {/* The label strip, as on a card: the home space on its colour */}
-      <p className={`mc-lb mc-deck-lb${home ? '' : ' is-unfiled'}`}>
-        <span>{home ? home.name : 'Across spaces'}</span>
+      {contents.hiddenIds.length > 0 && (
+        <div className="mc-deck-hidden">
+          <button type="button" className="mc-btn is-small is-quiet" aria-expanded={showHidden} onClick={() => setShowHidden((shown) => !shown)}>
+            <EyeOff aria-hidden="true" /> {contents.hiddenIds.length} hidden · {showHidden ? 'Hide the list' : 'Show'}
+          </button>
+          {showHidden && (
+            <ul className="mc-deck-hidden-rows" aria-label="Hidden from this deck">
+              {contents.hiddenIds.map((id) => {
+                const link = linkById(id);
+                const title = link ? deckLinkTitle(link) : 'A deleted link';
+                return (
+                  <li key={id} className="mc-deck-hidden-row">
+                    <span className="mc-deck-title">{title}</span>
+                    <button type="button" className="mc-btn is-small" onClick={() => unhide(id)} aria-label={`Put “${title}” back in the deck`}>
+                      <Undo2 aria-hidden="true" /> Put back
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {/* The label strip, as on a card: what kind of deck, on its colour */}
+      <p className="mc-lb mc-deck-lb">
+        <span>{rule ? 'Follows a search' : 'Hand-picked'}</span>
         <i>deck</i>
       </p>
 
       <ShareDeckSheet deck={deck} open={shareOpen} onClose={() => setShareOpen(false)} />
-      <MoveDeckSheet
-        deck={deck}
-        spaces={spaces}
-        colors={colors}
-        open={moveOpen}
-        onClose={() => setMoveOpen(false)}
-        onMove={(spaceId) => {
-          updateDeck(deck.id, { space_id: spaceId });
-          setMoveOpen(false);
-          const to = spaceId ? spaces.find((space) => space.id === spaceId)?.name : null;
-          flash(to ? `Moved “${deck.name}” to ${to}.` : `“${deck.name}” is across spaces now.`);
-        }}
-      />
     </section>
   );
 };
