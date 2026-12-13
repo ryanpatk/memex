@@ -1,6 +1,6 @@
 import type { Repository } from '@memex/core';
 import { createMemexClient, createSupabaseRepository } from '@memex/core/supabase';
-import { bulkCountFor, createDemoData, createEmptyData, createMemoryRepository, createOneData, createWorstData, withBulkItems } from '@memex/core/memory';
+import { bulkCountFor, createDemoData, createEmptyData, createMemoryRepository, createOneData, createWorstData, withBulkItems, withManyDecks } from '@memex/core/memory';
 import { MissingEnvError, readSupabaseConfig } from '../config';
 
 type EnvLike = Partial<Record<string, string | boolean | undefined>>;
@@ -24,6 +24,7 @@ export const createAppRepository = ({ fixtures, env }: { fixtures: string | unde
       fixtures === 'worst' ? createWorstData()
       : fixtures === 'one' ? createOneData()
       : fixtures === 'empty' ? createEmptyData()
+      : fixtures === 'many-decks' ? withManyDecks(createDemoData(), 29)
       : bulk > 0 ? withBulkItems(createDemoData(), bulk)
       : createDemoData();
     return { repository: createMemoryRepository(data, { signedOut: fixtures === 'signed-out' }), configError: null };
