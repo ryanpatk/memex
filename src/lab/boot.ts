@@ -20,13 +20,13 @@ import { setDeviceDensity } from '../utils/density';
 import { LAB_SHARE_DECK, LAB_SHARE_TOKEN } from './data';
 import './skins';
 
-export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal'] as const;
+export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2'] as const;
 export type LabDirection = (typeof LAB_DIRECTIONS)[number];
 const isDirection = (value: unknown): value is LabDirection => (LAB_DIRECTIONS as readonly unknown[]).includes(value);
 
 const params = new URLSearchParams(window.location.search);
 const named = window.name.startsWith('lab:') ? window.name.slice(4).split('|') : [];
-const fromPath = /^\/lab\/([a-z]+)/.exec(window.location.pathname)?.[1];
+const fromPath = /^\/lab\/([a-z0-9-]+)/.exec(window.location.pathname)?.[1];
 
 const direction = [fromPath, params.get('lab'), named[0]].find(isDirection) ?? null;
 const theme = params.get('theme') ?? named.find((part) => part === 'dark' || part === 'light') ?? null;

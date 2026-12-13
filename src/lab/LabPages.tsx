@@ -23,6 +23,7 @@ export const LAB = {
   swiss: { name: 'Swiss grid', line: 'A strict grid, hairline rules, ink on white. One round blue +.', signature: 'plus' },
   index: { name: 'Utilitarian index', line: 'Ruled lists, monospaced metadata, colour only for state. One gold key.', signature: 'pinned' },
   signal: { name: 'Joyful signal', line: 'A neutral, crisp base; the palette in its named places. The wordmark plays.', signature: 'wordmark' },
+  'round-2': { name: 'Round 2 · Swiss Hyperlink', line: "Ryan's references synthesized onto Swiss: sharp 0px cards & square images, 2px controls, raw HTML hyperlink Share page, 2-panel deck builder, sharp Card Detail.", signature: 'plus' },
 } as const;
 type Direction = keyof typeof LAB;
 const isDirection = (value: string | undefined): value is Direction => Boolean(value && value in LAB);
@@ -181,7 +182,7 @@ const Quiet = () => (
 
 /* ---------- The token sheet: read from the page, so it can't drift from the CSS ---------- */
 
-const X_COLOURS = ['bg', 'paper', 'well', 'ink', 'ink-2', 'ink-3', 'line', 'line-strong', 'pri', 'accent', 'accent-ink', 'ring', 'sel-bg', 'ok', 'warn', 'err', 'gold'];
+const X_COLOURS_R2 = ['bg', 'paper', 'well', 'ink', 'ink-2', 'ink-3', 'line', 'line-strong', 'pri', 'accent', 'accent-ink', 'link', 'link-visited', 'ring', 'sel-bg', 'ok', 'warn', 'err', 'gold'];
 const X_DECKS = ['coral', 'cyan', 'gold', 'blue', 'violet', 'green', 'orange', 'pink'];
 const X_TYPE = ['display', 'h1', 'h2', 'h3', 'lg', 'md', 'body', 'sm'];
 const X_SPACE = ['s1', 's2', 's3', 's4', 's5', 's6', 's8', 's10', 's12'];
@@ -197,8 +198,9 @@ const MC_SIZES = ['ctl', 'ctl-sm', 'hit', 'label-h', 'm-press', 'm-base', 'm-wri
 const Tokens = ({ direction }: { direction: Direction }) => {
   const now = direction === 'current';
   const p = now ? '--mc-' : '--x-';
+  const xColours = direction === 'round-2' ? X_COLOURS_R2 : X_COLOURS_R2.filter((c) => c !== 'link' && c !== 'link-visited');
   const [values, setValues] = useState<Record<string, string>>({});
-  const names = now ? [...MC_COLOURS, ...MC_DECKS, ...MC_TYPE, ...MC_SPACE, ...MC_RADII, ...MC_SIZES] : [...X_COLOURS, ...X_DECKS.map((d) => `deck-${d}`), ...X_TYPE.map((t) => `t-${t}`), ...X_SPACE, ...X_RADII, ...X_SIZES];
+  const names = now ? [...MC_COLOURS, ...MC_DECKS, ...MC_TYPE, ...MC_SPACE, ...MC_RADII, ...MC_SIZES] : [...xColours, ...X_DECKS.map((d) => `deck-${d}`), ...X_TYPE.map((t) => `t-${t}`), ...X_SPACE, ...X_RADII, ...X_SIZES];
   const theme = useSearchParams()[0].get('theme');
   useEffect(() => {
     // After the lab's stylesheet and theme are on the page
@@ -225,7 +227,7 @@ const Tokens = ({ direction }: { direction: Direction }) => {
       <div>
         <h3>Colour</h3>
         <ul className="lab-swatches">
-          {(now ? MC_COLOURS : X_COLOURS).map((name) => (
+          {(now ? MC_COLOURS : xColours).map((name) => (
             <Row key={name} name={name}>
               <i style={{ background: v(name) }} />
             </Row>
@@ -378,6 +380,24 @@ export const LabDirection = () => {
           <Frame {...frame} title="Shared deck (public)" path={`/d/${LAB_SHARE_TOKEN}`} />
         </div>
       </Section>
+
+      {direction === 'round-2' && (
+        <Section
+          id="r2-mocks"
+          title="Round 2 reference mocks (fixture data only)"
+          note="Raw-hyperlink public Share page (ref 11), optional desktop 2-panel deck builder with phone fallback (ref 2), and sharp Card Detail view (ref 9)."
+          only={only}
+        >
+          <div className="lab-frames">
+            <Frame {...frame} phone title="Share · Raw hyperlink (390 px)" path="/lab/round-2/share" />
+            <Frame {...frame} phone title="Card detail · Sharp (390 px)" path="/lab/round-2/detail" />
+            <Frame {...frame} phone title="Builder · Phone fallback (390 px)" path="/lab/round-2/builder" />
+            <Frame {...frame} title="Share · Raw hyperlink (1440 px)" path="/lab/round-2/share" />
+            <Frame {...frame} title="2-Panel Deck Builder (1440 px)" path="/lab/round-2/builder" />
+            <Frame {...frame} title="Card detail · Sharp (1440 px)" path="/lab/round-2/detail" />
+          </div>
+        </Section>
+      )}
 
       <Section id="bar" title="The search bar and chips" note="At rest; then focused, with an operator chip and a facet chip on." only={only}>
         <div className="lab-stage">

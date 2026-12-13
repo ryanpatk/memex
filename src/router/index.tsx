@@ -30,6 +30,7 @@ const labRoutes: RouteObject[] =
   import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES
     ? [
         { path: "/lab", lazy: async () => ({ Component: (await import("../lab/LabPages.tsx")).LabIndex }) },
+        { path: "/lab/round-2/:view", lazy: async () => ({ Component: (await import("../lab/Round2Mocks.tsx")).LabRound2View }) },
         { path: "/lab/:direction", lazy: async () => ({ Component: (await import("../lab/LabPages.tsx")).LabDirection }) },
       ]
     : [];

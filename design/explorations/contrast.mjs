@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const DIRECTIONS = ['swiss', 'index', 'signal'];
+const DIRECTIONS = ['swiss', 'index', 'signal', 'round-2'];
 /** The ink the skins put on a label strip filled with a deck's colour (src/lab/skins/base.css). */
 const STRIP_INK = '#15181d';
 const DECKS = ['coral', 'cyan', 'gold', 'blue', 'violet', 'green', 'orange', 'pink'];
@@ -89,9 +89,20 @@ for (const direction of DIRECTIONS) {
     console.log(`\n${direction} · ${theme}`);
     const rows = [...PAIRS];
     // Swiss and Index show a deck's colour as a small square on the page (3:1 as a
-    // graphic); Signal fills the strip with it and sets dark ink on top (4.5:1).
-    for (const deck of DECKS) {
-      rows.push(direction === 'signal' ? [`strip ink on ${deck}`, STRIP_INK, `--x-deck-${deck}`, 4.5] : [`${deck} marker on paper`, `--x-deck-${deck}`, '--x-paper', 3]);
+    // graphic); Signal fills the strip with it and sets dark ink on top (4.5:1);
+    // Round 2 checks both: full-strength fills (Cozy & deck tiles) and markers (Compact & Dense),
+    // plus its raw HTML hyperlink tokens (--x-link, --x-link-visited).
+    if (direction === 'round-2') {
+      rows.push(['hyperlink on paper', '--x-link', '--x-paper', 4.5]);
+      rows.push(['visited link on paper', '--x-link-visited', '--x-paper', 4.5]);
+      for (const deck of DECKS) {
+        rows.push([`strip ink on ${deck}`, STRIP_INK, `--x-deck-${deck}`, 4.5]);
+        rows.push([`${deck} marker on paper`, `--x-marker-${deck}`, '--x-paper', 3]);
+      }
+    } else {
+      for (const deck of DECKS) {
+        rows.push(direction === 'signal' ? [`strip ink on ${deck}`, STRIP_INK, `--x-deck-${deck}`, 4.5] : [`${deck} marker on paper`, `--x-deck-${deck}`, '--x-paper', 3]);
+      }
     }
     for (const [what, fg, bg, floor, alt] of rows) {
       let a = hex(fg);
