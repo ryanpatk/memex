@@ -39,4 +39,19 @@ describe('xCapture', () => {
     });
     expect(xCapture({ id: '42', handle: 'lee_sample', text: '   ' })).toMatchObject({ title: '@lee_sample on X', excerpt: undefined });
   });
+
+  it('decodes HTML entities (including hex and one level of double encoding) in post text and author name', () => {
+    const payload = xCapture({
+      id: '1860000000000000002',
+      handle: 'lee_sample',
+      name: 'Lee &amp; Co&#x27;s',
+      text: 'Don&#x27;t skip the first coat &amp; don&amp;#x27;t rush &mdash; &quot;patience&quot;.',
+    });
+    expect(payload).toMatchObject({
+      title: `Lee & Co's (@lee_sample) on X`,
+      excerpt: `Don't skip the first coat & don't rush — "patience".`,
+      authorName: `Lee & Co's`,
+      authorHandle: 'lee_sample',
+    });
+  });
 });

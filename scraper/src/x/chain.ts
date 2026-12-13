@@ -3,6 +3,7 @@
  * first that answers. 3 s a step, 8 s for the whole chain, one attempt each,
  * and nothing here throws.
  */
+import { decodeEntities } from '../entities';
 import { cap, str, tidyPost } from '../text';
 import { POST_EXCERPT_MAX } from '../types';
 import type { ContentSource, Env, Known, ScrapedData } from '../types';
@@ -112,7 +113,7 @@ const X_ICON = 'https://www.google.com/s2/favicons?domain=x.com&sz=64';
  * showed a shortened post). Null when nothing is known and no source answers.
  */
 export async function scrapeXPost(target: URL, ref: XRef, env: Env, known: Known | undefined, options: ChainOptions = {}): Promise<ScrapedData | null> {
-  const knownText = typeof known?.text === 'string' ? cap(tidyPost(known.text), POST_EXCERPT_MAX) : '';
+  const knownText = typeof known?.text === 'string' ? cap(tidyPost(decodeEntities(known.text)), POST_EXCERPT_MAX) : '';
   const found = await runChain(ref, env, options);
   if (!found && !knownText) return null;
 
@@ -126,7 +127,8 @@ export async function scrapeXPost(target: URL, ref: XRef, env: Env, known: Known
     truncated = Boolean(post.truncated);
   }
 
-  const name = post?.author?.name ?? str(known?.author_name, 100);
+  const knownName = typeof known?.author_name === 'string' ? str(decodeEntities(known.author_name), 100) : undefined;
+  const name = post?.author?.name ?? knownName;
   const handle = post?.author?.handle ?? normalizeHandle(known?.author_handle) ?? ref.handle ?? undefined;
   const author = name || handle || post?.author?.avatar ? { ...(name ? { name } : {}), ...(handle ? { handle } : {}), ...(post?.author?.avatar ? { avatar: post.author.avatar } : {}) } : undefined;
 

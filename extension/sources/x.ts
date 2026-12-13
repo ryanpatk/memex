@@ -1,6 +1,7 @@
 // X (Twitter): saving = the user's own Bookmark action. Likes are ignored.
 import type { SaveWatcher } from '@/utils/intercept';
 import type { CapturePayload } from '@/utils/types';
+import { decodeEntities } from '../utils/entities';
 
 export const X_MATCHES = ['https://x.com/*', 'https://twitter.com/*'];
 
@@ -45,15 +46,16 @@ const isAvatar = (url: string) => /^https?:\/\/pbs\.twimg\.com\/(default_)?profi
  */
 export function xCapture({ id, handle, name, text, image }: XPostParts): CapturePayload {
   const url = handle ? `https://x.com/${handle}/status/${id}` : `https://x.com/i/web/status/${id}`;
-  const excerpt = text?.trim();
+  const cleanName = name ? decodeEntities(name).trim() : '';
+  const excerpt = text ? decodeEntities(text).trim() : '';
   return {
     url,
     source: 'x',
     sourceId: id,
     list: 'bookmarked',
-    title: name ? `${name}${handle ? ` (@${handle})` : ''} on X` : handle ? `@${handle} on X` : undefined,
+    title: cleanName ? `${cleanName}${handle ? ` (@${handle})` : ''} on X` : handle ? `@${handle} on X` : undefined,
     excerpt: excerpt || undefined,
-    authorName: name || undefined,
+    authorName: cleanName || undefined,
     authorHandle: handle || undefined,
     image: image && !isAvatar(image) ? image : undefined,
   };

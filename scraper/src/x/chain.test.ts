@@ -254,6 +254,41 @@ describe('X_CHAIN', () => {
     expect(net.calls[0].url).toBe(`https://api.fxtwitter.com/i/status/${POST_ID}`);
     expect(data?.url).toBe(POST_URL);
   });
+
+  it('decodes HTML entities (including hex and one level of double encoding) across fxtwitter, syndication, oembed and known text', async () => {
+    const fx = fxtwitterAnswer({
+      text: 'Don&#x27;t rush limewash &amp; plaster &amp;#x27;notes&amp;#x27; &mdash; &quot;thin coats&quot;',
+      author: { name: 'Lee &amp; Co&#x27;s Studio', screen_name: 'lee_sample', avatar_url: AVATAR },
+      quote: { text: 'It&#39;s &amp;amp; better wet', author: { name: 'Dana &amp; Sons', screen_name: 'dana_example' }, url: 'https://x.com/dana_example/status/1860000000000000009' },
+    });
+    const gotFx = await post({ [FX]: jsonResponse(fx) }, undefined, { ...ENV, X_CHAIN: 'fxtwitter' });
+    expect(gotFx.data?.excerpt).toBe(`Don't rush limewash & plaster 'notes' — "thin coats"`);
+    expect(gotFx.data?.author?.name).toBe(`Lee & Co's Studio`);
+    expect(gotFx.data?.title).toBe(`Lee & Co's Studio (@lee_sample) on X`);
+    expect(gotFx.data?.quoted).toMatchObject({ text: `It's & better wet`, author_name: 'Dana & Sons' });
+
+    const syn = syndicationAnswer({
+      text: 'It&#x27;s &amp;amp; plain',
+      user: { name: 'Lee &amp; Co', screen_name: 'lee_sample', profile_image_url_https: AVATAR },
+      quoted_tweet: { id_str: '1860000000000000009', text: 'Don&amp;#x27;t quit', user: { name: 'Dana &#x27;D&#x27;', screen_name: 'dana_example' } },
+    });
+    const gotSyn = await post({ [SYN]: jsonResponse(syn) }, undefined, { ...ENV, X_CHAIN: 'syndication' });
+    expect(gotSyn.data?.excerpt).toBe(`It's & plain`);
+    expect(gotSyn.data?.author?.name).toBe('Lee & Co');
+    expect(gotSyn.data?.quoted).toMatchObject({ text: `Don't quit`, author_name: `Dana 'D'` });
+
+    const oe = {
+      ...oembedAnswer('<blockquote><p lang="en">Don&amp;#x27;t skip the primer.</p>&mdash; Lee &amp; Co&#x27;s (@lee_sample) <a href="#">2024</a></blockquote>'),
+      author_name: 'Lee &amp; Co&#x27;s',
+    };
+    const gotOe = await post({ [OEMBED]: jsonResponse(oe) }, undefined, { ...ENV, X_CHAIN: 'oembed' });
+    expect(gotOe.data?.excerpt).toBe(`Don't skip the primer.`);
+    expect(gotOe.data?.author?.name).toBe(`Lee & Co's`);
+
+    const gotKnown = await post({}, { text: 'Don&#x27;t skip &amp;#x27;known&amp;#x27;', author_name: 'Lee &amp; Co', author_handle: 'lee_sample' }, { ...ENV, X_CHAIN: 'off' });
+    expect(gotKnown.data?.excerpt).toBe(`Don't skip 'known'`);
+    expect(gotKnown.data?.author?.name).toBe('Lee & Co');
+  });
 });
 
 describe('text the extension already has', () => {

@@ -4,6 +4,7 @@
 // (github.com/raphaelsalaja/pond, apps/extension/sources/youtube, MIT © 2026 Raphael Salaja).
 import type { SaveWatcher } from '@/utils/intercept';
 import { SITE_ID_PATTERN, type CapturePayload } from '@/utils/types';
+import { decodeEntities } from '../utils/entities';
 
 export const YOUTUBE_MATCHES = ['https://www.youtube.com/*', 'https://m.youtube.com/*'];
 
@@ -52,13 +53,15 @@ export function youtubePayload(id: string): CapturePayload {
   const heading = isShort
     ? document.querySelector('ytd-reel-video-renderer[is-active] h2, ytd-reel-video-renderer[is-active] .title')
     : document.querySelector('ytd-watch-metadata h1, h1.ytd-watch-metadata');
-  const title =
+  const rawTitle =
     heading?.textContent?.trim() ||
     document.title.replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube$/, '').trim() ||
     undefined;
-  const channel = document
+  const title = rawTitle ? decodeEntities(rawTitle) : undefined;
+  const rawChannel = document
     .querySelector(isShort ? 'ytd-reel-video-renderer[is-active] ytd-channel-name a' : 'ytd-watch-metadata ytd-channel-name a, #owner ytd-channel-name a')
     ?.textContent?.trim();
+  const channel = rawChannel ? decodeEntities(rawChannel) : undefined;
   const video = document.querySelector<HTMLVideoElement>('#movie_player video, video.html5-main-video');
   const length = video && Number.isFinite(video.duration) && video.duration > 0 ? formatDuration(video.duration) : null;
 

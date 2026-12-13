@@ -88,9 +88,12 @@ async function scrapeYouTubeOEmbed(target: URL, fetcher: typeof fetch): Promise<
   };
   if (!data.title) return null;
 
+  const title = decodeEntities(data.title);
+  const authorName = data.author_name ? decodeEntities(data.author_name) : undefined;
+
   return {
-    title: data.title,
-    description: data.author_name ? `YouTube · ${data.author_name}` : undefined,
+    title,
+    description: authorName ? `YouTube · ${authorName}` : undefined,
     image: data.thumbnail_url,
     logo: 'https://www.google.com/s2/favicons?domain=youtube.com&sz=64',
     url: target.href,

@@ -1,5 +1,6 @@
 // Save-on-open popup: opening it (click or ⌘⇧S) captures the active tab.
 import { browser } from 'wxt/browser';
+import { decodeEntities } from '@/utils/entities';
 import { getSettings, linkInAppUrl, setSiteEnabled } from '@/utils/settings';
 import { playBlip } from '@/utils/sound';
 import type { CaptureResult, ExtensionMessage, Space, WatchedSite } from '@/utils/types';
@@ -35,7 +36,7 @@ async function capture(): Promise<void> {
   try {
     result = await send<CaptureResult>({
       type: 'capture',
-      payload: { url, title: tab?.title || undefined, favicon: tab?.favIconUrl },
+      payload: { url, title: tab?.title ? decodeEntities(tab.title) : undefined, favicon: tab?.favIconUrl },
     });
   } catch (err) {
     result = { status: 'error', message: String(err) };
@@ -43,7 +44,7 @@ async function capture(): Promise<void> {
 
   const state = show(result.status);
   if (result.status === 'saved' || result.status === 'duplicate') {
-    field(state, 'title').textContent = result.link.title || result.link.url;
+    field(state, 'title').textContent = (result.link.title ? decodeEntities(result.link.title) : '') || result.link.url;
     for (const a of state.querySelectorAll<HTMLAnchorElement>('.open-app')) {
       a.href = linkInAppUrl(settings, result.link.id);
     }

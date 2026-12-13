@@ -2,6 +2,7 @@ import { browser, type Browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { addToSpace, deleteLink, listSpaces, postCapture } from '@/utils/api';
 import { flashBadge, updateBadge } from '@/utils/badge';
+import { decodeEntities } from '@/utils/entities';
 import { enqueue, flushQueue, FLUSH_ALARM } from '@/utils/queue';
 import { forgetMarks, refreshActiveMark, refreshMark, rememberSaved } from '@/utils/savedMark';
 import {
@@ -115,7 +116,7 @@ export default defineBackground(() => {
     if (info.menuItemId === MENU_PAGE && isHttp(info.pageUrl)) {
       void captureFromMenu({
         url: info.pageUrl,
-        title: tab?.title,
+        title: tab?.title ? decodeEntities(tab.title) : undefined,
         favicon: tab?.favIconUrl,
       });
     }

@@ -22,10 +22,12 @@ describe('decodeEntities', () => {
     expect(decodeEntities(input)).toBe(output);
   });
 
-  it('decodes once: an escaped reference stays text', () => {
-    expect(decodeEntities('&amp;lt;script&amp;gt;')).toBe('&lt;script&gt;');
-    expect(decodeEntities('&amp;#39;')).toBe('&#39;');
-    expect(decodeEntities('&amp;amp;')).toBe('&amp;');
+  it('unwinds one level of double encoding, and stops there', () => {
+    expect(decodeEntities('&amp;lt;script&amp;gt;')).toBe('<script>');
+    expect(decodeEntities('don&amp;#x27;t')).toBe("don't");
+    expect(decodeEntities('don&amp;#39;t')).toBe("don't");
+    expect(decodeEntities('&amp;amp;')).toBe('&');
+    expect(decodeEntities('&amp;amp;#x27;')).toBe('&#x27;');
   });
 
   it('turns a code point that is no character into U+FFFD', () => {

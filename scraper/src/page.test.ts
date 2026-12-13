@@ -68,13 +68,13 @@ describe('readable text', () => {
     expect(got.titleText).toBe('Limewash notes');
   });
 
-  it('collapses whitespace, decodes entities once, and drops short paragraphs and trailing headings', async () => {
+  it('collapses whitespace, decodes entities (including one level of double encoding), and drops short paragraphs and trailing headings', async () => {
     const got = await read(`<main>
-      <p>  Tools &amp;   trowels:\n\t three thin   coats &gt; one&nbsp;thick &#x27;always&#39;. </p>
+      <p>  Tools &amp;   trowels:\n\t three thin   coats &gt; one&nbsp;thick &#x27;always&#39; &amp;#x27;twice&amp;#x27;. </p>
       <p>Too short.</p>
-      <p>&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt; stays text, however it was escaped.</p>
+      <p>&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt; stays plain text, however it was escaped.</p>
       <h3>Nothing follows this</h3></main>`);
-    expect(got.text).toBe("Tools & trowels: three thin coats > one thick 'always'.\n\n&lt;script&gt;alert(1)&lt;/script&gt; stays text, however it was escaped.");
+    expect(got.text).toBe("Tools & trowels: three thin coats > one thick 'always' 'twice'.\n\n<script>alert(1)</script> stays plain text, however it was escaped.");
   });
 
   it('handles paragraphs with no end tags and paragraphs inside list items', async () => {

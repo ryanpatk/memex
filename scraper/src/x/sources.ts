@@ -97,6 +97,9 @@ const pushMedia = (list: ContentMedia[], type: 'photo' | 'video', raw: unknown):
   if (url && list.length < MEDIA_MAX && !list.some((one) => one.url === url)) list.push(type === 'video' ? { type, url, thumb: url } : { type, url });
 };
 
+const decodeStr = (raw: unknown, max: number): string | undefined =>
+  typeof raw === 'string' ? str(decodeEntities(raw), max) : undefined;
+
 const postText = (raw: string): string => cap(tidyPost(raw), POST_EXCERPT_MAX);
 const quotedText = (raw: string): string => cap(tidyPost(raw), QUOTED_TEXT_MAX);
 
@@ -134,22 +137,23 @@ export const fxtwitter: XSource = {
     const body = await readJson(await get(`${base.origin}/${ref.handle ?? 'i'}/status/${ref.id}`, [base.hostname], JSON_HEADERS));
     const tweet = body && isRecord(body.tweet) ? body.tweet : null;
     if (!tweet || typeof tweet.text !== 'string') return null;
-    const text = postText(tweet.text);
+    const text = postText(decodeEntities(tweet.text));
     const who = isRecord(tweet.author) ? tweet.author : {};
     const media = fxMedia(tweet.media);
     if (!text && !media) return null;
     const post: XPost = { text };
-    const by = author(who.name, who.screen_name, who.avatar_url);
+    const by = author(decodeStr(who.name, 100), who.screen_name, who.avatar_url);
     if (by) post.author = by;
     if (media) post.media = media;
     const quote = isRecord(tweet.quote) ? tweet.quote : null;
-    if (quote && typeof quote.text === 'string' && quotedText(quote.text)) {
+    const decodedQuote = quote && typeof quote.text === 'string' ? quotedText(decodeEntities(quote.text)) : '';
+    if (quote && decodedQuote) {
       const quoteBy = isRecord(quote.author) ? quote.author : {};
       const quoteHandle = normalizeHandle(quoteBy.screen_name);
-      const quoteName = str(quoteBy.name, 100);
+      const quoteName = decodeStr(quoteBy.name, 100);
       const quoteUrl = httpsUrl(quote.url);
       post.quoted = {
-        text: quotedText(quote.text),
+        text: decodedQuote,
         ...(quoteName ? { author_name: quoteName } : {}),
         ...(quoteHandle ? { author_handle: quoteHandle } : {}),
         ...(quoteUrl ? { url: quoteUrl } : {}),
@@ -233,7 +237,7 @@ export const syndication: XSource = {
     if (!text && !media) return null;
     const post: XPost = { text };
     const user = isRecord(tweet.user) ? tweet.user : {};
-    const by = author(user.name, user.screen_name, user.profile_image_url_https);
+    const by = author(decodeStr(user.name, 100), user.screen_name, user.profile_image_url_https);
     if (by) post.author = by;
     if (media) post.media = media;
     const quote = isRecord(tweet.quoted_tweet) ? tweet.quoted_tweet : null;
@@ -241,7 +245,7 @@ export const syndication: XSource = {
       const body = quotedText(syndicationText(quote));
       const quoteUser = isRecord(quote.user) ? quote.user : {};
       const quoteHandle = normalizeHandle(quoteUser.screen_name);
-      const quoteName = str(quoteUser.name, 100);
+      const quoteName = decodeStr(quoteUser.name, 100);
       const quoteId = typeof quote.id_str === 'string' && /^\d{1,20}$/.test(quote.id_str) ? quote.id_str : undefined;
       if (body) {
         post.quoted = {
@@ -350,7 +354,7 @@ export const oembed: XSource = {
     }
     // The embed shortens long posts and says nothing about it.
     const post: XPost = { text, truncated: true };
-    const by = author(body.author_name ?? tailName, tailHandle ?? urlHandle ?? ref.handle, undefined);
+    const by = author(decodeStr(body.author_name, 100) ?? tailName, tailHandle ?? urlHandle ?? ref.handle, undefined);
     if (by) post.author = by;
     if (read.lang) post.lang = str(read.lang, 12);
     return post;
