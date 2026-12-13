@@ -12,8 +12,8 @@ The first build the same day was A + C: up to five pins inside the Journal · Ca
   - Hovering it shows "Pinned · ⌥1–9".
 - **Narrow windows and phone width:** the same button, in the same place. The launcher fits the window.
 - **No pins** (or none in this space): the launcher says how to pin one.
-- **Which pins.** Inside a space the launcher shows that space's pins: on its page (`/spaces/:id`), and on Cards with one space chosen (`/library?space=<id>`). Everywhere else it shows the global pins. Its title says which ("Pinned in Kitchen reno").
-  - A space's board still shows its pins in its left column, in the same order.
+- **Which pins.** Since 2026-12-12 (Milestone A) the launcher is global: it shows the global pins on every page. A space's own pins aren't lost: they lead the deck that follows that space, in their order ([`decks.md`](decks.md) → “Decks made from spaces”). Before that, inside a space (its page, or Cards with one space chosen) the launcher showed that space's pins, titled "Pinned in Kitchen reno"; `pinScopeOf` still does so on the retired space page.
+  - The retired space board showed a space's pins in its left column, in the same order.
   - ⌘K's Pinned group always lists the global pins, in their order.
 - **Phone (Expo):** the global pins head the Spaces tab under a "Pinned" label. A space's page shows that space's pins. A press opens the link page.
 
@@ -21,14 +21,14 @@ The first build the same day was A + C: up to five pins inside the Journal · Ca
 
 | | Web | Phone |
 |---|---|---|
-| Pin | The open card's ••• → **Pin** (on Cards with one space chosen: **Pin in Kitchen reno**). Or drag a link card onto the gold **Pin** in the drop tray, which opens over the top of the window while a card moves (`docs/spaces-row.md`). Or use the pin toggle on a space board's saves. | Not yet (pinning happens on the web) |
+| Pin | The open card's ••• → **Pin**. Or drag a link card onto the gold **Pin** in the drop tray, which opens over the top of the window while a link moves (beside the decks opened last and + New deck). | Not yet (pinning happens on the web) |
 | Unpin | ••• → **Unpin**. Or, in the launcher, drag a pin out and drop it anywhere on the page, press Delete on a focused pin, or use **Edit pins…**, which shows an ✕ on each. Every way offers Undo, which puts the pin back in its place. | Long-press → **Unpin**, with Undo |
 | Reorder | Drag a pin within the launcher; a blue bar shows where it will land. Shift+← / Shift+→ moves the focused pin. | Long-press → **Move earlier** / **Move later** |
 | Open | Click a site in the launcher (new tab). ⌥1 … ⌥9 open the first nine from anywhere (Alt on Windows/Linux), matched by the physical digit key. | Press |
 
 - Every phone menu row is also one of the pin's VoiceOver actions.
 - ⌥1–9 is ignored while you type in a field, so ⌥-characters like ¡ and the brackets on non-US keyboards still type.
-- Pinning a link into a space it isn't filed in also files it there. This can only happen by dropping a card on Pin in the tray while you're in that space.
+- Pinning from the interface is always a global pin now. (Core still files a link into a space when it is pinned there; nothing in the interface does that since 2026-12-12.)
 - Pressing Esc mid-drag cancels the drag and doesn't unpin. Dropping a pin outside the browser window does nothing.
 
 ## Data
@@ -56,7 +56,7 @@ The first build the same day was A + C: up to five pins inside the Journal · Ca
   - `pinDrag.ts`: drag to reorder in the launcher, drag out to unpin.
 - **CSS:** `src/styles/cards/kit.css` ("Pinned sites"). The button is `.mc-rb.mc-pins-btn`. `.mc-pin` is still the gold badge on cards.
 - **Styleguide:** `/styleguide#s15`.
-- **Checks:** `node scripts/check-pins.mjs <url>` against a demo-data dev server (`VITE_MEMEX_FIXTURES=1`, which has seven global pins, two placed by hand). It runs 27 checks: the plain nav pill, the gold button beside the Inbox, launcher order, fit and focus, Esc, Shift+→, drag reorder, drag-out unpin and Undo, ⌥1, dropping a card on Pin in the tray, the open card's •••, scope (Cards in a space, the space page, the board, a space with no pins), 1024 and 390 widths, and dark. `SHOTS=<dir>` saves screenshots.
+- **Checks:** `node scripts/check-pins.mjs <url>` against a demo-data dev server (`VITE_MEMEX_FIXTURES=1`, which has seven global pins, two placed by hand). It runs 26 checks: the plain nav pill, the gold button beside the Inbox, launcher order, fit and focus, Esc, Shift+→, drag reorder, drag-out unpin and Undo, ⌥1, dropping a card on Pin in the tray, the open card's •••, one global launcher on every page, 1024 and 390 widths, and dark. `SHOTS=<dir>` saves screenshots.
 
 ## Choices Ryan can reverse
 

@@ -63,7 +63,7 @@ VITE_MEMEX_FIXTURES=large npm run dev
 # A production bundle on the same data (local only; deploys build in production mode and never use fixtures)
 VITE_MEMEX_FIXTURES=large npx vite build --mode bench --outDir /tmp/memex-bench
 npx vite preview --outDir /tmp/memex-bench --port 4173
-node scripts/bench-grid.mjs http://localhost:4173/library
+node scripts/bench-grid.mjs http://localhost:4173/everything?view=grid
 ```
 
 The fixture photos live in `scripts/fixture-images/` and are served only by the dev and preview servers (`vite.config.ts`). Never point the benchmark at a signed-in production account.

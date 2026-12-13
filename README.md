@@ -1,6 +1,6 @@
 # memex
 
-**The bookmark manager you wish you had, and a portable web context.** Save anything in about two seconds and find it in about ten; open a project's links together as tabs from any browser, even one you aren't signed in to (**decks**, with private read-only share links). Cards is where you find and file, decks are where you work, and a Journal of jots, notes and tasks sits beside them. Captures arrive from the web app (installed on a phone, it's the main client), the iPhone app and its share sheet, a Chrome extension (including X bookmarks, Pinterest saves and YouTube likes), and AI agents over MCP, all in the Memory Cards design (big cards, few options). Everything can be exported as a plain Markdown vault you own.
+**The bookmark manager you wish you had, and a portable web context.** Save anything in about two seconds and find it in about ten; open a project's links together as tabs from any browser, even one you aren't signed in to (**decks**, with private read-only share links). **Everything** is one searchable view of every card and is home on every device; **decks** are the only way to organise, and making one takes a key (a deck follows a search, or holds what you picked by hand). Jots, notes and tasks are kinds of card, and Everything's Timeline layout shows them in time order with a composer. Captures arrive from the web app (installed on a phone, it's the main client), the iPhone app and its share sheet, a Chrome extension (including X bookmarks, Pinterest saves and YouTube likes), and AI agents over MCP, all in the Memory Cards design (big cards, few options). Everything can be exported as a plain Markdown vault you own.
 
 ## Start here
 
@@ -34,7 +34,7 @@ npm run dev                     # http://localhost:5173
 VITE_MEMEX_FIXTURES=1 npm run dev   # or: the whole app on invented demo data, no account or .env needed
 ```
 
-Checks (the same ones CI runs): `npm run typecheck && npm run lint && npm test && npm run build`, `(cd api && npx tsc --noEmit)`, `(cd extension && npm ci && npm run typecheck && npm run build)`, `(cd apps/mobile && npm run check && npm run check:release)`, and the headless-Chrome checks (`scripts/check-instant.mjs`, `check-capture.mjs`, `check-decks.mjs`, `check-open-all.mjs`, `check-density.mjs`); the full list is in [`AGENTS.md`](AGENTS.md) §3. Database tests (pgTAP, against a throwaway local Postgres loaded with production's schema from a backup): `scripts/test-db.sh`.
+Checks (the same ones CI runs): `npm run typecheck && npm run lint && npm test && npm run build`, `(cd api && npx tsc --noEmit)`, `(cd extension && npm ci && npm run typecheck && npm run build)`, `(cd apps/mobile && npm run check && npm run check:release)`, and the headless-Chrome checks (`scripts/check-instant.mjs`, `check-capture.mjs`, `check-decks.mjs`, `check-open-all.mjs`, `check-density.mjs`, `check-everything.mjs`); the full list is in [`AGENTS.md`](AGENTS.md) §3. Database tests (pgTAP, against a throwaway local Postgres loaded with production's schema from a backup): `scripts/test-db.sh`.
 
 iPhone app: `cd apps/mobile && npm install && npm run ios` (Expo Go; needs `apps/mobile/.env`) or `npm run fixtures` for demo data. Details: [`docs/mobile.md`](docs/mobile.md). Fuller setup notes, including GitHub OAuth: [`SETUP.md`](SETUP.md).
 
@@ -80,19 +80,19 @@ The Chrome extension uses a different kind of token (`mx_…`, Settings → **Ac
 | Doc | Purpose |
 | --- | --- |
 | [`VISION.md`](VISION.md) | The north star (2026-12): a bookmark manager and a portable web context; principles, nouns, where it stands. The 2026-10 vision below it, as history |
-| [`ROADMAP.md`](ROADMAP.md) | Where it stands (done, Milestone 2 and 3, later, skip, open items), then the destination: requirements, architecture, phases, releases (v1/v2), decisions 1–20 |
+| [`ROADMAP.md`](ROADMAP.md) | Where it stands (done, Milestones B and C next, later, skip, open items), then the destination: requirements, architecture, phases, releases (v1/v2), decisions 1–20 |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Dated decisions since 2026-11-01, with why and what followed |
 | [`AGENTS.md`](AGENTS.md) | For agents and people: safety rules, working rules, checks, deploys, repo map, architecture, data |
 | [`CLAUDE.md`](CLAUDE.md) | Claude Code's entry point: imports `AGENTS.md`, plus skills and worktree notes |
 | [`design/README.md`](design/README.md) | The current design: Memory Cards, density and work mode, phone first |
 | [`design/memory-cards/`](design/memory-cards/) ([`README.md`](design/memory-cards/README.md), [`SHIPPED.md`](design/memory-cards/SHIPPED.md)) | Memory Cards' brief, mockups, coverage and what shipped. Every component in every state at `/styleguide` |
-| [`CONTEXT.md`](CONTEXT.md) | Domain language (Card, Deck, Space, Journal, Jot, Capture, Vault…) and the words to avoid |
+| [`CONTEXT.md`](CONTEXT.md) | Domain language (Everything, Card, Deck, Timeline, Jot, Capture, Vault…) and the words to avoid |
 | [`TODO.md`](TODO.md) | The working checklist, including the owner's pending steps |
-| [`docs/decks.md`](docs/decks.md), [`docs/open-tabs.md`](docs/open-tabs.md) | Decks (Milestone 1): making and arranging them, Open all and what browsers do with it, density, private share links |
+| [`docs/decks.md`](docs/decks.md), [`docs/open-tabs.md`](docs/open-tabs.md) | Decks: the one kind (a rule + added − hidden, Freeze), making them with S and A, the decks made from spaces, Open all and what browsers do with it, density, private share links |
 | [`docs/instant-save.md`](docs/instant-save.md), [`docs/phone-web-app.md`](docs/phone-web-app.md), [`docs/ios-shortcut.md`](docs/ios-shortcut.md) | Instant saves; the installed phone web app; the iOS “Save to memex” Shortcut |
-| [`docs/pinned-sites.md`](docs/pinned-sites.md), [`docs/spaces-row.md`](docs/spaces-row.md), [`docs/popovers.md`](docs/popovers.md) | Pinned sites; the spaces row and drop tray; popovers |
+| [`docs/pinned-sites.md`](docs/pinned-sites.md), [`docs/spaces-row.md`](docs/spaces-row.md), [`docs/popovers.md`](docs/popovers.md) | Pinned sites; the spaces row (retired from the interface 2026-12-12; the drop tray now drops on decks); popovers |
 | [`docs/v1-signoff.md`](docs/v1-signoff.md), [`docs/security-audit.md`](docs/security-audit.md) | What shipped in v1 and what was verified; the RLS, token and memex-api audit |
 | [`docs/mcp.md`](docs/mcp.md), [`docs/vault-format.md`](docs/vault-format.md), [`docs/backups.md`](docs/backups.md), [`docs/mobile.md`](docs/mobile.md) | Agents over MCP; the walk-away vault; backups and restore; the iPhone app |
-| [`docs/`](docs/) | The rest of the feature notes (`journal-17b.md`, `space-page.md`, `tasks-view.md`, `library-views.md`, `library-grid-performance.md`, `database-migrations.md`, extension docs) |
+| [`docs/`](docs/) | The rest of the feature notes (`library-views.md` for Everything's bar, chips and layouts; `journal-17b.md` and `space-page.md`, now history; `tasks-view.md`, `library-grid-performance.md`, `database-migrations.md`, extension docs) |
 | [`JOYFUL_SYSTEMS.md`](JOYFUL_SYSTEMS.md) | The brand's design language (palette, spacing, motion, sound) |
 | History: [`PRODUCT.md`](PRODUCT.md), [`DESIGN.md`](DESIGN.md), [`GUI.md`](GUI.md), [`docs/ex_p02_prd.md`](docs/ex_p02_prd.md) | The original positioning, the classic Pastel Sky design (retired 2026-11-17; git tag `classic-design-final`, branch `archive/classic-design`) and the first PRD |

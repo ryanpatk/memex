@@ -4,20 +4,28 @@ The words memex uses in code, copy and docs. Pick the word here; avoid the liste
 
 ## Capture and display
 
-**Journal**:
-The home view: every entry in time order, with the composer. Scoped to Home or to one space.
-_Avoid_: feed, stream (as the home view), notes to self (legacy name)
+**Everything**:
+The home view (`/everything`): every card in one searchable place. A search bar that searches as you type and saves on Enter, chips for what's filtered, and four layouts: Grid, List, Table and Timeline.
+_Avoid_: Library and Cards (the old names for this page; `library` survives in code and in the `/library` redirect), home feed, dashboard
+
+**Timeline**:
+Everything's layout in time order, newest at the bottom, with the composer docked under it. What the Journal became (2026-12-12). A phone opens here.
+_Avoid_: Journal tab, Journal (as a page or a tab; the word survives in code: `journal/`, `useJournal`), feed, stream
+
+**Card** / **Cards**:
+What each save looks like: a memory card with a label strip. “Cards” is no longer the name of a page.
+_Avoid_: tile, item (in copy)
 
 **Entry**:
-One moment in the Journal: a jot, or a pointer to an item created or captured at that moment.
+One moment in the Timeline: a jot, or a pointer to an item created or captured at that moment.
 _Avoid_: message, post, event (as the product word)
 
 **Jot**:
-A short piece of text written in the Journal. Can become a note or task.
+A short piece of text written in the Timeline's composer. Can become a note or task. A jot can't be in a deck.
 _Avoid_: message, self message (the DB table `self_messages` keeps its legacy name until Phase 4)
 
 **Item**:
-A link, note or task. Items live in the Library and can be in any number of spaces.
+A link, note or task. Every item is in Everything and can be in any number of decks.
 _Avoid_: record, object, card (cards are how items look)
 
 **Link** / **Note** / **Task**:
@@ -25,24 +33,24 @@ The three item types. A note's body is plain markdown.
 _Avoid_: bookmark (for link), document or page (for note), todo (for task, except as `#todo` syntax)
 
 **Space**:
-A context such as “Home reno” or “Job search”. Shown as a working board.
+A context such as “Home reno”. Retired from the interface on 2026-12-12: each space became a deck that follows it, and nothing but `@Space` in the composer files into one. The data stays (`profiles` and the `profile_*` joins).
 _Avoid_: profile (legacy DB name), project (legacy), folder, collection
 
-**Board**:
-How a space is laid out: pinned sites, tasks, notes, saves.
-_Avoid_: dashboard, canvas
-
-**Library**:
-Every item ever captured, shown as Gallery, Table or Board.
-_Avoid_: stream (legacy), archive, database (in copy)
-
 **Saved view**:
-A named set of Library filters with a layout and sort.
+A named set of Everything's filters with a layout and sort.
 _Avoid_: smart folder, filter preset
 
 **Deck**:
-An ordered set of links you open together as tabs (Milestone 1, `docs/decks.md`). Cards are what you save; a deck is a hand you deal into tabs. A deck may have a home space and may hold links from any space; a link can be in many decks. “Open all” opens a deck's links; a share link shows one deck, read-only, to a browser that isn't signed in.
-_Avoid_: collection, playlist, session (as the product word; `kind: 'session'` is reserved for a later milestone's decks made from a browser window), tab group (the browser's own thing)
+A set of cards you keep together and open as tabs, and the only way to organise (`docs/decks.md`). Its cards are what its **rule** (a search) matches, plus cards **added by hand**, minus cards **hidden** from the rule. A deck with a rule “follows” that search; one without is “hand-picked”; **Freeze** turns the first into the second. A link can be in many decks. “Open N tabs” opens a deck; a share link shows one deck, read-only, to a browser that isn't signed in.
+_Avoid_: collection, folder, playlist, smart deck and manual deck (in copy: there is one kind), session (as the product word; `kind: 'session'` is reserved for decks made from a browser window), tab group (the browser's own thing)
+
+**Loose**:
+In no deck. A normal state.
+_Avoid_: unfiled, unsorted, orphaned
+
+**Chip**:
+One filter on Everything, shown under the search bar and removable: an operator you typed (`site:`, `type:`, `deck:`, `-word`, `"a phrase"`, `today`) or a choice from a facet (type, site, saved, In a deck, Loose).
+_Avoid_: pill (pills were spaces), tag, token
 
 **Density**:
 How much fits on screen: Cozy (the Memory Cards look), Compact (a smaller grid), Dense (the List, tight rows). Compact and Dense are **work mode**: the whimsy recedes.
@@ -52,11 +60,11 @@ _Avoid_: zoom, size, view (a view is a saved set of filters)
 A label from the one shared vocabulary, on any item.
 
 **Filing**:
-Putting an item or jot into a space or tag. Unfiled is a normal state.
+Putting an item or jot into a space. Left the interface on 2026-12-12 except `@Space` in the composer; the word for the new act is “add to a deck”.
 _Avoid_: organizing, sorting, categorizing
 
 **Inbox**:
-Unfiled items plus proposals (filing suggestions, agent changes) waiting for you to apply or dismiss.
+Changes agents propose, waiting for you to approve or reject. (It also suggested spaces for unfiled saves until 2026-12-12; that is switched off.)
 _Avoid_: queue, triage
 
 ## Sources

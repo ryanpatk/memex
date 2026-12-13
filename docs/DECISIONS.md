@@ -8,6 +8,65 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-12 · Everything + Decks (Milestone A)
+
+*Decided (the owner, 2026-12-12 evening): the five decisions below. Everything marked* default *further down was chosen by an agent while building and is the owner's to reverse.* memex is one giant searchable view of every card, **Everything**, plus lots of cheap **decks**. Everything is home; decks are the only way to organise; making a deck takes one key. *Why:* the app had five ways to group things (spaces, decks, saved views, tags, the Journal's own feed) and three home pages; a bookmark manager needs one place to find and one cheap way to keep a set.
+
+1. **Spaces fold into decks, keeping all the data.** *Decided.* Each space gets a deck that follows it. The spaces tables (`profiles`, `profile_links`, `profile_notes`, `profile_tasks`) are untouched; filing into spaces leaves the interface. *Why:* a space and a deck were two containers doing nearly the same job. *What followed:* migration `20261213120100_spaces_to_decks.sql` (`public.memex_fold_spaces_into_decks()`: additive, idempotent, one new `decks` row per space with a rule on that space, its colour and its order; hidden and empty spaces too). The space pill row, Move to…, the space picker in card menus, Edit spaces, New space and drag-to-space are gone from the interface; `/spaces/:id` and `?space=<id>` land on that space's deck. **Phase 2** (retiring the spaces tables) is not planned and needs the owner's OK.
+2. **One deck concept.** *Decided.* A deck's cards = what its search rule matches + cards added by hand − cards hidden from the rule. **Freeze** turns a deck with a rule into a fixed set. The interface has no “smart” and “manual” kinds. *Why:* two kinds would mean two sets of actions to learn. *What followed:* migration `20261213120000_deck_rules.sql` (`deck_links.hidden`, `decks.color`; `decks.query` holds the rule); core `deckRules.ts` works out every deck in the app, in memex-api's share links and in the tests.
+3. **The Journal becomes Everything's Timeline layout.** *Decided.* The Journal tab goes; old Journal addresses land on Everything in Timeline. *Why:* the Journal was the same items in time order with a composer: a layout, not a second home.
+4. **Tags: decide later.** *Decided.* Nothing about tags changed: `SHOW_TAGS_UI` stays `false`, the tags tables and `?tags=` / `?untagged=` behave as before, and there is no tag facet.
+5. **Tasks leaves the top bar.** *Decided.* A task is a type in Everything (`type:task`); `/tasks` stays, reachable from ⌘K and the account menu, with no count on it. *Why:* memex is a bookmark manager first; the bar is Everything · Decks.
+
+**Supersedes** the landing choices of 2026-12-11 (“Decks, decisions 1–4”, number 2, and “The phone web app is the main client”) and of “Milestone 1 defaults” (the first two rows): a desktop and a phone both open on Everything now.
+
+### Defaults
+
+Each is a *default*: an agent's choice, small to change. The same list, with where each lives, is in [`docs/decks.md`](decks.md) → “Choices the owner can reverse”.
+
+**Landing and layout**
+
+- *Default.* A desktop opens Everything in the layout it used last, the Compact grid the first time; a phone opens in Timeline, with Compact cards in the grid. The layout is remembered per device.
+- *Default.* Density is Compact everywhere on Everything; a deck page starts Dense on a desktop and Compact on a phone.
+- *Default.* On a phone the search bar is at the top and scrolls with the page (it sticks on a desktop); the count sits in the chip row; sort and density are under •••.
+- *Default.* The old Journal page component is deleted; its feed, composer and renderers are what Timeline draws.
+
+**Search**
+
+- *Default.* The bare words `today`, `yesterday`, `last week` and `last month` are saved-date operators; put them in quotes to search for the words.
+- *Default.* A typed operator filters as you type. It becomes a chip on space only when it is written `key:value`, and on Enter when the text has an explicit operator or is only operators; otherwise Enter saves what you typed.
+- *Default.* `?space=<id>` with one space becomes a `deck:` chip for that space's deck; a space with no deck yet shows a “Space: <name>” chip. A saved view that filters by a space still works but no longer shows as the active view.
+- *Default.* The built-in “Unfiled” view tab is gone; the **Loose** chip (in no deck) takes its place.
+- *Default.* Jots drop out of any search that asks for a type, site, source, deck or tag.
+
+**Decks**
+
+- *Default.* `decks.kind` is written `smart` when a deck has a rule and `manual` otherwise; the app reads the rule, never the kind.
+- *Default.* Freeze writes the deck's current links as hand-added rows, then clears the rule. Notes and tasks a rule matched leave on Freeze (only links can be added by hand), and can't be hidden one by one.
+- *Default.* Taking out a hand-added card that the rule also matches hides it (otherwise it would come straight back).
+- *Default.* Open N tabs opens what the deck shows now; more than 20 asks first.
+- *Default.* The Decks list is ordered by last opened, then position; the order holds still while the page is open. The device density switch left the Decks page head.
+- *Default.* A deck's colour is its own (eight colours under •••), else its space's, else neutral.
+- *Default.* A share link of a deck with a rule shows its current cards, worked out by memex-api on each view; at most 500 links; saved-date rules use UTC days there.
+- *Default.* Pinned decks are deferred.
+
+**Selecting and making**
+
+- *Default.* Timeline has no selection. **S** there still makes a deck that follows the search; jots can't go in a deck.
+- *Default.* The phone's selection bar has New deck, Add to deck, Open and Share; Delete is on a desktop only.
+- *Default.* The drop tray (it opens when a link is dragged) lists the 12 decks opened last, **+ New deck** and the gold **Pin**. It replaced “Drop on a space”.
+
+**Spaces left behind**
+
+- *Default.* `@Space` in the composer still files into that space, so the space's deck picks it up. It is the only thing in the interface that writes the space joins.
+- *Default.* A card's label strip names the first deck that shows the card (and “+N” for more), in the deck's colour; a card in no deck reads “Loose”.
+- *Default.* The Inbox no longer suggests a space for a save (`SHOW_FILING_SUGGESTIONS = false`); agents' proposals still land there.
+- *Default.* Tasks keeps its space pills as a read-only filter and its “By space” grouping; “File in…” is gone. The note editor lost “+ Space”; Settings lost “Spaces: order and hiding”.
+- *Default.* The Pinned launcher is global; a space's own pins lead that space's deck.
+- *Default.* Hidden spaces get a deck too.
+
+Links: [`docs/decks.md`](decks.md), [`docs/library-views.md`](library-views.md), [`CONTEXT.md`](../CONTEXT.md), [`ROADMAP.md`](../ROADMAP.md) → “Where it stands”.
+
 ## 2026-12-12 · Finding first: one search, one page key, import
 
 *Decided (the owner said to proceed with search and import ahead of Milestone 2); shipped. The details are defaults.* Three parts of Milestone 3 were built before the extension work, because a bookmark manager that can't find a saved link from ⌘K, or take in the bookmarks someone already has, isn't one yet.
@@ -34,6 +93,8 @@ Links: [`docs/import.md`](import.md) (with the list of defaults the owner can re
 
 Links: [`docs/decks.md`](decks.md) → the choices the owner can reverse.
 
+*Superseded in part by “Everything + Decks (Milestone A)”, 2026-12-12: both landing rows and both density rows.*
+
 ## 2026-12-11 · Decks, decisions 1–4
 
 *Decided, shipped 2026-12-12 (commits dated 2026-12-11 local).*
@@ -45,6 +106,8 @@ Links: [`docs/decks.md`](decks.md) → the choices the owner can reverse.
 
 *Consequences:* tables `decks`, `deck_links`, `deck_shares` (additive migration `20261212120000_add_decks.sql`); `kind` reserves `session` and `smart` for later; density and work mode so a working screen can calm the Memory Cards look. Links: [`docs/decks.md`](decks.md).
 
+*Decisions 1 and 2 superseded by “Everything + Decks (Milestone A)”, 2026-12-12: spaces fold into decks, and every device opens on Everything.*
+
 ## 2026-12-11 · Refocus: a bookmark manager and a portable web context
 
 *Decided (the owner's direction; recorded here for the first time).* memex is the bookmark manager the owner wishes they had, and a portable web context: open a project's links as tabs from any browser, and switch between projects or research threads. *Why:* the second-brain features (Journal, notes, tasks) diluted it; a review of memex as a bookmark manager the same day found saving strong and finding weak ([`VISION.md`](../VISION.md) → “Where it stands”). *Consequences:* Milestone 1 became Decks; the Journal stays but is secondary on a desktop; Cards is where you find and file, decks are where you work. “Portable web context”, not “portable profile”: it carries links, their order and what was last opened, never logins, cookies, history or extensions.
@@ -52,6 +115,8 @@ Links: [`docs/decks.md`](decks.md) → the choices the owner can reverse.
 ## 2026-12-11 · The phone web app is the main client
 
 *Decided, shipped.* The web app installed on a phone opens on the Journal, uses the iPhone app's icon, puts the Cards field at the bottom within thumb reach, and saves from the share sheet through an iOS Shortcut that calls memex-api `POST /api/share` with an ordinary access token (256-bit, stored only as its hash, revocable in Settings). A desktop opened on Cards, then Decks from Milestone 1. *Why:* the PWA ships the same day; the iPhone app waits on TestFlight. Links: [`docs/phone-web-app.md`](phone-web-app.md), [`docs/ios-shortcut.md`](ios-shortcut.md).
+
+*The landing pages superseded by “Everything + Decks (Milestone A)”, 2026-12-12: the phone opens on Everything in Timeline.*
 
 ## 2026-12-10/11 · Every save is instant
 

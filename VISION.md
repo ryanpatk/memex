@@ -7,7 +7,7 @@
 **memex is the bookmark manager its owner wishes they had, and a portable web context.** Save anything in about two seconds, find it in about ten, and open a project's links as tabs from any browser, even one you aren't signed in to. Switch between projects and research threads by switching decks.
 
 - **A portable web context, not a portable profile.** It carries links, their order and what you last opened. It never carries logins, cookies, history or extensions.
-- **Cards is where you find and file; decks are where you work.** The Journal (jots, notes, tasks) stays, but second: the second-brain features had diluted the product (decision of 2026-12-11).
+- **Everything is where you find; decks are how you keep.** One giant searchable view of every card is home, on a phone and a desktop. Decks are the only way to organise, and making one takes a key (decision of 2026-12-12, “Everything + Decks”). Spaces folded into decks; the Journal became Everything's Timeline layout; jots, notes and tasks stay, as types of card.
 - **A shared memory bank** for the owner and many AI agents, through the hosted MCP server on memex-api ([`docs/mcp.md`](docs/mcp.md)). Agents add; changes to existing things arrive as Inbox proposals the owner approves; no tool deletes.
 - **Walk away any time.** Everything exports as a plain Markdown vault you own (`scripts/export-vault.mjs`, [`docs/vault-format.md`](docs/vault-format.md)). Leaving Supabase for the vault as the source of truth is still the v2 destination ([`ROADMAP.md`](ROADMAP.md) §3).
 - **Joyful Systems:** “Make work feel like play.” A memory toy whose saves are memory cards and save files, and also a high-performance tool, which is why density and work mode exist ([`design/README.md`](design/README.md)).
@@ -16,7 +16,7 @@
 
 | Principle | What it means in practice | State |
 | --- | --- | --- |
-| Capture in about 2 s, find in about 10 s | One field searches and saves; the share sheet, the extension and agents capture too | Saving: shipped. Finding: one search in ⌘K and Cards; no page text yet (see below) |
+| Capture in about 2 s, find in about 10 s | One field searches and saves; the share sheet, the extension and agents capture too | Saving: shipped. Finding: one search in ⌘K and Everything, with operators and chips; no page text yet (see below) |
 | Saves are instant and local-first | Every write is on screen at once and sent behind it; nothing waits for the network | Shipped 2026-12-11 ([`docs/instant-save.md`](docs/instant-save.md)) |
 | The phone web app comes first | The installed PWA is the main client; 44 px targets; no layout shift | Shipped ([`docs/phone-web-app.md`](docs/phone-web-app.md)) |
 | Humane technology | No attention hooks: no unread badges, streaks, notifications or digests | A rule for every feature |
@@ -29,13 +29,14 @@ Full glossary, with the words to avoid: [`CONTEXT.md`](CONTEXT.md).
 
 | | |
 | --- | --- |
-| **Card** | How every save looks (a link, note, task or jot). **Cards** is also the page that shows them all (`/library`, called the Library in code) |
-| **Deck** | An ordered set of links opened together as tabs; an optional home space; shareable read-only |
-| **Space** | A context such as “Home reno”. Few and long-lived |
-| **Pins** | A handful of sites behind the gold Pinned button, global or per space |
-| **Journal** | Everything in time order with the composer. Home on a phone, secondary on a desktop |
+| **Card** | How every save looks (a link, note, task or jot) |
+| **Everything** | The one view of every card (`/everything`): search bar, chips, and the layouts Grid · List · Table · Timeline |
+| **Deck** | Cards kept together and opened as tabs: what a search rule matches + cards added by hand − cards hidden; Freeze makes it a fixed set; shareable read-only |
+| **Timeline** | Everything in time order with the composer. What the Journal became; where a phone opens |
+| **Pins** | A handful of sites behind the gold Pinned button |
+| **Space** | Retired from the interface (2026-12-12): each became a deck that follows it. The data stays |
 
-Avoid “collection”: it's on `CONTEXT.md`'s avoid list (for spaces and decks).
+Avoid “collection”, “folder” and “Journal tab”: they're on `CONTEXT.md`'s avoid list.
 
 ## Where it stands (review of 2026-12-11)
 
@@ -47,9 +48,9 @@ memex reviewed as a bookmark manager, the day the direction turned. Background f
 - **No import;** export only through a script (`scripts/export-vault.mjs`), not from the app. *Since 2026-12-12: Settings → Import bookmarks; export is still the script.*
 - **Dedupe is inconsistent:** captures through memex-api match on a normalised URL key (core `capture/urlKey.ts`); the web app's field compared the exact URL string. *Since 2026-12-12 the web app uses the same key.*
 - **No “why I saved this”:** a note sent through the API lands in the description.
-- **Bulk actions are thin:** move, delete, save as deck, open.
+- **Bulk actions are thin:** move, delete, save as deck, open. *Since 2026-12-12: New deck (S), Add to deck… (A), Open, Copy, Delete.*
 - **One card fills a phone screen** in Cozy (Compact now offers two columns).
-- **Three names for one page:** the tab says Cards, its hero says Everything, the code says Library.
+- **Three names for one page:** the tab says Cards, its hero says Everything, the code says Library. *Since 2026-12-12 it is Everything, in the bar, the title, ⌘K and the address (`/everything`).*
 
 ---
 

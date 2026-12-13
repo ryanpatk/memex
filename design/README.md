@@ -1,6 +1,6 @@
 # memex design, as it is now
 
-The one look is **Memory Cards** (only look since 2026-11-17). This page is the summary and the map; detail lives in the linked files, and when code and docs disagree, the code wins.
+The one look is **Memory Cards** (only look since 2026-11-17). Since Milestone A (2026-12-12) it is worn lightly: the app is utilitarian by default and the Memory Cards character is kept in a few named places (below). This page is the summary and the map; detail lives in the linked files, and when code and docs disagree, the code wins.
 
 | Where | What |
 | --- | --- |
@@ -18,8 +18,8 @@ The one look is **Memory Cards** (only look since 2026-11-17). This page is the 
 memex belongs to **Joyful Systems**: “Make work feel like play.” It should feel like a **memory toy**: each save is a chunky card with a coloured label strip, each space a cartridge-like pill, the whole a shared memory bank the owner and many agents read and write. It's also a high-performance tool, which is why density and work mode exist.
 
 - **Items are large, options are sparing.** One obvious action per card; everything else behind one ••• menu.
-- **Every save is a card** with a label strip naming its space on the space's colour. Jots fill with their space's colour; notes tint from it.
-- **Spaces have colours** the owner chooses (`profiles.color`), or eight automatic ones by creation order.
+- **Every save is a card** with a label strip naming the first deck that shows it, on the deck's colour (“Loose”, in grey, when it is in no deck).
+- **Decks have colours:** a deck's own (`decks.color`, eight to pick from), else the colour of the space it came from (`profiles.color`, or eight automatic ones by creation order), else neutral.
 - **Colour lives on the label strip, pills, dots and fills, never as an edge down the side or a band along the top** of a card, row or panel.
 - **Calm, not compulsive.** No unread badges, streaks or nagging (see [`VISION.md`](../VISION.md) → Principles).
 
@@ -38,13 +38,28 @@ memex belongs to **Joyful Systems**: “Make work feel like play.” It should f
 
 The phone app mirrors the tokens in core `tokens/memoryCards.ts`; `src/styles/memoryCards.test.ts` fails if they drift.
 
+## The utilitarian turn (Milestone A, 2026-12-12)
+
+memex is one searchable view of every card plus lots of cheap decks, so the working screens are plain: neutral surfaces, 8-point spacing, smaller radii, tight type, a strong search bar, counts always visible. The Memory Cards character stays only in:
+
+- the **label strip** in the card's or deck's colour;
+- the gold **Pinned** button;
+- the **wordmark**;
+- **deck tiles** on the Decks page (small memory cards);
+- the **share page** header;
+- **empty states** (one calm line);
+- the **save stamp and sound**, at Cozy only.
+
+Still never a colour edge down a side or a band along the top. Every menu, panel and picker is the Floating-UI Popover (a Sheet on a phone); every action that removes or reorganises has an Undo toast; reduced motion is honoured; touch targets are at least 44 px.
+
 ## Navigation
 
-- **Desktop:** a top bar (wordmark, Journal · Cards · Decks · Tasks, the gold Pinned button, Inbox with its count, account) over one scrolling column. Opens on Decks.
-- **Phone:** a bottom tab bar with + beside it; opens on the Journal.
-- **Space pills** on Cards, Decks, space boards and Tasks; a compact sticky copy once they scroll away; a drop tray on every card drag ([`docs/spaces-row.md`](../docs/spaces-row.md)).
-- **One field searches and saves** on Cards: typing filters; Enter or + saves. On a phone it sits at the bottom, within thumb reach.
-- **⌘K** goes anywhere: pages, spaces, decks, jots.
+- **Desktop:** a top bar (wordmark, Everything · Decks, the gold Pinned button, Inbox with its count, account) over one scrolling column. Timeline and Tasks are in the account menu and ⌘K.
+- **Phone:** a bottom tab bar (Everything · Decks) with + beside it.
+- **Every device opens on Everything:** a phone in Timeline, a desktop in the Compact grid, then the layout it used last.
+- **The search bar is the hero:** typing filters; Enter or + saves; operators stack as chips under it; facet chips beside them; the count and sort beside the bar ([`docs/library-views.md`](../docs/library-views.md)).
+- **Decks are the only way to organise:** S saves a search or a selection as a deck, A adds to one, and a drop tray of recent decks opens on every link drag ([`docs/decks.md`](../docs/decks.md)).
+- **⌘K** goes anywhere: decks, links, notes, tasks, jots, pages.
 - Menus, panels and pickers all sit on one Popover primitive ([`docs/popovers.md`](../docs/popovers.md)).
 
 ## Density and work mode
@@ -53,11 +68,11 @@ Added with Decks (2026-12-12, [`docs/decks.md`](../docs/decks.md) → Density).
 
 | | What | Default |
 | --- | --- | --- |
-| **Cozy** | The Memory Cards look, unchanged | Phone (one column) |
-| **Compact** | Smaller grid: 16:10 picture or none, two-line 15 px title, a 28 px label strip in the space's colour, 20 px corners and gaps | Desktop |
-| **Dense** | The List in 34 px rows (44 px on touch): icon, title, host, space dot, date | |
+| **Cozy** | The Memory Cards look, unchanged | |
+| **Compact** | Smaller grid: 16:10 picture or none, two-line 15 px title, a 28 px label strip in the deck's colour, 20 px corners and gaps | Everything, on every device; a deck page on a phone |
+| **Dense** | The List in 34 px rows (44 px on touch): icon, title, host, date | A deck page on a desktop |
 
-Compact and Dense are **work mode**: no card-drop animation or “✓ Saved” stamp, no cue sounds, no hover lift or press travel, smaller radius and type. Space colours, the gold pin, the pills and the wording stay. Switch it in the View panel, beside Cards' ••• on a desktop, on the Decks and deck pages, on the public share page, or with **D**. Stored per device, read before the first frame; a saved view or a deck may carry its own.
+Compact and Dense are **work mode**: no card-drop animation or “✓ Saved” stamp, no cue sounds, no hover lift or press travel, smaller radius and type. Label-strip colours, the gold pin and the wording stay. Switch it in the View panel, beside Everything's ••• on a desktop, on a deck page, on the public share page, or with **D**. Stored per device, read before the first frame; a saved view or a deck may carry its own.
 
 ## Phone first
 
@@ -65,4 +80,4 @@ The web app installed on a phone is the main client ([`docs/phone-web-app.md`](.
 
 ## Open design questions
 
-From [`memory-cards/README.md`](memory-cards/README.md) → open decisions and [`ROADMAP.md`](../ROADMAP.md) → Open items: sound on or off by default; Nunito or Plex as the default heading font; ship or retire the tags UI (hidden today); deck components on `/styleguide`; decks in the drop tray.
+From [`memory-cards/README.md`](memory-cards/README.md) → open decisions and [`ROADMAP.md`](../ROADMAP.md) → Open items: sound on or off by default; Nunito or Plex as the default heading font; ship or retire the tags UI (hidden today); deck components on `/styleguide`; how much of Cozy's whimsy to keep now that Compact is the default everywhere.

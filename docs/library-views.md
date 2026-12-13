@@ -1,4 +1,62 @@
-# Library views (decision 15A)
+# Everything: the search bar, chips and layouts
+
+> **Since 2026-12-12 (Milestone A) the Library is Everything**, at `/everything`, and it is home on every device. This first part describes it as built. The part below the line, “Library views (decision 15A)”, is the feature as first built on 2026-11-01 and is kept as history: saved views, sorting and the Table still work that way; the tabs, type chips and Space filter it describes are replaced by the chips here. Decisions: [`DECISIONS.md`](DECISIONS.md) → “Everything + Decks (Milestone A)”. Decks: [`decks.md`](decks.md).
+
+## The bar
+
+The search bar is the page's hero (`components/cards/EverythingBar.tsx`). It **searches as you type** and **saves on Enter** (a link, a jot, `[] ` a task, ⌘/Ctrl↵ a note, through the capture sheet). Beside it: the **count** of what's shown, always visible, and **Sort**. `/` focuses it. On a desktop it sticks to the top; on a phone it scrolls with the page, the count sits in the chip row, and sort and density are under •••.
+
+**Esc** stops selecting first, then clears the typed words, then the chips.
+
+## Operators and chips
+
+Typed in the bar, parsed in core (`packages/core/src/query.ts`), and the same in ⌘K and in a deck's rule:
+
+| | |
+| --- | --- |
+| `word word` | Every word must match, any order, accents ignored |
+| `"exact phrase"` | The words together |
+| `-word` | Leave out cards that match it |
+| `site:example.com` | Links on that site |
+| `type:link` · `note` · `task` · `image` · `video` | That kind of card |
+| `deck:<name>` | Cards a deck shows |
+| `today` · `yesterday` · `last week` · `last month` | When it was saved (quote the words to search for them) |
+
+An operator filters as soon as it is typed. It **stacks as a chip** under the bar when you press space after a `key:value`, or Enter when the text has an operator in it; Enter with plain words saves instead. Backspace in an empty field removes the last chip; each chip has its own ✕.
+
+**Facet chips** sit under the bar (they scroll sideways on a phone) and write the same address: **All types ▾**, **Site ▾** (where it was saved from, and your most saved sites), **Saved ▾**, **In a deck ▾**, **Loose** (in no deck). They are worked out from what you have: site, type, source, saved date, deck. There is no tag facet. **Save as deck** (S) is at the end of the row.
+
+They replaced the space pill row and the View panel's Show, From and Unfiled.
+
+## Layouts
+
+**Grid · List · Table · Timeline**, in the ••• View panel (`?view=`). A phone starts in **Timeline**; a desktop in the **Grid** at Compact density, then whichever it used last (remembered per device). Table isn't offered on a phone.
+
+**Timeline** (`components/cards/TimelineView.tsx`) is what the Journal became: the Journal's feed and renderers, newest at the bottom, with the composer docked under it. The bar and chips filter it; the count reads “N entries”. Jots show here and only here match plain words: a search that asks for a type, site, source, deck or tag leaves them out. There is no selection in Timeline; **S** still makes a deck that follows the search. **J** switches to it.
+
+The View panel keeps density, more sorts, **saved views** (they work as before; one that filters by a space still applies but no longer lights up as active) and **Select cards**.
+
+## Selecting
+
+**X** selects the card under the pointer or with focus; ⌘/Ctrl-click, Shift-click a range, ⌘/Ctrl A everything shown; a long press on a phone. The bar: `N selected · New deck · Add to deck… · Open N · Copy · Delete`, on a phone `New deck · Add to deck · Open · Share`. **S** New deck, **A** Add to deck…, **O** opens the card, **⇧O** opens the selection, **D** density. All keys: the Keys sheet (`?`).
+
+## The address
+
+`?q=` (the words, written 350 ms after typing stops), `?type=`, `?source=`, `?site=`, `?saved=today|yesterday|week|month`, `?deck=<id>`, `?in=deck|loose`, `?sort=field:dir`, `?view=grid|list|table|timeline`, and the older `?space=`, `?tags=`, `?untagged=1`, which still filter. `?space=<id>` with one space is rewritten to that space's deck (`?deck=`); a space with no deck yet shows a “Space: <name>” chip.
+
+Old addresses redirect and keep their query (`src/router/redirects.ts`): `/library` → `/everything`; `/journal` and the old `/` → Timeline; `/home` → Everything; `/spaces/:id` → that space's deck.
+
+## Checks
+
+`scripts/check-everything.mjs`: landing on a phone and a desktop, the bar's items, the redirects, Tasks off the bar but in ⌘K and the account menu, operators stacking as chips and changing the count, facet chips, `type:task`, Timeline and its composer, the layout remembered. Unit tests: `packages/core/src/query.test.ts`, `src/router/redirects.test.ts`. Grid speed: [`library-grid-performance.md`](library-grid-performance.md).
+
+## Choices the owner can reverse
+
+In [`decks.md`](decks.md) → “Choices the owner can reverse” and [`DECISIONS.md`](DECISIONS.md): the landing layouts, bare date words as operators, when an operator stacks, the phone's bar at the top, no selection in Timeline, jots dropping out of filtered searches, the “Unfiled” tab replaced by Loose.
+
+---
+
+# Library views (decision 15A): history
 
 > **Since 2026-11-17 memex wears Memory Cards only.** This page records the feature as first built, in the classic look (the sidebar, filter chips and frosted stack it mentions are at tag `classic-design-final`). The behaviour carried over; where it moved (space pills instead of the sidebar, the ••• View panel instead of tabs and chips, the Inbox page instead of the tray) is in the coverage table in `design/memory-cards/README.md` and in `design/memory-cards/SHIPPED.md`.
 

@@ -1,5 +1,8 @@
 # The spaces row: sticky bar, drop tray, Edit spaces
 
+> **Retired from the interface on 2026-12-12 (Milestone A).** Spaces folded into decks: the space pill row, the sticky bar, Edit spaces and New space are no longer reachable, and the drop tray now drops on decks (the 12 opened last, + New deck, Pin). Tasks keeps the pill row as a read-only filter. The spaces tables and everything in them are untouched. This page is kept for the data and the history; the components are still in `src/components/cards/`. See [`decks.md`](decks.md) → “Decks made from spaces”. `scripts/check-spaces.mjs` was retired with the row.
+> `check-spaces.mjs` now checks only what is left: no space interface anywhere, `/spaces/:id` redirects, and the drop tray offers decks, New deck and Pin (21 checks). The check counts further down describe the retired interface.
+
 **Status:** built 2026-11-19 from the "Cards grid and spaces" canvas. Ryan picked:
 
 - **A**, the compact sticky bar.

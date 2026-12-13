@@ -1,6 +1,23 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-12 — prune freely as things land.
+Working checklist to keep memex moving. Updated 2026-12-12 (Milestone A) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+
+## 🃏 Everything + Decks (Milestone A, built 2026-12-12)
+
+What it is and every default: `docs/DECISIONS.md` → “Everything + Decks (Milestone A)”, `docs/decks.md`, `docs/library-views.md`.
+
+- [x] **Navigation:** Everything · Decks in the top bar and the phone's tab bar; Timeline and Tasks in the account menu and ⌘K; `/everything` is home; `/library`, `/journal`, `/home` and `/spaces/:id` redirect and keep their query.
+- [x] **The search bar as hero:** operators (`site:`, `type:`, `deck:`, `-word`, `"a phrase"`, `today`…) that stack as chips, facet chips (type, Site, Saved, In a deck, Loose), the count and sort beside the bar.
+- [x] **One kind of deck:** a rule + added − hidden, Freeze, the header in plain words; share links show a rule deck's current cards (memex-api, at most 500); the vault carries the rule, colour and hidden ids. Migration `20261213120000_deck_rules.sql` (additive).
+- [x] **Fast deck making:** S (Save as deck), A (Add to deck…), X, O, ⇧O, the selection bar, the “Deck made” toast with Open, Open tabs and Undo, the drop tray on decks, the Decks list by last opened with a filter.
+- [x] **Spaces to decks, phase 1:** one deck per space that follows it (`public.memex_fold_spaces_into_decks()`, migration `20261213120100_spaces_to_decks.sql`, additive and idempotent); filing into spaces left the interface; the spaces tables are untouched.
+- [x] **Timeline:** the Journal as a layout of Everything, composer docked, filtered by the bar and chips.
+- [x] **Checks:** `scripts/check-everything.mjs` (new), `check-decks.mjs` extended; `check-spaces.mjs` reduced to what is left (no space interface anywhere, the redirect, the drop tray's decks); `check-shift.mjs` (new, local) measures layout shift.
+- [ ] **The owner:** reload any open memex tab and, on the phone, close and reopen the app (it opens on Everything in Timeline now). Then try: type a search and press S; select a few cards (X, or a long press on the phone) and press A; open a deck that follows a space, hide a card and put it back; Freeze a deck and Undo.
+- [ ] **The owner, to decide** (each is small to change; the whole list is in `docs/decks.md` → “Choices the owner can reverse”): a phone opens in Timeline and a desktop in the Compact grid; decks start Dense on a desktop; `@Space` in the composer still files into the space; card labels name the first deck or say “Loose”; the Inbox no longer suggests spaces; Tasks keeps its space pills as a filter; no selection in Timeline; no Delete on the phone's selection bar.
+- [ ] **Spaces, phase 2** (retiring the spaces tables): not planned, not additive. Needs the owner's explicit OK before anyone starts.
+
+**Next:** Milestone B (the extension as a tab manager, export formats, share-page polish, MCP deck tools, icon fetching, “Recently opened”), then Milestone C (the iPhone app catches up, a note per card, full-text search, link health, sections and notes inside a deck, pinned decks). `ROADMAP.md` → “Where it stands”.
 
 ## 🚀 v1 (scope approved 2026-11-01)
 
