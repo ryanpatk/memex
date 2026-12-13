@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const DIRECTIONS = ['swiss', 'index', 'signal', 'round-2', 'round-3'];
+const DIRECTIONS = ['swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4'];
 /** The ink the skins put on a label strip filled with a deck's colour (src/lab/skins/base.css). */
 const STRIP_INK = '#15181d';
 const DECKS = ['coral', 'cyan', 'gold', 'blue', 'violet', 'green', 'orange', 'pink'];
@@ -51,6 +51,13 @@ const luminance = (hex) => {
   };
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 };
+/** A see-through colour (#rrggbbaa) laid over a solid one: what the eye gets. Round 4's neutral controls are tints of the ink. */
+const over = (top, bottom) => {
+  const alpha = parseInt(top.slice(7, 9), 16) / 255;
+  const mix = (i) => Math.round(parseInt(top.slice(i, i + 2), 16) * alpha + parseInt(bottom.slice(i, i + 2), 16) * (1 - alpha));
+  return '#' + [1, 3, 5].map((i) => mix(i).toString(16).padStart(2, '0')).join('');
+};
+
 export const ratio = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
@@ -103,7 +110,51 @@ for (const direction of DIRECTIONS) {
       rows.push(['hyperlink on paper', '--x-link', '--x-paper', 4.5]);
       rows.push(['visited link on paper', '--x-link-visited', '--x-paper', 4.5]);
     }
-    if (direction === 'round-3') {
+    if (direction === 'round-4') {
+      // Round 4 has no ledge or outline to lean on: every state of every control is checked as a fill and its label.
+      // The gold key is told by its pin and its word (checked below at 4.5:1), not by an edge, so that row goes.
+      const edge = rows.findIndex(([what]) => what === 'Pinned edge against the page');
+      if (edge >= 0) rows.splice(edge, 1);
+      for (const deck of DECKS) {
+        rows.push([`strip ink on ${deck}`, '--x-strip-ink', `--x-deck-${deck}`, 4.5]);
+      }
+      for (const surface of ['well', 'note']) {
+        for (const ink of ['ink', 'ink-2', 'ink-3']) rows.push([`${ink} on ${surface}`, `--x-${ink}`, `--x-${surface}`, 4.5]);
+        rows.push([`focus on ${surface}`, '--x-ring', `--x-${surface}`, 3]);
+      }
+      rows.push(['control edge on well', '--x-line-strong', '--x-well', 3]);
+      for (const step of ['hover', 'press']) {
+        rows.push([`glyph on the + button, ${step}`, '--x-on-accent', `--x-accent-${step}`, 3]);
+        rows.push([`label on primary button, ${step}`, '--x-on-pri', `--x-pri-${step}`, 4.5]);
+        rows.push([`label on gold, ${step}`, '--x-on-gold', `--x-gold-${step}`, 4.5]);
+      }
+      rows.push(['label on gold', '--x-on-gold', '--x-gold', 4.5]);
+      rows.push(['label on the Pinned chip', '--x-on-gold-soft', '--x-gold-soft', 4.5]);
+      rows.push(['primary button against paper', '--x-pri', '--x-paper', 3]);
+      rows.push(['primary button against the page', '--x-pri', '--x-bg', 3]);
+      // Soft, quiet and segmented controls: the ink on each tint, on each surface a control can sit on
+      for (const surface of ['bg', 'paper', 'note']) {
+        const name = surface === 'bg' ? 'the page' : surface;
+        for (const [n, state] of [['1', 'at rest'], ['2', 'under the pointer'], ['3', 'pressed']]) {
+          rows.push([`ink on tint ${n} over ${name} (${state})`, '--x-ink', over(tokens[`--x-tint-${n}`], hex(`--x-${surface}`)), 4.5]);
+        }
+        rows.push([`secondary ink on tint 1 over ${name}`, '--x-ink-2', over(tokens['--x-tint-1'], hex(`--x-${surface}`)), 4.5]);
+        rows.push([`secondary ink on tint 2 over ${name}`, '--x-ink-2', over(tokens['--x-tint-2'], hex(`--x-${surface}`)), 4.5]);
+      }
+      rows.push(['ink on the chosen segment', '--x-ink', '--x-thumb', 4.5]);
+      // A toggle that is on (Builder) wears the same paper thumb, with the accent ink
+      rows.push(['accent ink on a toggle that is on', '--x-accent-ink', '--x-thumb', 4.5]);
+      // The page you are on, in the top bar: ink on tint 2 over the page is checked above
+      rows.push(['switch, off, against paper', '--x-line-strong', '--x-paper', 3]);
+      rows.push(['switch knob on the off track', '#ffffff', '--x-line-strong', 3]);
+      rows.push(['switch knob on the on track', '#ffffff', '--x-pri', 3]);
+      rows.push(['words on the toast', '--x-on-toast', '--x-toast', 4.5]);
+      rows.push(['Undo on the toast', '--x-toast-action', '--x-toast', 4.5]);
+      rows.push(['status badge on paper', '--x-ink-2', over(tokens['--x-tint-1'], hex('--x-paper')), 4.5]);
+      rows.push(['error mark on the toast', '--x-toast-warn', '--x-toast', 3]);
+      rows.push(['input placeholder on well', '--x-ink-3', '--x-well', 4.5]);
+      rows.push(['menu tick on paper', '--x-accent-ink', '--x-paper', 3]);
+    } else if (direction === 'round-3') {
       for (const deck of DECKS) rows.push([`strip ink on ${deck}`, '--x-strip-ink', `--x-deck-${deck}`, 4.5]);
       for (const surface of ['well', 'note']) {
         for (const ink of ['ink', 'ink-2', 'ink-3']) rows.push([`${ink} on ${surface}`, `--x-${ink}`, `--x-${surface}`, 4.5]);
@@ -127,7 +178,7 @@ for (const direction of DIRECTIONS) {
       const b = hex(bg);
       if (!a || !b) {
         failures += 1;
-        console.log(`  ${what.padEnd(34)} (missing or unresolved colour)`);
+        console.log(`  ${what.padEnd(40)} (missing or unresolved colour)`);
         continue;
       }
       // `alt` is a second colour doing the same job: the better of the two counts
@@ -135,7 +186,7 @@ for (const direction of DIRECTIONS) {
       const r = ratio(a, b);
       const ok = r >= floor;
       if (!ok) failures += 1;
-      console.log(`  ${what.padEnd(34)} ${r.toFixed(1).padStart(5)}:1  floor ${floor}  ${ok ? '' : 'UNDER'}  ${a} on ${b}`);
+      console.log(`  ${what.padEnd(40)} ${r.toFixed(1).padStart(5)}:1  floor ${floor}  ${ok ? '' : 'UNDER'}  ${a} on ${b}`);
     }
   }
 }

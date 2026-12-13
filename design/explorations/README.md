@@ -11,6 +11,10 @@ The question they answer: the Memory Cards look is too soft for a utilitarian, h
 | 3 | **Joyful signal** | A neutral base with the palette at full strength in six named places (label strip, Pinned, deck tiles, empty states, share header, +) | [`signal/RATIONALE.md`](signal/RATIONALE.md) |
 | R2 | **Round 2: Swiss Hyperlink** | Ryan's 15 references (incl. Perplexity's muted base & Rex's crisp side-by-side pane craft) synthesized onto Swiss grid: warm alabaster/charcoal ground, 0px Compact 1:1 / Cozy natural images, 2px controls, raw HTML hyperlink Share page, keyboard-first 2-panel deck builder, sharp Card Detail | [`round-2/RATIONALE.md`](round-2/RATIONALE.md) |
 
+## Round 4 · [Pocket Cards, refined](round-4/RATIONALE.md)
+
+Open `/lab/round-4` for Lively with flat buttons, or `/lab/round-4/controls` to compare states and try the confirmations.
+
 ## Round 3 · [Pocket Cards](round-3/RATIONALE.md)
 
 Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5464 --strictPort` and open `/lab/round-3`. Compare Calm and Lively on the same screens. The interactive fixture workspace includes a bottom phone field, a deck tray and full-size previews. App grid shows the skin on the regular fixture app. Use `node design/explorations/shots-r3.mjs http://localhost:5464 <outside-folder>` for the four-way comparisons.

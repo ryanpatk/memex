@@ -4,6 +4,8 @@ Working checklist to keep memex moving. Updated 2026-12-12 (Milestone A) — pru
 
 ## Design lab
 
+- [x] [Round 4 · Pocket Cards](design/explorations/round-4/RATIONALE.md) — refine Lively controls, motion and phone layouts in the fixture lab.
+
 - [x] [Round 3 · Pocket Cards](design/explorations/round-3/RATIONALE.md) — compare Calm and Lively on fixture data. Production design unchanged.
 
 ## 🃏 Everything + Decks (Milestone A, built 2026-12-12)
