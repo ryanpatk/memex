@@ -2,6 +2,10 @@
 
 Working checklist to keep memex moving. Updated 2026-12-12 (Milestone A) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
 
+## Design lab
+
+- [x] [Round 3 · Pocket Cards](design/explorations/round-3/RATIONALE.md) — compare Calm and Lively on fixture data. Production design unchanged.
+
 ## 🃏 Everything + Decks (Milestone A, built 2026-12-12)
 
 What it is and every default: `docs/DECISIONS.md` → “Everything + Decks (Milestone A)”, `docs/decks.md`, `docs/library-views.md`.

@@ -1,4 +1,4 @@
-// WCAG 2 contrast ratios for the three explorations' colour tokens.
+// WCAG 2 contrast ratios for the explorations' colour tokens.
 //
 //   node design/explorations/contrast.mjs          # prints every pair, exits 1 if one is under its floor
 //
@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const DIRECTIONS = ['swiss', 'index', 'signal', 'round-2'];
+const DIRECTIONS = ['swiss', 'index', 'signal', 'round-2', 'round-3'];
 /** The ink the skins put on a label strip filled with a deck's colour (src/lab/skins/base.css). */
 const STRIP_INK = '#15181d';
 const DECKS = ['coral', 'cyan', 'gold', 'blue', 'violet', 'green', 'orange', 'pink'];
@@ -26,7 +26,14 @@ const blocks = (css, direction) => {
     return out;
   };
   const light = read(`html[data-lab='${direction}']`);
-  return { light, dark: { ...light, ...read(`html[data-lab='${direction}'][data-theme='dark']`) } };
+  const dark = { ...light, ...read(`html[data-lab='${direction}'][data-theme='dark']`) };
+  if (direction !== 'round-3') return { light, dark };
+  const calm = read("html[data-lab='round-3'][data-dial='calm']");
+  return {
+    'Lively light': light, 'Lively dark': dark,
+    'Calm light': { ...light, ...calm },
+    'Calm dark': { ...dark, ...calm, ...read("html[data-lab='round-3'][data-theme='dark'][data-dial='calm']") },
+  };
 };
 
 const resolve = (tokens, name, depth = 0) => {
@@ -83,7 +90,7 @@ let failures = 0;
 for (const direction of DIRECTIONS) {
   const css = readFileSync(join(here, direction, 'tokens.css'), 'utf8');
   const themes = blocks(css, direction);
-  for (const theme of ['light', 'dark']) {
+  for (const theme of Object.keys(themes)) {
     const tokens = themes[theme];
     const hex = (ref) => (ref.startsWith('#') ? ref : resolve(tokens, ref));
     console.log(`\n${direction} · ${theme}`);
@@ -92,9 +99,20 @@ for (const direction of DIRECTIONS) {
     // graphic); Signal fills the strip with it and sets dark ink on top (4.5:1);
     // Round 2 checks both: full-strength fills (Cozy & deck tiles) and markers (Compact & Dense),
     // plus its raw HTML hyperlink tokens (--x-link, --x-link-visited).
-    if (direction === 'round-2') {
+    if (direction.startsWith('round-')) {
       rows.push(['hyperlink on paper', '--x-link', '--x-paper', 4.5]);
       rows.push(['visited link on paper', '--x-link-visited', '--x-paper', 4.5]);
+    }
+    if (direction === 'round-3') {
+      for (const deck of DECKS) rows.push([`strip ink on ${deck}`, '--x-strip-ink', `--x-deck-${deck}`, 4.5]);
+      for (const surface of ['well', 'note']) {
+        for (const ink of ['ink', 'ink-2', 'ink-3']) rows.push([`${ink} on ${surface}`, `--x-${ink}`, `--x-${surface}`, 4.5]);
+      }
+      rows.push(['label on gold', '--x-on-gold', '--x-gold', 4.5]);
+      rows.push(['focus on well', '--x-ring', '--x-well', 3]);
+      rows.push(['control edge on well', '--x-line-strong', '--x-well', 3]);
+      rows.push(['input placeholder', '--x-ink-3', '--x-well', 4.5]);
+    } else if (direction === 'round-2') {
       for (const deck of DECKS) {
         rows.push([`strip ink on ${deck}`, STRIP_INK, `--x-deck-${deck}`, 4.5]);
         rows.push([`${deck} marker on paper`, `--x-marker-${deck}`, '--x-paper', 3]);
@@ -108,7 +126,8 @@ for (const direction of DIRECTIONS) {
       let a = hex(fg);
       const b = hex(bg);
       if (!a || !b) {
-        console.log(`  ${what.padEnd(34)} (not a plain colour)`);
+        failures += 1;
+        console.log(`  ${what.padEnd(34)} (missing or unresolved colour)`);
         continue;
       }
       // `alt` is a second colour doing the same job: the better of the two counts
