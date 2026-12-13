@@ -43,22 +43,60 @@
   descent-override: 34.81%;
   line-gap-override: 0%;
 }
+/* Inter gets wider with each weight and Arial has two: one stand-in a weight,
+   so a line set in 600 or 800 wraps where the real font will wrap it. */
 @font-face {
   font-family: 'Inter Fallback';
   src: local('Arial'), local('ArialMT');
-  font-weight: 100 600;
-  size-adjust: 107.65%;
-  ascent-override: 90.01%;
-  descent-override: 22.39%;
+  font-weight: 100 400;
+  size-adjust: 106.45%;
+  ascent-override: 91.03%;
+  descent-override: 22.64%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT');
+  font-weight: 500;
+  size-adjust: 107.5%;
+  ascent-override: 90.14%;
+  descent-override: 22.42%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('ArialMT');
+  font-weight: 600;
+  size-adjust: 108.5%;
+  ascent-override: 89.31%;
+  descent-override: 22.21%;
   line-gap-override: 0%;
 }
 @font-face {
   font-family: 'Inter Fallback';
   src: local('Arial Bold'), local('Arial-BoldMT');
-  font-weight: 700 900;
-  size-adjust: 102.32%;
-  ascent-override: 94.7%;
-  descent-override: 23.55%;
+  font-weight: 700;
+  size-adjust: 102.1%;
+  ascent-override: 94.91%;
+  descent-override: 23.60%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 800;
+  size-adjust: 103.25%;
+  ascent-override: 93.85%;
+  descent-override: 23.34%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  font-weight: 900;
+  size-adjust: 104.5%;
+  ascent-override: 92.73%;
+  descent-override: 23.06%;
   line-gap-override: 0%;
 }
 

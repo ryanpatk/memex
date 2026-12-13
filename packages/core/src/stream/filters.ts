@@ -3,7 +3,7 @@ import type { Tag } from '../types';
 import { itemKey, type StreamItem } from './items';
 
 /*
- * The Library's filters (CLAUDE.md "Filtering model"): type chips and tag
+ * The Library's filters (AGENTS.md "Search and filtering"): type chips and tag
  * chips above the grid, where an empty selection shows everything, plus the
  * counts each chip row shows and the space scope. The URL holds the state
  * (`?type=`, `?tags=`, `?untagged=1`); these functions only read values.

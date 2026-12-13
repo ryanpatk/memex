@@ -1137,3 +1137,15 @@ html:root .mc-density-compact .mc-list .memex-row-thumb {
     padding-right: 64px;
   }
 }
+
+/* The ✕ sits over the row's right end: the title stops short of it at every
+   density (the density rules above set their own padding) */
+.mc-deck.mc-deck .mc-deck-row:hover .mc-deck-row-link,
+.mc-deck.mc-deck .mc-deck-row:focus-within .mc-deck-row-link {
+  padding-right: 64px;
+}
+@media (max-width: 760px), (hover: none) {
+  .mc-deck.mc-deck .mc-deck-row .mc-deck-row-link {
+    padding-right: 64px;
+  }
+}

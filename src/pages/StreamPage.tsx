@@ -498,8 +498,17 @@ const StreamPage = () => {
   const writtenQ = useRef<string | null>(searchParams.get(QUERY_PARAM));
 
   /** Write a search to the URL: `chips` as its facets, with `words` (default: what's in the field). */
+  // The chips as last written: the router applies an address change a beat
+  // later (a transition), and a second chip stacked inside that beat must
+  // build on the first, not on the render that hasn't caught up
+  const latestChips = useRef(chipQuery);
+  useEffect(() => {
+    latestChips.current = chipQuery;
+  }, [chipQuery]);
+
   const writeQuery = useCallback(
     (chips: SearchQuery, words: string = typedWordsRef.current, replace = false) => {
+      latestChips.current = withoutWords(chips);
       const values = formatQueryParams({ ...chips, words: words.split(/\s+/).filter(Boolean) });
       writtenQ.current = values.q;
       updateParams((params) => {
@@ -522,7 +531,7 @@ const StreamPage = () => {
     const words = typing && isUrlLike(typing.toLowerCase()) ? '' : parseQueryText(settledText).words.join(' ');
     const wanted = formatQueryWords({ words: words.split(/\s+/).filter(Boolean), phrases: chipQuery.phrases, exclude: chipQuery.exclude }) || null;
     if (wanted === (searchParams.get(QUERY_PARAM) || null)) return;
-    writeQuery(chipQuery, words, true);
+    writeQuery(latestChips.current, words, true);
   }, [chipQuery, searchParams, searchQuery, settledText, writeQuery]);
 
   // A `q` this page didn't write (Back, a saved view, a link): the field follows it
@@ -543,9 +552,9 @@ const StreamPage = () => {
       const nextText = keepTyping && words ? `${words} ` : words;
       typedWordsRef.current = words;
       setSearchQuery(nextText);
-      writeQuery(withoutWords(mergeQueries(chipQuery, typed)), words);
+      writeQuery(withoutWords(mergeQueries(latestChips.current, typed)), words);
     },
-    [chipQuery, searchQuery, writeQuery],
+    [searchQuery, writeQuery],
   );
 
   const clearSearch = useCallback(() => {
@@ -1000,6 +1009,11 @@ const StreamPage = () => {
   const workMode = useWorkMode(density);
   const phone = usePhone();
   const view: StreamView = chosenView === 'grid' && density === 'dense' ? 'list' : chosenView;
+
+  // The tab's name follows the layout on screen (a phone's Timeline has no `?view=` in its address)
+  useEffect(() => {
+    document.title = view === 'timeline' ? 'Timeline · memex' : 'Everything · memex';
+  }, [view]);
 
   /** A view's link: its filters, plus its sort and layout when it carries them. */
   const viewHref = useCallback(

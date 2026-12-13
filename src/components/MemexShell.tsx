@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, TASKS_PATH, VIEW_PARAM } from '../constants/modules';
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, TASKS_PATH } from '../constants/modules';
 import GoToPalette from './GoToPalette';
 import ShellNotices from './ShellNotices';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
@@ -24,17 +24,15 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
   useKeyboardInset();
   useDensityKey();
 
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const phone = usePhone();
 
   useEffect(() => {
-    // The Decks page names itself (the deck that's open)
-    if (pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`)) return;
-    const timeline = pathname === EVERYTHING_PATH && new URLSearchParams(search).get(VIEW_PARAM) === 'timeline';
-    const name =
-      pathname === TASKS_PATH ? 'Tasks' : pathname === INBOX_PATH ? 'Inbox' : pathname === EVERYTHING_PATH ? (timeline ? 'Timeline' : 'Everything') : null;
+    // The Decks page names itself (the deck that's open); Everything names itself too (Everything or Timeline)
+    if (pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`) || pathname === EVERYTHING_PATH) return;
+    const name = pathname === TASKS_PATH ? 'Tasks' : pathname === INBOX_PATH ? 'Inbox' : null;
     document.title = name ? `${name} · memex` : 'memex';
-  }, [pathname, search]);
+  }, [pathname]);
 
   // Memory Cards (x01): a top bar over one scrolling column, no sidebar
   return (
