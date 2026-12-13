@@ -38,6 +38,7 @@ const SCREENS = [
   { id: '06-phone-builder-fallback-round-2', vp: PHONE, path: '/lab/round-2/builder', lab: true },
   // Desktop (1440x900)
   { id: '07-desktop-grid-round-2', vp: DESK, path: '/everything?view=grid&data=demo', density: 'compact' },
+  { id: '07b-desktop-cozy-round-2', vp: DESK, path: '/everything?view=grid&data=demo', density: 'cozy' },
   { id: '08-desktop-dense-round-2', vp: DESK, path: '/everything?view=list&data=demo', density: 'dense' },
   { id: '09-desktop-deck-round-2', vp: DESK, path: '/decks/dk-pins?data=demo' },
   { id: '10-desktop-share-raw-round-2', vp: DESK, path: '/lab/round-2/share', lab: true },

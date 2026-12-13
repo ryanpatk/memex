@@ -128,6 +128,8 @@ export const RawHyperlinkShareMock = () => {
 /** b. Optional 2-panel deck builder on desktop; falls back to standard Everything on phone (ref 2). */
 export const TwoPanelBuilderMock = () => {
   const [query, setQuery] = useState('');
+  const [splitOpen, setSplitOpen] = useState(true);
+  const [entrySource, setEntrySource] = useState<'toggle' | 'deck'>('deck');
   const [deckIds, setDeckIds] = useState<string[]>(
     LAB_R2_BUILDER_ITEMS.filter((item) => item.inActiveDeck).map((item) => item.id),
   );
@@ -147,7 +149,7 @@ export const TwoPanelBuilderMock = () => {
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   return (
-    <div className="r2-builder-shell" style={{ '--r2-deck-c': '#ff5a6f' } as CSSProperties}>
+    <div className="r2-builder-shell" style={{ '--r2-deck-c': '#e0334a' } as CSSProperties}>
       <header className="r2-builder-top">
         <a href="#top" className="mc-wm" aria-label="memex" onClick={(e) => e.preventDefault()}>
           <Wordmark />
@@ -157,10 +159,18 @@ export const TwoPanelBuilderMock = () => {
           <span>Decks</span>
         </nav>
         <div className="r2-builder-right">
-          <span className="r2-split-pill" aria-label="2-panel builder active">
-            <Columns2 size={15} aria-hidden="true" />
-            Split builder
-          </span>
+          <button
+            type="button"
+            className="r2-btn r2-desktop-only"
+            onClick={() => {
+              setEntrySource('deck');
+              setSplitOpen(true);
+            }}
+            title="Simulates clicking Add cards from a deck"
+          >
+            <Plus size={14} aria-hidden="true" />
+            Deck → Add cards
+          </button>
           <button type="button" className="mc-rb mc-pins-btn" aria-label="Pinned">
             <Pin aria-hidden="true" />
           </button>
@@ -173,7 +183,7 @@ export const TwoPanelBuilderMock = () => {
         </div>
       </header>
 
-      <div className="r2-builder-split">
+      <div className={`r2-builder-split${splitOpen ? '' : ' is-single'}`}>
         <section className="r2-builder-left" aria-label="Everything grid">
           <div className="r2-phone-deck-banner">
             <span>
@@ -197,6 +207,18 @@ export const TwoPanelBuilderMock = () => {
                 <Plus size={18} aria-hidden="true" />
               </button>
             </div>
+            <button
+              type="button"
+              className={`r2-split-pill${splitOpen ? ' is-on' : ''}`}
+              aria-pressed={splitOpen}
+              onClick={() => {
+                setEntrySource('toggle');
+                setSplitOpen((v) => !v);
+              }}
+            >
+              <Columns2 size={15} aria-hidden="true" />
+              Split builder
+            </button>
           </div>
 
           <div className="r2-builder-chips">
@@ -253,58 +275,67 @@ export const TwoPanelBuilderMock = () => {
           </div>
         </section>
 
-        <aside className="r2-builder-right-pane" aria-label="Active deck being built">
-          <div className="r2-pane-head">
-            <div className="r2-pane-kicker">
-              <span>Building deck</span>
-              <span>Hand-picked</span>
-            </div>
-            <h2 className="r2-pane-title">Kitchen shortlist</h2>
-            <div className="r2-pane-meta">{deckItems.length} cards · updated just now</div>
-            <div className="r2-pane-actions">
-              <button type="button" className="r2-btn is-primary" style={{ flex: 1 }}>
-                <ExternalLink size={14} aria-hidden="true" />
-                Open {deckItems.length} tabs
-              </button>
-              <button type="button" className="r2-btn">
-                <Share2 size={14} aria-hidden="true" />
-                Share
-              </button>
-            </div>
-          </div>
-
-          <ol className="r2-pane-list">
-            {deckItems.map((item, idx) => (
-              <li key={item.id} className="r2-pane-row">
-                <span className="r2-pane-row-num">{idx + 1}</span>
-                <span className="r2-fav" style={{ marginTop: 0 }} aria-hidden="true">
-                  <img src={item.favicon} alt="" width={16} height={16} />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div className="r2-pane-row-title">{item.title}</div>
-                  <div className="r2-pane-row-site">{item.site}</div>
-                </div>
+        {splitOpen && (
+          <aside className="r2-builder-right-pane" aria-label="Active deck being built">
+            <div className="r2-pane-head">
+              <div className="r2-pane-kicker">
+                <span>{entrySource === 'deck' ? 'Opened via Deck → Add cards' : 'Split builder'}</span>
                 <button
                   type="button"
                   className="r2-pane-rm"
-                  aria-label={`Remove ${item.title}`}
-                  onClick={() => toggle(item.id)}
+                  aria-label="Close split builder"
+                  onClick={() => setSplitOpen(false)}
                 >
                   <X size={14} aria-hidden="true" />
                 </button>
-              </li>
-            ))}
-          </ol>
+              </div>
+              <h2 className="r2-pane-title">Kitchen shortlist</h2>
+              <div className="r2-pane-meta">Hand-picked · {deckItems.length} cards · updated just now</div>
+              <div className="r2-pane-actions">
+                <button type="button" className="r2-btn is-primary" style={{ flex: 1 }}>
+                  <ExternalLink size={14} aria-hidden="true" />
+                  Open {deckItems.length} tabs
+                </button>
+                <button type="button" className="r2-btn">
+                  <Share2 size={14} aria-hidden="true" />
+                  Share
+                </button>
+              </div>
+            </div>
 
-          <div className="r2-pane-hint">
-            Click any card on the left to add or remove it from <strong>Kitchen shortlist</strong>.
-          </div>
+            <ol className="r2-pane-list">
+              {deckItems.map((item, idx) => (
+                <li key={item.id} className="r2-pane-row">
+                  <span className="r2-pane-row-num">{idx + 1}</span>
+                  <span className="r2-fav" style={{ marginTop: 0 }} aria-hidden="true">
+                    <img src={item.favicon} alt="" width={16} height={16} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="r2-pane-row-title">{item.title}</div>
+                    <div className="r2-pane-row-site">{item.site}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="r2-pane-rm"
+                    aria-label={`Remove ${item.title}`}
+                    onClick={() => toggle(item.id)}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ol>
 
-          <div className="r2-pane-strip">
-            <span>Kitchen shortlist</span>
-            <span>{deckItems.length} links</span>
-          </div>
-        </aside>
+            <div className="r2-pane-hint">
+              Click any card on the left to add or remove it from <strong>Kitchen shortlist</strong>. Toggle <strong>Split builder</strong> on Everything anytime.
+            </div>
+
+            <div className="r2-pane-strip">
+              <span>Kitchen shortlist</span>
+              <span>{deckItems.length} links</span>
+            </div>
+          </aside>
+        )}
       </div>
 
       <nav className="r2-phone-bottom" aria-label="Phone navigation">

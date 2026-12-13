@@ -101,13 +101,13 @@ html[data-lab='round-2'] .mc-plus:is(:disabled, .is-lab-disabled) {
   }
 }
 
-/* Search field: crisp 1px ink border, 2px radius */
+/* Search field: crisp 1px strong border, 2px radius (calmer than stark black) */
 html[data-lab='round-2'] .mc-field.mc-ev-field {
   border-radius: var(--x-r-2);
-  box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
 }
 
-/* ---------- Cards: sharp 0px ruled entries; 1:1 square images in Compact ---------- */
+/* ---------- Cards: sharp 0px entries separated by quiet hairlines; 1:1 square images in Compact ---------- */
 html[data-lab='round-2'] .mc-card,
 html[data-lab='round-2'] .mc-density-compact .mc-card,
 html[data-lab='round-2'] .mc-density-compact .mc-card.is-jot,
@@ -117,7 +117,7 @@ html[data-lab='round-2'] .mc-density-compact .mc-card.is-jot:not(.is-selected) {
   padding: 0;
   border-radius: 0;
   background: transparent;
-  border-top: var(--x-bw) solid var(--x-rule);
+  border-top: var(--x-bw) solid var(--x-line);
   box-shadow: none;
   overflow: visible;
 }
@@ -129,7 +129,8 @@ html[data-lab='round-2'] .mc-card:active {
   html[data-lab='round-2'] :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card,
   html[data-lab='round-2'] .is-work .mc-card:not(.memex-masonry-cell > *, .mc-sp-cell > *):hover,
   html[data-lab='round-2'] .is-work :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card {
-    box-shadow: inset 0 1px 0 var(--x-rule);
+    border-top-color: var(--x-ink);
+    box-shadow: none;
   }
 }
 html[data-lab='round-2'] .mc-card.is-selected,
@@ -167,12 +168,15 @@ html[data-lab='round-2'] .mc-card.is-jot {
 }
 
 /*
- * Deck colour hierarchy:
- * - Compact & Timeline cards: quiet Swiss label line with an 8px colour square.
- * - Cozy cards & Deck tiles: filled Joyful strip (0px sharp, dark ink text).
+ * Deck colour hierarchy (Perplexity-restrained, ref 14):
+ * - Compact, Timeline, Deck tiles, and open decks: quiet label line with an 8px
+ *   vivid Joyful square so colour stays rare and clearly meaningful.
+ * - Cozy cards only: filled Joyful strip (0px sharp, dark ink text).
  */
 html[data-lab='round-2'] .mc-density-compact :is(.mc-lb, .mc-card.is-jot .mc-lb, .mc-card.is-task .mc-lb),
-html[data-lab='round-2'] .jr-feed .mc-lb {
+html[data-lab='round-2'] .jr-feed .mc-lb,
+html[data-lab='round-2'] .mc-deck-item .mc-deck-item-link .mc-lb,
+html[data-lab='round-2'] .mc-deck .mc-lb.mc-deck-lb {
   justify-content: flex-start;
   gap: 6px;
   height: var(--x-card-strip);
@@ -182,8 +186,21 @@ html[data-lab='round-2'] .jr-feed .mc-lb {
   color: var(--x-ink-2);
   font: 400 var(--x-t-sm) / 1.4 var(--x-font-ui);
 }
+html[data-lab='round-2'] .mc-deck-item .mc-deck-item-link .mc-lb {
+  padding: 0 var(--x-s2);
+  height: 26px;
+  background: var(--x-well);
+  border-top: var(--x-bw) solid var(--x-line);
+}
+html[data-lab='round-2'] .mc-deck .mc-lb.mc-deck-lb {
+  margin: var(--x-s4) 0 0;
+  height: 30px;
+  border-top: var(--x-bw) solid var(--x-line);
+}
 html[data-lab='round-2'] .mc-density-compact .mc-lb:not(.is-unfiled)::before,
-html[data-lab='round-2'] .jr-feed .mc-lb:not(.is-unfiled)::before {
+html[data-lab='round-2'] .jr-feed .mc-lb:not(.is-unfiled)::before,
+html[data-lab='round-2'] .mc-deck-item[style*='--c'] .mc-deck-item-link .mc-lb::before,
+html[data-lab='round-2'] .mc-deck[style*='--c'] .mc-lb.mc-deck-lb::before {
   content: '';
   flex: none;
   width: 8px;
@@ -191,13 +208,18 @@ html[data-lab='round-2'] .jr-feed .mc-lb:not(.is-unfiled)::before {
   background: color-mix(in oklab, var(--c, var(--x-ink-3)) var(--x-deck-mix), var(--x-ink));
 }
 html[data-lab='round-2'] .mc-density-compact .mc-lb > span:first-child,
-html[data-lab='round-2'] .jr-feed .mc-lb > span:first-child {
+html[data-lab='round-2'] .jr-feed .mc-lb > span:first-child,
+html[data-lab='round-2'] .mc-deck-item .mc-deck-item-link .mc-lb > span:first-child,
+html[data-lab='round-2'] .mc-deck .mc-lb.mc-deck-lb > span:first-child {
   max-width: none;
   flex: 0 1 auto;
   color: var(--x-ink);
+  font-weight: 500;
 }
 html[data-lab='round-2'] .mc-density-compact .mc-lb i,
-html[data-lab='round-2'] .jr-feed .mc-lb i {
+html[data-lab='round-2'] .jr-feed .mc-lb i,
+html[data-lab='round-2'] .mc-deck-item .mc-deck-item-link .mc-lb i,
+html[data-lab='round-2'] .mc-deck .mc-lb.mc-deck-lb i {
   margin-left: auto;
   padding-left: var(--x-s2);
   color: var(--x-ink-2);
@@ -212,10 +234,9 @@ html[data-lab='round-2'] .jr-feed .mc-lb.is-unfiled i {
   padding-left: 0;
 }
 
-/* Cozy cards & Deck tiles keep the bold Joyful strip, sharp 0px */
-html[data-lab='round-2'] .mc-density-cozy .mc-card .mc-lb,
-html[data-lab='round-2'] .mc-deck-item .mc-deck-item-link .mc-lb,
-html[data-lab='round-2'] .mc-deck .mc-lb.mc-deck-lb {
+/* Cozy cards alone keep the bold Joyful strip, sharp 0px */
+html[data-lab='round-2'] .mc-density-cozy .mc-card .mc-lb {
+  margin: auto 0 0;
   border-radius: 0;
   padding: 0 var(--x-s2);
   background: var(--c, var(--x-well));
@@ -223,13 +244,7 @@ html[data-lab='round-2'] .mc-deck .mc-lb.mc-deck-lb {
   font-weight: 600;
 }
 html[data-lab='round-2'] .mc-density-cozy .mc-card .mc-lb.is-unfiled,
-html[data-lab='round-2'] .mc-deck-item .mc-deck-item-link .mc-lb.is-unfiled,
-html[data-lab='round-2'] .mc-deck .mc-lb.mc-deck-lb.is-unfiled {
-  background: var(--x-well);
-  color: var(--x-ink-2);
-}
-html[data-lab='round-2'][data-theme='dark'] .mc-deck-item:not([style*='--c']) .mc-deck-item-link .mc-lb,
-html[data-lab='round-2'][data-theme='dark'] .mc-deck:not([style*='--c']) .mc-lb.mc-deck-lb {
+html[data-lab='round-2'][data-theme='dark'] .mc-density-cozy .mc-card:not([style*='--c']) .mc-lb {
   background: var(--x-well);
   color: var(--x-ink-2);
 }
@@ -302,7 +317,6 @@ html[data-lab='round-2'] .mc-deck-dot {
 html[data-lab='round-2'] .mc-deck-item-link {
   background: var(--x-paper);
   box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
-  border-top: var(--x-bw) solid var(--x-rule);
   border-radius: 0;
   overflow: hidden;
 }
@@ -310,8 +324,8 @@ html[data-lab='round-2'] .mc-deck-item-body {
   padding: var(--x-s2) var(--x-s2) var(--x-s2);
 }
 html[data-lab='round-2'] .mc-deck-item.is-on .mc-deck-item-link {
-  box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset, inset 0 2px 0 var(--x-ink);
-  background: var(--x-well);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+  background: var(--x-paper);
 }
 html[data-lab='round-2'] .mc-deck-items {
   gap: var(--x-s3);
@@ -713,19 +727,29 @@ html[data-lab='round-2'] .mc-trow {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: var(--x-ctl);
+  height: var(--x-field);
   padding: 0 var(--x-s3);
-  border: 1px solid var(--x-ink);
+  border: 1px solid var(--x-line-strong);
   border-radius: var(--x-r-2);
+  background: var(--x-paper);
+  color: var(--x-ink);
+  font: 600 var(--x-t-sm) / 1 var(--x-font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.r2-split-pill.is-on {
+  border-color: var(--x-ink);
   background: var(--x-ink);
   color: var(--x-paper);
-  font: 600 var(--x-t-sm) / 1 var(--x-font-ui);
 }
 .r2-builder-split {
   flex: 1 1 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
   align-items: start;
+}
+.r2-builder-split.is-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 .r2-builder-left {
   padding: var(--x-s4) var(--x-page-x) var(--x-s10);
@@ -744,9 +768,13 @@ html[data-lab='round-2'] .mc-trow {
   gap: var(--x-s2);
   height: var(--x-field);
   padding: 0 4px 0 var(--x-s3);
-  border: 1px solid var(--x-ink);
+  border: 1px solid var(--x-line-strong);
   border-radius: var(--x-r-2);
   background: var(--x-paper);
+}
+.r2-builder-field:focus-within {
+  border-color: var(--x-ring);
+  box-shadow: 0 0 0 1px var(--x-ring) inset;
 }
 .r2-builder-field input {
   flex: 1 1 auto;
@@ -801,14 +829,14 @@ html[data-lab='round-2'] .mc-trow {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--x-rule);
+  border-top: 1px solid var(--x-line);
   padding-top: 0;
   cursor: pointer;
   background: transparent;
   text-align: left;
 }
 .r2-bcard:hover {
-  box-shadow: inset 0 1px 0 var(--x-rule);
+  border-top-color: var(--x-ink);
 }
 .r2-bcard.is-in-deck {
   border-top-color: var(--x-sel);
@@ -906,14 +934,14 @@ html[data-lab='round-2'] .mc-trow {
   color: var(--x-ink);
 }
 
-/* Right pane: Active Deck being built (Arc-inspired dedicated workspace) */
+/* Right pane: Active Deck being built (quiet muted surface, Perplexity-restrained) */
 .r2-builder-right-pane {
   position: sticky;
   top: 0;
   min-height: calc(100vh - 61px);
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--x-rule);
+  border-left: 1px solid var(--x-line);
   background: var(--x-paper);
 }
 .r2-pane-head {
@@ -999,12 +1027,26 @@ html[data-lab='round-2'] .mc-trow {
 .r2-pane-strip {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 28px;
+  gap: 8px;
+  height: 32px;
   padding: 0 var(--x-s4);
-  background: var(--r2-deck-c, var(--x-deck-coral));
-  color: #15181d;
-  font: 600 var(--x-t-sm) / 1 var(--x-font-ui);
+  border-top: 1px solid var(--x-line);
+  background: var(--x-well);
+  color: var(--x-ink-2);
+  font: 500 var(--x-t-sm) / 1 var(--x-font-ui);
+}
+.r2-pane-strip::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--r2-deck-c, var(--x-marker-coral));
+}
+.r2-pane-strip span:first-child {
+  color: var(--x-ink);
+}
+.r2-pane-strip span:last-child {
+  margin-left: auto;
 }
 
 /* Phone fallback (< 900px): standard single-column Everything + bottom bar */
@@ -1017,6 +1059,7 @@ html[data-lab='round-2'] .mc-trow {
 @media (max-width: 899px) {
   .r2-builder-nav,
   .r2-split-pill,
+  .r2-desktop-only,
   .r2-builder-right-pane,
   .r2-builder-field-plus {
     display: none;
