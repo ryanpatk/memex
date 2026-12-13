@@ -26,7 +26,7 @@ import JournalFeed, { type JournalFeedHandle } from '../components/journal/Journ
 import { FeedbackToast } from '../components/ui';
 import LoadErrorState from '../components/LoadErrorState';
 import { loadStateOf } from '../utils/loadState';
-import { JOURNAL_PATH, LIBRARY_PATH, LINK_PARAM, NOTE_PARAM, SPACE_PARAM, TASKS_PATH, spacePath } from '../constants/modules';
+import { EVERYTHING_PATH as JOURNAL_PATH, LIBRARY_PATH, LINK_PARAM, NOTE_PARAM, SPACE_PARAM, TASKS_PATH, spacePath } from '../constants/modules';
 import { cue } from '../utils/sound';
 import CardsSkeleton from '../components/cards/CardsSkeleton';
 import SpaceBoard from '../components/space/SpaceBoard';

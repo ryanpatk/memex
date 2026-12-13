@@ -1,9 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { deckCounts, deckShareState, linksInDeck, orderDecks, type Deck, type DeckLink, type DeckShare, type LinkWithTag } from '@memex/core';
+import {
+  buildStreamItems,
+  createDeckIndex,
+  deckLinkEntries,
+  deckShareState,
+  orderDecks,
+  spaceIdsByItem,
+  type Deck,
+  type DeckIndex,
+  type DeckLink,
+  type DeckShare,
+  type LinkWithTag,
+} from '@memex/core';
 import { repository } from '../data/repository';
 import { createDeckShare, type NewDeckShare } from '../data/memexApi';
 import { useRows } from './useRows';
 import { useAllLinks } from './useLinks';
+import { useAllNotes } from './useNotes';
+import { useAllTasks } from './useTasks';
+import { useProfileLinkMembership } from './useProfileLinks';
+import { useProfileNoteMembership } from './useProfileNotes';
+import { useProfileTaskMembership } from './useProfileTasks';
+
+const NO_IDS: readonly string[] = [];
+const NO_ROWS: DeckLink[] = [];
 
 /*
  * Decks on the web (docs/decks.md). Reads go through the change log like
@@ -15,17 +35,72 @@ import { useAllLinks } from './useLinks';
 export const useDecks = () => useRows<Deck>('decks', repository.decks.getAll);
 export const useDeckLinks = () => useRows<DeckLink>('deckLinks', repository.deckLinks.getAll);
 
-/** Decks in your order, each with how many links it holds, and a way to read any deck's links in order. */
+/**
+ * Every deck worked out (core `createDeckIndex`): a deck's cards are its
+ * rule's matches + what was added by hand − what's hidden, so what a deck
+ * shows depends on every card, on what's filed in which space (the decks
+ * made from spaces follow one) and on the other decks (a rule can follow a
+ * deck). One index per change to any of those; each deck is worked out the
+ * first time it's asked for.
+ */
 export const useDeckData = () => {
   const { data: decks, isPending: decksPending } = useDecks();
   const { data: rows, isPending: rowsPending } = useDeckLinks();
   const { data: links, isPending: linksPending } = useAllLinks();
+  const { data: notes } = useAllNotes();
+  const { data: tasks } = useAllTasks();
+  const { data: linkMembership } = useProfileLinkMembership();
+  const { data: noteMembership } = useProfileNoteMembership();
+  const { data: taskMembership } = useProfileTaskMembership();
 
   const ordered = useMemo(() => orderDecks(decks ?? []), [decks]);
-  const counts = useMemo(() => deckCounts(rows ?? [], new Set((links ?? []).map((link) => link.id))), [links, rows]);
-  const linksOf = useCallback((deckId: string): LinkWithTag[] => linksInDeck(rows ?? [], deckId, links ?? []), [links, rows]);
+  const items = useMemo(() => buildStreamItems(links, notes, tasks), [links, notes, tasks]);
+  const spacesByItem = useMemo(
+    () => spaceIdsByItem({ links: linkMembership, notes: noteMembership, tasks: taskMembership }),
+    [linkMembership, noteMembership, taskMembership],
+  );
+  /** Each space's pinned links, in their order: they lead the deck made from that space. */
+  const pinsBySpace = useMemo(() => {
+    const map = new Map<string, { id: string; at: number }[]>();
+    (linkMembership ?? []).forEach((row) => {
+      if (!row.is_super_favorite) return;
+      const list = map.get(row.profile_id) ?? [];
+      list.push({ id: row.link_id, at: row.pin_position ?? Number.MAX_SAFE_INTEGER });
+      map.set(row.profile_id, list);
+    });
+    return new Map([...map].map(([space, list]) => [space, list.sort((a, b) => a.at - b.at).map((pin) => pin.id)]));
+  }, [linkMembership]);
 
-  return { decks: ordered, rows: rows ?? [], counts, linksOf, isPending: decksPending || rowsPending || linksPending };
+  const index = useMemo<DeckIndex>(
+    () =>
+      createDeckIndex({
+        decks: ordered,
+        rows: rows ?? [],
+        items,
+        spacesOf: (key) => spacesByItem.get(key) ?? NO_IDS,
+        pinsOf: (spaceId) => pinsBySpace.get(spaceId) ?? NO_IDS,
+      }),
+    [items, ordered, pinsBySpace, rows, spacesByItem],
+  );
+
+  /** How many cards a deck shows right now. */
+  const countOf = useCallback((deckId: string) => index.contents(deckId).entries.length, [index]);
+  /** The links a deck shows right now, in order (what Open tabs, Copy and the tile's icons use). */
+  const linksOf = useCallback(
+    (deckId: string): LinkWithTag[] => deckLinkEntries(index.contents(deckId)).map((entry) => entry.item.link),
+    [index],
+  );
+
+  return {
+    decks: ordered,
+    rows: rows ?? NO_ROWS,
+    items,
+    index,
+    countOf,
+    linksOf,
+    spacesOf: useCallback((key: string) => spacesByItem.get(key) ?? NO_IDS, [spacesByItem]),
+    isPending: decksPending || rowsPending || linksPending,
+  };
 };
 
 /**

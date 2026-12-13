@@ -140,7 +140,7 @@ const DecksPage = () => {
   const phone = usePhone();
   const { data: spaces } = useProfiles();
   const colors = useSpaceColors();
-  const { decks, rows, counts, linksOf, isPending } = useDeckData();
+  const { decks, rows, countOf, linksOf, isPending } = useDeckData();
   const { toast, flash, dismiss, handleAnimationEnd } = useFeedbackToast();
   const addToSpace = useAddToSpace(flash);
   const density = useDeviceDensity();
@@ -304,7 +304,7 @@ const DecksPage = () => {
                       <DeckItem
                         key={deck.id}
                         deck={deck}
-                        count={counts.get(deck.id) ?? 0}
+                        count={countOf(deck.id)}
                         links={linksOf(deck.id)}
                         spaceName={deck.space_id ? (spaces ?? []).find((space) => space.id === deck.space_id)?.name : undefined}
                         color={deck.space_id ? colors.get(deck.space_id) : undefined}

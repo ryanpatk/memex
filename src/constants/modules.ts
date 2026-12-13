@@ -1,32 +1,42 @@
 /**
- * Navigation model (ROADMAP.md Phase 1, decision 12B): the Journal is home
- * at `/`; the Library (`/library`) is the mixed stream of everything, and
- * `/spaces/:id` scopes it to one space. `/tasks` is the Tasks view (open
- * tasks across every space). The old routes (/home, /links, /notes) redirect
- * into the Library, carrying their query along.
+ * Navigation model (Milestone A, docs/DECISIONS.md 2026-12-12): Everything
+ * (`/everything`) is home: one searchable view of every card, in four
+ * layouts (Grid, List, Table, Timeline). Decks (`/decks`, `/decks/:id`) are
+ * the only way to organise. The Journal is Everything's Timeline layout
+ * (`?view=timeline`); Tasks (`/tasks`) is off the bar, reached from ⌘K and
+ * the account menu. Old addresses (`/`, `/journal`, `/library`, `/home`,
+ * `/links`, `/notes`, `/spaces`, `/spaces/:id`) redirect, carrying their
+ * query along (src/router/redirects.ts).
  */
 
-export const JOURNAL_PATH = '/';
-export const LIBRARY_PATH = '/library';
-/** The Library's old address; the extension still deep-links `/home?link=<id>`. */
+/** The app's root: where sign-in lands, redirected to Everything. */
+export const ROOT_PATH = '/';
+export const EVERYTHING_PATH = '/everything';
+/** The same page under the name the code used before Milestone A. */
+export const LIBRARY_PATH = EVERYTHING_PATH;
+/** Everything's old address; still redirects, query and all. */
+export const LEGACY_LIBRARY_PATH = '/library';
+/** The Journal's old address of its own. */
+export const LEGACY_JOURNAL_PATH = '/journal';
+/** The Library's oldest address; the extension still deep-links `/home?link=<id>`. */
 export const LEGACY_HOME_PATH = '/home';
 export const SPACES_PATH = '/spaces';
-/** The Tasks view: open tasks across spaces, grouped by space or due date. */
+/** The Tasks view: open tasks, grouped by space or due date. Off the bar; ⌘K and the account menu go there. */
 export const TASKS_PATH = '/tasks';
 /** The Inbox page (Memory Cards d25); an old `/?inbox=1` link redirects here. */
 export const INBOX_PATH = '/inbox';
 
 export const spacePath = (spaceId: string) => `${SPACES_PATH}/${spaceId}`;
 
-/** Decks (docs/decks.md): the chosen space's decks (`?space=<id>`), and one deck's page. Desktop's landing page. */
+/** Decks (docs/decks.md): every deck, and one deck's page. */
 export const DECKS_PATH = '/decks';
 export const deckPath = (deckId: string, spaceId?: string | null) =>
   `${DECKS_PATH}/${deckId}${spaceId ? `?${SPACE_PARAM}=${encodeURIComponent(spaceId)}` : ''}`;
 /** The public page for a deck's share link (no sign-in). */
 export const SHARED_DECK_PATH = '/d/:token';
 
-/** Where the auth pages land a signed-in user. */
-export const DEFAULT_MODULE_PATH = JOURNAL_PATH;
+/** Where the auth pages land a signed-in user (it redirects to Everything). */
+export const DEFAULT_MODULE_PATH = ROOT_PATH;
 
 /** Query param carrying the type filter (comma-separated ItemType keys). */
 export const TYPE_PARAM = 'type';
@@ -44,8 +54,22 @@ export const SORT_PARAM = 'sort';
 export const NOTE_PARAM = 'note';
 /** URL param for a link expanded in place in the stream (?link=<id>). */
 export const LINK_PARAM = 'link';
-/** URL param for the Library layout: absent/`grid` = masonry, `list` = reading list, `table` = the Table. */
+/** URL param for Everything's layout: `grid` (masonry), `list`, `table`, `timeline`; absent = the one this device used last. */
 export const VIEW_PARAM = 'view';
+/** Everything in its Timeline layout: what the Journal became. */
+export const TIMELINE_PATH = `${EVERYTHING_PATH}?${VIEW_PARAM}=timeline`;
+/** The Timeline at one jot (`?jot=<id>`, from ⌘K). */
+export const timelineJotPath = (jotId: string) => `${TIMELINE_PATH}&jot=${encodeURIComponent(jotId)}`;
+/** The search text (words, "phrases", -exclusions). */
+export const QUERY_PARAM = 'q';
+/** Sites (comma-separated hosts). */
+export const SITE_PARAM = 'site';
+/** Saved date: today, yesterday, week, month. */
+export const SAVED_PARAM = 'saved';
+/** Decks (ids or names, comma-separated). */
+export const DECK_PARAM = 'deck';
+/** `deck`: in a deck; `loose`: in none. */
+export const IN_PARAM = 'in';
 /** Tasks view grouping: absent = by space, `date` = by due date. */
 export const GROUP_PARAM = 'group';
 /** Tasks view: the Done list is open (`?done=1`). */

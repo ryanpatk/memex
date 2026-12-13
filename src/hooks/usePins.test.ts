@@ -10,17 +10,11 @@ describe('pinScopeOf', () => {
     expect(pinScopeOf('/spaces/kitchen', '?show=journal', spaces)).toBe('kitchen');
   });
 
-  it('is the space on Cards when exactly one space is chosen', () => {
-    expect(pinScopeOf('/library', '?space=kyoto', spaces)).toBe('kyoto');
-    expect(pinScopeOf('/library', '?space=kyoto&view=list', spaces)).toBe('kyoto');
-  });
-
   it('is global everywhere else', () => {
     expect(pinScopeOf('/', '', spaces)).toBeNull();
     expect(pinScopeOf('/tasks', '?space=kyoto', spaces)).toBeNull();
-    expect(pinScopeOf('/library', '', spaces)).toBeNull();
-    expect(pinScopeOf('/library', '?space=unfiled', spaces)).toBeNull();
-    expect(pinScopeOf('/library', '?space=kyoto,kitchen', spaces)).toBeNull();
+    expect(pinScopeOf('/everything', '', spaces)).toBeNull();
+    expect(pinScopeOf('/everything', '?space=kyoto', spaces)).toBeNull();
   });
 
   it('falls back to global for a space that isn’t yours (or before spaces load)', () => {

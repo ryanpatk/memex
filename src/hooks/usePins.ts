@@ -1,37 +1,32 @@
 import { useCallback, useMemo } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 import {
-  UNFILED,
   movePin,
   nextPinPosition,
-  parseList,
   pinPositionUpdates,
   pinsFor,
   type PinPosition,
   type Profile,
 } from '@memex/core';
 import { setLinkPin, setSpacePin } from '../data/writes';
-import { LIBRARY_PATH, SPACE_PARAM, SPACES_PATH } from '../constants/modules';
+import { SPACES_PATH } from '../constants/modules';
 import { useAllLinks } from './useLinks';
 import { useProfileLinkMembership } from './useProfileLinks';
 import { useProfiles } from './useProfiles';
 
 /*
  * Pinned sites on the web (docs/pinned-sites.md): the Pinned launcher (the
- * gold pin button in the top bar) shows the space you're in (a space page,
- * or Cards with one space chosen) and the global pins everywhere else.
+ * gold pin button in the top bar) shows the global pins. (Spaces left the
+ * interface with Milestone A: a space's own pins lead the deck made from it,
+ * core deckRules. Only the retired space page still scopes the launcher.)
  * Order, positions and moves come from @memex/core (pins.ts). Every move
  * shows at once (data/writes.ts).
  */
 
 /** The space whose pins the launcher shows, or null for the global pins. */
-export const pinScopeOf = (pathname: string, search: string, spaces: readonly Pick<Profile, 'id'>[] | undefined) => {
+export const pinScopeOf = (pathname: string, _search: string, spaces: readonly Pick<Profile, 'id'>[] | undefined) => {
   const onSpacePage = matchPath(`${SPACES_PATH}/:spaceId`, pathname)?.params.spaceId;
-  let id: string | null = onSpacePage ?? null;
-  if (!id && pathname === LIBRARY_PATH) {
-    const chosen = parseList(new URLSearchParams(search).get(SPACE_PARAM));
-    id = chosen.length === 1 && chosen[0] !== UNFILED ? chosen[0] : null;
-  }
+  const id: string | null = onSpacePage ?? null;
   // An id that isn't one of your spaces (deleted, mistyped) falls back to the global pins
   return id && spaces?.some((space) => space.id === id) ? id : null;
 };

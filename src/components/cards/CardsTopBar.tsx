@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Keyboard, LogOut, Settings } from 'lucide-react';
-import { DECKS_PATH, INBOX_PATH, JOURNAL_PATH, LIBRARY_PATH, SPACES_PATH, TASKS_PATH } from '../../constants/modules';
+import { CheckSquare, History, Keyboard, LogOut, Settings } from 'lucide-react';
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, TASKS_PATH, TIMELINE_PATH } from '../../constants/modules';
 import { useInboxSummary } from '../../hooks/useJournal';
 import { useSession } from '../../context/SessionContext';
 import { repository } from '../../data/repository';
@@ -17,11 +17,13 @@ import { useShortcutsKey } from './useShortcutsKey';
 import { useNotNow } from './journal/notNow';
 
 /**
- * The Memory Cards top bar (x01, decision 3 A): the wordmark, four words of
- * navigation (Journal · Cards · Decks · Tasks; Decks since Milestone 1), the gold Pinned button (it opens the
- * launcher of pinned sites; PinnedButton), the Inbox with its count, and the
- * account button (Settings, Keys, Sign out). Space pills live on the Cards
- * page under the hero. On phones the words become a bottom tab bar.
+ * The top bar (Milestone A): the wordmark, two words of navigation
+ * (Everything · Decks), the gold Pinned button (it opens the launcher of
+ * pinned sites; PinnedButton), the Inbox with its count, and the account
+ * button (Timeline, Tasks, Settings, Keys, Sign out). The Journal is
+ * Everything's Timeline layout and Tasks left the bar: both are in the
+ * account menu and ⌘K, with no count on either. On phones the two words
+ * become a bottom tab bar with + beside it.
  */
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
@@ -37,7 +39,7 @@ const CardsTopBar = () => {
   useShortcutsKey(() => setKeysOpen(true));
 
   const name = userDisplayName(user);
-  const cardsActive = pathname === LIBRARY_PATH || pathname.startsWith(`${SPACES_PATH}/`);
+  const everythingActive = pathname === EVERYTHING_PATH;
   const decksActive = pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`);
 
   // Pressing the page you're on takes you back to its top, as a tab bar does;
@@ -58,20 +60,17 @@ const CardsTopBar = () => {
 
   return (
     <header className="mc-top">
-      <Link to={JOURNAL_PATH} className="mc-wm" aria-label="memex, Journal">
+      <Link to={EVERYTHING_PATH} className="mc-wm" aria-label="memex, Everything">
         <Wordmark />
       </Link>
       <nav className="mc-seg" aria-label="Main">
-        <NavLink to={JOURNAL_PATH} end className={({ isActive }) => (isActive ? 'is-on' : '')} onClick={toTopIfHere(JOURNAL_PATH)}>
-          Journal
-        </NavLink>
         <NavLink
-          to={LIBRARY_PATH}
-          className={cardsActive ? 'is-on' : ''}
-          aria-current={cardsActive ? 'page' : undefined}
-          onClick={toTopIfHere(LIBRARY_PATH)}
+          to={EVERYTHING_PATH}
+          className={everythingActive ? 'is-on' : ''}
+          aria-current={everythingActive ? 'page' : undefined}
+          onClick={toTopIfHere(EVERYTHING_PATH)}
         >
-          Cards
+          Everything
         </NavLink>
         <NavLink
           to={DECKS_PATH}
@@ -80,9 +79,6 @@ const CardsTopBar = () => {
           onClick={toTopIfHere(DECKS_PATH)}
         >
           Decks
-        </NavLink>
-        <NavLink to={TASKS_PATH} className={({ isActive }) => (isActive ? 'is-on' : '')} onClick={toTopIfHere(TASKS_PATH)}>
-          Tasks
         </NavLink>
       </nav>
       <div className="mc-top-right">
@@ -103,6 +99,9 @@ const CardsTopBar = () => {
           label="Account"
           entries={[
             { kind: 'header', id: 'who', label: name },
+            { id: 'timeline', label: 'Timeline', icon: <History />, onSelect: () => navigate(TIMELINE_PATH) },
+            { id: 'tasks', label: 'Tasks', icon: <CheckSquare />, onSelect: () => navigate(TASKS_PATH) },
+            { kind: 'separator', id: 'sep0' },
             { id: 'settings', label: 'Settings…', icon: <Settings />, onSelect: () => setSettingsOpen(true) },
             { id: 'keys', label: 'Keys', icon: <Keyboard />, shortcut: '?', onSelect: () => setKeysOpen(true) },
             { kind: 'separator', id: 'sep1' },

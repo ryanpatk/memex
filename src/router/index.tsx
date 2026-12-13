@@ -5,18 +5,17 @@ import SignInPage from "../pages/auth/SignInPage.tsx";
 import SignUpPage from "../pages/auth/SignUpPage.tsx";
 import StreamPage from "../pages/StreamPage.tsx";
 import TasksPage from "../pages/TasksPage.tsx";
-import SpacePage from "../pages/SpacePage.tsx";
 import NotFoundPage from "../pages/404Page.tsx";
 import AuthProtectedRoute from "./AuthProtectedRoute.tsx";
 import HomeRedirect from "./HomeRedirect.tsx";
-import LegacyModuleRedirect from "./LegacyModuleRedirect.tsx";
+import LegacyModuleRedirect, { JournalRedirect, SpaceRedirect, SpacesRedirect } from "./LegacyModuleRedirect.tsx";
 import OAuthLanding from "./OAuthLanding.tsx";
 import MemexShell from "../components/MemexShell.tsx";
 import Providers from "../Providers.tsx";
 import RouteError from "./RouteError.tsx";
 import InboxPage from "../pages/InboxPage.tsx";
 import DecksPage from "../pages/DecksPage.tsx";
-import { DECKS_PATH, INBOX_PATH, LEGACY_HOME_PATH, LIBRARY_PATH, SHARED_DECK_PATH, TASKS_PATH } from "../constants/modules.ts";
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, LEGACY_HOME_PATH, LEGACY_JOURNAL_PATH, LEGACY_LIBRARY_PATH, SHARED_DECK_PATH, TASKS_PATH } from "../constants/modules.ts";
 
 // The component kit: its own chunk (and stylesheet), never part of the app
 const StyleguidePage = lazy(() => import("../pages/StyleguidePage.tsx"));
@@ -32,7 +31,7 @@ const router = createBrowserRouter([
     // A render error anywhere shows a calm panel with Reload, not a blank page
     errorElement: <RouteError />,
     children: [
-      // `/`: the Journal when signed in (home), sign-in otherwise
+      // `/`: Everything when signed in (home), sign-in otherwise
       {
         path: "/",
         element: <RootRoute />,
@@ -51,7 +50,7 @@ const router = createBrowserRouter([
         path: "/",
         element: <AuthProtectedRoute />,
         children: [
-          // memex shell: the top bar (Journal, Cards, Tasks, Inbox, account) over the page
+          // memex shell: the top bar (Everything, Decks, Pinned, Inbox, account) over the page
           {
             element: <MemexShell />,
             errorElement: <RouteError />,
@@ -61,13 +60,9 @@ const router = createBrowserRouter([
                 errorElement: <RouteError variant="panel" />,
                 children: [
                   {
-                    path: LIBRARY_PATH,
+                    // Everything: every card, searchable, in four layouts (the Timeline is what the Journal became)
+                    path: EVERYTHING_PATH,
                     element: <StreamPage />,
-                  },
-                  {
-                    // A space: its scoped Journal + board column (decision 14B)
-                    path: "/spaces/:spaceId",
-                    element: <SpacePage />,
                   },
                   {
                     path: TASKS_PATH,
@@ -79,7 +74,7 @@ const router = createBrowserRouter([
                     element: <InboxPage />,
                   },
                   {
-                    // Decks (docs/decks.md): a space's decks, and one deck's page
+                    // Decks (docs/decks.md): every deck, and one deck's page
                     path: DECKS_PATH,
                     element: <DecksPage />,
                   },
@@ -91,11 +86,23 @@ const router = createBrowserRouter([
               },
             ],
           },
-          // Former routes → the Library (with a type filter for the per-primitive ones;
-          // /tasks became the Tasks view on 2026-11-01)
+          // Former routes → Everything (src/router/redirects.ts), query carried along
           {
             path: LEGACY_HOME_PATH,
             element: <HomeRedirect />,
+          },
+          {
+            path: LEGACY_LIBRARY_PATH,
+            element: <LegacyModuleRedirect />,
+          },
+          {
+            path: LEGACY_JOURNAL_PATH,
+            element: <JournalRedirect />,
+          },
+          {
+            // Spaces folded into decks (Milestone A): a space's address goes to its deck
+            path: "/spaces/:spaceId",
+            element: <SpaceRedirect />,
           },
           {
             path: "/links",
@@ -107,7 +114,7 @@ const router = createBrowserRouter([
           },
           {
             path: "/spaces",
-            element: <LegacyModuleRedirect />,
+            element: <SpacesRedirect />,
           },
           // Design-system reference page — deliberately outside the shell
           // and not linked from in-app navigation
@@ -125,8 +132,8 @@ const router = createBrowserRouter([
             element: <OAuthLanding />,
           },
           // The original template's project page and test page: retired with
-          // the classic look (tag classic-design-final), so old links land in
-          // the Library
+          // the classic look (tag classic-design-final), so old links land on
+          // Everything
           {
             path: "/project/:projectId",
             element: <LegacyModuleRedirect />,

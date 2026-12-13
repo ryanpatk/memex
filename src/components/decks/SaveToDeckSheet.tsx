@@ -31,7 +31,7 @@ interface SaveToDeckSheetProps {
 }
 
 const SaveToDeckSheet = ({ open, onClose, linkIds, spaceId, spaces, suggestedName, flash, dismiss, title }: SaveToDeckSheetProps) => {
-  const { decks, counts } = useDeckData();
+  const { decks, countOf } = useDeckData();
   const [name, setName] = useState(suggestedName);
   const nameRef = useRef<HTMLInputElement>(null);
   const n = linkIds.length;
@@ -117,7 +117,7 @@ const SaveToDeckSheet = ({ open, onClose, linkIds, spaceId, spaces, suggestedNam
                     <button type="button" className="mc-deck-pick-btn" onClick={() => saveTo(deck.id, deck.name)}>
                       <span className="mc-deck-pick-name">{deck.name}</span>
                       <span className="mc-lab">
-                        {counts.get(deck.id) ?? 0} link{(counts.get(deck.id) ?? 0) === 1 ? '' : 's'}
+                        {countOf(deck.id)} link{(countOf(deck.id)) === 1 ? '' : 's'}
                         {deck.space_id ? ` · ${spaces.find((s) => s.id === deck.space_id)?.name ?? ''}` : ' · across spaces'}
                       </span>
                     </button>

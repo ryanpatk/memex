@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Check, GripVertical, MoreHorizontal, Pencil, Pin, Plus, Search, Trash2, X } from 'lucide-react';
 import { MC_MOTION, MC_RADIUS, MC_SPACE, MC_SPACE_COLORS, MC_TYPE } from '@memex/core';
 import '../styles/cards/kitpage.css';
-import { JOURNAL_PATH } from '../constants/modules';
+import { EVERYTHING_PATH as JOURNAL_PATH } from '../constants/modules';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { setCardsFont, useCardsFont } from '../utils/cardsFont';
 import SaveState from '../components/cards/SaveState';

@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckSquare, FileText, Globe, Layers, PenLine, Search, Star } from 'lucide-react';
-import { DECKS_PATH, INBOX_PATH, JOT_PARAM, JOURNAL_PATH, LIBRARY_PATH, LINK_PARAM, NOTE_PARAM, TASKS_PATH, deckPath, spacePath } from '../constants/modules';
+import { CheckSquare, FileText, Globe, PenLine, Search, Star } from 'lucide-react';
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, LINK_PARAM, NOTE_PARAM, TASKS_PATH, TIMELINE_PATH, TYPE_PARAM, deckPath, timelineJotPath } from '../constants/modules';
 import { useDeckData } from '../hooks/useDecks';
+import { useDeckColor } from '../hooks/useDeckColor';
 import { markDeckOpened } from '../data/writes';
 import { openAll, openOne } from '../utils/openAll';
 import { useAllNotes } from '../hooks/useNotes';
@@ -11,23 +12,39 @@ import { useInboxSummary } from '../hooks/useJournal';
 import { useAllTasks } from '../hooks/useTasks';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
 import { useAllLinks } from '../hooks/useLinks';
-import { useProfileLinkMembership } from '../hooks/useProfileLinks';
-import { useProfileNoteMembership } from '../hooks/useProfileNotes';
-import { useProfileTaskMembership } from '../hooks/useProfileTasks';
-import { getHostname, getLinkTitle, globalPins, jotSnippet, noteDisplayTitle, searchJots, searchLinks, searchNotes, searchTasks } from '@memex/core';
+import {
+  compileQuery,
+  deckFollows,
+  formatQueryWords,
+  getHostname,
+  getLinkTitle,
+  globalPins,
+  hasOperators,
+  jotSnippet,
+  linkToItem,
+  noteDisplayTitle,
+  parseQueryText,
+  searchJots,
+  searchLinks,
+  searchNotes,
+  searchTasks,
+  withoutWords,
+} from '@memex/core';
 import { openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 
 /*
- * ⌘/Ctrl K, on every signed-in page: a “Go to” palette over the app's
- * destinations (Journal, Cards, Tasks, the Inbox while something waits,
- * every space), pinned sites, and, once you type two letters, everything
- * you saved (core `search.ts`: every word, any order, best match first):
- * links (Enter opens the site in a new tab, ⌘↵ its card), notes, tasks and
- * jots (core's searchJots; Enter opens the Journal at that jot, `?jot=<id>`).
- * Decks are a group of their own: Enter opens the deck's page, ⌘↵ (Ctrl+↵)
- * opens its tabs (a key press counts as a click to the browser).
- * Type to narrow, ↑/↓ to move, Enter to go, Esc to close. On Cards, “/”
- * focuses the page's own search field.
+ * ⌘/Ctrl K, on every signed-in page: a “Go to” palette over your decks, the
+ * app's pages (Everything, Timeline, Decks, Tasks, the Inbox), pinned sites,
+ * and, once you type two letters, everything you saved (core `search.ts`:
+ * every word, any order, best match first): links (Enter opens the site in a
+ * new tab, ⌘↵ its card), notes, tasks and jots (Enter opens the Timeline at
+ * that jot, `?jot=<id>`). Links understand the same operators as the
+ * Everything bar (core `query.ts`): site:, type:, deck:, -word, "exact
+ * phrase", today, yesterday, last week, last month.
+ * On a deck, Enter opens its page and ⌘↵ (Ctrl+↵) opens its tabs (a key
+ * press counts as a click to the browser).
+ * Type to narrow, ↑/↓ to move, Enter to go, Esc to close. On Everything,
+ * “/” focuses the page's own search bar.
  */
 
 interface Destination {
@@ -40,8 +57,8 @@ interface Destination {
   aliases?: string;
   /** A jot found by its words (listed under “Jots”). */
   jot?: boolean;
-  /** Memory Cards groups the results: Spaces, Decks, Jots, Go to, Pinned (d33). */
-  group?: 'space' | 'deck' | 'link' | 'note' | 'task' | 'jot' | 'go' | 'pinned';
+  /** The results come in groups: Decks, Links, Notes, Tasks, Jots, Go to, Pinned. */
+  group?: 'deck' | 'link' | 'note' | 'task' | 'jot' | 'go' | 'pinned';
   /** A saved link: Enter opens `href`, ⌘↵ opens its card (`to`). */
   linkId?: string;
   /** A deck: ⌘↵ opens its tabs. */
@@ -51,7 +68,6 @@ interface Destination {
 }
 
 const CARDS_GROUPS = [
-  ['space', 'Spaces'],
   ['deck', 'Decks'],
   ['link', 'Links'],
   ['note', 'Notes'],
@@ -93,12 +109,7 @@ const GoToPalette = () => {
   return <GoToDialog onClose={() => setOpen(false)} />;
 };
 
-/**
- * ⌘K (Memory Cards d33): a big field in a 40px sheet, then the
- * results in groups — Spaces (dot in their colour, with how many cards),
- * Jots, Go to (Journal, Cards, Tasks, Inbox) and Pinned sites (they moved
- * here and onto space pages from the Library header).
- */
+/** ⌘K: a big field in a sheet, then the results in groups: Decks, what you saved, Go to (the pages) and Pinned sites. */
 const GoToDialog = ({ onClose }: { onClose: () => void }) => {
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -112,11 +123,8 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
   const { data: jots } = useAllSelfMessages();
   const { data: links } = useAllLinks();
   const { data: notes } = useAllNotes();
-  const { data: linkRows } = useProfileLinkMembership();
-  const { data: noteRows } = useProfileNoteMembership();
-  const { data: taskRows } = useProfileTaskMembership();
-  const openTasks = (tasks ?? []).filter((task) => !task.is_done).length;
-  const { decks, counts: deckCounts, linksOf } = useDeckData();
+  const { decks, countOf, linksOf, index } = useDeckData();
+  const deckColor = useDeckColor();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -128,45 +136,30 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
     };
   }, []);
 
-  const spaceCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of [...(linkRows ?? []), ...(noteRows ?? []), ...(taskRows ?? [])]) {
-      counts.set(row.profile_id, (counts.get(row.profile_id) ?? 0) + 1);
-    }
-    return counts;
-  }, [linkRows, noteRows, taskRows]);
-
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     const matches = (d: Destination) => !q || `${d.label} ${d.aliases ?? ''}`.toLowerCase().includes(q);
     const rank = (list: Destination[]) =>
       q ? [...list.filter((d) => d.label.toLowerCase().startsWith(q)), ...list.filter((d) => !d.label.toLowerCase().startsWith(q))] : list;
-    const spaceRows: Destination[] = spaces.map((space) => ({
-      key: `space-${space.id}`,
-      label: space.name,
-      to: spacePath(space.id),
-      icon: <span className="mc-goto-dot" style={{ '--c': space.color } as CSSProperties} aria-hidden="true" />,
-      meta: String(spaceCounts.get(space.id) ?? 0),
-      group: 'space',
-    }));
     const deckRows: Destination[] = decks.map((deck) => {
-      const n = deckCounts.get(deck.id) ?? 0;
+      const n = countOf(deck.id);
       return {
         key: `deck-${deck.id}`,
         label: deck.name,
-        to: deckPath(deck.id, deck.space_id),
-        icon: <Layers />,
-        meta: `${n} link${n === 1 ? '' : 's'}`,
-        aliases: 'deck tabs',
+        to: deckPath(deck.id),
+        icon: <span className="mc-goto-dot" style={{ '--c': deckColor(deck) } as CSSProperties} aria-hidden="true" />,
+        meta: `${n} card${n === 1 ? '' : 's'}`,
+        aliases: `deck tabs ${deckFollows(deck) ? 'follows' : 'hand-picked'}`,
         group: 'deck',
         deckId: deck.id,
       };
     });
     const go: Destination[] = [
-      { key: 'journal', label: 'Journal', to: JOURNAL_PATH, icon: null, meta: 'J', aliases: 'home jots today', group: 'go' },
-      { key: 'library', label: 'Cards', to: LIBRARY_PATH, icon: null, aliases: 'library links notes everything', group: 'go' },
-      { key: 'decks', label: 'Decks', to: DECKS_PATH, icon: null, aliases: 'tabs open all', group: 'go' },
-      { key: 'tasks', label: 'Tasks', to: TASKS_PATH, icon: null, meta: `${openTasks} open`, aliases: 'todo to-do', group: 'go' },
+      { key: 'everything', label: 'Everything', to: EVERYTHING_PATH, icon: null, aliases: 'home cards library links notes search', group: 'go' },
+      { key: 'timeline', label: 'Timeline', to: TIMELINE_PATH, icon: null, meta: 'J', aliases: 'journal jots today', group: 'go' },
+      { key: 'decks', label: 'Decks', to: DECKS_PATH, icon: null, aliases: 'tabs open all spaces', group: 'go' },
+      { key: 'tasks', label: 'Tasks', to: TASKS_PATH, icon: null, aliases: 'todo to-do', group: 'go' },
+      { key: 'tasks-everything', label: 'Tasks in Everything', to: `${EVERYTHING_PATH}?${TYPE_PARAM}=task`, icon: null, aliases: 'todo type:task', group: 'go' },
       { key: 'inbox', label: 'Inbox', to: INBOX_PATH, icon: null, meta: inboxCount > 0 ? String(inboxCount) : undefined, aliases: 'agents proposals file', group: 'go' },
     ];
     const pinned: Destination[] = globalPins(links ?? []).map((link) => ({
@@ -184,7 +177,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
         ? searchJots(jots ?? [], q).map((jot) => ({
             key: `jot-${jot.id}`,
             label: jotSnippet(jot.body, q, 72),
-            to: `${JOURNAL_PATH}?${JOT_PARAM}=${encodeURIComponent(jot.id)}`,
+            to: timelineJotPath(jot.id),
             icon: <PenLine />,
             meta: jotWhen(jot.created_at),
             aliases: jot.profile_id ? spaceName.get(jot.profile_id) : undefined,
@@ -193,10 +186,21 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
           }))
         : [];
     // Everything you saved, best match first (core search.ts; nothing under two letters)
-    const foundLinks: Destination[] = searchLinks(links ?? [], q, 6).map((link) => ({
+    // Operators narrow the links first (the Everything bar's own: site:, type:, deck:, -word, "phrase", date words)
+    const typed = parseQueryText(query);
+    const words = formatQueryWords({ words: typed.words, phrases: [], exclude: [] });
+    const narrowed = hasOperators(typed)
+      ? (links ?? []).filter((link) => compileQuery(withoutWords(typed), { decksOf: index.decksOf, deckHas: index.deckHas, resolveDeck: index.resolveDeck })(linkToItem(link)))
+      : null;
+    const bestLinks = narrowed
+      ? words.length >= 2
+        ? searchLinks(narrowed, words, 8)
+        : [...narrowed].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 8)
+      : searchLinks(links ?? [], q, 6);
+    const foundLinks: Destination[] = bestLinks.map((link) => ({
       key: `link-${link.id}`,
       label: getLinkTitle(link),
-      to: `${LIBRARY_PATH}?${LINK_PARAM}=${encodeURIComponent(link.id)}`,
+      to: `${EVERYTHING_PATH}?${LINK_PARAM}=${encodeURIComponent(link.id)}`,
       href: link.url,
       icon: <Globe />,
       meta: getHostname(link.url),
@@ -206,7 +210,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
     const foundNotes: Destination[] = searchNotes(notes ?? [], q, 4).map((note) => ({
       key: `note-${note.id}`,
       label: noteDisplayTitle(note),
-      to: `${LIBRARY_PATH}?${NOTE_PARAM}=${encodeURIComponent(note.id)}`,
+      to: `${EVERYTHING_PATH}?${NOTE_PARAM}=${encodeURIComponent(note.id)}`,
       icon: <FileText />,
       group: 'note',
     }));
@@ -219,7 +223,6 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       group: 'task',
     }));
     return [
-      ...rank(spaceRows.filter(matches)),
       ...rank(deckRows.filter(matches)),
       ...foundLinks,
       ...foundNotes,
@@ -228,7 +231,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       ...rank(go.filter(matches)),
       ...rank(pinned.filter(matches)),
     ];
-  }, [deckCounts, decks, inboxCount, jots, links, notes, openTasks, query, spaceCounts, spaces, tasks]);
+  }, [countOf, deckColor, decks, inboxCount, index, jots, links, notes, query, spaces, tasks]);
 
   const current = Math.min(active, Math.max(results.length - 1, 0));
 
@@ -272,7 +275,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
         openAll(linksOf(deck.id), { name: deck.name, say: notices.publish, onOpened: () => markDeckOpened(deck.id) });
         return;
       }
-      // ⌘↵ on a saved link: its card in Cards
+      // ⌘↵ on a saved link: its card in Everything
       if ((event.metaKey || event.ctrlKey) && destination?.linkId) {
         returnFocus.current = null;
         onClose();
@@ -309,7 +312,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Search links, notes and jots, or go to a space or deck…"
+          placeholder="Search everything, or go to a deck…"
           aria-label="Go to"
           role="combobox"
           aria-expanded="true"
@@ -320,7 +323,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
         />
         <kbd className="mc-kb">Esc</kbd>
       </div>
-      <div className="mc-goto-list" role="listbox" id={listId} aria-label="Spaces, decks, links, notes, tasks, jots, pages and pinned sites">
+      <div className="mc-goto-list" role="listbox" id={listId} aria-label="Decks, links, notes, tasks, jots, pages and pinned sites">
         {results.length === 0 ? (
           <p className="mc-goto-empty mc-body">Nothing matches “{query.trim()}”.</p>
         ) : (
@@ -347,7 +350,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
                 <span className="mc-goto-icon" aria-hidden="true">
                   {destination.icon}
                 </span>
-                <span className="mc-goto-text" translate={destination.group === 'space' ? 'no' : undefined}>
+                <span className="mc-goto-text" translate={destination.group === 'deck' ? 'no' : undefined}>
                   {destination.label}
                 </span>
                 {destination.meta && <span className="mc-goto-meta">{destination.meta}</span>}

@@ -1,19 +1,15 @@
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useSession } from "../context/SessionContext";
-import JournalPage from "../pages/JournalPage";
-import MemexShell from "../components/MemexShell";
 import { SIGN_IN_PATH } from "../utils/authRedirect";
+import { rootTarget } from "./redirects";
 
-/** `/`: the Journal for a signed-in user (memex's home), sign-in otherwise. */
+/** `/`: Everything for a signed-in user (memex's home), sign-in otherwise. The Journal that lived here is Everything's Timeline. */
 const RootRoute = () => {
   const { session, authHydrated } = useSession();
+  const { search } = useLocation();
   if (!authHydrated) return null;
   if (!session) return <Navigate to={SIGN_IN_PATH} replace />;
-  return (
-    <MemexShell>
-      <JournalPage />
-    </MemexShell>
-  );
+  return <Navigate to={rootTarget(search)} replace />;
 };
 
 export default RootRoute;
