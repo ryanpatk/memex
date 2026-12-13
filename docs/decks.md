@@ -8,7 +8,7 @@ A deck's cards are:
 
 > what its **rule** matches + cards **added by hand** − cards **hidden** from the rule
 
-- The **rule** is a search (the same words, operators and chips as Everything's search bar), kept in `decks.query`. A deck with a rule follows that search: new saves that match show up by themselves.
+- The **rule** is a search (the same words, operators and chips as Everything's search bar), kept in `decks.query`. A deck with a rule follows that search: new saves that match show up by themselves. Since 2026-12-13 a rule can say who posted and what kind: `from:@lee_sample` follows that author's posts (the header reads `Follows from @lee_sample`), `type:post` follows every saved post, and a word in a rule also matches a link's excerpt ([`link-content.md`](link-content.md)). A post saved before then matches `from:` by the handle in its address.
 - A deck with no rule is **hand-picked**: only what you put in it.
 - **Hidden** cards are ones the rule matches that this deck leaves out. They are never shown, opened or shared.
 - **Freeze** (deck •••, with the line “Freeze keeps these cards and stops following the search”) writes the deck's current links in as hand-added and clears the rule, with Undo. Notes and tasks the rule matched leave on Freeze: only links can be added by hand.
@@ -110,6 +110,8 @@ A private, read-only, revocable link to one deck, for a browser you aren't signe
 
 **The public page** `/d/:token` (`src/pages/SharedDeckPage.tsx`, its own chunk) sits outside the app's providers: no session, no query cache, nothing stored. (The app's Supabase client still starts with the bundle, as on every route, but nothing on this page reads it.) It shows the name, “Shared read-only deck”, the rows, Open N tabs (the same Open all), Copy links and each link (`rel="noopener noreferrer"`). It adds noindex and no-referrer meta tags; `public/_headers` sends the same headers for `/d/*`. Every failure reads “This link isn't available.” The token goes into no title, log or error report.
 
+**Rules about posts.** A rule with `from:@handle` or `type:post` (2026-12-13) is worked out for a share link the same way as in the app: memex-api reads the extra columns it needs (`excerpt`, `content_meta`) by name to evaluate the rule, and the public answer is still exactly `{ name, links: [{ title, url, favicon_url }] }`. No excerpt, author or `content_meta` leaves through a share link; a test proves it (`api/src/publicDeck.test.ts`).
+
 ## Checks
 
 - `scripts/check-decks.mjs`: the Decks page and deck page on a desktop and a phone; S from a search (a deck that follows it, name filled in) and from a selection (hand-picked); the A picker (filter, create); the toast's Open, Open tabs and Undo; hide and put back; Freeze and its Undo; the header words; reorder; delete and Undo; ⌘K; every write on screen in under 50ms on a slow network, once on the server, no list fetched again; a share link and its public page.
@@ -140,4 +142,4 @@ Each is a default an agent chose (also listed in [`DECISIONS.md`](DECISIONS.md))
 
 ## Deferred
 
-Pinned decks; sections, a note per card and “Add from Everything” inside a deck; arrow-key movement and Space quick look; per-type Cozy previews. Milestones B and C ([`ROADMAP.md`](../ROADMAP.md)): the extension's tab groups and save-window, export formats, share-page polish, MCP deck tools, “Recently opened”, decks in the iPhone app.
+Pinned decks; sections, a note per card and “Add from Everything” inside a deck; arrow-key movement and Space quick look; per-type Cozy previews. Milestones B and C ([`ROADMAP.md`](../ROADMAP.md)): save a window as a deck and decks in the extension's popup (B3), export formats, the share page showing a post's text, MCP deck tools and “Recently opened” (B4), decks in the iPhone app (C). Named tab groups are not planned (decided 2026-12-13): Open all stays as it is.

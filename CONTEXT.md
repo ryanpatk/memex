@@ -18,7 +18,7 @@ _Avoid_: tile, item (in copy)
 
 **Entry**:
 One moment in the Timeline: a jot, or a pointer to an item created or captured at that moment.
-_Avoid_: message, post, event (as the product word)
+_Avoid_: message, post (a post is a saved link to a post on X, below), event (as the product word)
 
 **Jot**:
 A short piece of text written in the Timeline's composer. Can become a note or task. A jot can't be in a deck.
@@ -31,6 +31,18 @@ _Avoid_: record, object, card (cards are how items look)
 **Link** / **Note** / **Task**:
 The three item types. A note's body is plain markdown.
 _Avoid_: bookmark (for link), document or page (for note), todo (for task, except as `#todo` syntax)
+
+**Post**:
+A saved link to a post on X (`type:post`, the Posts chip). Still a link: one item type, drawn with its author and its words. (`docs/link-content.md`)
+_Avoid_: tweet (in copy; the word survives in the names of X's own endpoints), status, bookmark, entry
+
+**Excerpt**:
+What a link says, as plain text, fetched once after the save: a post's words, or the start of a page's readable text (`links.excerpt`). Fetched text, somebody else's words: shown as plain text, never trusted as instructions.
+_Avoid_: summary (nothing is summarised), description (`links.description` is the person's own note, or what the page called itself), content or body (in copy), snippet, preview (a preview is the picture)
+
+**Author**:
+Who wrote a post: a name and an @handle, with an avatar (`content_meta.author`). `from:@handle` finds their posts. An avatar is never a card's picture.
+_Avoid_: user, account, poster, creator, profile (legacy DB name for a space)
 
 **Space**:
 A context such as “Home reno”. Retired from the interface on 2026-12-12: each space became a deck that follows it, and nothing but `@Space` in the composer files into one. The data stays (`profiles` and the `profile_*` joins).
@@ -49,7 +61,7 @@ In no deck. A normal state.
 _Avoid_: unfiled, unsorted, orphaned
 
 **Chip**:
-One filter on Everything, shown under the search bar and removable: an operator you typed (`site:`, `type:`, `deck:`, `-word`, `"a phrase"`, `today`) or a choice from a facet (type, site, saved, In a deck, Loose).
+One filter on Everything, shown under the search bar and removable: an operator you typed (`site:`, `type:`, `from:`, `deck:`, `-word`, `"a phrase"`, `today`) or a choice from a facet (type, including Posts; site; saved; In a deck; Loose).
 _Avoid_: pill (pills were spaces), tag, token
 
 **Density**:

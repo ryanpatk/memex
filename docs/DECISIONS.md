@@ -8,6 +8,67 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-13 · Milestone B1: link content
+
+A card says what was saved. A post's words (X) or the start of a page's readable text is fetched once, in the background after the save, kept on the link (`excerpt`, `content_meta`, `content_status`, `content_fetched_at`), shown on the card and searched. Saves stay instant. The whole model: [`link-content.md`](link-content.md).
+
+**Why.** A saved X post showed “Name (@handle) on X” as its title and, when the post had no photo, the author's avatar as its picture: X's `og:image` for a text-only post is the profile image, and the scraper took it as the preview. The post's words were filed under `links.description`, which doubles as the person's own note. An ordinary page had no readable text at all. So a wall of saved posts was a wall of names and faces.
+
+### Decided (the owner, 2026-12-13)
+
+1. **X post text comes from a free chain, tried in order, stopping at the first answer:** (a) the text the extension already captured on the page; (b) fxtwitter (`api.fxtwitter.com`); (c) X's syndication endpoint (`cdn.syndication.twimg.com`); (d) X's official oEmbed (`publish.twitter.com/oembed`); (e) the page's meta tags, as before. Which one answered is recorded (`content_meta.source`). The official X API stays an optional *future* first link: the chain is a short ordered list of sources behind one interface, set by a variable (`X_CHAIN`), so adding one is a new entry and not a redesign. No X API client was built and no secret was added.
+2. **Old links are Milestone B2.** B1 adds the status columns and touches no existing row: no backfill, no script. A link saved before B1 keeps `NULL` in all four columns.
+3. **Stay on the current Cloudflare Workers plan.** No plan change, no Browser Run, no Queues, no cron trigger. The readable-text extractor is capped and its CPU and time are measured, designed to the Free plan's 10 ms of CPU per request as the worst case.
+4. **No named tab groups.** Open all stays exactly as shipped ([`open-tabs.md`](open-tabs.md)); “a deck opens as a named tab group” and the bridge from the web app are off the roadmap.
+
+**Supersedes** the “Next: Milestone B (planned)” list that [`ROADMAP.md`](../ROADMAP.md) carried from 2026-12-12 (the extension's tab groups and bridge, export formats, share-page polish, MCP deck tools, icons, “Recently opened”): Milestone B is now B1 (this), B2 (old links and depth), B3 (the extension), B4 (out of the app). No earlier entry in this file set a Milestone B scope, so none is marked.
+
+### What X's terms allow, said plainly
+
+X's terms of service do not allow scraping its site or reading it by automated means without X's consent. Of the five sources, only two are within X's published terms: **the text the extension reads from a page the person has open**, and **the official oEmbed endpoint**, which exists for embedding posts. fxtwitter (a third-party service that reads X) and the syndication endpoint (the one X's own embeds call, undocumented and unsupported for this use) are not. The owner chose to use them anyway, knowing this. What keeps the risk small:
+
+- one request per saved post, made once, when the person saves it; nothing is crawled, listed or followed;
+- nothing is cached or republished by memex-scraper; the text goes to the owner's own private row;
+- every step is one attempt with a 3 s limit, 8 s for the whole chain, and no retries;
+- a kill switch: `X_CHAIN` turns any source off, or the whole chain down to the meta tags, with one variable and a deploy;
+- no cookies, no credentials, no account: nothing of the owner's X account is involved.
+
+Either endpoint can stop answering at any time. Then the chain falls through to the next source, and at worst a post keeps its title and whatever the meta tags gave.
+
+### Privacy
+
+**fxtwitter sees which post ids are saved**, with memex-scraper's Cloudflare address and its user agent, never the owner's identity, session or IP. The same is true of X for the syndication and oEmbed steps. If that is not acceptable, take `fxtwitter` out of `X_CHAIN`. Fetched text never appears in a log; nor do URLs that carry tokens.
+
+### The avatar, at the root
+
+An address under `pbs.twimg.com/profile_images/` (any size) is an avatar and is never a card's picture. The scraper returns it as `author.avatar` and leaves `image` empty; core's `isAvatarUrl` and `cardPicture` apply the same rule when drawing, so a row saved before B1, whose `preview_image_url` still holds an avatar, shows a text card with a small round avatar on its author line. The stored value of old rows is not changed (B2 moves it into `content_meta` and clears the preview).
+
+### Fetched text is not trusted
+
+It is somebody else's words. It is drawn as plain text (never as HTML), links in it are never opened on their own, and in MCP every fetched field is fenced as `untrusted_content` with a line in each tool's description telling the agent to treat it as data ([`mcp.md`](mcp.md)). An agent cannot supply an excerpt: an agent-added link is filled by the scraper.
+
+### Defaults
+
+Chosen by an agent while building; each is the owner's to reverse (the same list, with where each lives, is in [`link-content.md`](link-content.md) → “Choices the owner can reverse”).
+
+| Default | Why |
+| --- | --- |
+| The extension's text wins, unless the chain's text is longer and starts with it | The extension reads what the person saw; a longer text with the same start is the same post, untruncated |
+| A post's excerpt is capped at 4,000 characters; a page's at 1,500, taken from at most 20,000 collected over the first 500 KB via a small `indexOf` tag scanner | Long posts fit; a page's excerpt is a preview, not a copy (the full text is B2); extra `HTMLRewriter` handlers blew past the 10 ms Free-plan CPU budget whereas the 500 KB plain-text scanner keeps worst-case CPU at 8.5 ms (1 of 28 pages lost) |
+| Each chain step gets 3 s and one attempt; the chain gets 8 s | A save's background read must end well inside memex-api's 9 s wait |
+| The fxtwitter address and the chain's order are variables (`FXTWITTER_BASE`, `X_CHAIN`) | A kill switch and a self-hosted fxtwitter without a code change |
+| The number of tries is kept in `content_meta.attempts` | B2's retry needs it; no extra column |
+| Old rows stay `NULL`; drawing them hides an avatar picture and shows the description as the post's text | No backfill in B1, yet old posts read properly at once |
+| The extension sends a post's words as `excerpt` and no longer writes them to `description` | `description` is the person's own note |
+| An X card's title is the first 80 characters of its text, worked out when drawing; the stored title stays “Name (@handle) on X” | Old clients and the vault keep a stable title |
+| `from:@handle` also matches older X rows by the handle in their address | They have no `content_meta` yet |
+| Posts is a facet over links (`type:post`); a post is still a link for `type:link` | One item type; counts stay honest |
+| The scraper answers `POST /api/scrape` as well as the old `GET` | The POST carries the text the extension already has |
+| No likes, reposts or view counts, anywhere | Humane by default ([`VISION.md`](../VISION.md) → Principles) |
+| A failed fetch stays `failed` until B2 | No retry cron and no Refresh action in B1 |
+| The memex-api capture answers before the scraper does, and fills the row afterwards | A capture took up to 9 s; now it is one insert |
+| The vault writes the excerpt in a link's frontmatter only, never in its Markdown body | Fetched text shouldn't be rendered as Markdown or followed as wikilinks |
+
 ## 2026-12-13 · Milestone A follow-up
 
 The owner's answers to the three questions the Milestone A report left open. Status: *decided*.

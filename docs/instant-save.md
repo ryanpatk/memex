@@ -17,7 +17,9 @@ Nothing you do in memex waits for the network (links 2026-12-11, everything else
 
 **On the phone:** `apps/mobile/src/data/changes.ts`, `useRows.ts` and the edits in `actions.ts`, kept in encrypted storage. New things from the composer and share sheet still go through `saves.ts` and its outbox, which already kept them offline.
 
-**Links** have a little more (`src/data/createLinkSaves.ts`): the page is read for its title and picture, which show when they arrive and are stored in the order the links were saved.
+**Links** have a little more (`src/data/createLinkSaves.ts`): the page is read for its title and picture, which show when they arrive and are stored in the order the links were saved. Since 2026-12-13 the same read brings back what the link says ([`link-content.md`](link-content.md)): the link is saved with `content_status: 'pending'` in the same change, and when the scraper answers, `excerpt`, `content_meta`, `content_status` and `content_fetched_at` are written with the same quiet update (no `updated_at` bump, no list refetch), along with the title, description and picture only where they are still empty. The card's text is clamped to a fixed number of lines, so nothing moves when it arrives. A read that fails marks the link `failed`; the save itself already succeeded.
+
+**memex-api captures** (the extension, the iOS Shortcut, MCP) follow the same idea since 2026-12-13: the row is inserted and the request answered at once, and the scraper's answer fills the row afterwards (`ctx.waitUntil`). A capture used to wait up to 9 s for the scraper.
 
 ## When it can't be sent
 
@@ -65,7 +67,7 @@ Two tabs: each sends its own changes. A tab that closes with changes waiting is 
 
 - **Access tokens and agent tokens:** a token is shown once and must exist, and a revoked one must really be revoked.
 - **Signing in and out.** Signing out with changes waiting keeps them for the next time you sign in.
-- **Refresh preview:** asks the page itself. Storing what it says is instant.
+- **Refresh preview:** asks the page itself. Storing what it says is instant. (It doesn't fetch a failed excerpt again: that is Milestone B2.)
 - **Settings** (canvas, font, sound, dark mode, “Not now” in the Inbox): already only on the device.
 - **Reordering cards:** there's no such thing in the app.
 - **The phone's composer and share sheet:** already showed at once and kept things offline (core's outbox), with their own waiting rows in the Journal.

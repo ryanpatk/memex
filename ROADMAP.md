@@ -8,9 +8,9 @@ Mockups for the UI direction: `docs/mocks/2026-10-24-journal-first.html` (open i
 
 ---
 
-## Where it stands (2026-12-12)
+## Where it stands (2026-12-13)
 
-The milestones after v1 follow the 2026-12-11 refocus and the 2026-12-12 decision “Everything + Decks” ([`docs/DECISIONS.md`](docs/DECISIONS.md)). Milestone A is built; B and C are next. The day-to-day checklist (deploys, secrets, the owner's ops steps) is [`TODO.md`](TODO.md); this section doesn't repeat it.
+The milestones after v1 follow the 2026-12-11 refocus and the 2026-12-12 decision “Everything + Decks” ([`docs/DECISIONS.md`](docs/DECISIONS.md)). Milestone A and B1 are built; B2 to B4 and C are next. The day-to-day checklist (deploys, secrets, the owner's ops steps) is [`TODO.md`](TODO.md); this section doesn't repeat it.
 
 ### Done
 
@@ -25,19 +25,45 @@ The milestones after v1 follow the 2026-12-11 refocus and the 2026-12-12 decisio
 | 2026-12-12 | **Milestone 1: Decks.** Decks with an optional home space, Open all with the launch sheet, density Cozy · Compact · Dense and work mode, private read-only share links (`/d/<token>`) | [`docs/decks.md`](docs/decks.md), [`docs/open-tabs.md`](docs/open-tabs.md) |
 | 2026-12-12 | **Finding, part one (from Milestone 3):** one search shared by ⌘K and Cards (⌘K finds links, notes and tasks), “Already saved” by page key in the web app, and Import bookmarks (browser HTML, Pinboard JSON, CSV; folders become decks) | [`docs/import.md`](docs/import.md) |
 | 2026-12-12 | **Milestone A: Everything + Decks.** Everything (`/everything`) is home on every device: the search bar as hero, operators and chips, Grid · List · Table · Timeline. One kind of deck (a rule + added − hidden, Freeze), made with S, added to with A. Spaces folded into decks (data kept); the Journal became the Timeline layout; Tasks left the top bar | [`docs/decks.md`](docs/decks.md), [`docs/library-views.md`](docs/library-views.md), [`docs/DECISIONS.md`](docs/DECISIONS.md) |
+| 2026-12-13 | **Milestone B1: link content.** A saved post shows its words and author, a saved page the start of its text; fetched in the background after an instant save; searched; `from:@handle` and Posts; fenced as untrusted in MCP | [`docs/link-content.md`](docs/link-content.md), [`docs/DECISIONS.md`](docs/DECISIONS.md) |
 
 **Milestone 1 in short.** `/decks` is a desktop's landing page (a phone keeps the Journal and gains a Decks tab). Make a deck from Cards' selection (Save as deck…) or an open card (Add to deck…); reorder by drag or Shift+↑/↓; ⌘K lists decks and ⌘↵ opens their tabs. **Open all:** with pop-ups allowed, Chrome opened all six test tabs in order from one click; with them blocked (Chrome's default), Chrome lets one tab through per click, so memex closes it and the launch sheet opens each tab behind memex, one key press each, in the right order. Desktop Safari and Firefox weren't measured; on the iPhone simulator one tap opened 1 of 6 and the list did the rest (tab order unread). **Share links:** made only with the app's session; a 256-bit token of which only the SHA-256 is stored, shown once; 7, 30 (default), 90 days or never; revocable even with memex-api down; the public answer carries only names, URLs and icons; every failure is the same 404; noindex, no-referrer, no-store; rate-limited per IP.
 
 **Milestone A in short.** The top bar is Everything · Decks (a phone's bottom bar the same, with +). A phone opens Everything in Timeline, a desktop in the Compact grid; old addresses (`/library`, `/journal`, `/home`, `/spaces/:id`) redirect and keep their query. Type in the bar to search; `site:`, `type:`, `deck:`, `-word`, `"a phrase"` and `today` stack as chips, and the facet chips (type, Site, Saved, In a deck, Loose) write the same address. **S** saves the search as a deck that follows it, or the selection as a hand-picked one; **A** adds to a deck. On a deck page, taking out a rule match hides it, Freeze stops the deck following its search, and a share link shows the deck's current cards. Each space has a deck that follows it; filing into spaces left the interface and the spaces tables are untouched. Two additive migrations (`20261213120000_deck_rules.sql`, `20261213120100_spaces_to_decks.sql`). Every default is listed in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
-### Next: Milestone B (planned)
+### Milestone B1: link content (2026-12-13)
 
-Decks outside the web app. Not built; the scope is the owner's to set.
+Cards that say what was saved. Scope and every default: [`docs/link-content.md`](docs/link-content.md), [`docs/DECISIONS.md`](docs/DECISIONS.md) → “Milestone B1”.
 
-- The extension: a deck opens as a named tab group; save a window as a deck (`kind = 'session'`, already reserved); a bridge from the web app.
-- Export formats, from the app (today only `scripts/export-vault.mjs`).
-- The share page, polished.
-- MCP deck tools.
+- A saved X post shows its words, its author and its own photo; the author's avatar is never the card's picture. A saved page shows the start of its readable text.
+- The text is fetched once in the background after the save: X from a free chain (the extension's own text, fxtwitter, X's syndication endpoint, X's oEmbed, the page's meta tags), a page by a capped pass over its HTML in memex-scraper. Saves stay instant; a memex-api capture no longer waits for the scraper.
+- Search reads the excerpt and the author; `from:@handle` and `type:post` (the Posts chip) work in the bar, ⌘K and deck rules.
+- Fetched text is fenced as untrusted in MCP.
+- One additive migration (`20261213130000_link_content.sql`: four nullable columns on `links`). Old rows are untouched.
+
+### Next: Milestone B2, old links and depth (planned)
+
+Not built.
+
+- **Retry:** a cron that tries `pending` and `failed` links again (a failed fetch stays failed until then), and a Refresh action on a card.
+- **Backfill script** for links saved before B1: dry-run by default, X posts first and then pages, a report and an Undo, never overwriting a title or description the person edited; it moves old avatar preview addresses into `content_meta` and clears the preview.
+- **The whole text:** a `link_contents` table and a Read view of a saved page.
+- **Server-side full-text search** over it.
+- *To plan, not built:* a one-time import from [fieldtheory-cli](https://github.com/afar1/fieldtheory-cli)'s JSON (`ft sync`, `--gaps`) as a way to bring in a whole X bookmarks archive with its text.
+
+### Then: Milestone B3, the extension (planned)
+
+- Save this window as a deck: plain, `kind = 'session'` (already reserved), one button in the popup.
+- Search memex from the address bar.
+- Decks in the popup instead of spaces.
+- Capture quoted and long posts in full.
+- No tab groups: Open all stays as it is ([`docs/open-tabs.md`](docs/open-tabs.md)).
+
+### Then: Milestone B4, out of the app (planned)
+
+- Export from the app as HTML, Markdown or CSV, with the excerpt (today only `scripts/export-vault.mjs`).
+- The share page shows a post's text, a deck's note and its sections.
+- MCP deck and content tools.
 - Icons fetched in the background, without Google's favicon service (it tells Google every saved domain).
 - “Recently opened”, only for decks opened through memex. Never mirror tabs or history silently.
 
@@ -45,9 +71,11 @@ Decks outside the web app. Not built; the scope is the owner's to set.
 
 Depth. Not built.
 
-- The iPhone app catches up with Everything and decks (it still shows the Journal, Library and Spaces tabs).
+- The iPhone app catches up with Everything, decks and link content (it still shows the Journal, Library and Spaces tabs).
 - A note per card (“why I saved this”: a `links.note` column, additive).
-- Full-text search of a page's text; quiet link health.
+- memex hosting its own copy of preview images.
+- Browser Run for pages that are only JavaScript, if B1's measurements call for it ([`docs/link-content.md`](docs/link-content.md)).
+- Quiet link health.
 - A colour facet; a Tidy pass; per-type Cozy previews.
 - Inside a deck: sections, a note per item, “Add from Everything”; pinned decks.
 - Arrow-key movement between cards and Space for a quick look.
@@ -56,11 +84,11 @@ Depth. Not built.
 ### Known follow-ups (not scheduled)
 
 - **A deleted item can flash back.** Reloading within about a second of a delete can show the item again from the device cache until the next refetch.
-- **The Timeline isn't virtualized.** It renders a page of about 260 entries; it still holds 60 fps at 2,400.
+- **The Timeline isn't virtualized.** It renders a page of about 260 entries; it still holds 60 fps at 2,400. A reference design when it is: twitter-bookmarks-grid's recycled pool of about 400 DOM elements.
 
 ### Later (unscheduled)
 
-Pairing a browser by phone; the phone as a remote for a desktop's tabs; page text and full-text search; a permanent copy of a page; highlights; quiet link health; MCP over OAuth ([`docs/mcp-auth.md`](docs/mcp-auth.md)); publishing a space. The v2 phases below (leave Supabase, Tauri, embeddings) stay the destination. **Tags:** the UI is hidden (`SHOW_TAGS_UI = false`); ship or retire is undecided (decision 4 of Milestone A: decide later, change nothing meanwhile).
+Pairing a browser by phone; the phone as a remote for a desktop's tabs; a permanent copy of a page; highlights; MCP over OAuth ([`docs/mcp-auth.md`](docs/mcp-auth.md)); publishing a space. The v2 phases below (leave Supabase, Tauri, embeddings) stay the destination. **Tags:** the UI is hidden (`SHOW_TAGS_UI = false`); ship or retire is undecided (decision 4 of Milestone A: decide later, change nothing meanwhile).
 
 ### Skip, and why
 
@@ -71,7 +99,7 @@ The first two follow from the principles ([`VISION.md`](VISION.md) → Principle
 | Read-later with unread counts | Humane technology: no unread badges |
 | Notifications, streaks, digests | Humane technology: no attention hooks |
 | Automatic AI tags or summaries on every save | Low ongoing cost; agents can do it on request over MCP |
-| Embeddings before full-text search | Full-text search comes first (Later) |
+| Embeddings before full-text search | Full-text search comes first (Milestone B2) |
 | Teams, comments, social | Single-user (decision 18); read-only share links cover showing a deck |
 | Two-way bookmark sync with browsers | Import once instead ([`docs/import.md`](docs/import.md)) |
 | Replacing the browser's new-tab page | memex opens tabs; it doesn't take over the browser |
@@ -81,9 +109,12 @@ The first two follow from the principles ([`VISION.md`](VISION.md) → Principle
 
 | Item | Notes |
 | --- | --- |
+| Milestone B1 defaults await the owner's confirmation | The list in [`docs/link-content.md`](docs/link-content.md) → “Choices the owner can reverse” |
+| Links saved before 2026-12-13 have no excerpt | They draw from their description, with the avatar rule applied; the backfill is Milestone B2 |
+| A failed content fetch stays failed | No retry until Milestone B2 |
 | Milestone A defaults await the owner's confirmation | The list in [`docs/DECISIONS.md`](docs/DECISIONS.md) → “Everything + Decks” and [`docs/decks.md`](docs/decks.md) → “Choices the owner can reverse”. From Milestone 1, still open: 30-day share expiry; Dense rows 44 px on touch |
 | Open all in desktop Safari and Firefox | Not measured; iOS tab order unverified ([`docs/open-tabs.md`](docs/open-tabs.md) has the steps) |
-| The extension still files into spaces | Its space picker (memex-api `GET /api/spaces`, sorted by name) predates Milestone A; the space's deck picks up what it files. Extension changes are Milestone B |
+| The extension still files into spaces | Its space picker (memex-api `GET /api/spaces`, sorted by name) predates Milestone A; the space's deck picks up what it files. Extension changes are Milestone B3 |
 | The drop tray lists only the 12 decks opened last | A finds the rest; no search inside the tray |
 | `/styleguide` has no deck components | DeckView, LaunchSheet, the share sheet and density aren't shown there |
 | Tags UI: ship or retire | Hidden (`SHOW_TAGS_UI = false`); `?tags=` and `?untagged=1` still filter |

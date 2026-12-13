@@ -1,6 +1,21 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-12 (Milestone A) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+Working checklist to keep memex moving. Updated 2026-12-13 (Milestone B1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+
+## 📝 Link content (Milestone B1, built 2026-12-13)
+
+What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → “Milestone B1: link content”.
+
+- [x] **The scraper says what a link says:** an X post's text from an ordered chain (the extension's own text, fxtwitter, X's syndication endpoint, X's oEmbed, the page's meta tags; `X_CHAIN` is the order and the kill switch), a page's readable-text excerpt (capped, CPU measured); an avatar is never the picture. `GET /api/scrape` answers as before with new fields; `POST` carries the text the extension already has.
+- [x] **Storage:** migration `20261213130000_link_content.sql` (additive: `links.excerpt`, `content_meta`, `content_status`, `content_fetched_at`, all nullable). No backfill; old rows untouched.
+- [x] **Saves stay instant:** the web app's deferred page read writes the content quietly; a memex-api capture answers at once and fills the row afterwards. The extension sends a post's words as `excerpt`, not `description`.
+- [x] **Cards lead with the text** in Cozy, Compact, Dense, the Timeline and the open card; rows saved earlier draw from their description, with an avatar never the picture.
+- [x] **Search:** the excerpt and the author; `from:@handle`; `type:post` and the Posts chip; both work in a deck's rule.
+- [x] **MCP:** fetched text is fenced as untrusted; an agent can't supply an excerpt.
+- [x] **Checks:** scraper unit tests (mocked network) in `npm test`; `scripts/check-link-content.mjs` (new, CI); `supabase/tests/link_content.test.sql`; `scraper/scripts/measure-extract.mjs` (local).
+- [ ] **The owner:** reload the extension (chrome://extensions → memex → Reload) so it sends a post's words as the excerpt. Reload any open memex tab and, on the phone, close and reopen the app. Then save a post from X and a long article and look at the cards; try `from:@handle` and the Posts chip.
+- [ ] **The owner, to decide** (each is small to change; the list is in `docs/link-content.md` → “Choices the owner can reverse”): fxtwitter sees which post ids are saved (take it out of `X_CHAIN` if that isn't acceptable); the line counts per density; a post's card title is the first 80 characters of its text; the extension no longer writes a post's words to the description.
+- [ ] **Known limits until Milestone B2:** links saved before 2026-12-13 have no excerpt (they draw from their description); a failed fetch stays failed (no retry, no Refresh); a page's whole text isn't searched.
 
 ## 🃏 Everything + Decks (Milestone A, built 2026-12-12)
 
@@ -18,7 +33,7 @@ What it is and every default: `docs/DECISIONS.md` → “Everything + Decks (Mil
 - [ ] **Spaces, phase 2** (retiring the spaces tables and the `@Space` filing): deferred 2026-12-13, not additive. Needs the owner's explicit OK before anyone starts. Tasks keeps its space pills and “By space” grouping until then.
 - [x] **Milestone A follow-up** ✓ 2026-12-13 — no “Loose” on label strips; layout shift at or under 0.001 on all 56 page and width combinations in `check-shift.mjs` (List Compact at 375 px and the deck page at 390 px were 0.015).
 
-**Next:** Milestone B (the extension as a tab manager, export formats, share-page polish, MCP deck tools, icon fetching, “Recently opened”), then Milestone C (the iPhone app catches up, a note per card, full-text search, link health, sections and notes inside a deck, pinned decks). `ROADMAP.md` → “Where it stands”.
+**Next:** Milestone B2 (old links and depth: retry, a backfill script, the whole text and a Read view, full-text search), B3 (the extension: save a window as a deck, address-bar search, decks in the popup; no tab groups), B4 (out of the app: export formats, the share page, MCP deck and content tools, icon fetching, “Recently opened”), then Milestone C (the iPhone app catches up, a note per card, memex's own copies of pictures, link health, sections and notes inside a deck, pinned decks). `ROADMAP.md` → “Where it stands”.
 
 ## 🚀 v1 (scope approved 2026-11-01)
 

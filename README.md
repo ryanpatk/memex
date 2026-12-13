@@ -18,7 +18,7 @@
 | Shared logic (`@memex/core`) | `packages/core/` | imported by every client and memex-api |
 | iPhone app (Expo) | `apps/mobile/` | Expo Go / dev build; TestFlight next |
 | Capture API + hosted MCP server | `api/` | Cloudflare Worker `memex-api`: https://memex-api.joyfulsystems.workers.dev (`/api/*`, `/mcp`) |
-| Link metadata scraper | `scraper/` | Cloudflare Worker `memex-scraper` (memex-api reaches it by service binding) |
+| Link scraper: title, picture, and what the link says (a post's words, a page's excerpt) | `scraper/` | Cloudflare Worker `memex-scraper` (memex-api reaches it by service binding) |
 | Chrome extension (MV3) | `extension/` | load unpacked from `extension/.output/chrome-mv3` |
 | Database | `supabase/migrations/`, `supabase/tests/` | Supabase (Postgres + Auth + RLS), project `zwgotlojioprtjvrxltc` |
 
@@ -80,15 +80,16 @@ The Chrome extension uses a different kind of token (`mx_…`, Settings → **Ac
 | Doc | Purpose |
 | --- | --- |
 | [`VISION.md`](VISION.md) | The north star (2026-12): a bookmark manager and a portable web context; principles, nouns, where it stands. The 2026-10 vision below it, as history |
-| [`ROADMAP.md`](ROADMAP.md) | Where it stands (done, Milestones B and C next, later, skip, open items), then the destination: requirements, architecture, phases, releases (v1/v2), decisions 1–20 |
+| [`ROADMAP.md`](ROADMAP.md) | Where it stands (done, Milestones B2 to B4 and C next, later, skip, open items), then the destination: requirements, architecture, phases, releases (v1/v2), decisions 1–20 |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Dated decisions since 2026-11-01, with why and what followed |
 | [`AGENTS.md`](AGENTS.md) | For agents and people: safety rules, working rules, checks, deploys, repo map, architecture, data |
 | [`CLAUDE.md`](CLAUDE.md) | Claude Code's entry point: imports `AGENTS.md`, plus skills and worktree notes |
 | [`design/README.md`](design/README.md) | The current design: Memory Cards, density and work mode, phone first |
 | [`design/memory-cards/`](design/memory-cards/) ([`README.md`](design/memory-cards/README.md), [`SHIPPED.md`](design/memory-cards/SHIPPED.md)) | Memory Cards' brief, mockups, coverage and what shipped. Every component in every state at `/styleguide` |
-| [`CONTEXT.md`](CONTEXT.md) | Domain language (Everything, Card, Deck, Timeline, Jot, Capture, Vault…) and the words to avoid |
+| [`CONTEXT.md`](CONTEXT.md) | Domain language (Everything, Card, Deck, Timeline, Jot, Post, Excerpt, Capture, Vault…) and the words to avoid |
 | [`TODO.md`](TODO.md) | The working checklist, including the owner's pending steps |
 | [`docs/decks.md`](docs/decks.md), [`docs/open-tabs.md`](docs/open-tabs.md) | Decks: the one kind (a rule + added − hidden, Freeze), making them with S and A, the decks made from spaces, Open all and what browsers do with it, density, private share links |
+| [`docs/link-content.md`](docs/link-content.md) | Link content (Milestone B1): a saved post's words and author, a page's excerpt; where the text comes from, how it is stored, drawn, searched and fenced for agents |
 | [`docs/instant-save.md`](docs/instant-save.md), [`docs/phone-web-app.md`](docs/phone-web-app.md), [`docs/ios-shortcut.md`](docs/ios-shortcut.md) | Instant saves; the installed phone web app; the iOS “Save to memex” Shortcut |
 | [`docs/pinned-sites.md`](docs/pinned-sites.md), [`docs/spaces-row.md`](docs/spaces-row.md), [`docs/popovers.md`](docs/popovers.md) | Pinned sites; the spaces row (retired from the interface 2026-12-12; the drop tray now drops on decks); popovers |
 | [`docs/v1-signoff.md`](docs/v1-signoff.md), [`docs/security-audit.md`](docs/security-audit.md) | What shipped in v1 and what was verified; the RLS, token and memex-api audit |

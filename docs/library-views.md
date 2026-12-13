@@ -18,13 +18,14 @@ Typed in the bar, parsed in core (`packages/core/src/query.ts`), and the same in
 | `"exact phrase"` | The words together |
 | `-word` | Leave out cards that match it |
 | `site:example.com` | Links on that site |
-| `type:link` · `note` · `task` · `image` · `video` | That kind of card |
+| `type:link` · `note` · `task` · `image` · `video` · `post` | That kind of card (`post` = a saved post with its author, today a post on X) |
+| `from:@handle` | Posts by that author (the `@` is optional) |
 | `deck:<name>` | Cards a deck shows |
 | `today` · `yesterday` · `last week` · `last month` | When it was saved (quote the words to search for them) |
 
 An operator filters as soon as it is typed. It **stacks as a chip** under the bar when you press space after a `key:value`, or Enter when the text has an operator in it; Enter with plain words saves instead. Backspace in an empty field removes the last chip; each chip has its own ✕.
 
-**Facet chips** sit under the bar (they scroll sideways on a phone) and write the same address: **All types ▾**, **Site ▾** (where it was saved from, and your most saved sites), **Saved ▾**, **In a deck ▾**, **Loose** (in no deck). They are worked out from what you have: site, type, source, saved date, deck. There is no tag facet. **Save as deck** (S) is at the end of the row.
+**Facet chips** sit under the bar (they scroll sideways on a phone) and write the same address: **All types ▾** (Links, Posts, Notes, Tasks, Images, Videos), **Site ▾** (where it was saved from, and your most saved sites), **Saved ▾**, **In a deck ▾**, **Loose** (in no deck). They are worked out from what you have: site, type, source, saved date, deck. There is no tag facet. **Save as deck** (S) is at the end of the row.
 
 They replaced the space pill row and the View panel's Show, From and Unfiled.
 
@@ -36,23 +37,55 @@ They replaced the space pill row and the View panel's Show, From and Unfiled.
 
 The View panel keeps density, more sorts, **saved views** (they work as before; one that filters by a space still applies but no longer lights up as active) and **Select cards**.
 
+## What a card says
+
+A link keeps the words it was saved for (`excerpt`, `content_meta`, `content_status` on the row; core `linkContent.ts` is the one place that reads them: `cardText`, `cardAuthor`, `cardPicture`, `postTitle`, `linkCardTitle`). The cards lead with those words (`components/cards/cards.tsx`, `PostParts.tsx`, `src/styles/cards/content.css`).
+
+| | A post | A page |
+| --- | --- | --- |
+| **Grid, Cozy** | Author line (20 px round avatar or the initial, name, @handle, date), up to 8 lines of the text, the post's picture, a quoted post in a framed block | The picture when it is a real one, title (3 lines), excerpt (3 lines), site |
+| **Grid, Compact** | Author line, 4 lines, a 56 px thumbnail only when the post has media (beside the words; under them on a phone) | Title, excerpt (2 lines), site and date on the label strip |
+| **List, Dense** | One row (44 px on touch, 34 px with a mouse): X mark, @handle, the text, date | Unchanged |
+| **Timeline** | Like a message: up to 12 lines with a “more” button, media inline, the quoted post framed | Title, description, the first lines of the excerpt |
+| **Open card** | Author block, the whole text as plain text with its links tappable (new tab, `rel="noopener noreferrer nofollow"`, never opened for you), the quoted post, a quiet source line | The picture, title, the whole excerpt, the source line |
+
+- A post has no title of its own: wherever one is needed (List, Table, a deck's rows, ⌘K, the sheet's heading for screen readers) it is the first 80 characters of the text, worked out when drawn.
+- An author's avatar is never the card's picture (`cardPicture` drops it, on old rows too). No like, repost or view numbers anywhere.
+- The text is always drawn as text: markup in it shows as typed, and only `http(s)` addresses become links.
+- **A card just saved holds its shape.** While `content_status` is `pending` and the card is under two minutes old, it is drawn at a fixed size (a post: 4 lines Cozy, 3 Compact, no picture or quoted block; a page: the small picture block, two title lines, the excerpt lines), with a quiet placeholder where the words will go. The words arrive in that room, so nothing moves; the full card is drawn the next time it mounts. A read that fails or is skipped leaves an ordinary link card.
+- The read behind a save (`src/data/createLinkSaves.ts`) asks memex-scraper once (`POST /api/scrape`), then writes excerpt, content_meta and status in one quiet change ([`instant-save.md`](instant-save.md)). With demo data a stand-in answers (`src/dev/demoScraper.ts`), so nothing leaves the machine.
+- In Timeline a post with words stands on its own; only bare links from one site still fold into a “N saved on …” run.
+- Estimated heights for the virtualized grid: `utils/memoryCardEstimates.ts` (`postCardHeight`, `compactPostHeight`).
+
 ## Selecting
 
 **X** selects the card under the pointer or with focus; ⌘/Ctrl-click, Shift-click a range, ⌘/Ctrl A everything shown; a long press on a phone. The bar: `N selected · New deck · Add to deck… · Open N · Copy · Delete`, on a phone `New deck · Add to deck · Open · Share`. **S** New deck, **A** Add to deck…, **O** opens the card, **⇧O** opens the selection, **D** density. All keys: the Keys sheet (`?`).
 
 ## The address
 
-`?q=` (the words, written 350 ms after typing stops), `?type=`, `?source=`, `?site=`, `?saved=today|yesterday|week|month`, `?deck=<id>`, `?in=deck|loose`, `?sort=field:dir`, `?view=grid|list|table|timeline`, and the older `?space=`, `?tags=`, `?untagged=1`, which still filter. `?space=<id>` with one space is rewritten to that space's deck (`?deck=`); a space with no deck yet shows a “Space: <name>” chip.
+`?q=` (the words, written 350 ms after typing stops), `?type=`, `?source=`, `?site=`, `?from=<handle>`, `?saved=today|yesterday|week|month`, `?deck=<id>`, `?in=deck|loose`, `?sort=field:dir`, `?view=grid|list|table|timeline`, and the older `?space=`, `?tags=`, `?untagged=1`, which still filter. `?space=<id>` with one space is rewritten to that space's deck (`?deck=`); a space with no deck yet shows a “Space: <name>” chip.
 
 Old addresses redirect and keep their query (`src/router/redirects.ts`): `/library` → `/everything`; `/journal` and the old `/` → Timeline; `/home` → Everything; `/spaces/:id` → that space's deck.
 
 ## Checks
 
-`scripts/check-everything.mjs`: landing on a phone and a desktop, the bar's items, the redirects, Tasks off the bar but in ⌘K and the account menu, operators stacking as chips and changing the count, facet chips, `type:task`, Timeline and its composer, the layout remembered. Unit tests: `packages/core/src/query.test.ts`, `src/router/redirects.test.ts`. Grid speed: [`library-grid-performance.md`](library-grid-performance.md).
+`scripts/check-everything.mjs`: landing on a phone and a desktop, the bar's items, the redirects, Tasks off the bar but in ⌘K and the account menu, operators stacking as chips and changing the count, facet chips, `type:task`, Timeline and its composer, the layout remembered. `scripts/check-link-content.mjs`: posts and pages in every layout and density on a phone and a desktop, the open card, markup shown as text, `type:post` and `from:`, and a save whose words arrive without the card moving. `scripts/check-shift.mjs` loads the Posts pages and both open cards. Unit tests: `packages/core/src/linkContent.test.ts`, `src/data/linkSaves.test.ts`, `src/utils/cardsGrid.test.ts`, `packages/core/src/query.test.ts`, `src/router/redirects.test.ts`. Grid speed: [`library-grid-performance.md`](library-grid-performance.md).
 
 ## Choices the owner can reverse
 
 In [`decks.md`](decks.md) → “Choices the owner can reverse” and [`DECISIONS.md`](DECISIONS.md): the landing layouts, bare date words as operators, when an operator stacks, the phone's bar at the top, no selection in Timeline, jots dropping out of filtered searches, the “Unfiled” tab replaced by Loose.
+
+Link content (Milestone B1, 2026-12-13):
+
+- A just-saved card is held for two minutes at a fixed shape; a held post shows no picture or quoted block until it is next drawn.
+- Link titles run to 3 lines in the grid. Post text is 17/24 px at Cozy and 14/20 px at Compact; blank lines in a post are closed up on grid cards (kept in Timeline and the open card).
+- Compact: the thumbnail sits beside the words on a desktop and under them on a phone; on a phone the @handle is dropped from the author line when there is a name; a page's date goes on the label strip.
+- Dense: the @handle column is 15 characters wide (8 on a phone).
+- The type menu reads Links, Posts, Notes, Tasks, Images, Videos.
+- A post's open card with no picture has no picture block; the source line shows only when the words are stored.
+- The web app doesn't copy a post's text into the link's description.
+- Timeline's “more” appears from an estimate of the length (about 44 characters a line), not a measurement.
+- A post with words is not folded into a Timeline run.
 
 ---
 

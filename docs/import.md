@@ -18,7 +18,7 @@ The sheet shows the count of new links, links already saved, and folders, plus w
 
 **Running it twice is safe.** A link counts as saved when its page key matches (below), every imported row carries an id chosen in the browser, and decks are found by name. If an import is cut short, what was saved stays and the same file can be imported again.
 
-**What an imported link looks like.** It keeps its title, description and the date it was bookmarked, lands in Everything, Loose unless its folder became a deck, and is marked `captured_by: app`, `captured_client: memex-web-import`. It has no picture or icon: the import doesn't fetch each page (thousands of scraper requests) and doesn't use Google's favicon service. Refresh preview on an open card fetches one.
+**What an imported link looks like.** It keeps its title, description and the date it was bookmarked, lands in Everything, Loose unless its folder became a deck, and is marked `captured_by: app`, `captured_client: memex-web-import`. It has no picture, icon or excerpt: the import doesn't fetch each page (thousands of scraper requests) and doesn't use Google's favicon service, so its content status stays empty (never tried) until Milestone B2's backfill ([`link-content.md`](link-content.md)). Refresh preview on an open card fetches one.
 
 ### The one write outside the change log
 
@@ -37,11 +37,11 @@ Everything's search bar and ⌘K use the same matcher (core `search.ts`; since 2
 
 - Text is folded: lower case, accents removed (“cafe” finds “Café”).
 - **Every word must match** somewhere in the item, in any order (“ramen week” finds “Weeknight ramen”).
-- Each word scores by where it matches, the best field winning: title (100 at its start, 70 at the start of a word, 45 inside), then the site's name (60 / 50 / 30), the address (20 / 15), then the description, note body or other text (12 / 8). Ties go to the most recently changed.
+- Each word scores by where it matches, the best field winning: title (100 at its start, 70 at the start of a word, 45 inside), then a link's excerpt (80 / 60 / 38; since 2026-12-13, [`link-content.md`](link-content.md)), the site's name (60 / 50 / 30), the address (20 / 15), then the description, note body, a quoted post's text or other text (12 / 8). A post's author (name and @handle) scores like a title. Ties go to the most recently changed.
 
 **⌘K** lists Links (up to 8), Notes (4) and Tasks (4) after decks, from two letters on. On a link, Enter opens the site in a new tab and ⌘↵ opens its card; a note opens in the editor; a task goes to Tasks. Everything's bar filters with the same words-in-any-order rule (its order is still the Sort beside it).
 
-Not built yet: searching a page's text (memex keeps the link, not the page), and ranking Everything's results by score.
+Since 2026-12-13 a link's **excerpt** is searched: a post's words, or the first 1,500 characters of a page's readable text, and `from:@handle` finds an author's posts ([`link-content.md`](link-content.md)). Not built yet: searching a page's whole text (Milestone B2), and ranking Everything's results by score.
 
 ## The same link
 
@@ -55,5 +55,5 @@ Typing or pasting an address into Everything's bar or the Timeline's composer an
 | One import takes at most 5,000 links | core `IMPORT_LIMIT` |
 | Folders become decks (hand-picked ones), on by default; they have no space behind them | `ImportSheet.tsx`, `importBookmarks.ts` |
 | Imported links are Loose unless their folder became a deck | `importBookmarks.ts` |
-| No pictures or icons fetched during an import | `importBookmarks.ts` |
+| No pictures, icons or excerpts fetched during an import | `importBookmarks.ts` |
 | Pinboard tags aren't imported | core `import/bookmarks.ts` |

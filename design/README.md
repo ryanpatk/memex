@@ -74,6 +74,17 @@ Added with Decks (2026-12-12, [`docs/decks.md`](../docs/decks.md) → Density).
 
 Compact and Dense are **work mode**: no card-drop animation or “✓ Saved” stamp, no cue sounds, no hover lift or press travel, smaller radius and type. Label-strip colours, the gold pin and the wording stay. Switch it in the View panel, beside Everything's ••• on a desktop, on a deck page, on the public share page, or with **D**. Stored per device, read before the first frame; a saved view or a deck may carry its own.
 
+## Cards that say what was saved (Milestone B1, 2026-12-13)
+
+A saved post or page leads with its words, not its address ([`docs/library-views.md`](../docs/library-views.md) → What a card says).
+
+- **A post** reads like a message: a small author line (20 px round avatar, or the initial on a neutral disc when there is none; name; @handle; date), then the text, then its picture, then a quoted post in a block with a full neutral border. 8 lines at Cozy, 4 at Compact, one row at Dense, 12 with “more” in Timeline, all of it in the open card.
+- **A page** is title, then a few lines of what it says, then the site.
+- The avatar is never the card's picture. No engagement numbers. The label strip stays the only place colour goes; the quoted block is framed in neutral, never marked down one side.
+- Text is plain text: links in the open card are tappable and open in a new tab, nothing else is interpreted.
+- A card just saved keeps a fixed shape while its words are fetched, with a quiet placeholder, so nothing on the page moves when they arrive.
+- The kit's pieces: `.mc-avatar`, `.mc-post-by`, `.mc-post-text`, `.mc-post-quote`, `.mc-card-says` (`src/styles/cards/content.css`; shown in `/styleguide`).
+
 ## Phone first
 
 The web app installed on a phone is the main client ([`docs/phone-web-app.md`](../docs/phone-web-app.md)): the full-screen fix for the installed app, the keyboard inset (`--mc-kb`), swipe-down sheets, + and Paste beside the tab bar, the share sheet through the iOS Shortcut, long names that step down to fit. Every change is checked at 375, 390, 430 and 1440 px wide with layout shift about 0, and every action shows on screen without waiting for the network ([`docs/instant-save.md`](../docs/instant-save.md)).
