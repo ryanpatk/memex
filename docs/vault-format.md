@@ -69,6 +69,25 @@ superFavorite: true            # a global pin: in the top bar outside any space 
 superFavoritePosition: 2       # its place among the global pins, 1 first (omitted when unplaced; since 2026-11-18)
 order: 0                       # order_index
 description: "…"               # omitted when null
+excerpt: "Line one\n\nLine two"  # links.excerpt: what the link says (a post's words, or the start of a page's text); omitted when null. Since 2026-12-13
+contentMeta:                   # links.content_meta, known keys only (omitted when null or empty)
+  kind: "x-post"               # x-post · page
+  source: "extension"          # who answered: extension · fxtwitter · syndication · oembed · meta · page
+  author:
+    name: "Example Designer"
+    handle: "example_designer"
+    avatar: "https://pbs.twimg.com/profile_images/…"
+  media:                       # up to 4
+    - type: "photo"            # photo · video
+      url: "https://pbs.twimg.com/media/…"
+  quoted:
+    text: "…"
+    author_name: "…"
+    author_handle: "…"
+    url: "https://x.com/…"
+  attempts: 1                  # also thread, lang, truncated, created_at, fetched_by when set
+contentStatus: "done"          # links.content_status: pending · done · failed · skipped (omitted when null = never tried)
+contentFetched: "2026-10-24T13:40:04+00:00"  # links.content_fetched_at (omitted when null)
 image: "assets/1a1f3c9e/preview.svg"     # local copy; omitted if there's none or the download failed
 imageUrl: "https://pbs.twimg.com/…"      # the original preview URL (kept even when downloaded)
 favicon: "assets/1a1f3c9e/favicon.png"
@@ -79,6 +98,8 @@ legacyProjectId: "9a000000-…"            # links.project_id → legacy/project
 ```
 
 Defaults: `title` null, `sourceId` null, `capturedClient` null, `lists` `[]`, `sourceTag` null, `spaces`/`pinnedIn`/`tags` `[]`, `superFavorite` false, `superFavoritePosition` null, `order` 0. A link's image is shown in the body as an Obsidian embed (`![[assets/…/preview.jpg]]`).
+
+**Link content** (since 2026-12-13, [`link-content.md`](link-content.md)). `excerpt`, `contentMeta`, `contentStatus` and `contentFetched` are all absent on a link saved before then, and a reader treats absent as null. The excerpt is fetched text, somebody else's words: it is one double-quoted string with its line breaks as `\n`, so no line of it can end the frontmatter or be read as YAML, and it is **not** repeated in the Markdown body, so nothing in it is rendered as Markdown or followed as a wikilink (`check-vault` leaves `excerpt` and `contentMeta` out of its link check for the same reason, and checks their shape instead). `contentMeta` carries only the keys listed above; anything else in the column, and any count of likes, reposts or views, is left out. `description` is unchanged: it is still the person's own note or the description the page gave.
 
 ## Notes
 
@@ -267,7 +288,7 @@ scripts/install-export-agent.sh uninstall   # unload + remove (vault and log sta
 
 ## Fixture vault
 
-[`docs/vault-fixture/`](vault-fixture/) is a complete vault generated from invented data in [`docs/vault-fixture-source/`](vault-fixture-source/): 4 links (an X bookmark, a Pinterest save, a web link whose image fails, an untitled YouTube link), 2 notes, 2 tasks, 5 jots (one-line, multi-line, filed into a space, one needing a `text` override, one after midnight UTC), 2 spaces, 3 tags, a legacy project and 4 decks (a hand-picked one at home in a space with its own density, a hand-picked one across spaces, one that follows a search with a colour, a link added by hand and a link hidden, and one made from a space). It's the reference for readers and the future round-trip test in `packages/core` (ROADMAP Phase 2). Regenerate and check it with:
+[`docs/vault-fixture/`](vault-fixture/) is a complete vault generated from invented data in [`docs/vault-fixture-source/`](vault-fixture-source/): 4 links (an X bookmark with its post text, author, a photo and a quoted post; a Pinterest save with no content; a web link whose image fails, with a page excerpt; an untitled YouTube link whose content fetch failed), 2 notes, 2 tasks, 5 jots (one-line, multi-line, filed into a space, one needing a `text` override, one after midnight UTC), 2 spaces, 3 tags, a legacy project and 4 decks (a hand-picked one at home in a space with its own density, a hand-picked one across spaces, one that follows a search with a colour, a link added by hand and a link hidden, and one made from a space). It's the reference for readers and the future round-trip test in `packages/core` (ROADMAP Phase 2). Regenerate and check it with:
 
 ```bash
 node scripts/export-vault.mjs --from-json docs/vault-fixture-source/data.json \

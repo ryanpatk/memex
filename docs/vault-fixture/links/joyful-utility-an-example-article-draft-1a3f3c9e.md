@@ -16,6 +16,14 @@ tags:
 superFavorite: true
 order: 2
 description: "Example site whose preview image no longer exists."
+excerpt: "Useful things can be a pleasure to use. This made-up article argues that the two were never opposites."
+contentMeta:
+  kind: "page"
+  source: "page"
+  fetched_by: "app"
+  attempts: 1
+contentStatus: "done"
+contentFetched: "2026-10-25T01:30:03+00:00"
 imageUrl: "fixture:missing.png"
 favicon: "assets/1a3f3c9e/favicon.svg"
 faviconUrl: "fixture:favicon.svg"

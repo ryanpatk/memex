@@ -508,6 +508,44 @@ function itemTypeLabel(item) {
   return { link: 'saved link', note: 'wrote note', task: 'added task' }[item.type];
 }
 
+/**
+ * links.content_meta for the frontmatter: only the keys @memex/core's
+ * linkContent.ts knows, nothing empty (the emitter can't write `{}`), never a
+ * count. The column is fetched data, so it's read forgivingly.
+ */
+function contentMetaOf(raw) {
+  let meta = raw;
+  if (typeof meta === 'string') {
+    try { meta = JSON.parse(meta); } catch { return undefined; }
+  }
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return undefined;
+  const text = (value) => (typeof value === 'string' && value.trim() ? value : undefined);
+  const pick = (obj, keys) => {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return undefined;
+    const out = {};
+    for (const key of keys) if (text(obj[key])) out[key] = obj[key];
+    return Object.keys(out).length ? out : undefined;
+  };
+  const media = (Array.isArray(meta.media) ? meta.media : [])
+    .map((entry) => pick(entry, ['type', 'url', 'thumb']))
+    .filter((entry) => entry?.url)
+    .slice(0, 4);
+  const out = {
+    kind: text(meta.kind),
+    source: text(meta.source),
+    author: pick(meta.author, ['name', 'handle', 'avatar']),
+    media: media.length ? media : undefined,
+    quoted: pick(meta.quoted, ['text', 'author_name', 'author_handle', 'url']),
+    thread: meta.thread === true ? true : undefined,
+    lang: text(meta.lang),
+    truncated: meta.truncated === true ? true : undefined,
+    created_at: text(meta.created_at),
+    fetched_by: text(meta.fetched_by),
+    attempts: Number.isInteger(meta.attempts) ? meta.attempts : undefined,
+  };
+  return Object.values(out).some((value) => value !== undefined) ? out : undefined;
+}
+
 function renderLink(item, model, assets) {
   const link = item.row;
   const { capturedBy, lists } = captureOf(link);
@@ -534,6 +572,12 @@ function renderLink(item, model, assets) {
     superFavoritePosition: link.is_super_favorite === true && Number.isInteger(link.pin_position) ? link.pin_position : undefined,
     order: link.order_index ?? 0,
     description: link.description ?? undefined,
+    // Link content (since 2026-12-13): what the link says, fetched after the
+    // save. Frontmatter only: fetched text never goes in the Markdown body.
+    excerpt: typeof link.excerpt === 'string' && link.excerpt ? link.excerpt.replace(/\r/g, '') : undefined,
+    contentMeta: contentMetaOf(link.content_meta),
+    contentStatus: link.content_status ?? undefined,
+    contentFetched: link.content_fetched_at ?? undefined,
     image: preview?.status === 'ok' ? preview.file : undefined,
     imageUrl: link.preview_image_url ?? undefined,
     favicon: favicon?.status === 'ok' ? favicon.file : undefined,

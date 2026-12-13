@@ -108,6 +108,8 @@ const REQUIRED = {
   'journal-day': ['schema', 'type', 'date', 'timezone', 'jots'],
   space: ['schema', 'type', 'id', 'name', 'created', 'updated'],
 };
+// What a link's contentMeta may hold (@memex/core linkContent.ts): no likes, reposts or views.
+const CONTENT_META_KEYS = ['kind', 'source', 'author', 'media', 'quoted', 'thread', 'lang', 'truncated', 'created_at', 'fetched_by', 'attempts'];
 const counts = { links: 0, notes: 0, tasks: 0, jots: 0, spaces: 0, journalDays: 0, decks: 0 };
 const linkIds = new Set();
 const seenIds = new Map();
@@ -152,7 +154,24 @@ for (const rel of files.filter((f) => f.endsWith('.md'))) {
   for (const key of REQUIRED[fm.type] ?? []) if (!(key in fm)) problem(`${rel}: missing ${key}`);
   if (fm.schema !== 1) problem(`${rel}: schema isn't 1`);
   checkLinks(body, rel);
-  checkLinks(JSON.stringify(fm).replace(/\\"/g, ''), `${rel} (frontmatter)`);
+  // A link's fetched text (excerpt, contentMeta) is somebody else's words: it
+  // may hold "[[" and isn't a place the vault links from, so it's left out of
+  // the link check and checked for shape below.
+  const { excerpt: fetchedText, contentMeta, ...linking } = fm;
+  checkLinks(JSON.stringify(linking).replace(/\\"/g, ''), `${rel} (frontmatter)`);
+  if (fm.type === 'link') {
+    if (fetchedText !== undefined && (typeof fetchedText !== 'string' || !fetchedText)) problem(`${rel}: excerpt isn't text`);
+    if (typeof fetchedText === 'string' && fetchedText.length > 4000) problem(`${rel}: excerpt is over 4,000 characters`);
+    if (fm.contentStatus !== undefined && !['pending', 'done', 'failed', 'skipped'].includes(fm.contentStatus)) problem(`${rel}: unknown contentStatus ${fm.contentStatus}`);
+    if (contentMeta !== undefined) {
+      if (!contentMeta || typeof contentMeta !== 'object' || Array.isArray(contentMeta)) problem(`${rel}: contentMeta isn't an object`);
+      else {
+        const unknown = Object.keys(contentMeta).filter((key) => !CONTENT_META_KEYS.includes(key));
+        if (unknown.length) problem(`${rel}: contentMeta holds ${unknown.join(', ')}`);
+        if (contentMeta.media !== undefined && (!Array.isArray(contentMeta.media) || contentMeta.media.length > 4)) problem(`${rel}: contentMeta.media isn't a list of up to 4`);
+      }
+    }
+  }
   for (const key of ['image', 'favicon']) if (fm[key] && !fileSet.has(fm[key])) problem(`${rel}: ${key} file missing`);
   if (fm.id) {
     if (seenIds.has(fm.id)) problem(`${rel}: duplicate id (also ${seenIds.get(fm.id)})`);

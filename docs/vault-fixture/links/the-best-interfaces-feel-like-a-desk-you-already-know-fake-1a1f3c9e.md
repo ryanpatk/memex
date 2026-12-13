@@ -19,6 +19,28 @@ tags:
   - "design"
 order: 0
 description: "A made-up post used as fixture data."
+excerpt: "The best interfaces feel like a desk you already know.\n\nYou reach for things without looking: \"where\" matters more than 'what'.\n— 1 [[not a link]] & <b>not markup</b> #not-a-tag: yes"
+contentMeta:
+  kind: "x-post"
+  source: "extension"
+  author:
+    name: "Example Designer"
+    handle: "example_designer"
+    avatar: "https://pbs.twimg.com/profile_images/1000000000000000001/fake_400x400.jpg"
+  media:
+    - type: "photo"
+      url: "https://pbs.twimg.com/media/FakeDesk01.jpg"
+  quoted:
+    text: "A made-up quoted post."
+    author_name: "Sam Invented"
+    author_handle: "sam_invented"
+    url: "https://x.com/sam_invented/status/1850000000000000002"
+  lang: "en"
+  created_at: "2026-10-23T09:00:00.000Z"
+  fetched_by: "api"
+  attempts: 1
+contentStatus: "done"
+contentFetched: "2026-10-24T13:40:04.000000+00:00"
 image: "assets/1a1f3c9e/preview.svg"
 imageUrl: "fixture:preview-desk.svg"
 favicon: "assets/1a1f3c9e/favicon.svg"
