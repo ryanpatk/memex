@@ -7,5 +7,12 @@
     // Comma-separated list of origins allowed to call this worker.
     // Add your production origin(s) here before deploying.
     "ALLOWED_ORIGINS": "http://localhost:5173,http://localhost:4173,https://memex.joyfulsystems.workers.dev,https://memoryextension.app,https://www.memoryextension.app",
+    // Where an X post's text is asked for, in order: the first source that
+    // answers wins. Leave a name out to switch that source off; "meta" alone
+    // is the scraper's old behaviour; "off" makes no request about a post at
+    // all. See README → "The X chain".
+    "X_CHAIN": "fxtwitter,syndication,oembed,meta",
+    // The fxtwitter source's origin (https only).
+    "FXTWITTER_BASE": "https://api.fxtwitter.com",
   },
 }
