@@ -174,8 +174,21 @@ curl -X POST http://localhost:8788/api/capture \
     host when it has none), URL and icon: exactly `{ name, links: [{ title,
     url, favicon_url }] }`, built field by field by core's `toPublicDeck`.
     Only `http(s)` URLs and icons; `javascript:`, `data:` and the like are
-    dropped. The query names its columns (`links(url,title,favicon_url)`),
-    so ids, dates, spaces, notes and tags never leave the database.
+    dropped. Every query names its columns, and nothing but those three
+    fields and the name leaves the Worker. At most 500 links
+    (`MAX_SHARED_LINKS`).
+  - A deck with a rule (matches + added by hand − hidden) is worked out in
+    the Worker on each view with core's `createDeckIndex`, the code the app
+    uses, so the share shows the deck's current links in the app's order
+    (notes and tasks are never shared). For that it reads the owner's links
+    (id, url, title, description, icon, source, saved date; spaces and tags
+    only as embeds under those links, only when a rule asks), the deck's
+    rows, and the owner's other decks only when the rule names a deck or
+    asks “in a deck”. The rule, the hidden rows and the deck's colour are
+    never in the answer; a hidden row is never shown. A hand-picked deck
+    reads its own rows and nothing else. Saved-date words in a rule use UTC
+    days here. Needs `deck_links.hidden` (migration `20261213120000`) in the
+    database before this Worker is deployed.
   - Tokens are `mxd_` + 256 random bits; only the SHA-256 is stored and
     looked up, and the token is never logged. A malformed token is refused
     before any database call. Every read after the share lookup is scoped to

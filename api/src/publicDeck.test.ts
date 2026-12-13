@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateDeckShareToken } from './deckShares';
 import worker, { type Env } from './index';
+import { MAX_SHARED_LINKS } from './publicDeck';
 import { sha256Hex } from './mcp/auth';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -26,6 +27,9 @@ interface Link {
   favicon_url: string | null;
   description?: string;
   notes?: string;
+  source?: string | null;
+  created_at?: string;
+  tag_id?: string | null;
 }
 interface DeckLinkRow {
   user_id: string;
@@ -33,15 +37,46 @@ interface DeckLinkRow {
   link_id: string;
   position: number;
   created_at: string;
+  hidden?: boolean;
+}
+interface DeckState {
+  id: string;
+  user_id: string;
+  name: string;
+  query?: unknown;
+  layout?: unknown;
+  color?: string | null;
+  kind?: string;
+}
+interface ProfileLink {
+  profile_id: string;
+  link_id: string;
+  is_super_favorite?: boolean;
+  pin_position?: number | null;
+}
+interface State {
+  shares: Share[];
+  decks: DeckState[];
+  links: Link[];
+  deckLinks: DeckLinkRow[];
+  profileLinks?: ProfileLink[];
+  linkTags?: { link_id: string; tag_id: string }[];
 }
 
 const linkId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const shareId = (n: number) => `55555555-5555-4555-8555-${String(n).padStart(12, '0')}`;
 
 /** A tiny PostgREST that honours the filters this route sends, so the tests check the query too. */
-function fakeDb(state: { shares: Share[]; decks: { id: string; user_id: string; name: string }[]; links: Link[]; deckLinks: DeckLinkRow[] }, opts: { failOn?: string } = {}) {
+function fakeDb(state: State, opts: { failOn?: string; maxRows?: number } = {}) {
   const calls: { method: string; url: URL; body: unknown }[] = [];
   const eq = (params: URLSearchParams, key: string, value: string) => !params.has(key) || params.get(key) === `eq.${value}`;
+  /** limit and offset, under the server's own row cap (PostgREST max_rows). */
+  const page = <T,>(params: URLSearchParams, rows: T[]) => {
+    const offset = Number(params.get('offset') ?? 0);
+    const limit = Math.min(Number(params.get('limit') ?? Infinity), opts.maxRows ?? 1000);
+    return new Response(JSON.stringify(rows.slice(offset, offset + limit)));
+  };
+  const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -64,11 +99,43 @@ function fakeDb(state: { shares: Share[]; decks: { id: string; user_id: string; 
       }
       if (table === 'decks') {
         const rows = state.decks.filter((d) => eq(p, 'id', d.id) && eq(p, 'user_id', d.user_id));
-        return new Response(JSON.stringify(rows.map((d) => ({ name: d.name }))));
+        // Every column, as the table has them; the route must pick what it lets out.
+        return page(
+          p,
+          rows.sort((a, b) => byText(a.id, b.id)).map((d) => ({ id: d.id, name: d.name, query: d.query ?? null, layout: d.layout ?? {}, color: d.color ?? null, kind: d.kind ?? 'manual' })),
+        );
+      }
+      if (table === 'links') {
+        const select = p.get('select') ?? '';
+        const rows = state.links
+          .filter((l) => eq(p, 'user_id', l.user_id))
+          .sort((a, b) => byText(a.id, b.id))
+          .map((l) => ({
+            id: l.id,
+            url: l.url,
+            title: l.title,
+            description: l.description ?? null,
+            favicon_url: l.favicon_url,
+            source: l.source ?? null,
+            created_at: l.created_at ?? '2026-11-01T00:00:00Z',
+            notes: l.notes,
+            ...(select.includes('profile_links(')
+              ? { profile_links: (state.profileLinks ?? []).filter((r) => r.link_id === l.id).map((r) => ({ profile_id: r.profile_id, is_super_favorite: r.is_super_favorite ?? false, pin_position: r.pin_position ?? null })) }
+              : {}),
+            ...(select.includes('link_tags(') ? { tag_id: l.tag_id ?? null, link_tags: (state.linkTags ?? []).filter((r) => r.link_id === l.id).map((r) => ({ tag_id: r.tag_id })) } : {}),
+          }));
+        return page(p, rows);
+      }
+      if (table === 'deck_links' && !(p.get('select') ?? '').includes('links!inner')) {
+        const rows = state.deckLinks
+          .filter((r) => eq(p, 'deck_id', r.deck_id) && eq(p, 'user_id', r.user_id))
+          .sort((a, b) => byText(a.deck_id, b.deck_id) || byText(a.link_id, b.link_id))
+          .map((r) => ({ deck_id: r.deck_id, link_id: r.link_id, position: r.position, created_at: r.created_at, hidden: r.hidden ?? false }));
+        return page(p, rows);
       }
       if (table === 'deck_links') {
         const rows = state.deckLinks
-          .filter((r) => eq(p, 'deck_id', r.deck_id) && eq(p, 'user_id', r.user_id))
+          .filter((r) => eq(p, 'deck_id', r.deck_id) && eq(p, 'user_id', r.user_id) && (p.get('hidden') !== 'eq.false' || !r.hidden))
           .map((r) => {
             const link = state.links.find((l) => l.id === r.link_id && eq(p, 'links.user_id', l.user_id));
             // PostgREST returns every column of the embed it was asked for; give it extra to prove they're dropped.
@@ -76,7 +143,7 @@ function fakeDb(state: { shares: Share[]; decks: { id: string; user_id: string; 
           })
           .filter(Boolean)
           .sort((a, b) => a!.position - b!.position);
-        return new Response(JSON.stringify(rows));
+        return page(p, rows);
       }
       return new Response('[]');
     }),
@@ -248,11 +315,14 @@ describe('GET /share/decks/<token>', () => {
     const deck = reads.find((c) => c.url.pathname.endsWith('/decks'))!;
     expect(deck.url.searchParams.get('user_id')).toBe(`eq.${OWNER}`);
     expect(deck.url.searchParams.get('id')).toBe(`eq.${DECK_A}`);
-    expect(deck.url.searchParams.get('select')).toBe('name');
+    expect(deck.url.searchParams.get('select')).toBe('id,name,query,layout');
     const links = reads.find((c) => c.url.pathname.endsWith('/deck_links'))!;
     expect(links.url.searchParams.get('user_id')).toBe(`eq.${OWNER}`);
     expect(links.url.searchParams.get('deck_id')).toBe(`eq.${DECK_A}`);
     expect(links.url.searchParams.get('links.user_id')).toBe(`eq.${OWNER}`);
+    expect(links.url.searchParams.get('hidden')).toBe('eq.false');
+    // A hand-picked deck never reads the library
+    expect(reads.some((c) => c.url.pathname.endsWith('/links'))).toBe(false);
     expect(links.url.searchParams.get('select')).toBe('position,created_at,link_id,links!inner(url,title,favicon_url)');
     const share = reads.find((c) => c.url.pathname.endsWith('/deck_shares'))!;
     expect(share.url.searchParams.get('token_hash')).toBe(`eq.${await sha256Hex(tokens.live)}`);
@@ -356,5 +426,268 @@ describe('GET /share/decks/<token>', () => {
     const { res, waited } = await get(tokens.live);
     expect(res.status).toBe(200);
     await expect(Promise.all(waited)).resolves.toBeDefined();
+  });
+});
+
+/* ---------- Decks with a rule (rule matches + added by hand − hidden) ---------- */
+
+const DECK_R = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const DECK_S = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const DECK_F = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const DECK_L = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const SPACE = '77777777-7777-4777-8777-777777777777';
+const TAG = '88888888-8888-4888-8888-888888888888';
+
+async function ruleWorld() {
+  const tokens = { ramen: generateDeckShareToken(), space: generateDeckShareToken(), follows: generateDeckShareToken(), loose: generateDeckShareToken() };
+  const share = async (n: number, token: string, deck_id: string): Promise<Share> => ({
+    id: shareId(n), user_id: OWNER, deck_id, token_hash: await sha256Hex(token), revoked_at: null, expires_at: null, last_viewed_at: null,
+  });
+  const link = (n: number, user_id: string, url: string, title: string, created_at: string, extra: Partial<Link> = {}): Link => ({
+    id: linkId(n), user_id, url, title, favicon_url: null, created_at, ...extra,
+  });
+  const state: State = {
+    shares: [await share(1, tokens.ramen, DECK_R), await share(2, tokens.space, DECK_S), await share(3, tokens.follows, DECK_F), await share(4, tokens.loose, DECK_L)],
+    decks: [
+      { id: DECK_R, user_id: OWNER, name: 'Ramen', kind: 'smart', color: '#aabbcc', query: { words: ['ramen'], exclude: ['instant', 'unspoken-word'] } },
+      { id: DECK_S, user_id: OWNER, name: 'Kitchen', kind: 'smart', query: { filters: { spaces: [SPACE] } }, layout: { from_space: SPACE } },
+      { id: DECK_F, user_id: OWNER, name: 'Follows ramen', kind: 'smart', query: { decks: [DECK_R], sites: ['noodles.example'] } },
+      { id: DECK_L, user_id: OWNER, name: 'Loose', kind: 'smart', query: { in: 'loose' } },
+      // Another user's deck with the same rule: never read
+      { id: 'abababab-abab-4bab-8bab-abababababab', user_id: OTHER, name: 'Ramen', kind: 'smart', query: { words: ['other'] } },
+    ],
+    links: [
+      link(1, OWNER, 'https://noodles.example/old', 'Old ramen shop', '2026-10-01T00:00:00Z'),
+      link(2, OWNER, 'https://noodles.example/new', 'New ramen shop', '2026-12-01T00:00:00Z', { favicon_url: 'https://noodles.example/icon.png' }),
+      link(3, OWNER, 'https://broth.example/mid', 'Broth notes', '2026-11-01T00:00:00Z', { description: 'ramen broth, slowly', notes: 'private' }),
+      link(4, OWNER, 'https://hidden.example/secret-ramen', 'Ramen left out', '2026-11-15T00:00:00Z'),
+      link(5, OWNER, 'https://bread.example/sourdough', 'Sourdough', '2026-09-01T00:00:00Z'),
+      link(6, OWNER, 'https://cup.example/instant', 'Instant ramen', '2026-11-20T00:00:00Z'),
+      link(7, OWNER, 'javascript:alert("ramen")', 'ramen script', '2026-11-25T00:00:00Z'),
+      link(8, OTHER, 'https://other.example/ramen', 'Another user’s ramen', '2026-12-05T00:00:00Z'),
+      link(9, OWNER, 'https://knives.example/gyuto', 'Knife', '2026-08-01T00:00:00Z'),
+      link(10, OWNER, 'https://pans.example/steel', 'Pan', '2026-08-02T00:00:00Z', { tag_id: TAG }),
+    ],
+    deckLinks: [
+      // Added by hand; doesn't match the rule
+      { user_id: OWNER, deck_id: DECK_R, link_id: linkId(5), position: 1, created_at: '2026-12-01T00:00:00Z' },
+      // Left out of the rule's matches
+      { user_id: OWNER, deck_id: DECK_R, link_id: linkId(4), position: 0, created_at: '2026-12-01T00:00:00Z', hidden: true },
+      // Another user's link in the owner's deck (impossible past the trigger; still excluded)
+      { user_id: OWNER, deck_id: DECK_R, link_id: linkId(8), position: 2, created_at: '2026-12-01T00:00:00Z' },
+    ],
+    profileLinks: [
+      { profile_id: SPACE, link_id: linkId(9) },
+      { profile_id: SPACE, link_id: linkId(10), is_super_favorite: true, pin_position: 1 },
+      { profile_id: SPACE, link_id: linkId(1) },
+      // Another user's link filed in the same space id
+      { profile_id: SPACE, link_id: linkId(8) },
+    ],
+    linkTags: [],
+  };
+  return { state, tokens };
+}
+
+/** Every key anywhere in a JSON value. */
+const keysDeep = (value: unknown, found = new Set<string>()): Set<string> => {
+  if (Array.isArray(value)) value.forEach((entry) => keysDeep(entry, found));
+  else if (value && typeof value === 'object') {
+    for (const [key, entry] of Object.entries(value)) {
+      found.add(key);
+      keysDeep(entry, found);
+    }
+  }
+  return found;
+};
+
+describe('GET /share/decks/<token> for a deck with a rule', () => {
+  it('returns the deck’s current cards: hand-added first, then matches newest saved first', async () => {
+    const { state, tokens } = await ruleWorld();
+    fakeDb(state);
+    const { res, text, headers } = await get(tokens.ramen);
+    expect(res.status).toBe(200);
+    expect(headers).toEqual(SECURITY_HEADERS);
+    expect(JSON.parse(text)).toStrictEqual({
+      name: 'Ramen',
+      links: [
+        // Added by hand, though it doesn't match
+        { title: 'Sourdough', url: 'https://bread.example/sourdough', favicon_url: null },
+        { title: 'New ramen shop', url: 'https://noodles.example/new', favicon_url: 'https://noodles.example/icon.png' },
+        // Matched by its description
+        { title: 'Broth notes', url: 'https://broth.example/mid', favicon_url: null },
+        { title: 'Old ramen shop', url: 'https://noodles.example/old', favicon_url: null },
+      ],
+    });
+  });
+
+  it('follows the rule at each view (nothing cached)', async () => {
+    const { state, tokens } = await ruleWorld();
+    fakeDb(state);
+    state.links.push({ id: linkId(11), user_id: OWNER, url: 'https://fresh.example/ramen', title: 'Fresh', favicon_url: null, created_at: '2026-12-10T00:00:00Z' });
+    const urls = JSON.parse((await get(tokens.ramen)).text).links.map((l: { url: string }) => l.url);
+    expect(urls.slice(0, 2)).toEqual(['https://bread.example/sourdough', 'https://fresh.example/ramen']);
+  });
+
+  it('never shows a hidden card, another user’s card, an excluded match or a non-http(s) link', async () => {
+    const { state, tokens } = await ruleWorld();
+    fakeDb(state);
+    const text = (await get(tokens.ramen)).text;
+    expect(text).not.toContain('hidden.example');
+    expect(text).not.toContain('other.example');
+    expect(text).not.toContain('cup.example');
+    expect(text).not.toContain('javascript:');
+    expect(text).not.toContain('private');
+    expect(text).not.toContain(OWNER);
+  });
+
+  it('never shows a hidden row of a hand-picked deck either', async () => {
+    const { state, tokens } = await world();
+    state.deckLinks.find((r) => r.link_id === linkId(1) && r.deck_id === DECK_A)!.hidden = true;
+    fakeDb(state);
+    const body = JSON.parse((await get(tokens.live)).text);
+    expect(body.links.map((l: { url: string }) => l.url)).toEqual(['https://www.example.org/two']);
+  });
+
+  it('lets out no rule, search words, colour, kind or ids: exactly name and links, each exactly title, url and icon', async () => {
+    const { state, tokens } = await ruleWorld();
+    fakeDb(state);
+    for (const token of [tokens.ramen, tokens.space, tokens.follows, tokens.loose]) {
+      const { res, text } = await get(token);
+      expect(res.status).toBe(200);
+      const body = JSON.parse(text);
+      expect(Object.keys(body)).toEqual(['name', 'links']);
+      expect(body.links.length).toBeGreaterThan(0);
+      for (const link of body.links) expect(Object.keys(link)).toEqual(['title', 'url', 'favicon_url']);
+      expect([...keysDeep(body)].sort()).toEqual(['favicon_url', 'links', 'name', 'title', 'url']);
+      for (const secret of ['query', 'filters', 'words', 'exclude', 'unspoken-word', '"hidden"', 'kind', 'smart', 'color', '#aabbcc', 'layout', 'from_space', SPACE, DECK_R, 'description', 'slowly', 'created_at', 'source']) {
+        expect(text).not.toContain(secret);
+      }
+    }
+  });
+
+  it('scopes every read to the share’s owner, with named columns', async () => {
+    const { state, tokens } = await ruleWorld();
+    const calls = fakeDb(state);
+    await get(tokens.follows);
+    const reads = calls.filter((c) => c.method === 'GET');
+    expect(reads.map((c) => c.url.pathname.replace('/rest/v1/', ''))).toEqual(['deck_shares', 'decks', 'decks', 'decks', 'deck_links', 'deck_links', 'links', 'links']);
+    for (const read of reads.slice(1)) {
+      expect(read.url.searchParams.get('user_id')).toBe(`eq.${OWNER}`);
+      expect(read.url.searchParams.get('select')).not.toContain('*');
+    }
+    const selects = new Set(reads.slice(1).map((c) => `${c.url.pathname.replace('/rest/v1/', '')}: ${c.url.searchParams.get('select')}`));
+    expect([...selects]).toEqual(['decks: id,name,query,layout', 'deck_links: deck_id,link_id,position,created_at,hidden', // Another of the owner's decks follows a space, so spaces ride along under the owner's links
+      'links: id,url,title,description,favicon_url,source,created_at,profile_links(profile_id,is_super_favorite,pin_position)',
+    ]);
+    expect(JSON.stringify(calls.map((c) => [c.url.href, c.body]))).not.toContain(tokens.follows);
+  });
+
+  it('reads only what the rule needs', async () => {
+    const { state, tokens } = await ruleWorld();
+    const calls = fakeDb(state);
+    await get(tokens.ramen);
+    const reads = calls.filter((c) => c.method === 'GET');
+    // A plain rule: this deck's rows only, no other decks, no spaces, no tags
+    expect(reads.filter((c) => c.url.pathname.endsWith('/decks'))).toHaveLength(1);
+    expect(reads.filter((c) => c.url.pathname.endsWith('/deck_links')).every((c) => c.url.searchParams.get('deck_id') === `eq.${DECK_R}`)).toBe(true);
+    expect(reads.find((c) => c.url.pathname.endsWith('/links'))!.url.searchParams.get('select')).toBe('id,url,title,description,favicon_url,source,created_at');
+
+    calls.length = 0;
+    await get(tokens.space);
+    const links = calls.find((c) => c.url.pathname.endsWith('/links'))!;
+    expect(links.url.searchParams.get('select')).toBe('id,url,title,description,favicon_url,source,created_at,profile_links(profile_id,is_super_favorite,pin_position)');
+    expect(links.url.searchParams.get('user_id')).toBe(`eq.${OWNER}`);
+  });
+
+  it('shares a deck made from a space: what’s filed there, its pins first, never another user’s', async () => {
+    const { state, tokens } = await ruleWorld();
+    fakeDb(state);
+    const body = JSON.parse((await get(tokens.space)).text);
+    expect(body).toStrictEqual({
+      name: 'Kitchen',
+      links: [
+        { title: 'Pan', url: 'https://pans.example/steel', favicon_url: null },
+        { title: 'Old ramen shop', url: 'https://noodles.example/old', favicon_url: null },
+        { title: 'Knife', url: 'https://knives.example/gyuto', favicon_url: null },
+      ],
+    });
+  });
+
+  it('works out a rule that follows another deck or asks for loose cards, hidden rows still left out', async () => {
+    const { state, tokens } = await ruleWorld();
+    fakeDb(state);
+    const follows = JSON.parse((await get(tokens.follows)).text);
+    // What the Ramen deck shows, on noodles.example
+    expect(follows.links.map((l: { url: string }) => l.url)).toEqual(['https://noodles.example/new', 'https://noodles.example/old']);
+    const loose = JSON.parse((await get(tokens.loose)).text).links.map((l: { url: string }) => l.url);
+    // In no deck: the hidden one and the excluded one are in none; the filed and matched ones are in one
+    expect(loose).toEqual(['https://cup.example/instant', 'https://hidden.example/secret-ramen']);
+    expect(JSON.stringify(loose)).not.toContain('other.example');
+  });
+
+  it('matches by tag when the rule asks, reading tags only under the owner’s links', async () => {
+    const { state, tokens } = await ruleWorld();
+    state.decks[0].query = { filters: { tagIds: [TAG] } };
+    state.deckLinks = [];
+    state.linkTags = [{ link_id: linkId(9), tag_id: TAG }, { link_id: linkId(8), tag_id: TAG }];
+    const calls = fakeDb(state);
+    const body = JSON.parse((await get(tokens.ramen)).text);
+    expect(body.links.map((l: { url: string }) => l.url)).toEqual(['https://pans.example/steel', 'https://knives.example/gyuto']);
+    expect(calls.find((c) => c.url.pathname.endsWith('/links'))!.url.searchParams.get('select')).toBe('id,url,title,description,favicon_url,source,created_at,tag_id,link_tags(tag_id)');
+  });
+
+  it(`returns at most ${MAX_SHARED_LINKS} links, reading past the database’s row cap`, async () => {
+    expect(MAX_SHARED_LINKS).toBe(500);
+    const { state, tokens } = await ruleWorld();
+    state.deckLinks = [];
+    state.links = Array.from({ length: 1234 }, (_, i) => ({
+      id: linkId(1000 + i),
+      user_id: OWNER,
+      url: `https://many.example/ramen/${i}`,
+      title: `Ramen ${i}`,
+      favicon_url: null,
+      created_at: new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString(),
+    }));
+    const calls = fakeDb(state, { maxRows: 300 });
+    const body = JSON.parse((await get(tokens.ramen)).text);
+    expect(body.links).toHaveLength(MAX_SHARED_LINKS);
+    // Newest first: the newest lies past the first pages, so every page was read
+    expect(body.links[0].url).toBe('https://many.example/ramen/1233');
+    expect(body.links[499].url).toBe('https://many.example/ramen/734');
+    expect(calls.filter((c) => c.url.pathname.endsWith('/links')).map((c) => c.url.searchParams.get('offset'))).toEqual(['0', '300', '600', '900', '1200', '1234']);
+  });
+
+  it('caps a hand-picked deck too', async () => {
+    const { state, tokens } = await world();
+    state.links = Array.from({ length: 620 }, (_, i) => ({ id: linkId(2000 + i), user_id: OWNER, url: `https://picked.example/${i}`, title: `Picked ${i}`, favicon_url: null }));
+    state.deckLinks = state.links.map((l, i) => ({ user_id: OWNER, deck_id: DECK_A, link_id: l.id, position: i + 1, created_at: '2026-12-01T00:00:00Z' }));
+    fakeDb(state);
+    const body = JSON.parse((await get(tokens.live)).text);
+    expect(body.links).toHaveLength(MAX_SHARED_LINKS);
+    expect(body.links[0].url).toBe('https://picked.example/0');
+    expect(body.links[499].url).toBe('https://picked.example/499');
+  });
+
+  it('answers a database error while working out a rule with the same 404', async () => {
+    const { state, tokens } = await ruleWorld();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fakeDb(state);
+    const never = await get(generateDeckShareToken());
+    for (const table of ['decks', 'deck_links', 'links']) {
+      fakeDb(state, { failOn: table });
+      const res = await get(tokens.follows);
+      expect(res.res.status).toBe(404);
+      expect(res.text).toBe(never.text);
+      expect(res.headers).toEqual(never.headers);
+    }
+  });
+
+  it('treats a broken stored rule as no rule (a hand-picked deck)', async () => {
+    const { state, tokens } = await ruleWorld();
+    state.decks[0].query = { filters: 'nonsense', words: 7 };
+    const calls = fakeDb(state);
+    const body = JSON.parse((await get(tokens.ramen)).text);
+    expect(body.links.map((l: { url: string }) => l.url)).toEqual(['https://bread.example/sourdough']);
+    expect(calls.some((c) => c.url.pathname.endsWith('/links'))).toBe(false);
   });
 });
