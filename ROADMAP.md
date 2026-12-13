@@ -51,7 +51,12 @@ Depth. Not built.
 - A colour facet; a Tidy pass; per-type Cozy previews.
 - Inside a deck: sections, a note per item, “Add from Everything”; pinned decks.
 - Arrow-key movement between cards and Space for a quick look.
-- **Spaces, phase 2:** retiring the spaces tables. Not additive; needs the owner's explicit OK.
+- **Spaces, phase 2:** retiring the spaces tables and the `@Space` filing. Deferred (2026-12-13), not additive; waits for the owner's explicit OK. Tasks keeps its space pills and “By space” grouping until then.
+
+### Known follow-ups (not scheduled)
+
+- **A deleted item can flash back.** Reloading within about a second of a delete can show the item again from the device cache until the next refetch.
+- **The Timeline isn't virtualized.** It renders a page of about 260 entries; it still holds 60 fps at 2,400.
 
 ### Later (unscheduled)
 

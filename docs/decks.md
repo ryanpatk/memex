@@ -130,8 +130,10 @@ Each is a default an agent chose (also listed in [`DECISIONS.md`](DECISIONS.md))
 - Colour: the deck's own, else its space's, else neutral; eight colours to pick from.
 - Share links: current cards worked out on each view, at most 500 (`MAX_SHARED_LINKS`), saved-date rules in UTC days, 30-day expiry by default (`DEFAULT_DECK_SHARE_EXPIRY`).
 - The drop tray offers the 12 decks opened last (`TRAY_DECKS`).
-- Card labels name the first deck, else “Loose”.
-- `@Space` in the composer still files into the space.
+- Card labels name the first deck that shows the card. A card in no deck keeps the strip with no words on it (*decided* by the owner 2026-12-13; the Loose chip still filters).
+- On a phone, a Compact List row has a one-line title (ellipsis); Cozy keeps two lines.
+- A deck's header lines never wrap: a long rule shortens with an ellipsis, the counts after it always show.
+- `@Space` in the composer still files into the space (retiring it is spaces phase 2, which waits for the owner's OK).
 - Hidden and empty spaces got a deck too.
 - Timeline has no selection; the phone's selection bar has no Delete.
 - The Inbox doesn't suggest spaces (`SHOW_FILING_SUGGESTIONS`).

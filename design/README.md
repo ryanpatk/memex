@@ -18,7 +18,7 @@ The one look is **Memory Cards** (only look since 2026-11-17). Since Milestone A
 memex belongs to **Joyful Systems**: “Make work feel like play.” It should feel like a **memory toy**: each save is a chunky card with a coloured label strip, each space a cartridge-like pill, the whole a shared memory bank the owner and many agents read and write. It's also a high-performance tool, which is why density and work mode exist.
 
 - **Items are large, options are sparing.** One obvious action per card; everything else behind one ••• menu.
-- **Every save is a card** with a label strip naming the first deck that shows it, on the deck's colour (“Loose”, in grey, when it is in no deck).
+- **Every save is a card** with a label strip naming the first deck that shows it, on the deck's colour (a card in no deck keeps the strip, neutral, with no words on its left).
 - **Decks have colours:** a deck's own (`decks.color`, eight to pick from), else the colour of the space it came from (`profiles.color`, or eight automatic ones by creation order), else neutral.
 - **Colour lives on the label strip, pills, dots and fills, never as an edge down the side or a band along the top** of a card, row or panel.
 - **Calm, not compulsive.** No unread badges, streaks or nagging (see [`VISION.md`](../VISION.md) → Principles).

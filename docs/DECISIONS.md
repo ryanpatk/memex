@@ -8,6 +8,19 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-13 · Milestone A follow-up
+
+The owner's answers to the three questions the Milestone A report left open. Status: *decided*.
+
+1. **A card in no deck shows no words on its label strip.** Why: “Loose” on most cards was noise; being in no deck is the normal state and needs no label. What followed: the strip stays (same height and neutral colour, the source or time still on its right), so a card is the same height in a deck or out of one and nothing moves when it joins or leaves. The **Loose** chip under the search bar, `in:loose` and `?in=loose` are unchanged. This supersedes the 2026-12-12 default below.
+2. **Tasks keeps its space pills and “By space” grouping for now.** Why: they are a read-only filter over data that is still there. Nothing changed.
+3. **Spaces, phase 2, waits.** Retiring the spaces tables and the `@Space` filing in the composer is not planned and needs the owner's explicit OK before anyone starts.
+
+Two *defaults* chosen while fixing layout shift (both in [`decks.md`](decks.md) → “Choices the owner can reverse”):
+
+- *Default.* On a phone, a Compact List row has a one-line title that ends in an ellipsis (Cozy keeps two lines, Dense was already one). Why: a two-line clamp changes a row's height when the heading font arrives and a title re-wraps.
+- *Default.* A deck's header lines never wrap: a long rule shortens with an ellipsis and the counts after it (`· 1 added · 1 hidden`) always show; the card count and “opened …” sit on one line below. Why: the same, the line re-wrapped when the font arrived.
+
 ## 2026-12-12 · Everything + Decks (Milestone A)
 
 *Decided (the owner, 2026-12-12 evening): the five decisions below. Everything marked* default *further down was chosen by an agent while building and is the owner's to reverse.* memex is one giant searchable view of every card, **Everything**, plus lots of cheap **decks**. Everything is home; decks are the only way to organise; making a deck takes one key. *Why:* the app had five ways to group things (spaces, decks, saved views, tags, the Journal's own feed) and three home pages; a bookmark manager needs one place to find and one cheap way to keep a set.
@@ -60,6 +73,7 @@ Each is a *default*: an agent's choice, small to change. The same list, with whe
 
 - *Default.* `@Space` in the composer still files into that space, so the space's deck picks it up. It is the only thing in the interface that writes the space joins.
 - *Default.* A card's label strip names the first deck that shows the card (and “+N” for more), in the deck's colour; a card in no deck reads “Loose”.
+  - *Superseded 2026-12-13:* a card in no deck now shows no words on its strip (see the follow-up above).
 - *Default.* The Inbox no longer suggests a space for a save (`SHOW_FILING_SUGGESTIONS = false`); agents' proposals still land there.
 - *Default.* Tasks keeps its space pills as a read-only filter and its “By space” grouping; “File in…” is gone. The note editor lost “+ Space”; Settings lost “Spaces: order and hiding”.
 - *Default.* The Pinned launcher is global; a space's own pins lead that space's deck.
