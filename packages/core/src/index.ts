@@ -12,6 +12,8 @@ export * from './url';
 export * from './tlds';
 export * from './links';
 export * from './search';
+export * from './query';
+export * from './deckRules';
 export * from './stream/items';
 export * from './stream/filters';
 export * from './stream/cardsCount';

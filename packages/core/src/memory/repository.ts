@@ -20,6 +20,7 @@ import type {
   Task,
   TaskWithTags,
 } from '../types';
+import { deckKindFor } from '../deckRules';
 
 /*
  * An in-memory Repository: the whole interface over plain arrays, for the
@@ -504,7 +505,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
 
     decks: {
       getAll: () => wait(db.decks ?? []),
-      create: ({ id, name, space_id = null, position = null, layout = {}, created_at }) => {
+      create: ({ id, name, space_id = null, position = null, layout = {}, query = null, color = null, created_at }) => {
         const saved = id ? db.decks?.find((row) => row.id === id) : undefined;
         if (saved) return wait(saved);
         const at = created_at ?? now();
@@ -513,7 +514,9 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
           user_id: userId,
           name,
           space_id,
-          kind: 'manual',
+          kind: deckKindFor(query),
+          query,
+          color,
           layout,
           position,
           last_opened_at: null,
@@ -527,7 +530,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
         const deck = find(db.decks ?? [], id);
         // Opening a deck isn't editing it (the database's trigger does the same)
         const onlyOpened = Object.keys(updates).every((key) => key === 'last_opened_at');
-        Object.assign(deck, updates, onlyOpened ? {} : { updated_at: now() });
+        Object.assign(deck, updates, updates.query === undefined ? {} : { kind: deckKindFor(updates.query) }, onlyOpened ? {} : { updated_at: now() });
         return wait(deck);
       },
       delete: (id) => {
@@ -546,7 +549,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
         rows.forEach((row) => {
           if (list.some((there) => there.deck_id === deckId && there.link_id === row.link_id)) return;
           find(db.links, row.link_id);
-          list.push({ id: row.id ?? newId(), user_id: userId, deck_id: deckId, link_id: row.link_id, position: row.position, section: null, created_at: now() });
+          list.push({ id: row.id ?? newId(), user_id: userId, deck_id: deckId, link_id: row.link_id, position: row.position, hidden: row.hidden === true, section: null, created_at: now() });
         });
         return wait(undefined);
       },
@@ -557,7 +560,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       reorder: (deckId, moves) => {
         moves.forEach((move) => {
           const row = (db.deckLinks ?? []).find((there) => there.deck_id === deckId && there.link_id === move.link_id);
-          if (row) row.position = move.position;
+          if (row) Object.assign(row, { position: move.position }, move.hidden === undefined ? {} : { hidden: move.hidden });
         });
         return wait(undefined);
       },

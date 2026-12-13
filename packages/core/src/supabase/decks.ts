@@ -4,6 +4,7 @@
 // deck link to someone else's deck or link.
 import { getErrorMessage, isUniqueViolation, withStatus } from '../errors'
 import type { DeckLinksRepository, DeckSharesRepository, DecksRepository } from '../repository'
+import { deckKindFor } from '../deckRules'
 import type { CreateDeckData, Deck, DeckLink, DeckShare, UpdateDeckData } from '../types'
 import type { MemexSupabaseClient } from './client'
 import { selectAllPages } from './paging'
@@ -15,8 +16,8 @@ const isMissing = (error: unknown, relation: string) => {
   return message.includes(relation) && (message.includes('does not exist') || message.includes('schema cache'))
 }
 
-const DECK_COLUMNS = 'id,user_id,name,space_id,kind,query,layout,position,last_opened_at,created_at,updated_at'
-const DECK_LINK_COLUMNS = 'id,user_id,deck_id,link_id,position,section,created_at'
+const DECK_COLUMNS = 'id,user_id,name,space_id,kind,query,color,layout,position,last_opened_at,created_at,updated_at'
+const DECK_LINK_COLUMNS = 'id,user_id,deck_id,link_id,position,hidden,section,created_at'
 /** Never token_hash. */
 const SHARE_COLUMNS = 'id,user_id,deck_id,label,created_at,expires_at,revoked_at,last_viewed_at'
 
@@ -36,7 +37,7 @@ export const createDecksRepository = (client: MemexSupabaseClient): DecksReposit
     }
   },
 
-  create: async ({ id, name, space_id = null, position = null, layout = {}, created_at }: CreateDeckData): Promise<Deck> => {
+  create: async ({ id, name, space_id = null, position = null, layout = {}, query = null, color = null, created_at }: CreateDeckData): Promise<Deck> => {
     const user = await requireUser(client)
     const { data, error, status } = await client
       .from('decks')
@@ -48,6 +49,9 @@ export const createDecksRepository = (client: MemexSupabaseClient): DecksReposit
         space_id,
         position,
         layout,
+        query,
+        kind: deckKindFor(query),
+        color,
       })
       .select(DECK_COLUMNS)
       .single()
@@ -63,7 +67,9 @@ export const createDecksRepository = (client: MemexSupabaseClient): DecksReposit
   },
 
   update: async (id: string, updates: UpdateDeckData): Promise<Deck> => {
-    const { data, error, status } = await client.from('decks').update(updates).eq('id', id).select(DECK_COLUMNS).single()
+    // `kind` is derived: a rule makes it smart, no rule manual
+    const values = updates.query === undefined ? updates : { ...updates, kind: deckKindFor(updates.query) }
+    const { data, error, status } = await client.from('decks').update(values).eq('id', id).select(DECK_COLUMNS).single()
     if (error) throw withStatus(error, status)
     return data as Deck
   },
@@ -94,7 +100,7 @@ export const createDeckLinksRepository = (client: MemexSupabaseClient): DeckLink
     if (!rows.length) return
     const user = await requireUser(client)
     const { error, status } = await client.from('deck_links').upsert(
-      rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), user_id: user.id, deck_id: deckId, link_id: row.link_id, position: row.position })),
+      rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), user_id: user.id, deck_id: deckId, link_id: row.link_id, position: row.position, hidden: row.hidden === true })),
       // Already in the deck: left as it is (a retried add changes nothing)
       { onConflict: 'deck_id,link_id', ignoreDuplicates: true },
     )
@@ -110,7 +116,7 @@ export const createDeckLinksRepository = (client: MemexSupabaseClient): DeckLink
     for (const move of moves) {
       const { error, status } = await client
         .from('deck_links')
-        .update({ position: move.position })
+        .update({ position: move.position, ...(move.hidden === undefined ? {} : { hidden: move.hidden }) })
         .eq('deck_id', deckId)
         .eq('link_id', move.link_id)
       if (error) throw withStatus(error, status)

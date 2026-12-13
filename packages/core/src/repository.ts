@@ -272,7 +272,7 @@ export interface DecksRepository {
   /** Every deck, in your order (position, then oldest first). Empty if the table isn't there yet. */
   getAll(): Promise<Deck[]>;
   create(data: CreateDeckData): Promise<Deck>;
-  /** Rename, re-home, change layout or place; `last_opened_at` alone doesn't count as an edit. */
+  /** Rename, re-home, change the rule, colour, layout or place; `last_opened_at` alone doesn't count as an edit. */
   update(id: string, updates: UpdateDeckData): Promise<Deck>;
   /** Its links and shares go with it; the links themselves stay. */
   delete(id: string): Promise<void>;
@@ -282,11 +282,11 @@ export interface DecksRepository {
 export interface DeckLinksRepository {
   /** Every deck link of yours, by deck then place. Empty if the table isn't there yet. */
   getAll(): Promise<DeckLink[]>;
-  /** Put links in a deck at the given places; a link already in it is left as it is. */
-  add(deckId: string, rows: { id?: string; link_id: string; position: number }[]): Promise<void>;
+  /** Put links in a deck at the given places (or, with `hidden`, leave a rule's match out of it); a row already there is left as it is. */
+  add(deckId: string, rows: { id?: string; link_id: string; position: number; hidden?: boolean }[]): Promise<void>;
   remove(deckId: string, linkId: string): Promise<void>;
-  /** Move links to new places (only the rows that changed). */
-  reorder(deckId: string, moves: { link_id: string; position: number }[]): Promise<void>;
+  /** Move links to new places (only the rows that changed); `hidden` set changes that too. */
+  reorder(deckId: string, moves: { link_id: string; position: number; hidden?: boolean }[]): Promise<void>;
 }
 
 /**

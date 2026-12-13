@@ -1,11 +1,17 @@
 import {
   appendToDeck,
+  deckKindFor,
   deckRows,
   filingKey,
   fingerprint,
+  freezeRows,
+  isEmptyQuery,
   nextDeckPosition,
+  serializeQuery,
   type Deck,
+  type DeckContents,
   type DeckLink,
+  type SearchQuery,
   type ChangeTable,
   type CreateSavedViewData,
   type LinkWithTag,
@@ -137,15 +143,31 @@ export const deleteView = (id: string) => changes.remove('views', id);
 
 /* ---------- Decks (docs/decks.md) ---------- */
 
-/** A new deck, after your others; inside a chosen space it gets that home. */
-export const createDeck = ({ name, space_id = null }: { name: string; space_id?: string | null }): Deck => {
+/**
+ * A new deck, after your others. With a rule (`query`) it follows a search;
+ * without one it's hand-picked. `kind` only records which (core `deckKindFor`).
+ */
+export const createDeck = ({
+  name,
+  space_id = null,
+  query = null,
+  color = null,
+}: {
+  name: string;
+  space_id?: string | null;
+  query?: SearchQuery | null;
+  color?: string | null;
+}): Deck => {
   const at = changes.stamp();
+  const stored = query && !isEmptyQuery(query) ? serializeQuery(query) : null;
   const deck: Deck = {
     id: newId(),
     user_id: '',
     name,
     space_id,
-    kind: 'manual',
+    kind: deckKindFor(stored),
+    query: stored,
+    color,
     layout: {},
     position: nextDeckPosition(rowsNow<Deck>('decks') ?? []),
     last_opened_at: null,
@@ -158,9 +180,16 @@ export const createDeck = ({ name, space_id = null }: { name: string; space_id?:
 
 export const renameDeck = (id: string, name: string) => changes.update('decks', id, { name });
 
-/** Its density (layout) or home space. */
-export const updateDeck = (id: string, updates: { layout?: Record<string, unknown>; space_id?: string | null }) =>
-  changes.update('decks', id, { ...updates });
+/** Its name, rule, colour, density (layout) or home space. A rule of null makes it hand-picked. */
+export const updateDeck = (
+  id: string,
+  updates: { name?: string; layout?: Record<string, unknown>; space_id?: string | null; query?: SearchQuery | null; color?: string | null },
+) => {
+  const { query, ...rest } = updates;
+  if (query === undefined) return changes.update('decks', id, { ...rest });
+  const stored = query && !isEmptyQuery(query) ? serializeQuery(query) : null;
+  return changes.update('decks', id, { ...rest, query: stored, kind: deckKindFor(stored) });
+};
 
 /** Its tabs were opened: quiet, so it doesn't count as an edit. */
 export const markDeckOpened = (id: string) => changes.update('decks', id, { last_opened_at: new Date().toISOString() }, { quiet: true });
@@ -168,15 +197,59 @@ export const markDeckOpened = (id: string) => changes.update('decks', id, { last
 /** Its links and share links go with it; the links themselves stay. (The page's Undo comes first.) */
 export const deleteDeck = (id: string) => changes.remove('decks', id);
 
-/** Adds links after the deck's last one, in order; ones already in it stay where they are. Returns the ids added. */
+/**
+ * Adds links by hand after the deck's last one, in order; ones already added
+ * stay where they are. A link the deck had hidden is added after all.
+ * Returns the ids added.
+ */
 export const addToDeck = (deckId: string, linkIds: readonly string[]): string[] => {
-  const current = deckRows(rowsNow<DeckLink>('deckLinks') ?? [], deckId);
+  const all = rowsNow<DeckLink>('deckLinks') ?? [];
+  const hidden = new Set(all.filter((row) => row.deck_id === deckId && row.hidden).map((row) => row.link_id));
   const at = changes.stamp();
-  return appendToDeck(current, linkIds).map(({ link_id, position }) => {
-    const row: DeckLink = { id: newId(), user_id: '', deck_id: deckId, link_id, position, section: null, created_at: at };
-    changes.create('deckLinks', filingKey(deckId, link_id), { ...row });
+  return appendToDeck(deckRows(all, deckId), linkIds).map(({ link_id, position }) => {
+    if (hidden.has(link_id)) changes.update('deckLinks', filingKey(deckId, link_id), { hidden: false, position }, { quiet: true });
+    else {
+      const row: DeckLink = { id: newId(), user_id: '', deck_id: deckId, link_id, position, hidden: false, section: null, created_at: at };
+      changes.create('deckLinks', filingKey(deckId, link_id), { ...row });
+    }
     return link_id;
   });
+};
+
+/**
+ * Leaves links a deck's rule matches out of that deck (they stay in
+ * Everything). Only for matches: a hand-added link is removed instead
+ * (`removeFromDeck`).
+ */
+export const hideInDeck = (deckId: string, linkIds: readonly string[]) => {
+  const at = changes.stamp();
+  linkIds.forEach((link_id) => {
+    const row: DeckLink = { id: newId(), user_id: '', deck_id: deckId, link_id, position: 0, hidden: true, section: null, created_at: at };
+    changes.create('deckLinks', filingKey(deckId, link_id), { ...row });
+  });
+};
+
+/** Lets the rule show them again (the hide's Undo, and “Show hidden”). */
+export const unhideInDeck = (deckId: string, linkIds: readonly string[]) =>
+  linkIds.forEach((linkId) => changes.remove('deckLinks', filingKey(deckId, linkId)));
+
+/**
+ * Freeze: what the rule shows now becomes a fixed set. Its matched links are
+ * written as hand-added rows, in the order shown, then the rule is cleared.
+ * Returns the Undo: the rule back, and only the rows this added removed.
+ */
+export const freezeDeck = (deckId: string, contents: Pick<DeckContents, 'entries' | 'rule'>): (() => void) => {
+  const rule = contents.rule;
+  const rows = freezeRows(contents, rowsNow<DeckLink>('deckLinks') ?? [], deckId);
+  const at = changes.stamp();
+  rows.forEach(({ link_id, position }) =>
+    changes.create('deckLinks', filingKey(deckId, link_id), { id: newId(), user_id: '', deck_id: deckId, link_id, position, hidden: false, section: null, created_at: at }),
+  );
+  updateDeck(deckId, { query: null });
+  return () => {
+    updateDeck(deckId, { query: rule });
+    rows.forEach(({ link_id }) => changes.remove('deckLinks', filingKey(deckId, link_id)));
+  };
 };
 
 /** Takes links out of a deck; Undo puts them back where they were (`putBackInDeck`). */
@@ -186,7 +259,7 @@ export const removeFromDeck = (deckId: string, linkIds: readonly string[]) =>
 export const putBackInDeck = (deckId: string, rows: readonly Pick<DeckLink, 'link_id' | 'position'>[]) => {
   const at = changes.stamp();
   rows.forEach(({ link_id, position }) =>
-    changes.create('deckLinks', filingKey(deckId, link_id), { id: newId(), user_id: '', deck_id: deckId, link_id, position, section: null, created_at: at }),
+    changes.create('deckLinks', filingKey(deckId, link_id), { id: newId(), user_id: '', deck_id: deckId, link_id, position, hidden: false, section: null, created_at: at }),
   );
 };
 

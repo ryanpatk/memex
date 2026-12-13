@@ -272,9 +272,12 @@ export interface Deck {
   name: string
   /** Home space, or null (deleting the space clears it; the deck stays). */
   space_id: string | null
+  /** Derived from `query` when written (a rule → `smart`); nothing reads it to decide behaviour. */
   kind: DeckKind
-  /** Unused until smart decks. */
+  /** The deck's rule (core `query.ts` → `serializeQuery`), or null for a hand-picked deck. */
   query?: unknown
+  /** Its colour (`#rrggbb`, as `profiles.color`), or null: the space it came from, else neutral. */
+  color?: string | null
   /** `{ density?, sort? }`, read forgivingly by `parseDeckLayout` (decks.ts). */
   layout: Record<string, unknown>
   /** Its place among your decks (1 first); null sorts after, by created_at. */
@@ -292,6 +295,8 @@ export interface CreateDeckData {
   space_id?: string | null
   position?: number | null
   layout?: Record<string, unknown>
+  query?: Record<string, unknown> | null
+  color?: string | null
   created_at?: string
 }
 
@@ -299,6 +304,10 @@ export interface UpdateDeckData {
   name?: string
   space_id?: string | null
   layout?: Record<string, unknown>
+  /** The rule; null makes it a hand-picked deck. `kind` follows it. */
+  query?: Record<string, unknown> | null
+  kind?: DeckKind
+  color?: string | null
   position?: number | null
   last_opened_at?: string | null
 }
@@ -311,6 +320,8 @@ export interface DeckLink {
   deck_id: string
   link_id: string
   position: number
+  /** A link the deck's rule matches that this deck leaves out. A hidden row is never shown, opened or shared. */
+  hidden?: boolean
   /** Unused for now. */
   section?: string | null
   created_at: string

@@ -87,9 +87,9 @@ export const parseDeckLayout = (raw: unknown): DeckLayout => {
 const byPosition = (a: Pick<DeckLink, 'position' | 'created_at' | 'link_id'>, b: Pick<DeckLink, 'position' | 'created_at' | 'link_id'>) =>
   a.position - b.position || (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.link_id.localeCompare(b.link_id));
 
-/** A deck's rows in its order. */
-export const deckRows = <R extends Pick<DeckLink, 'deck_id' | 'position' | 'created_at' | 'link_id'>>(rows: readonly R[], deckId: string): R[] =>
-  rows.filter((row) => row.deck_id === deckId).sort(byPosition);
+/** A deck's hand-added rows in its order (hidden rows aren't in a deck: they leave a rule's match out). */
+export const deckRows = <R extends Pick<DeckLink, 'deck_id' | 'position' | 'created_at' | 'link_id'> & { hidden?: boolean | null }>(rows: readonly R[], deckId: string): R[] =>
+  rows.filter((row) => row.deck_id === deckId && !row.hidden).sort(byPosition);
 
 /** Optimistic rows (`temp-` ids) can't go in a deck yet. */
 const isSaved = (link: Pick<Link, 'id'>) => !link.id.startsWith('temp-');
@@ -106,14 +106,14 @@ export const linksInDeck = <L extends Pick<Link, 'id'>>(rows: readonly DeckLink[
 export const deckCounts = (rows: readonly DeckLink[], linkIds: ReadonlySet<string>): Map<string, number> => {
   const counts = new Map<string, number>();
   rows.forEach((row) => {
-    if (linkIds.has(row.link_id)) counts.set(row.deck_id, (counts.get(row.deck_id) ?? 0) + 1);
+    if (!row.hidden && linkIds.has(row.link_id)) counts.set(row.deck_id, (counts.get(row.deck_id) ?? 0) + 1);
   });
   return counts;
 };
 
 /** The decks a link is in. */
 export const decksOfLink = (rows: readonly DeckLink[], linkId: string): string[] =>
-  [...new Set(rows.filter((row) => row.link_id === linkId).map((row) => row.deck_id))];
+  [...new Set(rows.filter((row) => row.link_id === linkId && !row.hidden).map((row) => row.deck_id))];
 
 /**
  * Adding links to a deck: they go after its last one, in the order given;

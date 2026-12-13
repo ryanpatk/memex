@@ -99,6 +99,8 @@ export const createChangeSender = (repo: SendRepository, { now = Date.now, onBot
           space_id: (fields.space_id as string | null | undefined) ?? null,
           position: (fields.position as number | null | undefined) ?? null,
           layout: (fields.layout as Record<string, unknown> | undefined) ?? {},
+          query: (fields.query as Record<string, unknown> | null | undefined) ?? null,
+          color: (fields.color as string | null | undefined) ?? null,
         });
         // Opened before it was even sent
         return fields.last_opened_at ? repo.decks.update(key, { last_opened_at: fields.last_opened_at as string }) : made;
@@ -106,8 +108,11 @@ export const createChangeSender = (repo: SendRepository, { now = Date.now, onBot
       case 'deckLinks': {
         const [deckId, linkId] = [spaceId, itemId];
         if (kind === 'delete') return repo.deckLinks.remove(deckId, linkId);
-        if (kind === 'create') return repo.deckLinks.add(deckId, [{ id: fields.id as string | undefined, link_id: linkId, position: Number(fields.position) }]);
-        return repo.deckLinks.reorder(deckId, [{ link_id: linkId, position: Number(fields.position) }]);
+        if (kind === 'create') {
+          return repo.deckLinks.add(deckId, [{ id: fields.id as string | undefined, link_id: linkId, position: Number(fields.position), hidden: fields.hidden === true }]);
+        }
+        // A move, or a hidden match added by hand after all (hidden: false with its place)
+        return repo.deckLinks.reorder(deckId, [{ link_id: linkId, position: Number(fields.position), ...(fields.hidden === undefined ? {} : { hidden: Boolean(fields.hidden) }) }]);
       }
       case 'proposals':
         try {
