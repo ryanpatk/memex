@@ -29,10 +29,12 @@ export const parseDensity = (value: unknown, fallback: Density): Density => (isD
 export const isWorkMode = (density: Density): boolean => density !== 'cozy';
 
 /**
- * The default on a device with no choice stored: one column of Cozy cards on
- * a phone, Compact on anything wider. (Each a one-line change.)
+ * The default on a device with no choice stored: Compact, on a phone and on
+ * anything wider (Milestone A; a phone used to start at Cozy). A deck with
+ * no density of its own starts Dense on a desktop, Compact on a phone.
  */
-export const defaultDensity = (phone: boolean): Density => (phone ? 'cozy' : 'compact');
+export const defaultDensity = (): Density => 'compact';
+export const defaultDeckDensity = (phone: boolean): Density => (phone ? 'compact' : 'dense');
 
 /** The next density, for the keyboard shortcut (cozy → compact → dense → cozy). */
 export const nextDensity = (density: Density): Density => DENSITIES[(DENSITIES.indexOf(density) + 1) % DENSITIES.length];

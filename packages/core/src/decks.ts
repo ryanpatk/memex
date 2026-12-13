@@ -37,6 +37,17 @@ export const orderDecks = <D extends Pick<Deck, 'id' | 'position' | 'created_at'
     return byCreated(a, b);
   });
 
+/** Decks by when they were last opened, newest first; never-opened ones after, in their own order. */
+export const decksByRecent = <D extends Pick<Deck, 'id' | 'position' | 'created_at' | 'last_opened_at'>>(decks: readonly D[]): D[] => {
+  const ordered = orderDecks(decks);
+  const at = (deck: D) => (deck.last_opened_at ? Date.parse(deck.last_opened_at) || 0 : 0);
+  return ordered
+    .map((deck, index) => ({ deck, index }))
+    .sort((a, b) => at(b.deck) - at(a.deck) || a.index - b.index)
+    .map((entry) => entry.deck);
+};
+
+
 /** Where a new deck goes: after all of them. */
 export const nextDeckPosition = (decks: readonly Pick<Deck, 'position'>[]): number =>
   decks.reduce((max, deck) => (typeof deck.position === 'number' && deck.position > max ? deck.position : max), 0) + 1;

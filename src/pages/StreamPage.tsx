@@ -1,26 +1,24 @@
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link as RouterLink, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useCardLabels } from '../hooks/useCardLabels';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
 import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
-import PasteButton from '../components/cards/PasteButton';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
 import { saveLink } from '../data/linkSaves';
 import { createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import { openAll } from '../utils/openAll';
-import SaveToDeckSheet from '../components/decks/SaveToDeckSheet';
+import SaveAsDeck from '../components/decks/SaveAsDeck';
+import DeckPicker from '../components/decks/DeckPicker';
+import EverythingBar from '../components/cards/EverythingBar';
+import TimelineView from '../components/cards/TimelineView';
 import DensityButton from '../components/decks/DensityButton';
 import OpenCardSheet, { type RescrapeResult } from '../components/cards/OpenCardSheet';
 import ViewPanel, { type ViewPanelTab } from '../components/cards/ViewPanel';
-import SpacePillRow from '../components/cards/SpacePillRow';
-import StickyBar from '../components/cards/StickyBar';
 import CardsSelectionBar from '../components/cards/SelectionBar';
-import MoveSheet from '../components/cards/MoveSheet';
-import NewSpaceSheet from '../components/cards/NewSpaceSheet';
 import { EmptySlot } from '../components/cards/Controls';
 import CardsSkeleton from '../components/cards/CardsSkeleton';
-import { gridShowsJots, interleaveNewestFirst, jotMatches, toggleShownType } from '../utils/cardsGrid';
+import { interleaveNewestFirst } from '../utils/cardsGrid';
 import {
   compactCardHeight,
   jotCardHeight,
@@ -35,8 +33,6 @@ import StreamRow from '../components/stream/StreamRow';
 import NoteEditor from '../components/NoteEditor';
 import { FeedbackToast } from '../components/ui';
 import {
-  ITEM_TYPES,
-  type ItemType,
   LinkWithTag,
   NoteWithTags,
   type Profile,
@@ -60,10 +56,8 @@ import {
   formatSort,
   groupDateFor,
   isHideableWhenEmpty,
-  matchesLibraryFilters,
   nextSort,
   nextViewPosition,
-  parseLibraryFilters,
   parseSort,
   sameSort,
   sanitizeFilters,
@@ -84,19 +78,41 @@ import {
   isPendingItem,
   isUrlLike,
   itemKey,
-  itemMatchesSearch,
   parseComposer,
   findSavedLink,
   cardsCount,
   isDoneTask,
-  matchesTagFilter,
-  matchesTypeFilter,
   GRID_MIN_COLUMN,
+  compileJotQuery,
+  compileQuery,
+  decksByRecent,
+  deckSpaceId,
+  formatQueryParams,
+  formatQueryWords,
+  hasOpenQuote,
+  hasOperators,
+  isEmptyQuery,
+  mergeQueries,
+  parseQueryParams,
+  parseQueryText,
+  queryChips,
+  removeChip,
+  suggestDeckName,
+  topSites,
+  withoutWords,
+  type QueryChip,
+  type QueryParams,
+  type SearchQuery,
 } from '@memex/core';
 import {
-  JOURNAL_PATH,
-  spacePath,
+  deckPath,
   LIBRARY_PATH,
+  timelineJotPath,
+  DECK_PARAM,
+  IN_PARAM,
+  QUERY_PARAM,
+  SAVED_PARAM,
+  SITE_PARAM,
   LINK_PARAM,
   NOTE_PARAM,
   SHOW_TAGS_UI,
@@ -109,12 +125,13 @@ import {
   UNTAGGED_PARAM,
 } from '../constants/modules';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
-import { useAddToSpace } from '../hooks/useAddToSpace';
+import { useDeckData } from '../hooks/useDecks';
+import { useDeckColor } from '../hooks/useDeckColor';
 import { useItemCounts } from '../hooks/useItemCounts';
 import { useAllLinks } from '../hooks/useLinks';
 import { useAllNotes } from '../hooks/useNotes';
 import { useProfileLinkMembership } from '../hooks/useProfileLinks';
-import { usePinScope, usePins } from '../hooks/usePins';
+import { usePins } from '../hooks/usePins';
 import { useProfileNoteMembership } from '../hooks/useProfileNotes';
 import { useProfileTaskMembership } from '../hooks/useProfileTasks';
 import { useProfiles } from '../hooks/useProfiles';
@@ -125,8 +142,7 @@ import { urlScraperApi } from '../hooks/useUrlScraper';
 import { useAppStore } from '../store';
 import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 import { cue } from '../utils/sound';
-import { isPhone, prefersReducedMotion } from '../utils/phone';
-import { useFitHero } from '../hooks/useFitHero';
+import { isPhone } from '../utils/phone';
 import { setDeviceDensity, useDeviceDensity, useWorkMode } from '../utils/density';
 import { useArriving } from '../hooks/useArriving';
 import { loadStateOf } from '../utils/loadState';
@@ -154,14 +170,17 @@ const UNDO_WINDOW_MS = 6000;
 type StreamView = LibraryLayout;
 
 const isStreamView = (value: string | null): value is StreamView =>
-  value === 'grid' || value === 'list' || value === 'table';
+  value === 'grid' || value === 'list' || value === 'table' || value === 'timeline';
+
+/** A device with no layout chosen yet: the Timeline on a phone, the grid on anything wider. */
+const defaultView = (): StreamView => (isPhone() ? 'timeline' : 'grid');
 
 const readStoredView = (): StreamView => {
   try {
     const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
-    return isStreamView(stored) ? stored : 'grid';
+    return isStreamView(stored) ? stored : defaultView();
   } catch {
-    return 'grid';
+    return defaultView();
   }
 };
 
@@ -177,7 +196,6 @@ const numberFormat = new Intl.NumberFormat();
 const NO_SPACES: Profile[] = [];
 /** A card that didn't save carries a row of buttons: part of what its height depends on. */
 const unsavedToken = (state: string | undefined) => (state && state !== 'saving' ? state : '');
-const MC_TYPE_KEYS: readonly ItemType[] = ['link', 'note', 'task'];
 
 /** When an item was first saved (the Saved sort), for weaving jots into the grid. */
 const itemCreatedAt = (item: StreamItem) =>
@@ -203,17 +221,39 @@ const FILTER_PARAM_NAMES = {
   untagged: UNTAGGED_PARAM,
 } as const;
 
+/** The URL params a search writes (core QueryParams → the app's names). */
+const QUERY_PARAM_NAMES: Record<keyof QueryParams, string> = {
+  q: QUERY_PARAM,
+  type: TYPE_PARAM,
+  source: SOURCE_PARAM,
+  space: SPACE_PARAM,
+  tags: TAGS_PARAM,
+  untagged: UNTAGGED_PARAM,
+  site: SITE_PARAM,
+  saved: SAVED_PARAM,
+  deck: DECK_PARAM,
+  in: IN_PARAM,
+};
+const QUERY_KEYS = Object.keys(QUERY_PARAM_NAMES) as (keyof QueryParams)[];
+
+/** An operator written out in full (`site:example.com`): what stacks as a chip the moment you press space. */
+const EXPLICIT_OPERATOR = /(^|\s)-?(site|type|deck|saved|in|is|source|from|space):\S/i;
+const LAST_TOKEN_OPERATOR = /(^|\s)(site|type|deck|saved|in|is|source|from|space):[^\s"]+$/i;
+const NO_LINKS: LinkWithTag[] = [];
+
 /**
- * The Library (“Cards”): a mixed stream of notes, links, tasks and jots —
- * everything at /library (a space's own page is SpacePage) — as Memory
- * Cards under a hero, one save/search field and the space pills; layouts,
- * filters, sort and saved views live in the ••• View panel.
+ * Everything (`/everything`): one searchable view of every card. The search
+ * field is the hero (it searches as you type and saves on Enter), with the
+ * count and sort beside it and a row of chips under it; operators typed in
+ * it (`site:`, `type:`, `deck:`, `-word`, "a phrase", `today`) stack as
+ * chips. Four layouts behind •••: Grid, List, Table and Timeline (what the
+ * Journal was). S saves what's shown as a deck, A adds to one.
  */
 const StreamPage = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => parseQueryText(searchParams.get(QUERY_PARAM) ?? '').words.join(' '));
   // The input stays instant; the grid follows once typing pauses, rendered
   // at low priority so a keystroke never waits on it
   const typedSearch = useDeferredValue(useDebouncedValue(searchQuery, 120));
@@ -252,25 +292,21 @@ const StreamPage = () => {
   const { data: noteMembership } = useProfileNoteMembership();
   const { data: taskMembership } = useProfileTaskMembership();
   const { toast, flash, dismiss: dismissToast, handleAnimationEnd } = useFeedbackToast();
+  const { decks, index: deckIndex } = useDeckData();
+  const deckColor = useDeckColor();
 
   /* ---------- URL state: type filter, tag filter, open note ---------- */
 
-  // Every Library filter (docs/library-views.md)
-  const urlFilters = useMemo<LibraryFilters>(
-    () =>
-      parseLibraryFilters({
-        type: searchParams.get(TYPE_PARAM),
-        source: searchParams.get(SOURCE_PARAM),
-        space: searchParams.get(SPACE_PARAM),
-        tags: searchParams.get(TAGS_PARAM),
-        untagged: searchParams.get(UNTAGGED_PARAM),
-      }),
-    [searchParams],
-  );
-  const selectedTypes = urlFilters.types;
-  const selectedTagIds = urlFilters.tagIds;
-  const includeUntagged = urlFilters.untagged;
-  const selectedSources = urlFilters.sources;
+  // The search as the URL has it: the chips (every operator and facet) and the words
+  const urlQuery = useMemo<SearchQuery>(() => {
+    const params = {} as QueryParams;
+    QUERY_KEYS.forEach((key) => {
+      params[key] = searchParams.get(QUERY_PARAM_NAMES[key]);
+    });
+    return parseQueryParams(params);
+  }, [searchParams]);
+  /** What the chips stand for: the URL's search without the plain words (those live in the field). */
+  const chipQuery = useMemo(() => withoutWords(urlQuery), [urlQuery]);
   const sortParam = searchParams.get(SORT_PARAM);
   const sort = useMemo(() => parseSort(sortParam), [sortParam]);
   const openNoteId = searchParams.get(NOTE_PARAM);
@@ -291,14 +327,6 @@ const StreamPage = () => {
       );
     },
     [setSearchParams],
-  );
-
-  const setListParam = useCallback(
-    (params: URLSearchParams, key: string, values: string[]) => {
-      if (values.length === 0) params.delete(key);
-      else params.set(key, values.join(','));
-    },
-    [],
   );
 
   const openNote = useCallback(
@@ -331,14 +359,6 @@ const StreamPage = () => {
     [updateParams],
   );
 
-  const toggleListValue = useCallback(
-    (key: string, values: readonly string[], value: string) =>
-      updateParams((params) =>
-        setListParam(params, key, values.includes(value) ? values.filter((v) => v !== value) : [...values, value]),
-      ),
-    [setListParam, updateParams],
-  );
-
   const setSort = useCallback(
     (next: LibrarySort) =>
       updateParams((params) => {
@@ -351,19 +371,19 @@ const StreamPage = () => {
 
   const sortBy = useCallback((field: SortField) => setSort(nextSort(sort, field)), [setSort, sort]);
 
-  // J opens the Journal from anywhere outside a text field (the docked
-  // Journal panel was cut with Memory Cards, x04)
+  // J switches to the Timeline layout (what the Journal was) from anywhere
+  // outside a text field
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'j' || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement;
       if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
       event.preventDefault();
-      navigate(JOURNAL_PATH);
+      setView('timeline');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [navigate]);
+  }, [setView]);
 
   /* ---------- Page chrome effects ---------- */
 
@@ -412,7 +432,7 @@ const StreamPage = () => {
     return map;
   }, [allItems]);
 
-  /** Space ids per item key, for the Space filter, the Table and sorting by space. */
+  /** Space ids per item key: the decks made from spaces follow them; the Table sorts by them. */
   const spacesByItem = useMemo(
     () => spaceIdsByItem({ links: linkMembership, notes: noteMembership, tasks: taskMembership }),
     [linkMembership, noteMembership, taskMembership],
@@ -420,62 +440,37 @@ const StreamPage = () => {
 
   const spaceById = useMemo(() => new Map((profiles ?? []).map((p) => [p.id, p])), [profiles]);
 
-  // Ids from a deleted space or tag (in an old link or saved view) are ignored
-  // once spaces and tags have loaded
-  const activeFilters = useMemo(
-    () =>
-      profiles && tags
-        ? sanitizeFilters(urlFilters, {
-            spaceIds: new Set(profiles.map((p) => p.id)),
-            tagIds: new Set(tags.map((t) => t.id)),
-          })
-        : urlFilters,
-    [profiles, tags, urlFilters],
-  );
+  // The saved-view part of the search (types, sources, spaces, tags). Ids
+  // from a deleted space or tag (an old link, a saved view) are ignored once
+  // spaces and tags have loaded
+  const activeFilters = useMemo<LibraryFilters>(() => {
+    const filters: LibraryFilters = {
+      types: chipQuery.types,
+      sources: chipQuery.sources,
+      spaces: chipQuery.spaces,
+      tagIds: chipQuery.tagIds,
+      untagged: chipQuery.untagged,
+    };
+    return profiles && tags
+      ? sanitizeFilters(filters, {
+          spaceIds: new Set(profiles.map((p) => p.id)),
+          tagIds: new Set(tags.map((t) => t.id)),
+        })
+      : filters;
+  }, [chipQuery, profiles, tags]);
 
-  // A capture while the Space filter holds exactly one space is filed there
-  // (DESIGN.md: active filters apply to captures)
-  const captureSpaceId =
-    activeFilters.spaces.length === 1 && activeFilters.spaces[0] !== UNFILED ? activeFilters.spaces[0] : null;
-
-  const matchesType = useCallback(
-    (item: StreamItem) => matchesTypeFilter(item.type, selectedTypes),
-    [selectedTypes],
+  /** What's typed, read as a search (operators and all). Parsed once per keystroke. */
+  const typedQuery = useMemo(() => parseQueryText(gridSearch), [gridSearch]);
+  /** The whole search: the chips plus what's being typed. */
+  const liveQuery = useMemo<SearchQuery>(
+    () => mergeQueries({ ...chipQuery, spaces: activeFilters.spaces, tagIds: activeFilters.tagIds }, typedQuery),
+    [activeFilters.spaces, activeFilters.tagIds, chipQuery, typedQuery],
   );
-
-  const matchesTags = useCallback(
-    (item: StreamItem) => {
-      if (selectedTagIds.length === 0 && !includeUntagged) return true;
-      return matchesTagFilter(
-        item.tags.map((tag) => tag.id),
-        selectedTagIds,
-        includeUntagged,
-      );
-    },
-    [includeUntagged, selectedTagIds],
-  );
-
-  const matchesSearch = useCallback(
-    (item: StreamItem) => itemMatchesSearch(item, gridSearch),
-    [gridSearch],
-  );
+  const searching = !isEmptyQuery(liveQuery);
 
   const spacesOf = useCallback(
     (key: string) => spacesByItem.get(key) ?? [],
     [spacesByItem],
-  );
-
-  /** Source + Space filters (the type and tag rows keep their own counts). */
-  const matchesPlace = useCallback(
-    (item: StreamItem) => {
-      if (selectedSources.length === 0 && activeFilters.spaces.length === 0) return true;
-      return matchesLibraryFilters(
-        item,
-        { types: [], tagIds: [], untagged: false, sources: selectedSources, spaces: activeFilters.spaces },
-        { spacesOf },
-      );
-    },
-    [activeFilters.spaces, selectedSources, spacesOf],
   );
 
   const spaceNamesOf = useCallback(
@@ -483,15 +478,90 @@ const StreamPage = () => {
     [spaceById, spacesOf],
   );
 
-  const filteredItems = useMemo(
-    () =>
-      sortItems(
-        allItems.filter((item) => matchesType(item) && matchesPlace(item) && matchesTags(item) && matchesSearch(item)),
-        sort,
-        { spaceNamesOf },
-      ),
-    [matchesPlace, matchesSearch, matchesTags, matchesType, allItems, sort, spaceNamesOf],
+  /** The search as one test, built once per change (core compileQuery), run on every card. */
+  const itemTest = useMemo(
+    () => compileQuery(liveQuery, { spacesOf, decksOf: deckIndex.decksOf, deckHas: deckIndex.deckHas, resolveDeck: deckIndex.resolveDeck }),
+    [deckIndex, liveQuery, spacesOf],
   );
+  const jotTest = useMemo(() => compileJotQuery(liveQuery), [liveQuery]);
+
+  const filteredItems = useMemo(
+    () => sortItems(searching ? allItems.filter(itemTest) : allItems, sort, { spaceNamesOf }),
+    [allItems, itemTest, searching, sort, spaceNamesOf],
+  );
+
+  /* ---------- The search in the URL: chips, and the words once typing pauses ---------- */
+
+  const typedWordsRef = useRef('');
+  typedWordsRef.current = parseQueryText(searchQuery).words.join(' ');
+  /** The `q` this page last wrote: any other value came from outside (Back, a link, ⌘K). */
+  const writtenQ = useRef<string | null>(searchParams.get(QUERY_PARAM));
+
+  /** Write a search to the URL: `chips` as its facets, with `words` (default: what's in the field). */
+  const writeQuery = useCallback(
+    (chips: SearchQuery, words: string = typedWordsRef.current, replace = false) => {
+      const values = formatQueryParams({ ...chips, words: words.split(/\s+/).filter(Boolean) });
+      writtenQ.current = values.q;
+      updateParams((params) => {
+        QUERY_KEYS.forEach((key) => {
+          const value = values[key];
+          if (value) params.set(QUERY_PARAM_NAMES[key], value);
+          else params.delete(QUERY_PARAM_NAMES[key]);
+        });
+      }, replace);
+    },
+    [updateParams],
+  );
+
+  // The words follow the field into the URL a beat after typing stops (a URL
+  // about to be saved isn't a search and stays out)
+  const settledText = useDebouncedValue(searchQuery, 350);
+  useEffect(() => {
+    if (settledText !== searchQuery) return;
+    const typing = settledText.trim();
+    const words = typing && isUrlLike(typing.toLowerCase()) ? '' : parseQueryText(settledText).words.join(' ');
+    const wanted = formatQueryWords({ words: words.split(/\s+/).filter(Boolean), phrases: chipQuery.phrases, exclude: chipQuery.exclude }) || null;
+    if (wanted === (searchParams.get(QUERY_PARAM) || null)) return;
+    writeQuery(chipQuery, words, true);
+  }, [chipQuery, searchParams, searchQuery, settledText, writeQuery]);
+
+  // A `q` this page didn't write (Back, a saved view, a link): the field follows it
+  const urlQ = searchParams.get(QUERY_PARAM);
+  useEffect(() => {
+    if (urlQ === writtenQ.current) return;
+    writtenQ.current = urlQ;
+    setSearchQuery(parseQueryText(urlQ ?? '').words.join(' '));
+  }, [urlQ]);
+
+  const setChipQuery = useCallback((next: SearchQuery) => writeQuery(withoutWords(next)), [writeQuery]);
+
+  /** Operators in the field become chips; the plain words stay. `keepTyping`: a space was pressed. */
+  const stackOperators = useCallback(
+    (keepTyping: boolean) => {
+      const typed = parseQueryText(searchQuery);
+      const words = typed.words.join(' ');
+      const nextText = keepTyping && words ? `${words} ` : words;
+      typedWordsRef.current = words;
+      setSearchQuery(nextText);
+      writeQuery(withoutWords(mergeQueries(chipQuery, typed)), words);
+    },
+    [chipQuery, searchQuery, writeQuery],
+  );
+
+  const clearSearch = useCallback(() => {
+    typedWordsRef.current = '';
+    setSearchQuery('');
+    writeQuery(withoutWords({ ...urlQuery, phrases: [], exclude: [], sites: [], types: [], kinds: [], sources: [], saved: null, decks: [], in: null, spaces: [], tagIds: [], untagged: false }), '');
+  }, [urlQuery, writeQuery]);
+
+  // An old `?space=<id>` link (the Library's space pills): the same cards are
+  // that space's deck now, so it becomes the `deck:` chip
+  useEffect(() => {
+    if (chipQuery.spaces.length !== 1 || chipQuery.spaces[0] === UNFILED) return;
+    const deck = decks.find((one) => deckSpaceId(one) === chipQuery.spaces[0]);
+    if (!deck) return;
+    writeQuery({ ...chipQuery, spaces: [], decks: [...chipQuery.decks.filter((id) => id !== deck.id), deck.id] }, undefined, true);
+  }, [chipQuery, decks, writeQuery]);
 
   const openItems = useMemo(
     () => filteredItems.filter((item) => !isDoneTask(item)),
@@ -533,10 +603,6 @@ const StreamPage = () => {
     },
     [toggleItemSelection],
   );
-
-  /* ---------- Capture ---------- */
-
-  const rawInput = searchQuery.trim();
 
   /* ---------- Item behaviors ---------- */
 
@@ -680,8 +746,7 @@ const StreamPage = () => {
   }, [allLinks, expandedLink, expandedLinkId, setExpandedLinkId]);
 
   // Pins follow the top bar: this space's when one space is chosen, the global ones otherwise
-  const pinScope = usePinScope();
-  const pinsApi = usePins(pinScope.spaceId);
+  const pinsApi = usePins(null);
   const expandedIsPinned = expandedLinkId ? pinsApi.isPinned(expandedLinkId) : false;
 
   const handleOpenLinkDetails = useCallback(
@@ -745,7 +810,6 @@ const StreamPage = () => {
 
   const pageRef = useRef<HTMLDivElement>(null);
   const selectionAnchorRef = useRef<string | null>(null);
-  const addToSpace = useAddToSpace(flash);
 
   const visibleKeySet = useMemo(() => new Set(filteredItems.map((item) => item.key)), [filteredItems]);
   const hiddenSelectedCount = selectedItemKeys.filter((key) => !visibleKeySet.has(key)).length;
@@ -1050,29 +1114,9 @@ const StreamPage = () => {
     },
     [dismissToast, flash],
   );
-  const activeSpaceFilter = activeFilters.spaces;
-
   /* ---------- Copy ---------- */
 
-  const hasActiveFilters =
-    rawInput.length > 0 ||
-    selectedTypes.length > 0 ||
-    selectedSources.length > 0 ||
-    activeSpaceFilter.length > 0 ||
-    selectedTagIds.length > 0 ||
-    includeUntagged;
-  const typeLabel =
-    selectedTypes.length === 1
-      ? ITEM_TYPES.find((t) => t.key === selectedTypes[0])?.plural.toLowerCase() ?? 'items'
-      : 'items';
-
-  const emptyTitle = hasActiveFilters ? `No ${typeLabel} match` : 'Nothing here yet';
-  const emptySubtitle = hasActiveFilters
-    ? rawInput
-      ? 'Other types may match — check the search results above, or press ⌘↵ to save what you typed.'
-      : 'Try another type, or clear the filters.'
-    : 'Paste a URL or type a thought above to capture it.';
-
+  const rawInput = searchQuery.trim();
 
   const selectedKeySet = useMemo(() => new Set(selectedItemKeys), [selectedItemKeys]);
 
@@ -1093,51 +1137,24 @@ const StreamPage = () => {
 
   /** What the stream shows: a new value is a new query (scroll to top, crossfade). */
   const gridQueryKey = useMemo(
-    () => JSON.stringify([activeFilters, gridSearch.trim().toLowerCase(), sort]),
-    [activeFilters, gridSearch, sort],
+    () => JSON.stringify([liveQuery, sort]),
+    [liveQuery, sort],
   );
 
   // A new set of results fades in over the old (opacity only, ≤300ms) rather
   // than snapping; the old results stay up until the new ones are ready
   const streamBodyRef = useRef<HTMLDivElement>(null);
-  // The sticky bar (StickyBar) slides in once the space pills scroll away
-  const pillsRef = useRef<HTMLDivElement | null>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
-  /**
-   * Where a new query starts. On a phone the field sits at the bottom, so
-   * while you type in it the results start under the hero, the space pills
-   * at the top: from the top of the page they'd be behind the field and the
-   * keyboard. Otherwise the top (0).
-   */
-  const queryTop = useCallback((): number => {
-    const pills = pillsRef.current;
-    const scroller = pills?.closest('.mc-shell-main');
-    if (!pills || !scroller || !isPhone() || document.activeElement !== fieldRef.current) return 0;
-    const clock = parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0;
-    return Math.max(0, Math.round(pills.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - clock - 12));
-  }, []);
-  /** Focusing the field on a phone brings the results up to where they'll show. */
-  const showResultsArea = useCallback(() => {
-    requestAnimationFrame(() => {
-      const scroller = pillsRef.current?.closest('.mc-shell-main');
-      const top = queryTop();
-      if (scroller && top > scroller.scrollTop) scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    });
-  }, [queryTop]);
   const shownQueryKey = useRef(gridQueryKey);
   useLayoutEffect(() => {
     if (shownQueryKey.current === gridQueryKey) return;
     shownQueryKey.current = gridQueryKey;
-    // Nothing matched (no grid to start the query itself): the same place
-    const typingAt = queryTop();
-    const page = pillsRef.current?.closest('.mc-shell-main');
-    if (typingAt && page) page.scrollTop = typingAt;
     const body = streamBodyRef.current;
     if (!body) return;
     if (view !== 'grid') body.scrollTop = 0; // the grid keeps its own scroll memory
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     body.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-  }, [gridQueryKey, queryTop, view]);
+  }, [gridQueryKey, view]);
 
   /** Whether a link card is image-first (a preview that hasn't failed). */
   const previewUrlOf = useCallback(
@@ -1357,9 +1374,7 @@ const StreamPage = () => {
 
   /* ---------- The Cards page (Memory Cards, design/memory-cards) ---------- */
 
-  // One space chosen → its pill fills, the hero names it, captures file there
-  const mcSpaceId = captureSpaceId;
-  const { labelFor } = useCardLabels(mcSpaceId);
+  const { labelFor } = useCardLabels(null);
   const { data: allJots } = useAllSelfMessages();
   const captureRef = useRef<CaptureSheetHandle>(null);
   const closeCapture = useCallback(() => setSearchQuery(''), []);
@@ -1370,7 +1385,6 @@ const StreamPage = () => {
   /** Save `text` as it is: a link as a link, anything else as a jot, into the chosen space. */
   const saveNow = (text: string) => {
     const result = parseComposer(text, []);
-    const space = mcSpaceId ? spaceById.get(mcSpaceId) : undefined;
     let undo: () => void;
     if (result.kind === 'link') {
       const existing = findSavedLink(allLinks ?? [], result.url);
@@ -1378,14 +1392,14 @@ const StreamPage = () => {
         flash('Already saved.', { label: 'Open', onClick: () => setExpandedLinkId(existing.id) });
         return;
       }
-      const { id } = saveLink(result.url, space ? [space] : []);
+      const { id } = saveLink(result.url, []);
       undo = () => deleteLink(id);
     } else {
-      const { id } = createJot({ body: text.trim(), profile_id: mcSpaceId });
+      const { id } = createJot({ body: text.trim(), profile_id: null });
       undo = () => deleteJot(id);
     }
     cue('confirm');
-    flash(space ? `Saved to ${space.name}.` : 'Saved.', { label: 'Undo', onClick: undo });
+    flash('Saved.', { label: 'Undo', onClick: undo });
   };
   /** The field's Paste: a link is saved there and then, anything else opens the sheet. */
   const saveClipboard = (text: string) => (parseComposer(text, []).kind === 'link' ? saveNow(text) : captureRef.current?.open(text));
@@ -1396,26 +1410,19 @@ const StreamPage = () => {
     setSearchQuery('');
   };
   const [viewPanelOpen, setViewPanelOpen] = useState(false);
-  const [moveKeys, setMoveKeys] = useState<string[] | null>(null);
-  const [newSpaceOpen, setNewSpaceOpen] = useState(false);
   const viewButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Jots join the grid only in the plain, date-ordered view (cardsGrid.ts)
-  const mcJotsEligible = gridShowsJots({
-    types: selectedTypes,
-    sources: selectedSources,
-    tagIds: selectedTagIds,
-    untagged: includeUntagged,
-    sortField: sort.field,
-    sortDirection: sort.direction,
-  });
+  // Jots join the grid only in date order, newest first (cardsGrid.ts); a
+  // search that asks for a type, a site or a deck leaves them out (core
+  // compileJotQuery)
+  const mcJotsEligible = (sort.field === 'updated' || sort.field === 'saved') && sort.direction === 'desc';
   const mcJots = useMemo(() => {
     if (!allJots) return [];
     if (!mcJotsEligible) return [];
     return allJots
-      .filter((jot) => !hiddenJotIds.has(jot.id) && jotMatches(jot, activeFilters.spaces, gridSearch, UNFILED))
+      .filter((jot) => !hiddenJotIds.has(jot.id) && jotTest(jot))
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [activeFilters.spaces, allJots, gridSearch, hiddenJotIds, mcJotsEligible]);
+  }, [allJots, hiddenJotIds, jotTest, mcJotsEligible]);
   const mcJotsById = useMemo(() => new Map(mcJots.map((jot) => [jot.id, jot])), [mcJots]);
 
   // Tasks are cards in the grid (the task band is gone); done ones stay in Tasks
@@ -1502,7 +1509,7 @@ const StreamPage = () => {
   });
   const openJotCard = useStableCallback((jot: SelfMessage) => {
     if (selectionMode) toggleItemSelection(`jot:${jot.id}`);
-    else navigate(`${JOURNAL_PATH}?jot=${jot.id}`);
+    else navigate(timelineJotPath(jot.id));
   });
   const activateNoteCard = useStableCallback((note: NoteWithTags) => {
     if (selectionMode) toggleSelectNote(note.id);
@@ -1552,31 +1559,14 @@ const StreamPage = () => {
     );
   };
 
-  /** Where a space pill goes: this page with only that space chosen (other filters kept). */
-  const spaceHref = useCallback(
-    (spaceId: string | null) => {
-      const params = new URLSearchParams(searchParams);
-      params.delete(NOTE_PARAM);
-      params.delete(LINK_PARAM);
-      if (spaceId) params.set(SPACE_PARAM, spaceId);
-      else params.delete(SPACE_PARAM);
-      const query = params.toString();
-      return `${LIBRARY_PATH}${query ? `?${query}` : ''}`;
-    },
-    [searchParams],
-  );
-
   const resetView = useCallback(() => {
     updateParams((params) => {
-      [TYPE_PARAM, SOURCE_PARAM, SORT_PARAM, TAGS_PARAM, UNTAGGED_PARAM, VIEW_PARAM].forEach((key) => params.delete(key));
-      if (activeFilters.spaces.includes(UNFILED)) params.delete(SPACE_PARAM);
+      [SORT_PARAM, VIEW_PARAM].forEach((key) => params.delete(key));
     });
-    storeView('grid');
-  }, [activeFilters.spaces, updateParams]);
+    storeView(defaultView());
+  }, [updateParams]);
 
-  const unfiledOnly = activeFilters.spaces.length === 1 && activeFilters.spaces[0] === UNFILED;
-  const mcViewCustomised =
-    selectedTypes.length > 0 || selectedSources.length > 0 || unfiledOnly || !sameSort(sort, SORT_OPTIONS[0]) || view !== 'grid';
+  const mcViewCustomised = !sameSort(sort, SORT_OPTIONS[0]) || chosenView !== defaultView();
 
   // “/” puts the cursor in the save/search field
   useEffect(() => {
@@ -1591,14 +1581,42 @@ const StreamPage = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const mcSpace = mcSpaceId ? spaceById.get(mcSpaceId) : undefined;
-  const mcHeroName =
-    activeView && activeView.id !== 'everything' ? activeView.name : mcSpace ? mcSpace.name : 'Everything';
-  const heroRef = useFitHero(mcHeroName);
+  const mcHeroName = activeView && activeView.id !== 'everything' ? activeView.name : 'Everything';
 
-  /* ---------- Decks (docs/decks.md): Save as deck…, Add to deck…, Open all ---------- */
+  /* ---------- Chips and facets ---------- */
 
-  const [deckSheet, setDeckSheet] = useState<{ linkIds: string[]; title?: string } | null>(null);
+  const deckById = useMemo(() => new Map(decks.map((deck) => [deck.id, deck])), [decks]);
+  const queryNames = useMemo(
+    () => ({
+      deck: (value: string) => deckById.get(value)?.name,
+      space: (id: string) => spaceById.get(id)?.name,
+      tag: (id: string) => (tags ?? []).find((tag) => tag.id === id)?.name,
+    }),
+    [deckById, spaceById, tags],
+  );
+  const shownChipQuery = useMemo(
+    () => ({ ...chipQuery, spaces: activeFilters.spaces, tagIds: activeFilters.tagIds }),
+    [activeFilters.spaces, activeFilters.tagIds, chipQuery],
+  );
+  const chips = useMemo(() => queryChips(shownChipQuery, queryNames), [queryNames, shownChipQuery]);
+  const facetSites = useMemo(() => topSites(allItems, 10), [allItems]);
+  const facetDecks = useMemo(
+    () => decksByRecent(decks).slice(0, 14).map((deck) => ({ id: deck.id, name: deck.name, color: deckColor(deck) })),
+    [deckColor, decks],
+  );
+  const removeQueryChip = useCallback((chip: QueryChip) => setChipQuery(removeChip(chipQuery, chip)), [chipQuery, setChipQuery]);
+
+  /* ---------- Decks (docs/decks.md): Save as deck (S), Add to deck (A), Open (O) ---------- */
+
+  /** Save as deck is open: from the search as it is, or from the cards selected. */
+  const [saveDeck, setSaveDeck] = useState<null | 'search' | 'selection'>(null);
+  /** The Add to deck picker is open for these links. */
+  const [pickFor, setPickFor] = useState<null | { linkIds: string[]; anchor: HTMLElement | null }>(null);
+  const saveDeckButtonRef = useRef<HTMLButtonElement>(null);
+  const selectionNewDeckRef = useRef<HTMLButtonElement>(null);
+  const selectionAddRef = useRef<HTMLButtonElement>(null);
+  const itemsRef = useRef(itemsByKey);
+  itemsRef.current = itemsByKey;
   /** The links among some item keys, in that order. */
   const linksAmong = useCallback(
     (keys: readonly string[]): LinkWithTag[] =>
@@ -1623,8 +1641,7 @@ const StreamPage = () => {
   // The hero's count: the same in every layout and on every device (core
   // stream/cardsCount.ts). Exact database totals when nothing is filtered.
   const { data: itemCounts } = useItemCounts();
-  const mcPlain =
-    mcJotsEligible && activeFilters.spaces.length === 0 && !gridSearch.trim() && selectedTypes.length === 0 && selectedSources.length === 0;
+  const mcPlain = mcJotsEligible && !searching;
   const mcShownCount = cardsCount({ plain: mcPlain, openItems: openItems.length, jots: mcJots.length, counts: itemCounts });
   // List and Table list done tasks and leave jots to the grid; say so when that changes the number
   const mcLayoutNote =
@@ -1642,11 +1659,273 @@ const StreamPage = () => {
   const heldLayoutNote = !mcLayoutNote && view !== 'grid' && gridSearch.trim() ? lastLayoutNote.current : null;
   const openLinkItem = expandedLinkId ? itemsByKey.get(itemKey('link', expandedLinkId)) : undefined;
   const openLink = openLinkItem?.type === 'link' ? openLinkItem.link : null;
+  /** The decks the open card is in right now. */
+  const openLinkDecks = useMemo(
+    () =>
+      openLink
+        ? deckIndex.decksOf(itemKey('link', openLink.id)).flatMap((id) => {
+            const deck = deckById.get(id);
+            return deck ? [{ id, name: deck.name, color: deckColor(deck), to: deckPath(id) }] : [];
+          })
+        : [],
+    [deckById, deckColor, deckIndex, openLink],
+  );
+
+  /** What Save as deck would fix in place when it doesn't follow the search: the links shown now. */
+  const matchedLinks = useMemo(
+    () => (saveDeck === 'search' ? linksAmong(filteredItems.map((item) => item.key)) : NO_LINKS),
+    [filteredItems, linksAmong, saveDeck],
+  );
+  const saveDeckLinks = saveDeck === 'selection' ? selectedLinks : matchedLinks;
+  /** A name to start from: the search's words, else the site most of them are from. */
+  const saveDeckName = useMemo(() => {
+    const fromSearch = saveDeck === 'search' ? suggestDeckName(liveQuery, queryNames) : null;
+    if (fromSearch) return fromSearch;
+    const counts = new Map<string, number>();
+    saveDeckLinks.forEach((link) => {
+      const host = getHostname(link.url).replace(/^www\./, '');
+      if (host) counts.set(host, (counts.get(host) ?? 0) + 1);
+    });
+    const top = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return top && top[1] * 2 >= saveDeckLinks.length ? top[0] : 'New deck';
+  }, [liveQuery, queryNames, saveDeck, saveDeckLinks]);
+
+  const openSaveAsDeck = useStableCallback(() => {
+    if (selectedItemKeys.length > 0) {
+      if (selectedLinks.length === 0) flash('Only links go in a deck. Select some link cards first.');
+      else setSaveDeck('selection');
+    } else if (searching) setSaveDeck('search');
+    else flash('Search or select some cards first, then press S.');
+  });
+
+  /** The card under the pointer, or the one with focus: what X, A and O act on. */
+  const hoverKeyRef = useRef<string | null>(null);
+  const pointedKey = useCallback(() => {
+    const focused = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>('[data-item-key]')?.dataset.itemKey;
+    return focused ?? hoverKeyRef.current;
+  }, []);
+
+  const openDeckPicker = useStableCallback((anchor: HTMLElement | null = null) => {
+    let linkIds = selectedLinks.map((link) => link.id);
+    if (selectedItemKeys.length === 0) {
+      const key = pointedKey();
+      const item = key ? itemsByKey.get(key) : undefined;
+      linkIds = item?.type === 'link' && !item.link.id.startsWith('temp-') ? [item.link.id] : [];
+      if (linkIds.length === 0) return flash(key ? 'Only links go in a deck.' : 'Point at a card or select some, then press A.');
+    } else if (linkIds.length === 0) return flash('Only links go in a deck. Select some link cards first.');
+    setPickFor({ linkIds, anchor });
+  });
+
+  const copySelected = useStableCallback(async (format: 'links' | 'markdown') => {
+    const text = selectedLinks.map((link) => (format === 'markdown' ? `- [${getLinkTitle(link).replace(/[[\]]/g, '')}](${link.url})` : link.url)).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      flash(`Copied ${selectedLinks.length} link${selectedLinks.length === 1 ? '' : 's'}.`);
+    } catch {
+      flash('Couldn’t copy. Check the browser’s clipboard permission.');
+    }
+  });
+
+  const shareSelected = useStableCallback(async () => {
+    const text = selectedLinks.map((link) => link.url).join('\n');
+    if (!navigator.share) return copySelected('links');
+    try {
+      await navigator.share(selectedLinks.length === 1 ? { url: selectedLinks[0].url, title: getLinkTitle(selectedLinks[0]) } : { text });
+    } catch {
+      // Put away: nothing to say
+    }
+  });
+
+  // S saves as a deck, A adds to one, X selects the card pointed at, O opens
+  // it and ⇧O opens every selected link; Esc clears the search once nothing
+  // is selected (the selection's own Esc is above)
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      const editing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (editing || openNoteId || saveDeck || pickFor || document.querySelector('dialog[open]')) return;
+      const key = event.key.toLowerCase();
+      if (event.key === 'Escape') {
+        if (selectionMode || !(searching || searchQuery)) return;
+        event.preventDefault();
+        clearSearch();
+      } else if (key === 's' && !event.shiftKey) {
+        event.preventDefault();
+        openSaveAsDeck();
+      } else if (key === 'a' && !event.shiftKey) {
+        event.preventDefault();
+        openDeckPicker(selectedItemKeys.length > 0 ? selectionAddRef.current : null);
+      } else if (key === 'x' && !event.shiftKey) {
+        const pointed = pointedKey();
+        const item = pointed ? itemsByKey.get(pointed) : undefined;
+        if (!item || isPendingItem(item)) return;
+        event.preventDefault();
+        if (!selectionMode) {
+          setExpandedLinkId(null);
+          setSelectionMode(true);
+        }
+        toggleItemSelection(item.key);
+        selectionAnchorRef.current = item.key;
+      } else if (key === 'o') {
+        if (event.shiftKey) {
+          if (selectedLinks.length === 0) return;
+          event.preventDefault();
+          openAll(selectedLinks, { name: `${selectedLinks.length} selected`, say: flash });
+          return;
+        }
+        const pointed = pointedKey();
+        const item = pointed ? itemsByKey.get(pointed) : undefined;
+        if (!item) return;
+        event.preventDefault();
+        if (item.type === 'link') openUrlInBackgroundTab(item.link.url);
+        else if (item.type === 'note') openNote(item.id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    clearSearch,
+    flash,
+    itemsByKey,
+    openDeckPicker,
+    openNote,
+    openNoteId,
+    openSaveAsDeck,
+    pickFor,
+    pointedKey,
+    saveDeck,
+    searchQuery,
+    searching,
+    selectedItemKeys.length,
+    selectedLinks,
+    selectionMode,
+    setExpandedLinkId,
+    setSelectionMode,
+    toggleItemSelection,
+  ]);
+
+  // The card under the pointer (for X, A, O), and a long press to start
+  // selecting on a phone
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page) return;
+    const keyAt = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-item-key]')?.dataset.itemKey ?? null;
+    const onOver = (event: MouseEvent) => {
+      hoverKeyRef.current = keyAt(event.target);
+    };
+    let press: ReturnType<typeof setTimeout> | null = null;
+    let pressed = false;
+    const cancel = () => {
+      if (press) clearTimeout(press);
+      press = null;
+    };
+    const onTouchStart = (event: TouchEvent) => {
+      cancel();
+      pressed = false;
+      const key = keyAt(event.target);
+      if (!key || event.touches.length !== 1 || !(event.target as HTMLElement).closest('.memex-stream-body:not(.is-timeline)')) return;
+      press = setTimeout(() => {
+        press = null;
+        const item = itemsRef.current.get(key);
+        if (!item || isPendingItem(item)) return;
+        pressed = true;
+        const state = useAppStore.getState();
+        if (!state.selectionMode) setSelectionMode(true);
+        if (!state.selectedItemKeys.includes(key)) toggleItemSelection(key);
+        selectionAnchorRef.current = key;
+        navigator.vibrate?.(8);
+      }, 480);
+    };
+    // The tap that ends a long press isn't a tap on the card
+    const onClick = (event: MouseEvent) => {
+      if (!pressed) return;
+      pressed = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const onContext = (event: Event) => {
+      if (pressed || press) event.preventDefault();
+    };
+    page.addEventListener('mouseover', onOver);
+    page.addEventListener('touchstart', onTouchStart, { passive: true });
+    page.addEventListener('touchmove', cancel, { passive: true });
+    page.addEventListener('touchend', cancel);
+    page.addEventListener('touchcancel', cancel);
+    page.addEventListener('click', onClick, true);
+    page.addEventListener('contextmenu', onContext);
+    return () => {
+      cancel();
+      page.removeEventListener('mouseover', onOver);
+      page.removeEventListener('touchstart', onTouchStart);
+      page.removeEventListener('touchmove', cancel);
+      page.removeEventListener('touchend', cancel);
+      page.removeEventListener('touchcancel', cancel);
+      page.removeEventListener('click', onClick, true);
+      page.removeEventListener('contextmenu', onContext);
+    };
+  }, [setSelectionMode, toggleItemSelection]);
+
+  // The Timeline has no selection (jots can't go in a deck): leaving the
+  // other layouts ends one
+  useEffect(() => {
+    if (view === 'timeline' && selectionMode) exitSelection();
+  }, [exitSelection, selectionMode, view]);
+
+  /** The Timeline's own count (it reads the Journal's entries itself). */
+  const [timelineCount, setTimelineCount] = useState<number | undefined>(undefined);
+
+  /** The field's keys: Enter and space stack operators as chips; Backspace takes the last chip; Esc clears. */
+  const onFieldKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const atEnd = input.selectionStart === searchQuery.length && input.selectionEnd === searchQuery.length;
+    if (event.key === 'Enter') {
+      // Holding Enter down doesn't reopen the sheet it just closed
+      if (event.repeat) return event.preventDefault();
+      const typed = parseQueryText(searchQuery);
+      if (!hasOpenQuote(searchQuery) && hasOperators(typed) && (EXPLICIT_OPERATOR.test(searchQuery) || typed.words.length === 0)) {
+        event.preventDefault();
+        stackOperators(false);
+      }
+    } else if (event.key === ' ' && atEnd && !hasOpenQuote(searchQuery) && LAST_TOKEN_OPERATOR.test(searchQuery) && hasOperators(parseQueryText(searchQuery))) {
+      event.preventDefault();
+      stackOperators(true);
+    } else if (event.key === 'Backspace' && searchQuery === '' && chips.length > 0) {
+      event.preventDefault();
+      removeQueryChip(chips[chips.length - 1]);
+    } else if (event.key === 'Escape') {
+      if (selectionMode) {
+        event.preventDefault();
+        exitSelection();
+      } else if (searchQuery) {
+        event.preventDefault();
+        typedWordsRef.current = '';
+        setSearchQuery('');
+      } else if (chips.length > 0) {
+        event.preventDefault();
+        clearSearch();
+      } else input.blur();
+    }
+  };
+
 
   const renderCardsPage = () => {
     const emptyLibrary = loadState === 'ready' && allItems.length === 0 && (allJots?.length ?? 0) === 0;
     let body: ReactNode;
-    if (loadState === 'failed') {
+    if (view === 'timeline') {
+      body = (
+        <TimelineView
+          filtered={searching}
+          itemsByKey={itemsByKey}
+          itemTest={itemTest}
+          jotTest={jotTest}
+          flash={flash}
+          dismiss={dismissToast}
+          onCount={setTimelineCount}
+          onClear={clearSearch}
+        />
+      );
+    } else if (loadState === 'failed') {
       body = (
         <EmptySlot
           color="var(--mc-coral)"
@@ -1679,30 +1958,30 @@ const StreamPage = () => {
     } else if ((view === 'grid' ? mcGridKeys.length === 0 : filteredItems.length === 0)) {
       body = (
         <EmptySlot
-          className={gridSearch.trim() ? 'is-search' : undefined}
+          className="is-search"
           glyph={<Search />}
-          title={gridSearch.trim() ? `Nothing matches “${gridSearch.trim()}”` : hasActiveFilters ? emptyTitle : 'All clear'}
+          title={rawInput ? `Nothing matches “${rawInput}”` : searching ? 'Nothing matches' : 'All clear'}
           body={
-            gridSearch.trim()
+            rawInput
               ? 'Press Enter to save it as a card instead.'
-              : hasActiveFilters
-                ? emptySubtitle
+              : searching
+                ? 'No card fits these chips. Take one off, or clear them.'
                 : 'Nothing open. Everything left is done.'
           }
           action={
-            gridSearch.trim() ? (
+            rawInput ? (
               <div className="mc-empty-actions">
                 <button type="button" className="mc-btn is-primary mc-save-typed" onClick={saveTyped}>
                   {typedIsLink ? 'Save this link' : 'Save as a jot'}
                 </button>
-                <button type="button" className="mc-btn is-quiet" onClick={() => setSearchQuery('')}>
+                <button type="button" className="mc-btn is-quiet" onClick={clearSearch}>
                   Clear search
                 </button>
               </div>
-            ) : hasActiveFilters ? (
-              <RouterLink className="mc-btn is-quiet" to={LIBRARY_PATH}>
+            ) : searching ? (
+              <button type="button" className="mc-btn is-quiet" onClick={clearSearch}>
                 Show everything
-              </RouterLink>
+              </button>
             ) : undefined
           }
         />
@@ -1769,14 +2048,13 @@ const StreamPage = () => {
           onPrefetch={prefetchCards}
           scrollKey={`mc|${gridQueryKey}`}
           restoreOnKeyChange={navigationType === 'POP'}
-          queryTop={queryTop}
           minColumnWidth={density === 'compact' ? GRID_MIN_COLUMN.compact[phone ? 'phone' : 'wide'] : GRID_MIN_COLUMN.cozy.wide}
         />
       );
     }
 
     return (
-      <div ref={pageRef} className={`mc-page mc-cards-page mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}`}>
+      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}`}>
         {openNoteItem ? (
           <NoteEditor
             note={openNoteItem}
@@ -1787,195 +2065,123 @@ const StreamPage = () => {
           />
         ) : (
           <>
-            <StickyBar
-              watch={pillsRef}
-              title={mcHeroName}
-              count={loadState === 'ready' ? mcShownCount : undefined}
-              pills={
-                <SpacePillRow
-                  compact
-                  spaces={profiles}
-                  colors={spaceColors}
-                  selectedId={mcSpaceId}
-                  allOn={activeFilters.spaces.length === 0}
-                  hrefFor={spaceHref}
-                  onAdd={(spaceId, keys) => addToSpace(spaceId, keys)}
-                />
+            <h1 className="mc-sr-only" tabIndex={-1}>
+              {mcHeroName}
+            </h1>
+            <EverythingBar
+              fieldRef={fieldRef}
+              value={searchQuery}
+              onChange={setSearchQuery}
+              onKeyDown={onFieldKeyDown}
+              onSubmit={() => captureRef.current?.open(searchQuery)}
+              onPasteSave={saveClipboard}
+              count={view === 'timeline' ? timelineCount : loadState === 'ready' && !arriving ? mcShownCount : undefined}
+              noun={view === 'timeline' ? ['entry', 'entries'] : ['card', 'cards']}
+              sort={sort}
+              onSort={setSort}
+              fixedOrder={view === 'timeline'}
+              chips={chips}
+              onRemoveChip={removeQueryChip}
+              onClear={clearSearch}
+              query={shownChipQuery}
+              onQuery={setChipQuery}
+              sites={facetSites}
+              decks={facetDecks}
+              saveDeckRef={saveDeckButtonRef}
+              onSaveAsDeck={openSaveAsDeck}
+              canSaveDeck={searching || selectedLinks.length > 0}
+              tools={
+                <>
+                  <DensityButton density={density} onChange={setDeviceDensity} />
+                  <button
+                    ref={viewButtonRef}
+                    type="button"
+                    className="mc-rb"
+                    aria-label="View options"
+                    aria-haspopup="dialog"
+                    aria-expanded={viewPanelOpen}
+                    onClick={() => setViewPanelOpen((open) => !open)}
+                  >
+                    <MoreHorizontal aria-hidden="true" />
+                    {mcViewCustomised && <span className="mc-dot-badge" aria-hidden="true" />}
+                  </button>
+                </>
               }
             />
-            <div className="mc-page-head">
-              <h1 ref={heroRef} className="mc-hero" tabIndex={-1}>
-                <span translate={mcSpace ? 'no' : undefined}>{mcHeroName}</span>
-                {loadState === 'ready' && !arriving && <sup aria-label={`${mcShownCount} cards`}>{numberFormat.format(mcShownCount)}</sup>}
-              </h1>
-              <div className="mc-page-tools">
-                <form
-                  className={`mc-field${searchQuery.trim() ? '' : ' is-empty'}`}
-                  role="search"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    captureRef.current?.open(searchQuery);
-                  }}
-                >
-                  <span className="mc-field-glyph" aria-hidden="true">
-                    <Search />
-                  </span>
-                  <label className="mc-sr-only" htmlFor="mc-cards-field">
-                    Search or save
-                  </label>
-                  <input
-                    id="mc-cards-field"
-                    ref={fieldRef}
-                    type="text"
-                    enterKeyHint="go"
-                    autoComplete="off"
-                    placeholder="Search or save a link, a thought…"
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    onFocus={showResultsArea}
-                    onKeyDown={(event) => {
-                      // Holding Enter down doesn't reopen the sheet it just closed
-                      if (event.key === 'Enter' && event.repeat) event.preventDefault();
-                      if (event.key === 'Escape' && searchQuery) {
-                        event.preventDefault();
-                        setSearchQuery('');
-                      }
-                    }}
-                    aria-describedby="mc-cards-field-hint"
-                  />
-                  <span id="mc-cards-field-hint" className="mc-sr-only">
-                    Typing filters your cards. Enter saves what you typed as a new card.
-                  </span>
-                  {searchQuery.trim() ? (
-                    <kbd className="mc-kb" aria-hidden="true">
-                      ↵ save
-                    </kbd>
-                  ) : (
-                    <kbd className="mc-kb" aria-hidden="true">
-                      /
-                    </kbd>
+            <ViewPanel
+              open={viewPanelOpen}
+              onClose={() => setViewPanelOpen(false)}
+              anchor={viewButtonRef.current}
+              layout={view}
+              onLayout={(next) => {
+                // Dense is the List: choosing the grid again brings the cards back
+                if (next === 'grid' && density === 'dense') setDeviceDensity('compact');
+                setView(next);
+              }}
+              sort={sort}
+              onSort={setSort}
+              tabs={viewTabs}
+              activeViewId={activeView?.id ?? null}
+              onOpenView={handleOpenView}
+              canSave={!activeView}
+              suggestedName={suggestedViewName}
+              onSave={handleSaveView}
+              canUpdate={canUpdateView}
+              onUpdate={handleUpdateView}
+              onRename={handleRenameView}
+              onDelete={handleDeleteView}
+              onReset={resetView}
+              canReset={mcViewCustomised}
+              density={density}
+              onDensity={setDeviceDensity}
+              hideTable={phone}
+              footer={
+                <>
+                  {searching && shownLinks.length > 0 && view !== 'timeline' && (
+                    <button
+                      type="button"
+                      className="mc-btn is-small"
+                      onClick={() => {
+                        setViewPanelOpen(false);
+                        openLinks(shownLinks, mcHeroName);
+                      }}
+                    >
+                      Open all {shownLinks.length}
+                    </button>
                   )}
-                  {!searchQuery && <PasteButton onPaste={saveClipboard} label="Paste and save" />}
-                  <button type="submit" className="mc-plus" aria-label="Save something">
-                    <Plus aria-hidden="true" />
-                  </button>
-                </form>
-                <DensityButton density={density} onChange={setDeviceDensity} />
-                <button
-                  ref={viewButtonRef}
-                  type="button"
-                  className="mc-rb"
-                  aria-label="View options"
-                  aria-haspopup="dialog"
-                  aria-expanded={viewPanelOpen}
-                  onClick={() => setViewPanelOpen((open) => !open)}
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                  {mcViewCustomised && <span className="mc-dot-badge" aria-hidden="true" />}
-                </button>
-                <ViewPanel
-                  open={viewPanelOpen}
-                  onClose={() => setViewPanelOpen(false)}
-                  anchor={viewButtonRef.current}
-                  layout={view}
-                  onLayout={(next) => {
-                    // Dense is the List: choosing the grid again brings the cards back
-                    if (next === 'grid' && density === 'dense') setDeviceDensity(phone ? 'cozy' : 'compact');
-                    setView(next);
-                  }}
-                  types={selectedTypes}
-                  onToggleType={(type) =>
-                    updateParams((params) => setListParam(params, TYPE_PARAM, toggleShownType(MC_TYPE_KEYS, selectedTypes, type)))
-                  }
-                  unfiledOnly={unfiledOnly}
-                  onToggleUnfiled={() =>
-                    updateParams((params) => {
-                      if (unfiledOnly) params.delete(SPACE_PARAM);
-                      else params.set(SPACE_PARAM, UNFILED);
-                    })
-                  }
-                  sources={selectedSources}
-                  onToggleSource={(key) => toggleListValue(SOURCE_PARAM, selectedSources, key)}
-                  sort={sort}
-                  onSort={setSort}
-                  tabs={viewTabs}
-                  activeViewId={activeView?.id ?? null}
-                  onOpenView={handleOpenView}
-                  canSave={!activeView}
-                  suggestedName={suggestedViewName}
-                  onSave={handleSaveView}
-                  canUpdate={canUpdateView}
-                  onUpdate={handleUpdateView}
-                  onRename={handleRenameView}
-                  onDelete={handleDeleteView}
-                  onReset={resetView}
-                  canReset={mcViewCustomised}
-                  density={density}
-                  onDensity={setDeviceDensity}
-                  hideTable={phone}
-                  footer={
-                    <>
-                      {(hasActiveFilters || mcSpaceId) && shownLinks.length > 0 && (
-                        <button
-                          type="button"
-                          className="mc-btn is-small"
-                          onClick={() => {
-                            setViewPanelOpen(false);
-                            openLinks(shownLinks, mcHeroName);
-                          }}
-                        >
-                          Open all {shownLinks.length}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="mc-btn is-small"
-                        onClick={() => {
-                          setViewPanelOpen(false);
-                          if (selectionMode) exitSelection();
-                          else handleToggleSelectionMode();
-                        }}
-                      >
-                        {selectionMode ? 'Stop selecting' : 'Select cards'}
-                      </button>
-                      {mcSpace && (
-                        <RouterLink className="mc-btn is-small" to={spacePath(mcSpace.id)}>
-                          Open {mcSpace.name}’s page
-                        </RouterLink>
-                      )}
-                    </>
-                  }
-                />
-              </div>
-            </div>
+                  {view !== 'timeline' && (
+                    <button
+                      type="button"
+                      className="mc-btn is-small"
+                      onClick={() => {
+                        setViewPanelOpen(false);
+                        if (selectionMode) exitSelection();
+                        else handleToggleSelectionMode();
+                      }}
+                    >
+                      {selectionMode ? 'Stop selecting' : 'Select cards'}
+                    </button>
+                  )}
+                </>
+              }
+            />
 
-            <div ref={pillsRef}>
-              <SpacePillRow
-                spaces={profiles}
-                colors={spaceColors}
-                selectedId={mcSpaceId}
-                allOn={activeFilters.spaces.length === 0}
-                hrefFor={spaceHref}
-                onAdd={(spaceId, keys) => addToSpace(spaceId, keys)}
-                onNewSpace={() => setNewSpaceOpen(true)}
-              />
-            </div>
-
-            {mcLayoutNote ? (
-              <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>
-            ) : (
-              // Its room, until the counts are in (two lines on a phone)
-              (arriving && view !== 'grid' && (
-                <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
-                  00 jots show in Grid · 00 done tasks are listed here.
-                </p>
-              )) ||
-              (heldLayoutNote && (
-                <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
-                  {heldLayoutNote}.
-                </p>
-              ))
-            )}
+            {view !== 'timeline' &&
+              (mcLayoutNote ? (
+                <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>
+              ) : (
+                // Its room, until the counts are in (two lines on a phone)
+                (arriving && view !== 'grid' && (
+                  <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
+                    00 jots show in Grid · 00 done tasks are listed here.
+                  </p>
+                )) ||
+                (heldLayoutNote && (
+                  <p className="mc-lab mc-layout-note is-arriving" aria-hidden="true">
+                    {heldLayoutNote}.
+                  </p>
+                ))
+              ))}
             <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream is-${view}`}>
               {body}
             </div>
@@ -1987,52 +2193,59 @@ const StreamPage = () => {
           onClose={closeCapture}
           onSaved={afterCapture}
           spaces={profiles ?? NO_SPACES}
-          defaultSpaceId={mcSpaceId}
+          hideSpaces
+          defaultSpaceId={null}
           onFeedback={flash}
         />
         <OpenCardSheet
           link={openLink}
           onClose={() => setExpandedLinkId(null)}
           isPinned={expandedIsPinned}
-          pinSpaceName={pinScope.spaceName}
           onTogglePin={handleTogglePin}
           onOpen={() => openLink && handleOpenLink(openLink)}
           onRescrape={handleRescrape}
           onDelete={() => openLink && handleDeleteLink(openLink)}
-          onMove={() => openLink && setMoveKeys([itemKey('link', openLink.id)])}
+          decks={openLinkDecks}
           onFeedback={flash}
-          onAddToDeck={() => openLink && setDeckSheet({ linkIds: [openLink.id], title: 'Add to deck' })}
+          onAddToDeck={() => openLink && setPickFor({ linkIds: [openLink.id], anchor: null })}
         />
-        <SaveToDeckSheet
-          open={deckSheet !== null}
-          onClose={() => setDeckSheet(null)}
-          linkIds={deckSheet?.linkIds ?? []}
-          title={deckSheet?.title}
-          spaceId={mcSpaceId}
-          spaces={profiles ?? NO_SPACES}
-          suggestedName={mcHeroName === 'Everything' ? 'New deck' : mcHeroName}
+        <SaveAsDeck
+          open={saveDeck !== null}
+          onClose={() => setSaveDeck(null)}
+          anchor={saveDeck === 'selection' ? selectionNewDeckRef.current : saveDeckButtonRef.current}
+          mode={saveDeck ?? 'search'}
+          query={liveQuery}
+          count={saveDeck === 'selection' ? selectedLinks.length : filteredItems.length}
+          links={saveDeckLinks}
+          suggestedName={saveDeckName}
           flash={flash}
           dismiss={dismissToast}
+          onMade={saveDeck === 'selection' ? exitSelection : undefined}
         />
-        <MoveSheet
-          open={moveKeys !== null}
-          onClose={() => setMoveKeys(null)}
-          itemKeys={moveKeys ?? []}
-          onFeedback={flash}
-          title={moveKeys && moveKeys.length > 1 ? `Move ${moveKeys.length} cards to…` : 'Move to…'}
+        <DeckPicker
+          open={pickFor !== null}
+          onClose={() => setPickFor(null)}
+          anchor={pickFor?.anchor ?? null}
+          linkIds={pickFor?.linkIds ?? []}
+          flash={flash}
+          dismiss={dismissToast}
+          onAdded={selectionMode ? exitSelection : undefined}
         />
-        <NewSpaceSheet open={newSpaceOpen} onClose={() => setNewSpaceOpen(false)} onFeedback={flash} />
 
         {selectionMode && (
           <CardsSelectionBar
             count={selectedItemKeys.length}
             hiddenCount={hiddenSelectedCount}
-            onMove={() => setMoveKeys([...selectedItemKeys])}
+            linkCount={selectedLinks.length}
+            newDeckRef={selectionNewDeckRef}
+            addRef={selectionAddRef}
+            onNewDeck={openSaveAsDeck}
+            onAddToDeck={() => openDeckPicker(selectionAddRef.current)}
+            onOpenAll={() => openLinks(selectedLinks, `${selectedLinks.length} selected`)}
+            onCopy={copySelected}
+            onShare={phone ? shareSelected : undefined}
             onDelete={handleBulkDelete}
             onExit={exitSelection}
-            linkCount={selectedLinks.length}
-            onSaveAsDeck={() => setDeckSheet({ linkIds: selectedLinks.map((link) => link.id) })}
-            onOpenAll={() => openLinks(selectedLinks, `${selectedLinks.length} selected`)}
           />
         )}
 

@@ -29,6 +29,8 @@ interface CaptureSheetProps {
   /** It closed because something was saved; runs once focus is back on the page. */
   onSaved?: () => void;
   spaces: Profile[];
+  /** No “Put it in” row: filing into a space left the interface (Milestone A); `@Space` still works. */
+  hideSpaces?: boolean;
   /** The space chosen on the page (the filled pill), pre-selected here. */
   defaultSpaceId: string | null;
   onFeedback: (message: string, action?: ToastAction) => void;
@@ -46,7 +48,7 @@ interface CaptureSheetProps {
  * Nor does opening: the sheet holds its own open state (opened through its
  * ref), so the page of cards behind it doesn't render again.
  */
-const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClose, onSaved, spaces, defaultSpaceId, onFeedback }, ref) => {
+const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClose, onSaved, spaces, hideSpaces = false, defaultSpaceId, onFeedback }, ref) => {
   /** What it opened with; null while closed. */
   const [initialText, setInitialText] = useState<string | null>(null);
   const open = initialText !== null;
@@ -195,6 +197,8 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
               />
             </div>
           )}
+          {!hideSpaces && (
+            <>
           <p className="mc-flab" id="mc-capture-where">
             Put it in
           </p>
@@ -212,6 +216,8 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
             ))}
             {spaces.length === 0 && <p className="mc-lab">No spaces yet: it will be saved unfiled.</p>}
           </div>
+            </>
+          )}
         </div>
         <div className="mc-capture-preview" aria-live="polite">
           <p className="mc-flab">Your card</p>

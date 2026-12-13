@@ -13,7 +13,7 @@ export interface ToastAction {
 interface ToastState {
   message: string
   phase: FeedbackToastPhase
-  action?: ToastAction
+  action?: ToastAction | ToastAction[]
 }
 
 /**
@@ -40,7 +40,7 @@ export function useFeedbackToast() {
     }, 240)
   }, [])
 
-  const flash = useCallback((message: string, action?: ToastAction) => {
+  const flash = useCallback((message: string, action?: ToastAction | ToastAction[]) => {
     if (hideTimerRef.current) {
       clearTimeout(hideTimerRef.current)
     }

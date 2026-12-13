@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   findSavedLink,
   groupJots,
@@ -63,6 +63,8 @@ interface JournalFeedProps {
   label: string;
   flash: (message: string, action?: ToastAction) => void;
   dismiss: () => void;
+  /** Everything's Timeline: no filing menus or suggestions. */
+  noFiling?: boolean;
 }
 
 /** The feed while it loads: where the last few entries will sit. */
@@ -75,7 +77,7 @@ const FeedSkeleton = () => (
 );
 
 const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
-  ({ entries, spaces, filer, isLoading, scope, empty, failure, label, flash, dismiss }, ref) => {
+  ({ entries, spaces, filer, isLoading, scope, empty, failure, label, flash, dismiss, noFiling = false }, ref) => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const jotParam = searchParams.get(JOT_PARAM);
@@ -203,9 +205,21 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
 
     /* ---------- Writes ---------- */
 
-    const openNote = useCallback((noteId: string) => navigate(`${LIBRARY_PATH}?${NOTE_PARAM}=${noteId}`), [navigate]);
-    // A link entry opens its card on Cards
-    const openLink = useCallback((linkId: string) => navigate(`${LIBRARY_PATH}?${LINK_PARAM}=${linkId}`), [navigate]);
+    // A note or a link opens on Everything; from its Timeline, right where you are (layout and search kept)
+    const onEverything = useLocation().pathname === LIBRARY_PATH;
+    const openOn = useCallback(
+      (param: string, id: string) => {
+        if (!onEverything) return navigate(`${LIBRARY_PATH}?${param}=${id}`);
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.set(param, id);
+          return next;
+        });
+      },
+      [navigate, onEverything, setSearchParams],
+    );
+    const openNote = useCallback((noteId: string) => openOn(NOTE_PARAM, noteId), [openOn]);
+    const openLink = useCallback((linkId: string) => openOn(LINK_PARAM, linkId), [openOn]);
 
     /** On a space page, a save filed only elsewhere leaves this feed: say where it went. */
     const filedElsewhere = useCallback(
@@ -368,6 +382,7 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
     const handlers = useMemo<JournalHandlers>(
       () => ({
         onFile: handleFile,
+        noFiling,
         onUnfile: handleUnfile,
         onToggleTask: handleToggleTask,
         onOpenNote: openNote,
@@ -377,7 +392,7 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
         onEditJot: handleEditJot,
         onOpenLink: (link) => openLink(link.id),
       }),
-      [convertJot, handleDeleteJot, handleEditJot, handleFile, handleToggleTask, handleUnfile, openLink, openNote],
+      [convertJot, handleDeleteJot, handleEditJot, handleFile, handleToggleTask, handleUnfile, noFiling, openLink, openNote],
     );
 
     return (

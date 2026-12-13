@@ -7,8 +7,8 @@ interface FeedbackToastProps {
   message: string;
   phase: FeedbackToastPhase;
   onAnimationEnd?: (event: AnimationEvent<HTMLDivElement>) => void;
-  /** Optional inline action, e.g. Undo after a delete. */
-  action?: { label: string; onClick: () => void };
+  /** Optional inline actions, e.g. Undo after a delete; or Open, Open tabs, Undo after making a deck. */
+  action?: { label: string; onClick: () => void } | { label: string; onClick: () => void }[];
 }
 
 /**
@@ -24,11 +24,11 @@ const FeedbackToast = ({ message, phase, onAnimationEnd, action }: FeedbackToast
           <Check />
         </span>
         <span>{message}</span>
-        {action && (
-          <button type="button" onClick={action.onClick}>
-            {action.label}
+        {(Array.isArray(action) ? action : action ? [action] : []).map((one) => (
+          <button key={one.label} type="button" onClick={one.onClick}>
+            {one.label}
           </button>
-        )}
+        ))}
       </div>
     </div>
   );

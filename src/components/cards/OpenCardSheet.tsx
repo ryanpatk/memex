@@ -41,7 +41,10 @@ interface OpenCardSheetProps {
   onRescrape: () => Promise<RescrapeResult>;
   onDelete: () => void;
   /** “+ Space” and the space pills: file it (the Move sheet). */
-  onMove: () => void;
+  /** Retired with the spaces interface (Milestone A); the deck row replaces it. */
+  onMove?: () => void;
+  /** The decks this card is in right now, each a link to the deck. */
+  decks?: { id: string; name: string; color: string; to: string }[];
   onFeedback: (message: string) => void;
   /** Add to deck… (docs/decks.md). */
   onAddToDeck?: () => void;
@@ -65,7 +68,7 @@ const OpenCardSheet = ({
   onOpen,
   onRescrape,
   onDelete,
-  onMove,
+  decks = [],
   onFeedback,
   onAddToDeck,
 }: OpenCardSheetProps) => {
@@ -96,7 +99,7 @@ const OpenCardSheet = ({
   const title = getLinkTitle(link);
   const host = hostOf(link.url);
   const picture = link.preview_image_url && !imageFailed ? link.preview_image_url : null;
-  const edgeColor = memberSpaces[0] ? colors.get(memberSpaces[0].id) : undefined;
+  const edgeColor = decks[0]?.color ?? (memberSpaces[0] ? colors.get(memberSpaces[0].id) : undefined);
 
   const copy = async () => {
     try {
@@ -135,20 +138,14 @@ const OpenCardSheet = ({
           )}
           <div className="mc-open-body">
             <div className="mc-open-spaces">
-              {memberSpaces.map((space) => (
-                <SpacePill
-                  key={space.id}
-                  name={space.name}
-                  color={colors.get(space.id)}
-                  size="xs"
-                  selected
-                  onClick={onMove}
-                  ariaLabel={`In ${space.name}. Change spaces`}
-                />
+              {decks.map((deck) => (
+                <SpacePill key={deck.id} name={deck.name} color={deck.color} size="xs" selected to={deck.to} ariaLabel={`In the deck ${deck.name}. Open it`} />
               ))}
-              <button type="button" className="mc-pill is-add is-xs is-plain" onClick={onMove}>
-                <Plus aria-hidden="true" width={18} height={18} /> Space
-              </button>
+              {onAddToDeck && (
+                <button type="button" className="mc-pill is-add is-xs is-plain" onClick={onAddToDeck}>
+                  <Plus aria-hidden="true" width={18} height={18} /> Deck
+                </button>
+              )}
             </div>
             <h2 className={`mc-h1 mc-open-title${title.length > 180 ? ' is-very-long' : title.length > 80 ? ' is-long' : ''}`}>{title}</h2>
             <p className="mc-lab">

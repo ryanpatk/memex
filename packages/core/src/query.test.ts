@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_QUERY,
+  compileJotQuery,
   compileQuery,
   describeQuery,
   formatQueryParams,
@@ -310,5 +311,20 @@ describe('matching', () => {
       { site: 'recipes.example', count: 2 },
       { site: 'files.example', count: 1 },
     ]);
+  });
+});
+
+describe('compileJotQuery', () => {
+  const jot = { body: 'Ramen broth notes', created_at: new Date().toISOString(), profile_id: null };
+  it('matches a jot by its words, phrases and exclusions', () => {
+    expect(compileJotQuery(parseQueryText('ramen'))(jot)).toBe(true);
+    expect(compileJotQuery(parseQueryText('"broth notes"'))(jot)).toBe(true);
+    expect(compileJotQuery(parseQueryText('ramen -broth'))(jot)).toBe(false);
+    expect(compileJotQuery(parseQueryText('saved:today'))(jot)).toBe(true);
+  });
+  it('never matches a query that asks for something only cards have', () => {
+    expect(compileJotQuery(parseQueryText('ramen site:example.com'))(jot)).toBe(false);
+    expect(compileJotQuery(parseQueryText('type:link'))(jot)).toBe(false);
+    expect(compileJotQuery(parseQueryText('in:loose'))(jot)).toBe(false);
   });
 });

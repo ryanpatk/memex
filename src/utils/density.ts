@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { defaultDensity, isWorkMode, nextDensity, parseDensity, type Density } from '@memex/core';
-import { isPhone } from './phone';
 import { setWorkModeQuiet } from './sound';
 
 /*
@@ -20,7 +19,7 @@ const read = (): Density => {
   } catch {
     // Storage unavailable: the default
   }
-  return parseDensity(stored, defaultDensity(typeof window !== 'undefined' && isPhone()));
+  return parseDensity(stored, defaultDensity());
 };
 
 let current: Density = typeof window === 'undefined' ? 'cozy' : read();

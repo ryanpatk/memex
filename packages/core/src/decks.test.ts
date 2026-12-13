@@ -17,7 +17,7 @@ import {
   parsePublicDeck,
   toPublicDeck,
 } from './decks';
-import { defaultDensity, isWorkMode, nextDensity, parseDensity } from './density';
+import { defaultDeckDensity, defaultDensity, isWorkMode, nextDensity, parseDensity } from './density';
 import { applyChanges, createChangeLog, createChangeSender, filingKey, type Change, type ChangeTable } from './changes';
 import { createMemoryRepository, type MemoryData } from './memory';
 import { parseViewDefinition, serializeViewDefinition } from './stream/views';
@@ -135,8 +135,9 @@ describe('share links', () => {
 
 describe('density', () => {
   it('defaults to Cozy on a phone and Compact elsewhere, and reads stored values forgivingly', () => {
-    expect(defaultDensity(true)).toBe('cozy');
-    expect(defaultDensity(false)).toBe('compact');
+    expect(defaultDensity()).toBe('compact');
+    expect(defaultDeckDensity(true)).toBe('compact');
+    expect(defaultDeckDensity(false)).toBe('dense');
     expect(parseDensity('dense', 'cozy')).toBe('dense');
     expect(parseDensity('enormous', 'cozy')).toBe('cozy');
     expect(nextDensity('dense')).toBe('cozy');

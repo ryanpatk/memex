@@ -630,6 +630,40 @@ export const compileQuery = (query: SearchQuery, context: QueryContext = {}): ((
 /** One card against one query. For a list, `compileQuery` once and filter. */
 export const matchesQuery = (item: StreamItem, query: SearchQuery, context: QueryContext = {}): boolean => compileQuery(query, context)(item);
 
+/**
+ * The same query for jots (the Timeline, and the grid's woven-in jots). A jot
+ * is only its text, a time and maybe a space: it never matches a query that
+ * asks for a type, a site, a source, a deck or a tag, and passes the rest.
+ */
+export const compileJotQuery = (
+  query: SearchQuery,
+  context: Pick<QueryContext, 'now'> = {},
+): ((jot: { body: string; created_at: string; profile_id?: string | null }) => boolean) => {
+  if (isEmptyQuery(query)) return () => true;
+  if (query.types.length || query.kinds.length || query.sources.length || query.sites.length || query.decks.length || query.in || query.tagIds.length || query.untagged) {
+    return () => false;
+  }
+  const words = query.words.flatMap((word) => foldText(word).split(/\s+/)).filter(Boolean);
+  const phrases = query.phrases.map(foldText);
+  const exclude = query.exclude.map(foldText).filter(Boolean);
+  const needsText = words.length > 0 || phrases.length > 0 || exclude.length > 0;
+  const bounds = query.saved ? savedRangeBounds(query.saved, context.now ?? Date.now()) : null;
+  return (jot) => {
+    if (bounds) {
+      const at = Date.parse(jot.created_at);
+      if (!(at >= bounds[0] && at < bounds[1])) return false;
+    }
+    if (query.spaces.length && !query.spaces.some((space) => (space === UNFILED ? !jot.profile_id : jot.profile_id === space))) return false;
+    if (needsText) {
+      const text = foldText(jot.body);
+      for (const word of words) if (!text.includes(word)) return false;
+      for (const phrase of phrases) if (!text.includes(phrase)) return false;
+      for (const word of exclude) if (text.includes(word)) return false;
+    }
+    return true;
+  };
+};
+
 /* ---------- Facets ---------- */
 
 /** The sites with the most cards, most first: what the Site chip offers. */

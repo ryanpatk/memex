@@ -16,8 +16,8 @@ import { DEFAULT_SORT, isSortField, sameSort, type LibrarySort } from './sort';
  */
 
 /** Library layouts: masonry (`grid`), the reading list, the Table. */
-export type LibraryLayout = 'grid' | 'list' | 'table';
-export const LIBRARY_LAYOUTS: readonly LibraryLayout[] = ['grid', 'list', 'table'];
+export type LibraryLayout = 'grid' | 'list' | 'table' | 'timeline';
+export const LIBRARY_LAYOUTS: readonly LibraryLayout[] = ['grid', 'list', 'table', 'timeline'];
 export const isLibraryLayout = (value: unknown): value is LibraryLayout =>
   typeof value === 'string' && (LIBRARY_LAYOUTS as readonly string[]).includes(value);
 

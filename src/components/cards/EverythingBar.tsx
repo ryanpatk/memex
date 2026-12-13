@@ -1,0 +1,224 @@
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import { ArrowDownUp, ChevronDown, Layers, Plus, Search, X } from 'lucide-react';
+import {
+  MEDIA_KINDS,
+  SAVED_LABELS,
+  SAVED_RANGES,
+  SORT_OPTIONS,
+  SOURCE_KEYS,
+  sameSort,
+  sortLabel,
+  sourceKeyLabel,
+  typeLabel,
+  type ItemType,
+  type LibrarySort,
+  type MediaKind,
+  type QueryChip,
+  type SearchQuery,
+  type SourceKey,
+} from '@memex/core';
+import Menu, { type MenuEntry } from './Menu';
+import PasteButton from './PasteButton';
+
+/*
+ * Everything's head (docs/library-views.md → The bar): the search field is
+ * the hero, with the result count and the sort beside it, then one row of
+ * chips. The chips that are on (anything typed as an operator, or picked
+ * from a facet) come first, each with a ✕; the facets follow: type, site,
+ * saved, In a deck, Loose. Everything here writes the URL; the page reads it
+ * back (core query.ts), so the field, the chips and a shared link agree.
+ */
+
+const numberFormat = new Intl.NumberFormat();
+const TYPES: readonly ItemType[] = ['link', 'note', 'task'];
+const toggle = <T,>(list: readonly T[], value: T): T[] => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value]);
+
+export interface FacetDeck {
+  id: string;
+  name: string;
+  color: string;
+}
+
+interface EverythingBarProps {
+  fieldRef: Ref<HTMLInputElement>;
+  value: string;
+  onChange: (value: string) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onSubmit: () => void;
+  onPasteSave: (text: string) => void;
+  /** Undefined until the cards are in. */
+  count: number | undefined;
+  /** “cards”, or “entries” in the Timeline. */
+  noun: [one: string, many: string];
+  sort: LibrarySort;
+  onSort: (sort: LibrarySort) => void;
+  /** Hide the sort (the Timeline is always by time). */
+  fixedOrder?: boolean;
+  chips: QueryChip[];
+  onRemoveChip: (chip: QueryChip) => void;
+  onClear: () => void;
+  /** The query the chips stand for (what's in the URL, without the words being typed). */
+  query: SearchQuery;
+  onQuery: (next: SearchQuery) => void;
+  sites: { site: string; count: number }[];
+  decks: FacetDeck[];
+  /** Density, ••• and the like. */
+  tools: ReactNode;
+  saveDeckRef: Ref<HTMLButtonElement>;
+  onSaveAsDeck: () => void;
+  canSaveDeck: boolean;
+}
+
+const EverythingBar = (props: EverythingBarProps) => {
+  const { query, onQuery, count } = props;
+  const typed = props.value.trim().length > 0;
+
+  const typeEntries: MenuEntry[] = [
+    { id: 'all', label: 'All types', checked: query.types.length === 0 && query.kinds.length === 0, onSelect: () => onQuery({ ...query, types: [], kinds: [] }) },
+    { kind: 'separator', id: 'sep' },
+    ...TYPES.map((type): MenuEntry => ({ id: type, label: typeLabel(type), checked: query.types.includes(type), onSelect: () => onQuery({ ...query, types: toggle(query.types, type) }) })),
+    ...MEDIA_KINDS.map((kind: MediaKind): MenuEntry => ({ id: kind, label: typeLabel(kind), checked: query.kinds.includes(kind), onSelect: () => onQuery({ ...query, kinds: toggle(query.kinds, kind) }) })),
+  ];
+  const siteEntries: MenuEntry[] = [
+    { kind: 'header', id: 'from', label: 'Saved from' },
+    ...SOURCE_KEYS.map((key: SourceKey): MenuEntry => ({ id: `source-${key}`, label: key === 'web' ? 'Other sites' : sourceKeyLabel(key), checked: query.sources.includes(key), onSelect: () => onQuery({ ...query, sources: toggle(query.sources, key) }) })),
+    ...(props.sites.length ? [{ kind: 'header', id: 'sites', label: 'Most saved' } as MenuEntry] : []),
+    ...props.sites.map(({ site, count: n }): MenuEntry => ({ id: `site-${site}`, label: site, shortcut: numberFormat.format(n), checked: query.sites.includes(site), onSelect: () => onQuery({ ...query, sites: toggle(query.sites, site) }) })),
+  ];
+  const savedEntries: MenuEntry[] = [
+    { id: 'any', label: 'Any time', checked: query.saved === null, onSelect: () => onQuery({ ...query, saved: null }) },
+    { kind: 'separator', id: 'sep' },
+    ...SAVED_RANGES.map((range): MenuEntry => ({ id: range, label: SAVED_LABELS[range], checked: query.saved === range, onSelect: () => onQuery({ ...query, saved: query.saved === range ? null : range }) })),
+  ];
+  const deckEntries: MenuEntry[] = [
+    { id: 'any', label: 'In any deck', checked: query.in === 'deck', onSelect: () => onQuery({ ...query, in: query.in === 'deck' ? null : 'deck' }) },
+    ...(props.decks.length ? [{ kind: 'separator', id: 'sep' } as MenuEntry] : []),
+    ...props.decks.map((deck): MenuEntry => ({ id: deck.id, label: deck.name, color: deck.color, checked: query.decks.includes(deck.id), onSelect: () => onQuery({ ...query, in: query.in === 'deck' ? null : query.in, decks: toggle(query.decks, deck.id) }) })),
+  ];
+
+  const facet = (label: string, on: boolean, entries: MenuEntry[]) => (
+    <Menu
+      label={label}
+      align="start"
+      entries={entries}
+      trigger={(triggerProps) => (
+        <button {...triggerProps} type="button" className={`mc-ev-facet${on ? ' is-on' : ''}`}>
+          <span>{label}</span>
+          <ChevronDown aria-hidden="true" />
+        </button>
+      )}
+    />
+  );
+  const typeOn = query.types.length + query.kinds.length;
+  const typeName = typeOn === 0 ? 'All types' : typeOn === 1 ? typeLabel(query.types[0] ?? query.kinds[0]) : `${typeOn} types`;
+
+  return (
+    <div className="mc-ev-head">
+      <div className="mc-ev-bar">
+        <form
+          className={`mc-field mc-ev-field${typed ? '' : ' is-empty'}`}
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            props.onSubmit();
+          }}
+        >
+          <span className="mc-field-glyph" aria-hidden="true">
+            <Search />
+          </span>
+          <label className="mc-sr-only" htmlFor="mc-ev-field">
+            Search everything, or save something
+          </label>
+          <input
+            id="mc-ev-field"
+            ref={props.fieldRef}
+            type="text"
+            name="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="Search or save a link, a thought…"
+            value={props.value}
+            onChange={(event) => props.onChange(event.target.value)}
+            onKeyDown={props.onKeyDown}
+            aria-describedby="mc-ev-field-hint"
+          />
+          <span id="mc-ev-field-hint" className="mc-sr-only">
+            Typing filters your cards. Words like site:, type: and deck: narrow it. Enter saves what you typed as a new card.
+          </span>
+          <kbd className="mc-kb" aria-hidden="true">
+            {typed ? '↵ save' : '/'}
+          </kbd>
+          {!props.value && <PasteButton onPaste={props.onPasteSave} label="Paste and save" />}
+          <button type="submit" className="mc-plus" aria-label="Save something">
+            <Plus aria-hidden="true" />
+          </button>
+        </form>
+        <div className="mc-ev-meta">
+          <p className="mc-ev-count" aria-live="polite">
+            {count === undefined ? (
+              <span className="mc-sk mc-ev-count-sk" aria-hidden="true" />
+            ) : (
+              <>
+                <strong>{numberFormat.format(count)}</strong> {count === 1 ? props.noun[0] : props.noun[1]}
+              </>
+            )}
+          </p>
+          {!props.fixedOrder && (
+            <Menu
+              label="Sort"
+              align="end"
+              entries={SORT_OPTIONS.map((option) => ({
+                id: `${option.field}:${option.direction}`,
+                label: sortLabel(option),
+                checked: sameSort(option, props.sort),
+                onSelect: () => props.onSort(option),
+              }))}
+              trigger={(triggerProps) => (
+                <button {...triggerProps} type="button" className="mc-ev-facet mc-ev-sort" aria-label={`Sort: ${sortLabel(props.sort)}`}>
+                  <ArrowDownUp aria-hidden="true" />
+                  <span>{sortLabel(props.sort)}</span>
+                </button>
+              )}
+            />
+          )}
+          <span className="mc-ev-tools">{props.tools}</span>
+        </div>
+      </div>
+      <div className="mc-ev-chips" role="group" aria-label="Filters">
+        {/* On a phone the count rides at the head of this row (the one beside the field is hidden there) */}
+        <p className="mc-ev-count-inline" aria-hidden="true">
+          {count === undefined ? <span className="mc-sk mc-ev-count-sk" /> : <><strong>{numberFormat.format(count)}</strong> {count === 1 ? props.noun[0] : props.noun[1]}</>}
+        </p>
+        {props.chips.map((chip) => (
+          <span key={chip.id} className="mc-ev-chip" data-chip={chip.id}>
+            <span className="mc-ev-chip-label">{chip.label}</span>
+            <button type="button" className="mc-ev-chip-x" aria-label={`Remove ${chip.label}`} onClick={() => props.onRemoveChip(chip)}>
+              <X aria-hidden="true" />
+            </button>
+          </span>
+        ))}
+        {facet(typeName, typeOn > 0, typeEntries)}
+        {facet('Site', query.sites.length + query.sources.length > 0, siteEntries)}
+        {facet('Saved', query.saved !== null, savedEntries)}
+        {facet('In a deck', query.in === 'deck' || query.decks.length > 0, deckEntries)}
+        <button type="button" className={`mc-ev-facet${query.in === 'loose' ? ' is-on' : ''}`} aria-pressed={query.in === 'loose'} onClick={() => onQuery({ ...query, in: query.in === 'loose' ? null : 'loose', decks: query.in === 'loose' ? query.decks : [] })}>
+          Loose
+        </button>
+        {(props.chips.length > 0 || typed) && (
+          <button type="button" className="mc-ev-facet is-quiet" onClick={props.onClear}>
+            Clear
+          </button>
+        )}
+        <button ref={props.saveDeckRef} type="button" className="mc-ev-facet mc-ev-save" onClick={props.onSaveAsDeck} disabled={!props.canSaveDeck}>
+          <Layers aria-hidden="true" />
+          <span>Save as deck</span>
+          <kbd className="mc-kb" aria-hidden="true">S</kbd>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export default EverythingBar;

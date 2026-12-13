@@ -35,6 +35,8 @@ import { entryLabel } from '../cards/journal/entryLabel';
 
 export interface JournalHandlers {
   onFile: (keys: string[], spaceId: string) => void;
+  /** No “File to…” menus and no filing suggestions (Everything's Timeline: filing into spaces left the interface). */
+  noFiling?: boolean;
   /** Take items out of a space (“File to…” on a space that's already ticked). Without it, ticked spaces are inert. */
   onUnfile?: (keys: string[], spaceId: string, label?: string) => void;
   onToggleTask: (task: TaskWithTags) => void;
@@ -221,7 +223,7 @@ const FileMenu = ({
   handlers: JournalHandlers;
   /** A jot: it lives in one space at most, so choosing one moves it (radio items). */
   single?: boolean;
-}) => (
+}) => handlers.noFiling ? null : (
   <Menu label="File to…" icon={<FolderInput aria-hidden="true" />}>
     {(close) =>
       spaces.length === 0 ? (
@@ -314,7 +316,7 @@ const agentClient = (entry: Entry): string | null => {
 };
 
 const Filing = ({ entry, filer, handlers, scopeSpaceId }: { entry: Entry; filer: Filer; handlers: JournalHandlers; scopeSpaceId?: string }) => {
-  const suggestion = filer.suggest(entry);
+  const suggestion = handlers.noFiling ? null : filer.suggest(entry);
   const via = agentClient(entry);
   const chips = entry.spaces.filter((s) => s.id !== scopeSpaceId);
   // Links and notes are memory cards whose label strip already names
