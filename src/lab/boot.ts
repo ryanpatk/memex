@@ -20,7 +20,7 @@ import { setDeviceDensity } from '../utils/density';
 import { LAB_SHARE_DECK, LAB_SHARE_TOKEN } from './data';
 import './skins';
 
-export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3'] as const;
+export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4'] as const;
 export type LabDirection = (typeof LAB_DIRECTIONS)[number];
 const isDirection = (value: unknown): value is LabDirection => (LAB_DIRECTIONS as readonly unknown[]).includes(value);
 

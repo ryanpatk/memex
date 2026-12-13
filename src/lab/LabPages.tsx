@@ -6,6 +6,7 @@ import EverythingBar from '../components/cards/EverythingBar';
 import { EmptySlot } from '../components/cards/Controls';
 import Wordmark from '../components/ui/Wordmark';
 import { Gallery } from './round3/Gallery';
+import { Gallery as Round4Gallery } from './round4/Gallery';
 import { LAB_POSTS, LAB_SHARE_TOKEN } from './data';
 import { XPostCard, XPostRow } from './XPostCard';
 
@@ -26,6 +27,7 @@ export const LAB = {
   signal: { name: 'Joyful signal', line: 'A neutral, crisp base; the palette in its named places. The wordmark plays.', signature: 'wordmark' },
   'round-2': { name: 'Round 2 · Swiss Hyperlink', line: "Ryan's references synthesized onto Swiss: sharp 0px cards & square images, 2px controls, raw HTML hyperlink Share page, 2-panel deck builder, sharp Card Detail.", signature: 'plus' },
   'round-3': { name: 'Round 3 · Pocket Cards', line: 'A pressable save key, coloured labels and a deck that fits under your thumb. Try Calm and Lively.', signature: 'plus' },
+  'round-4': { name: 'Round 4 · Pocket Cards', line: 'Lively, refined: flat keys with no ledges, soft tints, one spring for a confirmation. Every control in every state.', signature: 'plus' },
 } as const;
 type Direction = keyof typeof LAB;
 const isDirection = (value: string | undefined): value is Direction => Boolean(value && value in LAB);
@@ -351,6 +353,7 @@ export const LabDirection = () => {
   }, [direction]);
   if (!isDirection(direction)) return <LabIndex />;
   if (direction === 'round-3') return <Gallery theme={theme} tokens={<Tokens direction={direction} />} />;
+  if (direction === 'round-4') return <Round4Gallery theme={theme} tokens={<Tokens direction={direction} />} />;
   const lab = LAB[direction];
   const frame = { direction, theme };
 
