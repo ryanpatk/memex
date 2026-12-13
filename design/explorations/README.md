@@ -9,7 +9,7 @@ The question they answer: the Memory Cards look is too soft for a utilitarian, h
 | 1 | **Swiss grid** | One grid, hairline rules, black on white; a deck's colour is an 8px square; the + button is the one round, blue, moving thing | [`swiss/RATIONALE.md`](swiss/RATIONALE.md) |
 | 2 | **Utilitarian index** | The densest; list first; metadata in the system monospace; colour only on state; the gold Pinned button is a keycap | [`index/RATIONALE.md`](index/RATIONALE.md) |
 | 3 | **Joyful signal** | A neutral base with the palette at full strength in six named places (label strip, Pinned, deck tiles, empty states, share header, +) | [`signal/RATIONALE.md`](signal/RATIONALE.md) |
-| R2 | **Round 2: Swiss Hyperlink** | Ryan's 14 references (incl. Perplexity's muted base + rare accents) synthesized onto Swiss grid: warm alabaster/charcoal ground, 0px square images, 2px controls, raw HTML hyperlink Share page, optional 2-panel deck builder, sharp Card Detail | [`round-2/RATIONALE.md`](round-2/RATIONALE.md) |
+| R2 | **Round 2: Swiss Hyperlink** | Ryan's 15 references (incl. Perplexity's muted base & Rex's crisp side-by-side pane craft) synthesized onto Swiss grid: warm alabaster/charcoal ground, 0px Compact 1:1 / Cozy natural images, 2px controls, raw HTML hyperlink Share page, keyboard-first 2-panel deck builder, sharp Card Detail | [`round-2/RATIONALE.md`](round-2/RATIONALE.md) |
 
 ## See them
 

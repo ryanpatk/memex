@@ -746,14 +746,105 @@ html[data-lab='round-2'] .mc-trow {
   flex: 1 1 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
-  align-items: start;
+  align-items: stretch;
 }
 .r2-builder-split.is-single {
   grid-template-columns: minmax(0, 1fr);
 }
+/* Rex-inspired active paper vs. quiet stone surface separation between side-by-side panes (ref 15) */
 .r2-builder-left {
-  padding: var(--x-s4) var(--x-page-x) var(--x-s10);
+  background: var(--x-paper);
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.r2-builder-left-body {
+  padding: var(--x-s4) var(--x-page-x) var(--x-s10);
+}
+.r2-pane-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--x-s2);
+  height: 36px;
+  padding: 0 var(--x-s4);
+  border-bottom: 1px solid var(--x-line);
+  font: 500 var(--x-t-sm) / 1 var(--x-font-ui);
+}
+.r2-pane-chrome-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.r2-pane-chrome-title strong {
+  font-weight: 600;
+  color: var(--x-ink);
+  white-space: nowrap;
+}
+.r2-pane-chrome-title span {
+  color: var(--x-ink-3);
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r2-pane-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--x-line-strong);
+  border-radius: var(--x-r-2);
+  background: transparent;
+  color: var(--x-ink-2);
+  font: 500 12px/1 var(--x-font-ui);
+  cursor: pointer;
+}
+.r2-pane-icon-btn.is-on {
+  border-color: var(--x-ink);
+  background: var(--x-ink);
+  color: var(--x-paper);
+}
+.r2-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--x-line-strong);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--x-ink-2);
+  font: 500 11px/1 ui-monospace, Menlo, monospace;
+}
+.r2-kbd.is-on-pri {
+  border-color: color-mix(in srgb, var(--x-on-pri) 35%, transparent);
+  color: var(--x-on-pri);
+}
+.r2-pane-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--x-s3);
+  font: 400 var(--x-t-sm) / 1.3 var(--x-font-ui);
+  color: var(--x-ink-2);
+}
+.r2-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--x-ok);
+  flex: none;
+}
+.r2-pane-keys {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--x-ink-3);
 }
 .r2-builder-search {
   display: flex;
@@ -934,7 +1025,7 @@ html[data-lab='round-2'] .mc-trow {
   color: var(--x-ink);
 }
 
-/* Right pane: Active Deck being built (quiet muted surface, Perplexity-restrained) */
+/* Right pane: Active Deck being built (quiet muted stone vs. crisp left paper, Rex ref 15) */
 .r2-builder-right-pane {
   position: sticky;
   top: 0;
@@ -942,7 +1033,7 @@ html[data-lab='round-2'] .mc-trow {
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--x-line);
-  background: var(--x-paper);
+  background: var(--x-bg);
 }
 .r2-pane-head {
   padding: var(--x-s4);
@@ -1068,6 +1159,9 @@ html[data-lab='round-2'] .mc-trow {
     grid-template-columns: minmax(0, 1fr);
   }
   .r2-builder-left {
+    background: var(--x-bg);
+  }
+  .r2-builder-left-body {
     padding: var(--x-s3) var(--x-page-x) 84px;
   }
   .r2-builder-grid {
@@ -1280,8 +1374,27 @@ html[data-lab='round-2'] .mc-trow {
   color: var(--x-on-gold);
   cursor: pointer;
 }
+.r2-detail-keys {
+  margin-top: var(--x-s3);
+  padding-top: var(--x-s2);
+  border-top: 1px solid var(--x-line);
+  display: flex;
+  align-items: center;
+  gap: var(--x-s3);
+  font: 400 11px/1 var(--x-font-ui);
+  color: var(--x-ink-3);
+}
+.r2-detail-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 
 @media (max-width: 760px) {
+  .r2-detail-keys,
+  .r2-detail-actions .r2-kbd {
+    display: none;
+  }
   .r2-detail-stage {
     padding: 0;
     align-items: stretch;

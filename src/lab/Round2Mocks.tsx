@@ -185,112 +185,129 @@ export const TwoPanelBuilderMock = () => {
 
       <div className={`r2-builder-split${splitOpen ? '' : ' is-single'}`}>
         <section className="r2-builder-left" aria-label="Everything grid">
-          <div className="r2-phone-deck-banner">
-            <span>
-              <span className="r2-swatch" style={{ background: '#e0334a', marginRight: 6 }} aria-hidden="true" />
-              Active deck: <strong>Kitchen shortlist</strong> ({deckItems.length})
+          <div className="r2-pane-chrome r2-desktop-only">
+            <span className="r2-pane-chrome-title">
+              <strong>Everything</strong>
+              <span>{filtered.length} cards · Compact 1:1</span>
             </span>
-            <span style={{ color: 'var(--x-ink-2)' }}>Single-pane phone flow</span>
-          </div>
-
-          <div className="r2-builder-search">
-            <div className="r2-builder-field">
-              <Search size={16} aria-hidden="true" style={{ color: 'var(--x-ink-2)', flex: 'none' }} />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search or save a link, a thought…"
-                aria-label="Search or save"
-              />
-              <button type="button" className="mc-plus r2-builder-field-plus" aria-label="Save something">
-                <Plus size={18} aria-hidden="true" />
-              </button>
-            </div>
             <button
               type="button"
-              className={`r2-split-pill${splitOpen ? ' is-on' : ''}`}
+              className={`r2-pane-icon-btn${splitOpen ? ' is-on' : ''}`}
               aria-pressed={splitOpen}
               onClick={() => {
                 setEntrySource('toggle');
                 setSplitOpen((v) => !v);
               }}
             >
-              <Columns2 size={15} aria-hidden="true" />
+              <Columns2 size={14} aria-hidden="true" />
               Split builder
             </button>
           </div>
 
-          <div className="r2-builder-chips">
-            <span className="r2-chip is-on">All types</span>
-            <span className="r2-chip">Site</span>
-            <span className="r2-chip">Saved</span>
-            <span className="r2-chip">In a deck</span>
-            <span className="r2-chip" style={{ marginLeft: 'auto', borderColor: 'transparent', color: 'var(--x-ink-2)' }}>
-              {filtered.length} cards
-            </span>
-          </div>
+          <div className="r2-builder-left-body">
+            <div className="r2-phone-deck-banner">
+              <span>
+                <span className="r2-swatch" style={{ background: '#e0334a', marginRight: 6 }} aria-hidden="true" />
+                Active deck: <strong>Kitchen shortlist</strong> ({deckItems.length})
+              </span>
+              <span style={{ color: 'var(--x-ink-2)' }}>Single-pane phone flow</span>
+            </div>
 
-          <div className="r2-builder-grid">
-            {filtered.map((item) => {
-              const inDeck = deckIds.includes(item.id);
-              return (
-                <article
-                  key={item.id}
-                  className={`r2-bcard${inDeck ? ' is-in-deck' : ''}`}
-                  onClick={() => toggle(item.id)}
-                >
-                  <div className="r2-bcard-pic">
-                    <img src={item.image} alt="" />
-                    <button
-                      type="button"
-                      className="r2-bcard-toggle"
-                      aria-label={inDeck ? `Remove ${item.title} from Kitchen shortlist` : `Add ${item.title} to Kitchen shortlist`}
-                      aria-pressed={inDeck}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggle(item.id);
-                      }}
-                    >
-                      {inDeck ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-                    </button>
-                  </div>
-                  <div className="r2-bcard-body">
-                    <h3 className="r2-bcard-title">{item.title}</h3>
-                    <div className="r2-bcard-foot">
-                      <span className="r2-bcard-site">
-                        <img src={item.favicon} alt="" width={14} height={14} />
-                        {item.site}
-                      </span>
-                      {item.deckName && (
-                        <span className="r2-bcard-deck-tag">
-                          <span className="r2-swatch" style={{ background: item.deckColor ?? 'var(--x-ink-3)' }} aria-hidden="true" />
-                        </span>
-                      )}
+            <div className="r2-builder-search">
+              <div className="r2-builder-field">
+                <Search size={16} aria-hidden="true" style={{ color: 'var(--x-ink-2)', flex: 'none' }} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search or save a link, a thought…"
+                  aria-label="Search or save"
+                />
+                <kbd className="r2-kbd r2-desktop-only">/</kbd>
+                <button type="button" className="mc-plus r2-builder-field-plus" aria-label="Save something">
+                  <Plus size={18} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="r2-builder-chips">
+              <span className="r2-chip is-on">All types</span>
+              <span className="r2-chip">Site</span>
+              <span className="r2-chip">Saved</span>
+              <span className="r2-chip">In a deck</span>
+              <span className="r2-chip" style={{ marginLeft: 'auto', borderColor: 'transparent', color: 'var(--x-ink-2)' }}>
+                {filtered.length} cards
+              </span>
+            </div>
+
+            <div className="r2-builder-grid">
+              {filtered.map((item) => {
+                const inDeck = deckIds.includes(item.id);
+                return (
+                  <article
+                    key={item.id}
+                    className={`r2-bcard${inDeck ? ' is-in-deck' : ''}`}
+                    onClick={() => toggle(item.id)}
+                  >
+                    <div className="r2-bcard-pic">
+                      <img src={item.image} alt="" />
+                      <button
+                        type="button"
+                        className="r2-bcard-toggle"
+                        aria-label={inDeck ? `Remove ${item.title} from Kitchen shortlist` : `Add ${item.title} to Kitchen shortlist`}
+                        aria-pressed={inDeck}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggle(item.id);
+                        }}
+                      >
+                        {inDeck ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+                      </button>
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+                    <div className="r2-bcard-body">
+                      <h3 className="r2-bcard-title">{item.title}</h3>
+                      <div className="r2-bcard-foot">
+                        <span className="r2-bcard-site">
+                          <img src={item.favicon} alt="" width={14} height={14} />
+                          {item.site}
+                        </span>
+                        {item.deckName && (
+                          <span className="r2-bcard-deck-tag">
+                            <span className="r2-swatch" style={{ background: item.deckColor ?? 'var(--x-ink-3)' }} aria-hidden="true" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           </div>
         </section>
 
         {splitOpen && (
           <aside className="r2-builder-right-pane" aria-label="Active deck being built">
+            <div className="r2-pane-chrome">
+              <span className="r2-pane-chrome-title">
+                <span className="r2-swatch" style={{ background: 'var(--r2-deck-c)' }} aria-hidden="true" />
+                <strong>Kitchen shortlist</strong>
+                <span>{entrySource === 'deck' ? 'Deck → Add cards' : 'Split'}</span>
+              </span>
+              <button
+                type="button"
+                className="r2-pane-rm"
+                aria-label="Close split builder"
+                onClick={() => setSplitOpen(false)}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+
             <div className="r2-pane-head">
-              <div className="r2-pane-kicker">
-                <span>{entrySource === 'deck' ? 'Opened via Deck → Add cards' : 'Split builder'}</span>
-                <button
-                  type="button"
-                  className="r2-pane-rm"
-                  aria-label="Close split builder"
-                  onClick={() => setSplitOpen(false)}
-                >
-                  <X size={14} aria-hidden="true" />
-                </button>
+              <div className="r2-pane-status">
+                <span className="r2-status-dot" aria-hidden="true" />
+                <span>Hand-picked · {deckItems.length} links · synced</span>
               </div>
-              <h2 className="r2-pane-title">Kitchen shortlist</h2>
-              <div className="r2-pane-meta">Hand-picked · {deckItems.length} cards · updated just now</div>
               <div className="r2-pane-actions">
                 <button type="button" className="r2-btn is-primary" style={{ flex: 1 }}>
                   <ExternalLink size={14} aria-hidden="true" />
@@ -327,12 +344,14 @@ export const TwoPanelBuilderMock = () => {
             </ol>
 
             <div className="r2-pane-hint">
-              Click any card on the left to add or remove it from <strong>Kitchen shortlist</strong>. Toggle <strong>Split builder</strong> on Everything anytime.
+              Click any card on the left to add or remove it from <strong>Kitchen shortlist</strong>.
             </div>
 
             <div className="r2-pane-strip">
               <span>Kitchen shortlist</span>
-              <span>{deckItems.length} links</span>
+              <span className="r2-pane-keys">
+                <kbd className="r2-kbd">Esc</kbd> close · <kbd className="r2-kbd">?</kbd> shortcuts
+              </span>
             </div>
           </aside>
         )}
@@ -420,10 +439,12 @@ export const CardDetailMock = () => {
           <button type="button" className="r2-btn is-primary">
             <ExternalLink size={15} aria-hidden="true" />
             Open link
+            <kbd className="r2-kbd is-on-pri r2-desktop-only">O</kbd>
           </button>
           <button type="button" className="r2-btn" onClick={() => setInDeck((v) => !v)}>
             {inDeck ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
             {inDeck ? 'In 2 decks' : 'Add to deck'}
+            <kbd className="r2-kbd r2-desktop-only">A</kbd>
           </button>
           <button
             type="button"
@@ -434,6 +455,20 @@ export const CardDetailMock = () => {
           >
             <Pin size={16} aria-hidden="true" />
           </button>
+        </div>
+        <div className="r2-detail-keys r2-desktop-only">
+          <span>
+            <kbd className="r2-kbd">O</kbd> open
+          </span>
+          <span>
+            <kbd className="r2-kbd">A</kbd> decks
+          </span>
+          <span>
+            <kbd className="r2-kbd">P</kbd> pin
+          </span>
+          <span>
+            <kbd className="r2-kbd">Esc</kbd> back
+          </span>
         </div>
       </article>
     </div>
