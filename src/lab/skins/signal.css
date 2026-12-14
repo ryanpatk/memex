@@ -1,0 +1,175 @@
+/*
+ * Direction 3: Joyful signal (design/explorations/signal/RATIONALE.md).
+ * Over base.css: the closest to today. A neutral, crisp base; the Joyful
+ * palette only in the named places (the label strip, the gold Pinned button,
+ * deck tiles, empty states, the share page's header); the wordmark is the
+ * one thing that plays. Lab only.
+ */
+
+/* ---------- Signature: the wordmark. Nunito Black in Joyful blue; it squashes like a soft key ---------- */
+html[data-lab='signal'] .mc-wm {
+  font-size: 26px;
+  color: var(--x-accent);
+  transform-origin: 50% 100%;
+  transition: transform var(--x-m-press) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-lab='signal'] .memex-wordmark {
+  --wordmark-ink: var(--x-accent-ink);
+  /* one flat blue step under the letters: the last trace of the molded look */
+  text-shadow: 0 2px 0 color-mix(in srgb, var(--x-accent) 45%, transparent);
+  transition:
+    color var(--x-m-press) linear,
+    text-shadow var(--x-m-press) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-lab='signal'][data-theme='dark'] .memex-wordmark {
+  text-shadow: 0 2px 0 color-mix(in srgb, var(--x-accent) 55%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab='signal'] .mc-wm:hover {
+    transform: translateY(-1px);
+  }
+  html[data-lab='signal'] .mc-wm:hover .memex-wordmark {
+    text-shadow: 0 3px 0 color-mix(in srgb, var(--x-accent) 45%, transparent);
+  }
+}
+html[data-lab='signal'] .mc-wm.is-lab-hover {
+  transform: translateY(-1px);
+}
+html[data-lab='signal'] .mc-wm.is-lab-hover .memex-wordmark {
+  text-shadow: 0 3px 0 color-mix(in srgb, var(--x-accent) 45%, transparent);
+}
+html[data-lab='signal'] .mc-wm:active,
+html[data-lab='signal'] .mc-wm.is-lab-press {
+  transform: translateY(2px) scale(1.02, 0.94);
+}
+html[data-lab='signal'] .mc-wm:active .memex-wordmark,
+html[data-lab='signal'] .mc-wm.is-lab-press .memex-wordmark {
+  text-shadow: 0 0 0 transparent;
+}
+html[data-lab='signal'] .mc-wm:focus-visible,
+html[data-lab='signal'] .mc-wm.is-lab-focus {
+  outline: var(--x-ring-w) solid var(--x-ring);
+  outline-offset: 4px;
+  border-radius: var(--x-r-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-lab='signal'] .mc-wm,
+  html[data-lab='signal'] .mc-wm:hover,
+  html[data-lab='signal'] .mc-wm:active {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ---------- Named place: the + is the brand's blue (flat; it doesn't play here) ---------- */
+html[data-lab='signal'] .mc-plus {
+  background: var(--x-accent);
+  color: var(--x-on-accent);
+}
+html[data-lab='signal'] .mc-plus:active:not(:disabled) {
+  background: var(--x-accent-ink);
+}
+
+/* ---------- Named place: the label strip, filled with the deck's colour ---------- */
+html[data-lab='signal'] .mc-lb {
+  font-weight: 600;
+}
+html[data-lab='signal'] .mc-card {
+  overflow: hidden;
+}
+
+/* ---------- Named place: deck tiles are small memory cards ---------- */
+html[data-lab='signal'] .mc-deck-item-name,
+html[data-lab='signal'] .is-work .mc-deck-item-name {
+  font: 900 16px/20px var(--x-font-name);
+  letter-spacing: -0.005em;
+}
+
+/* ---------- Named place: empty states, tinted with the deck's (or the brand's) colour ---------- */
+html[data-lab='signal'] .mc-slot {
+  border-color: color-mix(in srgb, var(--c, var(--x-accent)) 70%, var(--x-line-strong));
+  background: color-mix(in srgb, var(--c, var(--x-accent)) 7%, var(--x-paper));
+}
+html[data-lab='signal'] .mc-slot::after {
+  background: var(--c, var(--x-accent));
+}
+html[data-lab='signal'] .mc-slot > span {
+  color: var(--x-ink);
+}
+html[data-lab='signal'] .mc-empty .mc-h2 {
+  font-weight: 900;
+}
+
+/* ---------- Named place: the share page's header carries the palette as eight 8px squares beside the wordmark ---------- */
+html[data-lab='signal'] .mc-shared-top .mc-wm::after {
+  content: '';
+  flex: none;
+  width: 92px; /* eight 8px squares, 4px apart */
+  height: 8px;
+  margin-left: var(--x-s3);
+  background:
+    linear-gradient(var(--x-deck-coral) 0 0) 0 0 / 8px 8px,
+    linear-gradient(var(--x-deck-orange) 0 0) 12px 0 / 8px 8px,
+    linear-gradient(var(--x-deck-gold) 0 0) 24px 0 / 8px 8px,
+    linear-gradient(var(--x-deck-green) 0 0) 36px 0 / 8px 8px,
+    linear-gradient(var(--x-deck-cyan) 0 0) 48px 0 / 8px 8px,
+    linear-gradient(var(--x-deck-blue) 0 0) 60px 0 / 8px 8px,
+    linear-gradient(var(--x-deck-violet) 0 0) 72px 0 / 8px 8px,
+    linear-gradient(var(--x-deck-pink) 0 0) 84px 0 / 8px 8px;
+  background-repeat: no-repeat;
+}
+
+/* ---------- Everything else: neutral ---------- */
+html[data-lab='signal'] .mc-top {
+  border-bottom-color: var(--x-line);
+}
+html[data-lab='signal'] .mc-seg {
+  padding: 2px;
+  border-radius: var(--x-r-2);
+  background: var(--x-well);
+}
+html[data-lab='signal'] .mc-seg :is(a, button) {
+  height: calc(var(--x-ctl) - 4px);
+  line-height: calc(var(--x-ctl) - 4px);
+  border-radius: 3px;
+}
+html[data-lab='signal'] .mc-seg .is-on {
+  background: var(--x-paper);
+  color: var(--x-ink);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab='signal'] :is(.mc-ev-facet, .mc-ev-chip) {
+  padding: 0 var(--x-s3);
+}
+html[data-lab='signal'] .mc-ev-chip {
+  padding-right: 3px;
+}
+
+@media (max-width: 760px) {
+  html[data-lab='signal'] .mc-top .mc-seg,
+  html[data-lab='signal'] .mc-shell:has(.mc-phone-plus) .mc-top .mc-seg {
+    background: var(--x-paper);
+  }
+  html[data-lab='signal'] .mc-top .mc-seg :is(a, button) {
+    height: 44px;
+    line-height: 44px;
+    border-radius: var(--x-r-2);
+  }
+  html[data-lab='signal'] .mc-top .mc-seg .is-on {
+    background: var(--x-well);
+    box-shadow: none;
+  }
+}
+
+/* A deck's own strip keeps the panel's inset at every density: the Compact
+   card rule would otherwise pull it in by the card's padding. */
+html[data-lab='signal'] .mc-deck[class] .mc-lb.mc-deck-lb.mc-deck-lb {
+  margin: var(--x-s5) calc(-1 * var(--x-s5)) 0;
+  padding: 0 var(--x-s5);
+}
+@media (max-width: 760px) {
+  html[data-lab='signal'] .mc-deck[class] .mc-lb.mc-deck-lb.mc-deck-lb {
+    margin: var(--x-s4) calc(-1 * var(--x-s3)) calc(-1 * var(--x-s3));
+    padding: 0 var(--x-s3);
+  }
+}

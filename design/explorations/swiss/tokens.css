@@ -1,0 +1,152 @@
+/*
+ * Direction 1: Swiss grid. Tokens (design/explorations/swiss/RATIONALE.md).
+ *
+ * Exploration only: nothing here ships. The names (--x-*) are the same in
+ * all three directions, so the kit is re-dressed by swapping this file
+ * (src/lab/skins/bridge.css maps them onto today's --mc-* tokens).
+ * Contrast figures are WCAG 2 ratios against the surface named, from
+ * design/explorations/contrast.mjs.
+ */
+html[data-lab='swiss'] {
+  /* ---- Type: Inter for everything; Nunito Black only in the wordmark ---- */
+  --x-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --x-font-display: var(--x-font-ui);
+  --x-font-meta: var(--x-font-ui);
+  --x-font-mark: 'Nunito', 'Nunito Fallback', ui-rounded, system-ui, sans-serif;
+  /* size / line height (today: 80 / 44 / 32 / 26 / 18 / 16) */
+  --x-t-display: 40px; /* 1.0, -0.03em: a page's one big word (“Decks”) */
+  --x-t-h1: 28px; /* 1.1, -0.02em: a deck's name */
+  --x-t-h2: 20px; /* 1.2, -0.015em */
+  --x-t-h3: 16px; /* 1.25, -0.01em: a Cozy card's title */
+  --x-t-lg: 15px; /* 1.35: the search field */
+  --x-t-md: 14px; /* 1.4: body, a Compact card's title */
+  --x-t-body: 13px; /* 1.4: rows, controls, labels */
+  --x-t-sm: 12px; /* 1.35: metadata (never smaller) */
+  --x-lh-display: 1;
+  --x-lh-head: 1.15;
+  --x-lh-body: 1.4;
+  --x-track-display: -0.03em;
+  --x-track-head: -0.015em;
+  --x-track-caps: 0.06em; /* 12px capitals: section heads, column heads */
+  /* weights the kit asks for (500–900) → what this direction sets */
+  --x-w-500: 400;
+  --x-w-600: 500;
+  --x-w-700: 500;
+  --x-w-800: 600;
+  --x-w-900: 700;
+
+  /* ---- Space: 4px base ---- */
+  --x-s1: 4px;
+  --x-s2: 8px;
+  --x-s3: 12px;
+  --x-s4: 16px;
+  --x-s5: 20px;
+  --x-s6: 24px;
+  --x-s8: 32px;
+  --x-s10: 40px;
+  --x-s12: 48px;
+  --x-page-x: 32px; /* the page margin; 16px on a phone */
+  --x-gutter: 24px; /* between columns; 16px on a phone */
+
+  /* ---- Radii: none. Exceptions: the + button (signature, a circle) and status dots ---- */
+  --x-r-1: 0px;
+  --x-r-2: 0px;
+  --x-r-3: 0px;
+  --x-r-pill: 0px;
+
+  /* ---- Borders and focus ---- */
+  --x-bw: 1px;
+  --x-ring-w: 2px;
+  --x-ring-off: 2px;
+
+  /* ---- Elevation: none. A popover or sheet is paper with a 1px ink border ---- */
+  --x-sh-pop: 0 0 0 1px var(--x-ink);
+  --x-sh-card: 0 0 #0000;
+
+  /* ---- Controls ---- */
+  --x-ctl: 36px; /* a button, the nav */
+  --x-ctl-sm: 28px; /* a chip, a small button (the hit area stays 44px on touch) */
+  --x-field: 44px; /* the search field */
+  --x-hit: 44px;
+  --x-row-dense: 34px;
+  --x-row-touch: 44px;
+  --x-icon: 16px;
+
+  /* ---- Density ---- */
+  --x-grid-gap: 24px; /* Compact grid, desktop (16px on a phone) */
+  --x-card-pad: 0px; /* cards are ruled, not boxed */
+  --x-card-title: 600 14px/18px var(--x-font-ui);
+  --x-card-strip: 24px; /* the label line under a card */
+
+  /* ---- Motion (unchanged) ---- */
+  --x-m-press: 120ms;
+  --x-m-base: 200ms;
+  --x-m-write: 280ms;
+
+  /* ---- Colour, light: ink on white paper ---- */
+  --x-bg: #ffffff;
+  --x-paper: #ffffff;
+  --x-well: #f3f3f1; /* hover, a pressed control, a picture's ground */
+  --x-ink: #0c0c0d; /* 19.6:1 on paper */
+  --x-ink-2: #55565b; /* 7.3:1 on paper; 6.6:1 on well */
+  --x-ink-3: #6b6c72; /* 5.2:1 on paper: the faintest text allowed */
+  --x-line: #dcdcd8; /* hairlines between things (decorative) */
+  --x-line-strong: #86878c; /* 3.6:1 on paper: the edge of a control */
+  --x-rule: var(--x-ink); /* the heavy rule: under the top bar, over a card */
+  --x-accent: #5077ff; /* Joyful blue: the + button only (3.9:1 under a white glyph) */
+  --x-accent-ink: #2f55d6; /* 6.2:1 on paper: selected, links */
+  --x-on-accent: #ffffff;
+  --x-pri: var(--x-ink); /* the primary button is ink */
+  --x-on-pri: #ffffff;
+  --x-ring: #2f55d6; /* 6.2:1 on paper */
+  --x-sel: #2f55d6;
+  --x-sel-bg: #eaf0ff;
+  --x-ok: #177a43; /* 5.4:1 */
+  --x-warn: #8f5a00; /* 5.8:1 */
+  --x-err: #c8323a; /* 5.3:1 */
+  --x-err-bg: #fdecec;
+  --x-gold: #ffc928; /* Pinned: a flat gold square */
+  --x-on-gold: #3d2e00; /* 8.6:1 on gold */
+  --x-gold-edge: #a87e00;
+  --x-note: var(--x-paper); /* notes and jots are paper here: no yellow */
+  /* The eight deck colours, deepened to mark white paper (a 8px square beside the deck's name) */
+  --x-deck-coral: #e8384f;
+  --x-deck-cyan: #0098c7;
+  --x-deck-gold: #a87e00;
+  --x-deck-blue: #3f66f0;
+  --x-deck-violet: #8a5cf0;
+  --x-deck-green: #1e9e57;
+  --x-deck-orange: #cf7200;
+  --x-deck-pink: #e55aa8;
+  --x-deck-mix: 82%; /* a deck's stored colour, mixed this far toward ink for the marker */
+
+  color-scheme: light;
+}
+
+html[data-lab='swiss'][data-theme='dark'] {
+  --x-bg: #0e0e0f;
+  --x-paper: #0e0e0f;
+  --x-well: #1c1c1e;
+  --x-ink: #f4f4f2; /* 17.5:1 on paper */
+  --x-ink-2: #b4b5ba; /* 9.4:1 */
+  --x-ink-3: #94959b; /* 6.5:1 */
+  --x-line: #2c2c2f;
+  --x-line-strong: #6f7076; /* 3.9:1 */
+  --x-accent: #5077ff;
+  --x-accent-ink: #9db2ff; /* 9.4:1 */
+  --x-pri: var(--x-ink);
+  --x-on-pri: #0e0e0f;
+  --x-ring: #9db2ff;
+  --x-sel: #9db2ff;
+  --x-sel-bg: #1a2347;
+  --x-ok: #5ecb8c;
+  --x-warn: #e8b45a;
+  --x-err: #ff7a80;
+  --x-err-bg: #3a1c1f;
+  --x-gold: #ffc928;
+  --x-gold-edge: #8a6800;
+  --x-deck-mix: 100%;
+  --x-sh-pop: 0 0 0 1px var(--x-line-strong);
+
+  color-scheme: dark;
+}

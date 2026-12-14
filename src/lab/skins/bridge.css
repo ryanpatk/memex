@@ -1,0 +1,84 @@
+/*
+ * The bridge: today's Memory Cards tokens (--mc-*, src/styles/cards/tokens.css)
+ * restated in the exploration tokens (--x-*), for any direction but `current`.
+ * This is the first thing an implementation would do for real: most of the
+ * kit follows from here. Lab only (html[data-lab-skin], src/lab/boot.ts).
+ */
+html:root[data-lab-skin] {
+  --mc-font-display: var(--x-font-display);
+  --mc-font-ui: var(--x-font-ui);
+
+  --mc-t-hero: var(--x-t-display);
+  --mc-t-hero-m: var(--x-t-h1);
+  --mc-t-h1: var(--x-t-h1);
+  --mc-t-h2: var(--x-t-h2);
+  --mc-t-h3: var(--x-t-h3);
+  --mc-t-body: var(--x-t-md);
+  --mc-t-lab: var(--x-t-body);
+
+  --mc-r-chip: var(--x-r-1);
+  --mc-r-pic: var(--x-r-1);
+  --mc-r-card: var(--x-r-3);
+  --mc-r-sheet: var(--x-r-3);
+  --mc-r-pill: var(--x-r-pill);
+
+  --mc-hit: var(--x-hit);
+  --mc-ctl: var(--x-ctl);
+  --mc-ctl-sm: var(--x-ctl-sm);
+  --mc-label-h: var(--x-card-strip);
+  --mc-tint: 0%;
+
+  --mc-ink: var(--x-ink);
+  --mc-mut: var(--x-ink-2);
+  --mc-faint: var(--x-ink-3);
+  --mc-pic-edge: var(--x-line);
+  --mc-line: var(--x-line);
+  --mc-bg-base: var(--x-bg);
+  --mc-bg: var(--x-bg); /* the owner's canvas tint is off in the lab: the ground is neutral */
+  --mc-paper: var(--x-paper);
+  --mc-well: var(--x-well);
+  --mc-notep: var(--x-note);
+  --mc-pri: var(--x-pri);
+  --mc-pri-ink: var(--x-accent-ink);
+  --mc-ring: var(--x-ring);
+  --mc-ok: var(--x-ok);
+  --mc-warn: var(--x-warn);
+  --mc-err: var(--x-err);
+  --mc-err-bg: var(--x-err-bg);
+  --mc-toast: var(--x-ink);
+  --mc-on-c: #15181d;
+  --mc-gold: var(--x-gold);
+
+  --mc-coral: var(--x-deck-coral);
+  --mc-cyan: var(--x-deck-cyan);
+  --mc-blue: var(--x-deck-blue);
+  --mc-vio: var(--x-deck-violet);
+  --mc-green: var(--x-deck-green);
+  --mc-orange: var(--x-deck-orange);
+  --mc-pink: var(--x-deck-pink);
+
+  /* Molded plastic and soft depth: gone. One token is left for what floats. */
+  --mc-bevel: 0 0 #0000;
+  --mc-shade: 0 0 #0000;
+  --mc-lit: 0 0 #0000;
+  --mc-sh1: 0 0 #0000;
+  --mc-sh2: 0 0 #0000;
+  --mc-sh3: var(--x-sh-pop);
+
+  --mc-m-press: var(--x-m-press);
+  --mc-m-base: var(--x-m-base);
+  --mc-m-write: var(--x-m-write);
+}
+html:root[data-lab-skin][data-theme='dark'] {
+  --mc-tint: 0%;
+  --mc-bg: var(--x-bg);
+  --mc-bevel: 0 0 #0000;
+  --mc-sh1: 0 0 #0000;
+  --mc-sh2: 0 0 #0000;
+  --mc-toast: var(--x-well);
+  --mc-notep: var(--x-note);
+}
+/* The dev data switch sits over the bottom bar: out of the way in a lab frame */
+html[data-lab] #memex-data-switch {
+  display: none !important;
+}

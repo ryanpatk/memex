@@ -1,0 +1,183 @@
+/*
+ * Round 2: Swiss Hyperlink (design/explorations/round-2/RATIONALE.md).
+ *
+ * Synthesises Ryan's 14 visual references (including #14 Perplexity's muted,
+ * restrained base with rare, meaningful accents) onto the Round 1 Swiss grid:
+ * - Warm muted alabaster / charcoal ground with whisper-quiet hairlines.
+ * - Sharp 0px cards, images (1:1 square in Compact), and panels; 2px controls.
+ * - Rare, meaningful colour: 8px Joyful deck squares everywhere except Cozy
+ *   (where filled strips stay), flat gold Pinned button, raw HTML hyperlink
+ *   blue/purple on Share & Card Detail URLs, and the lone round blue + button.
+ *
+ * Exploration only: nothing here ships. Uses the same --x-* token names as
+ * Round 1 (mapped onto --mc-* via src/lab/skins/bridge.css), plus --x-link
+ * and --x-link-visited for hyperlink surfaces.
+ * Contrast figures are WCAG 2 ratios from design/explorations/contrast.mjs.
+ */
+html[data-lab='round-2'] {
+  /* ---- Type: Inter for UI & body; Nunito Black in the wordmark only ---- */
+  --x-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --x-font-display: var(--x-font-ui);
+  --x-font-meta: var(--x-font-ui);
+  --x-font-mark: 'Nunito', 'Nunito Fallback', ui-rounded, system-ui, sans-serif;
+  --x-t-display: 36px; /* 1.0, -0.03em: page title (“Decks”) */
+  --x-t-h1: 26px; /* 1.1, -0.02em: deck name, detail title */
+  --x-t-h2: 20px; /* 1.2, -0.015em */
+  --x-t-h3: 16px; /* 1.25, -0.01em: Cozy card title */
+  --x-t-lg: 15px; /* 1.35: search field, shared-deck link title */
+  --x-t-md: 14px; /* 1.35: body, Compact card title */
+  --x-t-body: 13px; /* 1.4: rows, controls, labels */
+  --x-t-sm: 12px; /* 1.35: metadata (never smaller) */
+  --x-lh-display: 1;
+  --x-lh-head: 1.15;
+  --x-lh-body: 1.4;
+  --x-track-display: -0.03em;
+  --x-track-head: -0.015em;
+  --x-track-caps: 0.06em;
+  --x-w-500: 400;
+  --x-w-600: 500;
+  --x-w-700: 600;
+  --x-w-800: 600;
+  --x-w-900: 700;
+
+  /* ---- Space: 4px base, tightened from Round 1 Swiss ---- */
+  --x-s1: 4px;
+  --x-s2: 8px;
+  --x-s3: 12px;
+  --x-s4: 16px;
+  --x-s5: 20px;
+  --x-s6: 24px;
+  --x-s8: 32px;
+  --x-s10: 40px;
+  --x-s12: 48px;
+  --x-page-x: 24px; /* 12px on a phone */
+  --x-gutter: 16px; /* 12px on a phone */
+
+  /* ---- Radii: sharp 0px on images/cards/panels; 2px on controls; 50% on + only ---- */
+  --x-r-1: 0px;
+  --x-r-2: 2px;
+  --x-r-3: 0px;
+  --x-r-pill: 2px;
+
+  /* ---- Borders and focus ---- */
+  --x-bw: 1px;
+  --x-ring-w: 2px;
+  --x-ring-off: 2px;
+
+  /* ---- Elevation: none on the page; popovers use a crisp 1px border ---- */
+  --x-sh-pop: 0 0 0 1px var(--x-ink);
+  --x-sh-card: 0 0 #0000;
+
+  /* ---- Controls ---- */
+  --x-ctl: 36px;
+  --x-ctl-sm: 28px;
+  --x-field: 44px;
+  --x-hit: 44px;
+  --x-row-dense: 34px;
+  --x-row-touch: 44px;
+  --x-icon: 16px;
+
+  /* ---- Density ---- */
+  --x-grid-gap: 16px; /* Compact grid, desktop (12px on a phone) */
+  --x-card-pad: 0px;
+  --x-card-title: 600 14px/18px var(--x-font-ui);
+  --x-card-strip: 24px;
+
+  /* ---- Motion (unchanged) ---- */
+  --x-m-press: 120ms;
+  --x-m-base: 200ms;
+  --x-m-write: 280ms;
+
+  /* ---- Colour, light: Perplexity-inspired muted alabaster paper, quiet hairlines ---- */
+  --x-bg: #fafaf8; /* warm muted off-white page (ref 14) */
+  --x-paper: #ffffff; /* crisp sheet for fields, popovers, detail card */
+  --x-well: #f1f1ec; /* quiet stone for hover, muted footers, split pane */
+  --x-ink: #17191c; /* deep charcoal ink (17.6:1 on paper, 16.9:1 on bg) */
+  --x-ink-2: #4e5259; /* secondary text (7.8:1 on paper, 7.5:1 on bg) */
+  --x-ink-3: #656971; /* faintest text (5.5:1 on paper, 5.2:1 on bg) */
+  --x-line: #deded8; /* whisper-quiet hairline between cards & rows */
+  --x-line-strong: #81858d; /* 3.7:1 on paper, 3.5:1 on bg: control borders */
+  --x-rule: #2c3035; /* restrained structural rule under bar & section heads */
+  --x-accent: #5077ff; /* Joyful blue: the + button only (3.9:1 under white glyph) */
+  --x-accent-ink: #2549d6; /* 6.8:1 on paper: focus, selection, wordmark */
+  --x-on-accent: #ffffff;
+  --x-link: #0033cc; /* 9.0:1 on paper: raw HTML hyperlink blue (ref 11) */
+  --x-link-visited: #5e1ea6; /* 9.5:1 on paper: classic visited purple (ref 11) */
+  --x-pri: var(--x-ink); /* primary button is deep charcoal ink */
+  --x-on-pri: #ffffff;
+  --x-ring: #2549d6;
+  --x-sel: #2549d6;
+  --x-sel-bg: #e8eeff;
+  --x-ok: #177a43;
+  --x-warn: #8f5a00;
+  --x-err: #c8323a;
+  --x-err-bg: #fdecec;
+  --x-gold: #ffc928; /* flat Pinned button & pin corner mark */
+  --x-on-gold: #3d2e00;
+  --x-gold-edge: #a87e00;
+  --x-note: var(--x-paper);
+
+  /*
+   * Bold Joyful deck colours (rare & meaningful):
+   * - --x-deck-* fills Cozy strips (dark ink #15181d >= 5.9:1).
+   * - --x-marker-* draws the 8px Compact, Dense, and Deck squares (>= 3.7:1).
+   */
+  --x-deck-coral: #ff5a6f;
+  --x-deck-cyan: #00b8f0;
+  --x-deck-gold: #ffc928;
+  --x-deck-blue: #6f8fff;
+  --x-deck-violet: #b38cfd;
+  --x-deck-green: #2fbf71;
+  --x-deck-orange: #ff9f2e;
+  --x-deck-pink: #ff8fc8;
+  --x-marker-coral: #e0334a;
+  --x-marker-cyan: #008cb8;
+  --x-marker-gold: #a87e00;
+  --x-marker-blue: #355ce8;
+  --x-marker-violet: #7f4fe8;
+  --x-marker-green: #1b9452;
+  --x-marker-orange: #c76b00;
+  --x-marker-pink: #d44697;
+  --x-deck-mix: 82%;
+
+  color-scheme: light;
+}
+
+html[data-lab='round-2'][data-theme='dark'] {
+  --x-bg: #151618; /* Perplexity-inspired quiet warm charcoal */
+  --x-paper: #1c1e21;
+  --x-well: #24272b;
+  --x-ink: #eceee9; /* 14.5:1 on paper, 15.8:1 on bg */
+  --x-ink-2: #aeb2ba; /* 8.2:1 on paper */
+  --x-ink-3: #8f949e; /* 5.7:1 on paper */
+  --x-line: #2d3036; /* whisper-quiet hairline */
+  --x-line-strong: #727782; /* 3.8:1 on paper */
+  --x-rule: #4a4f59; /* restrained structural divider */
+  --x-accent: #5077ff;
+  --x-accent-ink: #9db6ff;
+  --x-link: #7ca6ff; /* 7.0:1 on paper */
+  --x-link-visited: #c59bff; /* 7.6:1 on paper */
+  --x-pri: #eceee9;
+  --x-on-pri: #151618;
+  --x-ring: #9db6ff;
+  --x-sel: #9db6ff;
+  --x-sel-bg: #1e2a50;
+  --x-ok: #5ecb8c;
+  --x-warn: #e8b45a;
+  --x-err: #ff7a80;
+  --x-err-bg: #3a1c1f;
+  --x-gold: #ffc928;
+  --x-gold-edge: #8a6800;
+  --x-marker-coral: #ff5a6f;
+  --x-marker-cyan: #00b8f0;
+  --x-marker-gold: #ffc928;
+  --x-marker-blue: #6f8fff;
+  --x-marker-violet: #b38cfd;
+  --x-marker-green: #2fbf71;
+  --x-marker-orange: #ff9f2e;
+  --x-marker-pink: #ff8fc8;
+  --x-deck-mix: 100%;
+  --x-sh-pop: 0 0 0 1px var(--x-line-strong);
+
+  color-scheme: dark;
+}

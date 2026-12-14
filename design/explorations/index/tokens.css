@@ -1,0 +1,143 @@
+/*
+ * Direction 2: Utilitarian index. Tokens (design/explorations/index/RATIONALE.md).
+ *
+ * Exploration only: nothing here ships. Same names as the other directions
+ * (--x-*); src/lab/skins/bridge.css maps them onto today's --mc-* tokens.
+ * Contrast figures are WCAG 2 ratios (design/explorations/contrast.mjs).
+ */
+html[data-lab='index'] {
+  /* ---- Type: Inter for words, the system monospace for metadata (no font file) ---- */
+  --x-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --x-font-display: var(--x-font-ui);
+  --x-font-meta: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, monospace;
+  --x-font-mark: 'Nunito', 'Nunito Fallback', ui-rounded, system-ui, sans-serif;
+  --x-t-display: 28px; /* 1.1, -0.02em */
+  --x-t-h1: 22px; /* 1.15, -0.015em: a deck's name */
+  --x-t-h2: 17px; /* 1.25 */
+  --x-t-h3: 15px; /* 1.3: a Cozy card's title */
+  --x-t-lg: 14px; /* 1.35: the search field */
+  --x-t-md: 13px; /* 1.4 */
+  --x-t-body: 13px; /* 1.4: rows, controls (the floor for body text) */
+  --x-t-sm: 12px; /* 1.35: metadata, in the monospace */
+  --x-lh-display: 1.1;
+  --x-lh-head: 1.2;
+  --x-lh-body: 1.4;
+  --x-track-display: -0.02em;
+  --x-track-head: -0.01em;
+  --x-track-caps: 0.04em;
+  --x-w-500: 400;
+  --x-w-600: 500;
+  --x-w-700: 500;
+  --x-w-800: 600;
+  --x-w-900: 600;
+
+  /* ---- Space: 4px base, the tight end ---- */
+  --x-s1: 4px;
+  --x-s2: 8px;
+  --x-s3: 12px;
+  --x-s4: 16px;
+  --x-s5: 20px;
+  --x-s6: 24px;
+  --x-s8: 32px;
+  --x-s10: 40px;
+  --x-s12: 48px;
+  --x-page-x: 24px; /* 12px on a phone */
+  --x-gutter: 8px;
+
+  /* ---- Radii: 2px everywhere. Exception: the gold Pinned key (signature), 4px ---- */
+  --x-r-1: 2px;
+  --x-r-2: 2px;
+  --x-r-3: 2px;
+  --x-r-pill: 2px;
+
+  --x-bw: 1px;
+  --x-ring-w: 2px;
+  --x-ring-off: 1px;
+
+  /* ---- Elevation: none on the page. A popover or sheet: a 1px border and one light shadow ---- */
+  --x-sh-pop: 0 0 0 1px var(--x-line-strong), 0 8px 24px -12px rgba(0, 0, 0, 0.28);
+  --x-sh-card: 0 0 #0000;
+
+  --x-ctl: 32px;
+  --x-ctl-sm: 26px;
+  --x-field: 40px;
+  --x-hit: 44px;
+  --x-row-dense: 34px; /* the brief's floor; 30px was tried and is too tight for a 13px title */
+  --x-row-touch: 44px;
+  --x-icon: 16px;
+
+  --x-grid-gap: 8px;
+  --x-card-pad: 8px;
+  --x-card-title: 500 13px/17px var(--x-font-ui);
+  --x-card-strip: 22px;
+
+  --x-m-press: 120ms;
+  --x-m-base: 200ms;
+  --x-m-write: 280ms;
+
+  /* ---- Colour, light: grey paper, white sheets, colour only for state ---- */
+  --x-bg: #f4f4f2;
+  --x-paper: #ffffff;
+  --x-well: #ebebe8;
+  --x-ink: #16171a; /* 17.9:1 on paper, 16.3:1 on bg */
+  --x-ink-2: #4b4d52; /* 8.5:1 on paper, 7.7:1 on bg */
+  --x-ink-3: #63656b; /* 5.8:1 on paper, 5.3:1 on bg */
+  --x-line: #d6d6d2;
+  --x-line-strong: #7d7f85; /* 4.0:1 on paper, 3.6:1 on bg */
+  --x-rule: var(--x-line-strong);
+  --x-accent: #2f55d6; /* state only: selected, focused, the caret */
+  --x-accent-ink: #2f55d6; /* 6.2:1 on paper */
+  --x-on-accent: #ffffff;
+  --x-pri: var(--x-ink);
+  --x-on-pri: #ffffff;
+  --x-ring: #2f55d6;
+  --x-sel: #2f55d6;
+  --x-sel-bg: #e4ebff;
+  --x-ok: #177a43;
+  --x-warn: #8f5a00;
+  --x-err: #c8323a;
+  --x-err-bg: #fdecec;
+  --x-gold: #ffc928; /* the Pinned key */
+  --x-on-gold: #3d2e00;
+  --x-gold-edge: #a87e00;
+  --x-note: var(--x-paper);
+  --x-deck-coral: #e8384f;
+  --x-deck-cyan: #0098c7;
+  --x-deck-gold: #a87e00;
+  --x-deck-blue: #3f66f0;
+  --x-deck-violet: #8a5cf0;
+  --x-deck-green: #1e9e57;
+  --x-deck-orange: #cf7200;
+  --x-deck-pink: #e55aa8;
+  --x-deck-mix: 82%;
+
+  color-scheme: light;
+}
+
+html[data-lab='index'][data-theme='dark'] {
+  --x-bg: #111214;
+  --x-paper: #18191c;
+  --x-well: #222327;
+  --x-ink: #ececea;
+  --x-ink-2: #b0b2b8;
+  --x-ink-3: #8f9198;
+  --x-line: #2e3035;
+  --x-line-strong: #6c6e75;
+  --x-accent: #9db2ff;
+  --x-accent-ink: #9db2ff;
+  --x-on-accent: #0f1630;
+  --x-pri: var(--x-ink);
+  --x-on-pri: #111214;
+  --x-ring: #9db2ff;
+  --x-sel: #9db2ff;
+  --x-sel-bg: #1c2548;
+  --x-ok: #5ecb8c;
+  --x-warn: #e8b45a;
+  --x-err: #ff7a80;
+  --x-err-bg: #3a1c1f;
+  --x-gold-edge: #8a6800;
+  --x-deck-mix: 100%;
+  --x-sh-pop: 0 0 0 1px var(--x-line-strong), 0 8px 24px -12px rgba(0, 0, 0, 0.7);
+
+  color-scheme: dark;
+}

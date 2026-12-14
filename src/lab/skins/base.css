@@ -1,0 +1,1596 @@
+/*
+ * The shared re-skin: what all three directions have in common (precision:
+ * tight sizes, 1px edges, no depth), written only in the exploration tokens
+ * (--x-*). What makes a direction itself is in swiss.css, index.css and
+ * signal.css. Lab only (html[data-lab-skin], src/lab/boot.ts); nothing in
+ * src/styles is edited.
+ *
+ * States that a still picture can't show are also reachable as classes
+ * (.is-lab-hover, .is-lab-press, .is-lab-focus, .is-lab-disabled), used by
+ * the lab pages only.
+ */
+
+/* ---------- Ground ---------- */
+html:root[data-lab-skin],
+html:root[data-lab-skin] body {
+  background: var(--x-bg);
+  color: var(--x-ink);
+  font-family: var(--x-font-ui);
+  font-size: var(--x-t-body);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+html:root[data-lab-skin] ::selection {
+  background: var(--x-sel-bg);
+  color: var(--x-ink);
+}
+html[data-lab-skin] :is(.mc-hero, .mc-h1, .mc-h2, .mc-h3) {
+  font-family: var(--x-font-name, var(--x-font-display));
+}
+html[data-lab-skin] .mc-hero {
+  line-height: var(--x-lh-display);
+  letter-spacing: var(--x-track-display);
+}
+html[data-lab-skin] :is(.mc-h1, .mc-h2) {
+  line-height: var(--x-lh-head);
+  letter-spacing: var(--x-track-head);
+}
+html[data-lab-skin] .mc-hero sup,
+html[data-lab-skin] .mc-h1 sup {
+  font: 500 var(--x-t-body) / 1 var(--x-font-meta);
+  top: 4px;
+  margin-left: var(--x-s2);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-body {
+  line-height: var(--x-lh-body);
+}
+html[data-lab-skin] .mc-lab {
+  font: 400 var(--x-t-body) / 1.4 var(--x-font-ui);
+  color: var(--x-ink-2);
+}
+
+/* ---------- Focus: one 2px ring, everywhere ---------- */
+html[data-lab-skin] :is(.mc-btn, .mc-rb, .mc-pill, .mc-plus, .mc-card, .mc-chk, .mc-seg a, .mc-tg button, .mc-wm, .mc-ev-facet, .mc-ev-chip-x, .mc-deck-row-link, .mc-deck-item-link, .memex-row):focus-visible,
+html[data-lab-skin] :is(.mc-btn, .mc-rb, .mc-plus, .mc-wm).is-lab-focus {
+  outline: var(--x-ring-w) solid var(--x-ring);
+  outline-offset: var(--x-ring-off);
+}
+
+/* ---------- Buttons ---------- */
+html[data-lab-skin] .mc-btn {
+  height: var(--x-ctl);
+  padding: 0 var(--x-s3);
+  gap: var(--x-s2);
+  border-radius: var(--x-r-2);
+  font: 500 var(--x-t-body) / 1 var(--x-font-ui);
+  letter-spacing: 0;
+  background: var(--x-paper);
+  color: var(--x-ink);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab-skin] .mc-btn svg {
+  width: var(--x-icon);
+  height: var(--x-icon);
+}
+html[data-lab-skin] .mc-btn.is-small {
+  height: var(--x-ctl-sm);
+  padding: 0 var(--x-s2);
+  font-size: var(--x-t-sm);
+}
+html[data-lab-skin] .mc-btn.is-primary {
+  background: var(--x-pri);
+  color: var(--x-on-pri);
+  box-shadow: none;
+  font-weight: 600;
+}
+html[data-lab-skin] .mc-btn.is-danger {
+  background: var(--x-err);
+  color: #fff;
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-btn.is-quiet {
+  background: transparent;
+  box-shadow: none;
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-btn:active:not(:disabled, [aria-disabled='true']) {
+  transform: none;
+  background: var(--x-well);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+}
+html[data-lab-skin] .mc-btn:is(.is-primary, .is-danger):active:not(:disabled) {
+  background: color-mix(in srgb, var(--x-pri) 82%, var(--x-paper));
+  box-shadow: none;
+  filter: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab-skin] .mc-btn:not(.is-primary, .is-danger, .is-quiet):hover:not(:disabled, [aria-disabled='true']) {
+    box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+    transform: none;
+  }
+  html[data-lab-skin] .mc-btn:is(.is-primary, .is-danger):hover:not(:disabled, [aria-busy='true']) {
+    box-shadow: none;
+    background: color-mix(in srgb, var(--x-pri) 88%, var(--x-paper));
+    transform: none;
+  }
+}
+html[data-lab-skin] :is(.mc-btn, .mc-rb, .mc-plus):is(:disabled, [aria-disabled='true'], .is-lab-disabled) {
+  opacity: 1;
+  filter: none;
+  background: var(--x-well);
+  color: var(--x-ink-3);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+  cursor: not-allowed;
+}
+
+/* Round buttons become square ones */
+html[data-lab-skin] .mc-rb {
+  width: var(--x-ctl);
+  height: var(--x-ctl);
+  border-radius: var(--x-r-2);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+  font: 600 var(--x-t-body) / 1 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-rb svg,
+html[data-lab-skin] .mc-rb.is-small svg {
+  width: var(--x-icon);
+  height: var(--x-icon);
+}
+html[data-lab-skin] .mc-rb.is-small {
+  width: var(--x-ctl-sm);
+  height: var(--x-ctl-sm);
+}
+html[data-lab-skin] .mc-rb:active:not(:disabled) {
+  transform: none;
+  background: var(--x-well);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab-skin] .mc-rb:hover:not(:disabled, .mc-pins-btn) {
+    transform: none;
+    box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+  }
+}
+/* A touch target is 44px whatever the control's drawn size */
+@media (pointer: coarse) {
+  html[data-lab-skin] :is(.mc-ev-facet, .mc-tg button, .mc-field .mc-plus) {
+    position: relative;
+  }
+  html[data-lab-skin] :is(.mc-rb, .mc-btn, .mc-ev-facet, .mc-tg button):not(.mc-chk)::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: var(--x-hit);
+    transform: translateY(-50%);
+  }
+  html[data-lab-skin] :is(.mc-rb, .mc-ev-chip-x, .mc-field .mc-plus)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    right: auto;
+    top: 50%;
+    width: var(--x-hit);
+    height: var(--x-hit);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* The + button, quiet by default (Swiss grid makes it the playful one) */
+html[data-lab-skin] .mc-plus {
+  width: var(--x-ctl);
+  height: var(--x-ctl);
+  border-radius: var(--x-r-2);
+  background: var(--x-pri);
+  color: var(--x-on-pri);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-plus svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.25;
+}
+html[data-lab-skin] .mc-plus:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--x-pri) 80%, var(--x-paper));
+}
+
+/* The gold Pinned button, quiet by default (Utilitarian index makes it the playful one) */
+html[data-lab-skin] .mc-rb.mc-pins-btn {
+  background: var(--x-gold);
+  color: var(--x-on-gold);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-gold-edge) inset;
+}
+html[data-lab-skin] .mc-rb.mc-pins-btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--x-gold) 86%, #000);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-gold-edge) inset;
+}
+html[data-lab-skin] .mc-rb.mc-pins-btn:is(:disabled, .is-lab-disabled) {
+  background: var(--x-well);
+  color: var(--x-ink-3);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+}
+
+/* Key caps */
+html[data-lab-skin] .mc-kb {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: var(--x-r-1);
+  background: transparent;
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+  font: 500 11px/20px var(--x-font-meta);
+  color: var(--x-ink-2);
+}
+
+/* Toggle groups (Cozy · Compact · Dense) */
+html[data-lab-skin] .mc-tg {
+  height: var(--x-ctl);
+  padding: 0;
+  gap: 0;
+  border-radius: var(--x-r-2);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+  overflow: hidden;
+}
+html[data-lab-skin] .mc-tg button {
+  height: var(--x-ctl);
+  padding: 0 var(--x-s3);
+  border-radius: 0;
+  font: 500 var(--x-t-body) / var(--x-ctl) var(--x-font-ui);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-tg button + button {
+  box-shadow: -1px 0 0 var(--x-line);
+}
+html[data-lab-skin] .mc-tg button:is([aria-pressed='true'], [aria-checked='true']) {
+  background: var(--x-ink);
+  color: var(--x-paper);
+  box-shadow: none;
+  font-weight: 600;
+}
+html[data-lab-skin] .mc-tg button:active:not(:disabled) {
+  transform: none;
+}
+
+/* ---------- The top bar ---------- */
+html[data-lab-skin] .mc-top {
+  padding: var(--x-s3) var(--x-page-x);
+  gap: var(--x-s4);
+  background: var(--x-bg);
+  border-bottom: var(--x-bw) solid var(--x-line);
+}
+html[data-lab-skin] .mc-wm {
+  min-height: var(--x-ctl);
+  font: 900 22px/1 var(--x-font-mark);
+  letter-spacing: -0.02em;
+  color: var(--x-accent-ink);
+  border-radius: var(--x-r-1);
+}
+/* The wordmark keeps its letters and its blue; the keyline, drop and gloss go */
+html[data-lab-skin] .memex-wordmark {
+  --wordmark-ink: var(--x-accent-ink);
+  font-family: var(--x-font-mark);
+  font-weight: 900;
+  text-shadow: none;
+  line-height: 1;
+}
+html[data-lab-skin] .memex-wordmark-gloss {
+  display: none;
+}
+html[data-lab-skin] .mc-seg {
+  gap: var(--x-s1);
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+html[data-lab-skin] .mc-seg :is(a, button) {
+  height: var(--x-ctl);
+  padding: 0 var(--x-s3);
+  border-radius: var(--x-r-2);
+  font: 500 var(--x-t-md) / var(--x-ctl) var(--x-font-ui);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-seg .is-on {
+  background: var(--x-ink);
+  color: var(--x-paper);
+  font-weight: 600;
+}
+html[data-lab-skin] .mc-seg :is(a, button):active {
+  transform: none;
+}
+html[data-lab-skin] .mc-top-right {
+  gap: var(--x-s2);
+}
+html[data-lab-skin] .mc-inbox-btn {
+  height: var(--x-ctl);
+  padding: 0 var(--x-s3);
+  font-size: var(--x-t-body);
+}
+/* The Inbox count: a number beside the word, not a red dot over it */
+html[data-lab-skin] .mc-badge {
+  position: static;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--x-ink-2);
+  font: 500 var(--x-t-sm) / 1 var(--x-font-meta);
+}
+html[data-lab-skin] .mc-inbox-btn.is-primary .mc-badge {
+  color: inherit;
+}
+html[data-lab-skin] .mc-avatar {
+  font-size: var(--x-t-body);
+}
+html[data-lab-skin] .mc-avatar-img,
+html[data-lab-skin] .mc-avatar:has(> .mc-avatar-img)::after {
+  border-radius: var(--x-r-2);
+}
+
+/* ---------- Pages ---------- */
+html[data-lab-skin] .mc-page {
+  --mc-page-x: var(--x-page-x);
+  padding: var(--x-s4) var(--x-page-x) 96px;
+}
+html[data-lab-skin] .mc-page-head {
+  gap: var(--x-s4);
+  margin-bottom: var(--x-s4);
+}
+html[data-lab-skin] .mc-page-tools {
+  gap: var(--x-s3);
+}
+
+/* ---------- Fields ---------- */
+html[data-lab-skin] .mc-field {
+  height: var(--x-field);
+  gap: var(--x-s2);
+  padding: 0 var(--x-s1) 0 var(--x-s3);
+  border-radius: var(--x-r-2);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab-skin] .mc-field:focus-within,
+html[data-lab-skin] .is-lab-focus .mc-field {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-ring) inset;
+}
+html[data-lab-skin] .mc-field-glyph svg {
+  width: var(--x-icon);
+  height: var(--x-icon);
+  stroke-width: 2;
+}
+html[data-lab-skin] .mc-field :is(input, textarea) {
+  font: 400 var(--x-t-lg) / 1.35 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-field :is(input, textarea)::placeholder {
+  color: var(--x-ink-3);
+}
+html[data-lab-skin] .mc-paste {
+  width: var(--x-ctl);
+  height: var(--x-ctl);
+}
+html[data-lab-skin] .mc-inp {
+  border-radius: var(--x-r-2);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab-skin] .mc-inp:is(:focus, :focus-visible) {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-ring) inset;
+}
+
+/* ---------- Everything: the bar and its chips ---------- */
+html[data-lab-skin] .mc-ev-page {
+  --mc-ev-r: var(--x-r-pill);
+}
+html[data-lab-skin] .mc-ev-head {
+  margin: calc(-1 * var(--x-s4)) calc(-1 * var(--x-page-x)) 0;
+  padding: var(--x-s3) var(--x-page-x) var(--x-s2);
+  background: var(--x-bg);
+}
+html[data-lab-skin] .mc-ev-bar {
+  gap: var(--x-s3);
+}
+html[data-lab-skin] .mc-field.mc-ev-field {
+  height: var(--x-field);
+  gap: var(--x-s2);
+  padding: 0 calc((var(--x-field) - var(--x-ctl)) / 2) 0 var(--x-s3);
+  border-radius: var(--x-r-2);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab-skin] .mc-field.mc-ev-field:focus-within,
+html[data-lab-skin] .is-lab-focus .mc-field.mc-ev-field {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-ring) inset;
+}
+html[data-lab-skin] .mc-ev-field input {
+  font-size: var(--x-t-lg);
+}
+html[data-lab-skin] .mc-ev-field .mc-plus {
+  width: var(--x-ctl);
+  height: var(--x-ctl);
+}
+html[data-lab-skin] .mc-ev-field .mc-plus svg {
+  width: 18px;
+  height: 18px;
+}
+html[data-lab-skin] .mc-ev-meta {
+  gap: var(--x-s2);
+}
+html[data-lab-skin] .mc-ev-count,
+html[data-lab-skin] .mc-ev-count-inline {
+  min-width: 9ch;
+  font: 400 var(--x-t-sm) / 1.2 var(--x-font-meta);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] :is(.mc-ev-count, .mc-ev-count-inline) strong {
+  font-weight: 600;
+  color: var(--x-ink);
+}
+html[data-lab-skin] .mc-ev-tools {
+  gap: var(--x-s1);
+}
+html[data-lab-skin] .mc-ev-tools .mc-rb {
+  width: var(--x-ctl);
+  height: var(--x-ctl);
+}
+html[data-lab-skin] .mc-ev-chips {
+  gap: var(--x-s1);
+  margin-top: var(--x-s2);
+}
+html[data-lab-skin] :is(.mc-ev-facet, .mc-ev-chip) {
+  height: var(--x-ctl-sm);
+  padding: 0 var(--x-s2);
+  gap: var(--x-s1);
+  border-radius: var(--x-r-pill);
+  background: var(--x-paper);
+  color: var(--x-ink);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+  font: 500 var(--x-t-sm) / 1 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-ev-facet svg {
+  width: 14px;
+  height: 14px;
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-ev-facet.is-on {
+  background: var(--x-ink);
+  color: var(--x-paper);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-ev-facet.is-quiet {
+  background: transparent;
+  box-shadow: none;
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-ev-facet:disabled {
+  opacity: 1;
+  color: var(--x-ink-3);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+}
+html[data-lab-skin] .mc-ev-facet:disabled svg {
+  color: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab-skin] .mc-ev-facet:not(.is-on, :disabled, .is-quiet):hover {
+    box-shadow: 0 0 0 var(--x-bw) var(--x-ink) inset;
+  }
+}
+html[data-lab-skin] .mc-ev-facet .mc-kb {
+  min-width: 16px;
+  height: 16px;
+  font-size: 10px;
+  line-height: 16px;
+  padding: 0 3px;
+}
+/* A chip that is on: selected, with its ✕ (state, so it may carry the accent) */
+html[data-lab-skin] .mc-ev-chip {
+  padding-right: 2px;
+  background: var(--x-sel-bg);
+  color: var(--x-ink);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-sel) inset;
+  font-family: var(--x-font-meta);
+}
+html[data-lab-skin] .mc-ev-chip-x {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--x-r-pill);
+}
+html[data-lab-skin] .mc-ev-chip-x svg {
+  width: 12px;
+  height: 12px;
+}
+html[data-lab-skin] .mc-ev-page .memex-stream-body.mc-stream {
+  margin-top: var(--x-s3);
+}
+html[data-lab-skin] .mc-layout-note {
+  font-size: var(--x-t-sm);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-dot-badge {
+  width: 6px;
+  height: 6px;
+  right: 3px;
+  top: 3px;
+  background: var(--x-sel);
+  box-shadow: none;
+}
+
+/* ---------- Cards ---------- */
+html[data-lab-skin] .mc-card {
+  border-radius: var(--x-r-3);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+  outline-offset: var(--x-ring-off);
+}
+html[data-lab-skin] .mc-card:active {
+  transform: none;
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab-skin] .mc-card.is-selected {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-sel) inset;
+  background: var(--x-sel-bg);
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab-skin] .mc-card:hover,
+  html[data-lab-skin] :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card,
+  html[data-lab-skin] .is-work .mc-card:not(.memex-masonry-cell > *, .mc-sp-cell > *):hover,
+  html[data-lab-skin] .is-work :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card {
+    transform: none;
+    box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+  }
+  html[data-lab-skin] :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card.is-selected,
+  html[data-lab-skin] .mc-card.is-selected:hover {
+    box-shadow: 0 0 0 var(--x-ring-w) var(--x-sel) inset;
+  }
+}
+html[data-lab-skin] .mc-card-pic {
+  border-radius: var(--x-r-1);
+  outline: 0;
+}
+html[data-lab-skin] .mc-card-title {
+  font: 600 var(--x-t-h3) / 1.25 var(--x-font-ui);
+  letter-spacing: -0.005em;
+}
+html[data-lab-skin] .mc-card-excerpt {
+  font: 400 var(--x-t-body) / 1.4 var(--x-font-ui);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-card-fav {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--x-r-1);
+  font: 600 var(--x-t-body) / 1 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-card-fav img {
+  width: 16px;
+  height: 16px;
+}
+/* Notes and jots: paper, like every other card. What they are is said in words on the strip */
+html[data-lab-skin] .mc-card:is(.is-note, .is-jot),
+html[data-lab-skin] .mc-card:is(.is-note, .is-jot).is-unfiled-card {
+  background: var(--x-note);
+  color: var(--x-ink);
+}
+html[data-lab-skin] .mc-card.is-selected:is(.is-note, .is-jot) {
+  background: var(--x-sel-bg);
+}
+html[data-lab-skin] .mc-card.is-note .mc-card-title,
+html[data-lab-skin] .mc-card.is-jot .mc-card-title {
+  font: 500 var(--x-t-h3) / 1.35 var(--x-font-ui);
+  letter-spacing: 0;
+}
+html[data-lab-skin] .mc-card.is-jot .mc-lb {
+  background: var(--c, var(--x-well));
+}
+
+/* The label strip */
+html[data-lab-skin] .mc-lb {
+  height: var(--x-card-strip);
+  padding: 0 var(--x-s3);
+  background: var(--c, var(--x-well));
+  color: #15181d;
+  font: 600 var(--x-t-sm) / 1.4 var(--x-font-ui);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-lb i {
+  font: 400 var(--x-t-sm) / 1.4 var(--x-font-meta);
+  opacity: 1;
+}
+html[data-lab-skin] .mc-lb.is-unfiled,
+html[data-lab-skin] .mc-card.is-jot.is-unfiled-card .mc-lb {
+  --c: var(--x-well);
+  color: var(--x-ink-2);
+}
+
+/* Compact */
+html[data-lab-skin] .memex-masonry.mc-grid:where(.mc-density-compact *) {
+  column-gap: var(--x-grid-gap);
+  row-gap: var(--x-grid-gap);
+}
+html[data-lab-skin] .mc-density-compact .mc-card,
+html[data-lab-skin] .mc-density-compact .mc-card.is-jot,
+html[data-lab-skin] .mc-density-compact .mc-card.is-task {
+  padding: var(--x-card-pad) var(--x-card-pad) 0;
+  border-radius: var(--x-r-3);
+}
+html[data-lab-skin] .mc-density-compact .mc-card:not(.is-jot):not(.is-selected),
+html[data-lab-skin] .mc-density-compact .mc-card.is-jot:not(.is-selected) {
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+}
+html[data-lab-skin] .mc-density-compact .mc-card-pic {
+  border-radius: var(--x-r-1);
+}
+html[data-lab-skin] .mc-density-compact :is(.mc-card-body, .mc-card.is-plain .mc-card-body, .mc-card.is-note .mc-card-body, .mc-card-task) {
+  padding: var(--x-s2) var(--x-s1) var(--x-s2);
+}
+html[data-lab-skin] .mc-density-compact :is(.mc-card-title, .mc-card.is-note .mc-card-title, .mc-card.is-jot .mc-card-title) {
+  font: var(--x-card-title);
+  letter-spacing: -0.003em;
+}
+html[data-lab-skin] .mc-density-compact :is(.mc-lb, .mc-card.is-jot .mc-lb, .mc-card.is-task .mc-lb) {
+  height: var(--x-card-strip);
+  margin: auto calc(-1 * var(--x-card-pad)) 0;
+  padding: 0 calc(var(--x-card-pad) + var(--x-s1));
+  font: 600 var(--x-t-sm) / 1.4 var(--x-font-ui);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-density-compact .mc-lb i {
+  font: 400 var(--x-t-sm) / 1.4 var(--x-font-meta);
+}
+html[data-lab-skin] .mc-density-compact .mc-card-task .mc-chk {
+  width: 18px;
+  height: 18px;
+}
+
+/* Pin and tick marks on a card */
+html[data-lab-skin] .mc-pin {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--x-r-1);
+  background: var(--x-gold);
+  color: var(--x-on-gold);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-pin svg {
+  width: 12px;
+  height: 12px;
+}
+html[data-lab-skin] .mc-density-compact .mc-card .mc-pin,
+html[data-lab-skin] .mc-density-compact .mc-card.is-link .mc-pin {
+  transform: none;
+  right: var(--x-s1);
+  top: var(--x-s1);
+}
+html[data-lab-skin] .mc-tick {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--x-r-1);
+  background: var(--x-sel);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-tick svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+html[data-lab-skin] .mc-tick.is-off {
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab-skin] .mc-density-compact .mc-card .mc-tick {
+  transform: none;
+  right: var(--x-s2);
+  top: var(--x-s2);
+}
+html[data-lab-skin] .mc-card-hover {
+  right: var(--x-s2);
+  top: var(--x-s2);
+  gap: var(--x-s1);
+}
+html[data-lab-skin] .mc-card-hover .mc-rb {
+  width: var(--x-ctl-sm);
+  height: var(--x-ctl-sm);
+}
+
+/* Task checks */
+html[data-lab-skin] .mc-chk {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--x-r-1);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html[data-lab-skin] .mc-chk::after {
+  inset: -12px;
+}
+html[data-lab-skin] .mc-chk svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+/* ---------- The List ---------- */
+html:root[data-lab-skin] .mc-list .memex-list-group {
+  margin-bottom: var(--x-s6);
+}
+html:root[data-lab-skin] .mc-list .memex-list-label {
+  margin: var(--x-s3) 0 var(--x-s2);
+  gap: var(--x-s2);
+  font: 600 var(--x-t-sm) / 1.2 var(--x-font-ui);
+  letter-spacing: var(--x-track-caps);
+  text-transform: uppercase;
+  color: var(--x-ink);
+}
+html:root[data-lab-skin] .mc-list .memex-list-count {
+  font: 400 var(--x-t-sm) / 1.2 var(--x-font-meta);
+  letter-spacing: 0;
+  color: var(--x-ink-2);
+}
+html:root[data-lab-skin] .mc-list .memex-list-rows {
+  gap: 0;
+  border-top: var(--x-bw) solid var(--x-rule);
+}
+html:root[data-lab-skin] .mc-list .memex-row,
+html:root[data-lab-skin] .mc-density-compact .mc-list .memex-row {
+  min-height: 52px;
+  padding: var(--x-s2) var(--x-s2);
+  gap: var(--x-s3);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -1px 0 var(--x-line);
+}
+html:root[data-lab-skin] .mc-list .memex-row.is-selected,
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row.is-selected {
+  background: var(--x-sel-bg);
+  box-shadow: inset 0 -1px 0 var(--x-line), inset var(--x-ring-w) 0 0 transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root[data-lab-skin] .mc-list .memex-row:hover,
+  html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row:hover {
+    background: var(--x-well);
+    box-shadow: inset 0 -1px 0 var(--x-line);
+  }
+}
+html:root[data-lab-skin] .mc-list .memex-row-title,
+html:root[data-lab-skin] .mc-density-compact .mc-list .memex-row-title {
+  font: 500 var(--x-t-md) / 1.3 var(--x-font-ui);
+}
+html:root[data-lab-skin] .mc-list .memex-row-meta {
+  font: 400 var(--x-t-sm) / 1.3 var(--x-font-meta);
+  color: var(--x-ink-2);
+}
+html:root[data-lab-skin] .mc-list .memex-row-thumb,
+html:root[data-lab-skin] .mc-density-compact .mc-list .memex-row-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--x-r-1);
+}
+html:root[data-lab-skin] .mc-list .memex-row-leading {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--x-r-1);
+  background: transparent;
+}
+html:root[data-lab-skin] .mc-list .memex-row-leading :is(img, svg) {
+  width: 16px;
+  height: 16px;
+}
+html:root[data-lab-skin] .mc-list .memex-row-leading:has(.mc-chk) {
+  width: 20px;
+  height: 20px;
+}
+/* Dense: 34px rows (44px on touch), one line, title then metadata */
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row {
+  min-height: var(--x-row-dense);
+  padding: 0 var(--x-s2);
+  gap: var(--x-s2);
+  border-radius: 0;
+  box-shadow: inset 0 -1px 0 var(--x-line);
+}
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row + .memex-row,
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row-wrap + .memex-row-wrap .memex-row {
+  box-shadow: inset 0 -1px 0 var(--x-line);
+}
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row-text {
+  gap: var(--x-s3);
+  flex: 1;
+}
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row-title {
+  font: 500 var(--x-t-body) / 1.3 var(--x-font-ui);
+}
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row-meta {
+  font: 400 var(--x-t-sm) / 1.3 var(--x-font-meta);
+  color: var(--x-ink-2);
+}
+html:root[data-lab-skin] .mc-density-dense .mc-list .mc-chk {
+  width: 16px;
+  height: 16px;
+}
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row-leading:has(.mc-chk) {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+html[data-lab-skin] .mc-density-dense .memex-row-dot {
+  width: 8px;
+  height: 8px;
+}
+html[data-lab-skin] .mc-density-dense .memex-row-dot.is-none {
+  box-shadow: none;
+}
+@media (pointer: coarse) {
+  html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row,
+  html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-row-link {
+    min-height: var(--x-row-touch);
+  }
+}
+
+/* ---------- The Timeline ---------- */
+html:root[data-lab-skin] .jr-feed {
+  gap: var(--x-s3);
+  padding: var(--x-s3) 0 var(--x-s3);
+}
+html:root[data-lab-skin] .jr-day {
+  margin: var(--x-s3) 0 0;
+}
+html:root[data-lab-skin] .jr-day span {
+  font: 600 var(--x-t-sm) / 1.2 var(--x-font-ui);
+  letter-spacing: var(--x-track-caps);
+  text-transform: uppercase;
+  color: var(--x-ink);
+}
+html:root[data-lab-skin] .jr-time {
+  font: 400 var(--x-t-sm) / 1.3 var(--x-font-meta);
+  color: var(--x-ink-3);
+}
+html:root[data-lab-skin] .jr-bubble {
+  max-width: 560px;
+  padding: var(--x-s2) var(--x-s3);
+  border-radius: var(--x-r-3);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+  font: 400 var(--x-t-md) / 1.45 var(--x-font-ui);
+}
+html:root[data-lab-skin] .jr-entry--jot.is-cont {
+  margin-top: calc(-1 * var(--x-s2));
+}
+html:root[data-lab-skin] .jr-entry--jot.is-cont .jr-bubble,
+html:root[data-lab-skin] .jr-entry--jot.is-held .jr-bubble {
+  border-radius: var(--x-r-3);
+}
+html:root[data-lab-skin] .jr-bubble--edit {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-ring) inset;
+}
+html:root[data-lab-skin] .jr-actions .memex-icon-button {
+  width: var(--x-ctl-sm);
+  height: var(--x-ctl-sm);
+  border-radius: var(--x-r-2);
+  background: transparent;
+  color: var(--x-ink-2);
+  box-shadow: none;
+  transform: none;
+}
+html:root[data-lab-skin] .jr-actions .memex-icon-button svg {
+  width: var(--x-icon);
+  height: var(--x-icon);
+}
+html[data-lab-skin] .mc-jr-card {
+  width: 320px;
+}
+html:root[data-lab-skin] .mc-jr-card .mc-card-pic {
+  height: 120px;
+}
+html:root[data-lab-skin] .mc-jr-composer {
+  padding: var(--x-s2) 0 var(--x-s6);
+}
+html:root[data-lab-skin] .mc-jr-composer .jr-composer-field.mc-field {
+  min-height: var(--x-field);
+  gap: var(--x-s2);
+  padding: 0 calc((var(--x-field) - var(--x-ctl)) / 2) 0 var(--x-s3);
+  border-radius: var(--x-r-2);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+}
+html:root[data-lab-skin] .mc-jr-composer .jr-composer-field.mc-field:focus-within {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-ring) inset;
+}
+html:root[data-lab-skin] .mc-jr-composer .jr-composer-input {
+  padding: var(--x-s2) 0;
+  font: 400 var(--x-t-lg) / 1.4 var(--x-font-ui);
+}
+html:root[data-lab-skin] .mc-jr-composer .jr-send.mc-plus {
+  width: var(--x-ctl);
+  height: var(--x-ctl);
+  border-radius: var(--x-r-2);
+  align-self: center;
+}
+html:root[data-lab-skin] .mc-jr-composer .jr-send.mc-plus svg {
+  width: 18px;
+  height: 18px;
+}
+html:root[data-lab-skin] .mc-jr-composer .jr-hint {
+  left: var(--x-s3);
+  font: 400 var(--x-t-sm) / 1.3 var(--x-font-ui);
+}
+
+/* ---------- Decks ---------- */
+html[data-lab-skin] .mc-decks {
+  margin-top: var(--x-s4);
+  gap: var(--x-gutter);
+}
+@media (min-width: 761px) {
+  html[data-lab-skin] .mc-decks.has-deck {
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  }
+  html[data-lab-skin] .mc-deck-list {
+    top: var(--x-s4);
+  }
+}
+html[data-lab-skin] .mc-deck-items {
+  gap: var(--x-s2);
+}
+html[data-lab-skin] :is(.mc-deck-item, .mc-deck-item-link),
+html[data-lab-skin] .is-work :is(.mc-deck-item, .mc-deck-item-link) {
+  border-radius: var(--x-r-3);
+}
+html[data-lab-skin] .mc-deck-item-link {
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+}
+html[data-lab-skin] .mc-deck-item-body {
+  gap: var(--x-s2);
+  padding: var(--x-s3) var(--x-s3) var(--x-s2);
+}
+html[data-lab-skin] .mc-deck-item-name,
+html[data-lab-skin] .is-work .mc-deck-item-name {
+  font: 600 var(--x-t-md) / 18px var(--x-font-ui);
+}
+html[data-lab-skin] .mc-deck-item-favs {
+  gap: var(--x-s1);
+  height: 20px;
+}
+html[data-lab-skin] .mc-deck-item-fav {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--x-r-1);
+  background: var(--x-well);
+  font: 600 11px/1 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-deck-item-fav img {
+  width: 14px;
+  height: 14px;
+}
+html[data-lab-skin] .mc-deck-item-more {
+  font: 400 var(--x-t-sm) / 1 var(--x-font-meta);
+}
+html[data-lab-skin] .mc-deck-item .mc-deck-item-link .mc-lb {
+  height: var(--x-card-strip);
+  padding: 0 var(--x-s3);
+  font: 600 var(--x-t-sm) / 1.4 var(--x-font-ui);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-deck-item .mc-deck-item-link .mc-lb i {
+  font: 400 var(--x-t-sm) / 1.4 var(--x-font-meta);
+}
+html[data-lab-skin] .mc-deck-item.is-on .mc-deck-item-link {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-ink) inset;
+}
+html[data-lab-skin] .mc-deck-item.is-drop .mc-deck-item-link,
+html[data-lab-skin] .mc-deck.is-drop {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-sel) inset;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab-skin] .mc-deck-item-link:hover {
+    transform: none;
+    box-shadow: 0 0 0 var(--x-bw) var(--x-line-strong) inset;
+  }
+  html[data-lab-skin] .mc-deck-item.is-on .mc-deck-item-link:hover {
+    box-shadow: 0 0 0 var(--x-ring-w) var(--x-ink) inset;
+  }
+}
+html[data-lab-skin] .mc-deck-item-link:active {
+  transform: none;
+}
+
+/* One deck */
+html[data-lab-skin] .mc-deck,
+html[data-lab-skin] .is-work .mc-deck {
+  border-radius: var(--x-r-3);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+  padding: var(--x-s5) var(--x-s5) 0;
+}
+html[data-lab-skin] .mc-deck:not(:has(> .mc-deck-lb)) {
+  padding-bottom: var(--x-s5);
+}
+html[data-lab-skin] .mc-deck .mc-lb.mc-deck-lb {
+  margin: var(--x-s5) calc(-1 * var(--x-s5)) 0;
+  padding: 0 var(--x-s5);
+}
+html[data-lab-skin] .mc-deck-head {
+  gap: var(--x-s3) var(--x-s4);
+}
+html[data-lab-skin] .mc-deck-name,
+html[data-lab-skin] .is-work .mc-deck-name {
+  font: var(--x-w-900) var(--x-t-h1) / var(--x-lh-head) var(--x-font-name, var(--x-font-display));
+  letter-spacing: var(--x-track-head);
+}
+html[data-lab-skin] input.mc-deck-name {
+  border-radius: var(--x-r-1);
+}
+html[data-lab-skin] .mc-deck-meta {
+  margin-top: var(--x-s2);
+  gap: 2px;
+}
+html[data-lab-skin] .mc-deck-summary {
+  font-weight: 500;
+  color: var(--x-ink);
+}
+html[data-lab-skin] .mc-deck-meta-line {
+  gap: var(--x-s3);
+  font-family: var(--x-font-meta);
+  font-size: var(--x-t-sm);
+}
+html[data-lab-skin] .mc-deck-dot {
+  width: 8px;
+  height: 8px;
+}
+html[data-lab-skin] .mc-deck-actions {
+  gap: var(--x-s2);
+}
+html[data-lab-skin] .mc-deck-rows {
+  margin-top: var(--x-s4);
+  gap: 0;
+  border-top: var(--x-bw) solid var(--x-rule);
+}
+html[data-lab-skin] .mc-deck-row,
+html[data-lab-skin] .mc-deck-row.is-loading {
+  border-radius: 0;
+}
+html[data-lab-skin] .mc-deck-row {
+  box-shadow: inset 0 -1px 0 var(--x-line);
+}
+html[data-lab-skin] .mc-deck-grip svg {
+  width: 14px;
+  height: 14px;
+}
+html[data-lab-skin] .mc-deck-row-link,
+html[data-lab-skin] .mc-deck.mc-density-compact .mc-deck-row-link {
+  min-height: 44px;
+  padding: var(--x-s1) var(--x-s2);
+  gap: var(--x-s3);
+  border-radius: 0;
+  background: transparent;
+  outline-offset: calc(-1 * var(--x-ring-w));
+}
+html[data-lab-skin] .mc-deck.mc-density-cozy .mc-deck-row-link {
+  min-height: 52px;
+}
+@media (hover: hover) and (pointer: fine) {
+  html[data-lab-skin] .mc-deck-row-link:hover {
+    background: var(--x-well);
+  }
+}
+html[data-lab-skin] .mc-deck-n,
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-n {
+  width: 20px;
+  font: 400 var(--x-t-sm) / 1 var(--x-font-meta);
+  color: var(--x-ink-3);
+}
+html[data-lab-skin] .mc-deck-fav,
+html[data-lab-skin] .mc-deck.mc-density-compact .mc-deck-fav,
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-fav {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--x-r-1);
+  background: transparent;
+  box-shadow: none;
+  font: 600 11px/1 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-deck-fav img,
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-fav img {
+  width: 16px;
+  height: 16px;
+}
+html[data-lab-skin] .mc-deck-text {
+  gap: 1px;
+}
+html[data-lab-skin] .mc-deck-title,
+html[data-lab-skin] .mc-deck.mc-density-compact .mc-deck-title {
+  font: 500 var(--x-t-md) / 1.3 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-deck-host,
+html[data-lab-skin] .mc-deck.mc-density-compact .mc-deck-host,
+html[data-lab-skin] .mc-deck-date {
+  font: 400 var(--x-t-sm) / 1.3 var(--x-font-meta);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-row-link {
+  min-height: var(--x-row-dense);
+  padding: 0 var(--x-s2);
+  gap: var(--x-s2);
+  border-radius: 0;
+}
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-row + .mc-deck-row .mc-deck-row-link {
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-text {
+  gap: var(--x-s3);
+}
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-title {
+  font: 500 var(--x-t-body) / 1.3 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-deck-remove,
+html[data-lab-skin] .mc-deck.mc-density-dense .mc-deck-remove {
+  width: var(--x-ctl-sm);
+  height: var(--x-ctl-sm);
+  margin-top: calc(var(--x-ctl-sm) / -2);
+  right: var(--x-s1);
+  background: transparent;
+  box-shadow: none;
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-deck.mc-deck .mc-deck-row:is(:hover, :focus-within) .mc-deck-row-link {
+  padding-right: 44px;
+}
+@media (max-width: 760px), (hover: none) {
+  html[data-lab-skin] .mc-deck.mc-deck .mc-deck-row .mc-deck-row-link {
+    padding-right: 44px;
+  }
+}
+html[data-lab-skin] .mc-deck-hidden {
+  margin-top: var(--x-s3);
+}
+html[data-lab-skin] .mc-deck-hidden-row {
+  min-height: var(--x-row-dense);
+  padding: 0 var(--x-s1) 0 var(--x-s2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -1px 0 var(--x-line);
+}
+html[data-lab-skin] .mc-deck-back {
+  margin: calc(-1 * var(--x-s1)) 0 var(--x-s2) calc(-1 * var(--x-s2));
+}
+
+/* The public share page */
+html[data-lab-skin] .mc-shared {
+  background: var(--x-bg);
+  padding: calc(var(--x-s3) + env(safe-area-inset-top)) var(--x-s4) calc(var(--x-s12) + env(safe-area-inset-bottom));
+}
+html[data-lab-skin] .mc-shared-top {
+  margin-bottom: var(--x-s4);
+  padding-bottom: var(--x-s3);
+  border-bottom: var(--x-bw) solid var(--x-line);
+}
+html[data-lab-skin] .mc-shared-kicker {
+  margin-bottom: var(--x-s1);
+  font: 500 var(--x-t-sm) / 1.3 var(--x-font-meta);
+  letter-spacing: var(--x-track-caps);
+  text-transform: uppercase;
+  color: var(--x-ink-2);
+}
+
+/* ---------- Empty states ---------- */
+html[data-lab-skin] .mc-empty {
+  gap: var(--x-s2);
+  padding: var(--x-s8) var(--x-s4);
+}
+html[data-lab-skin] .mc-slot {
+  width: 160px;
+  height: 104px;
+  margin-bottom: var(--x-s3);
+  border: var(--x-bw) dashed var(--x-line-strong);
+  border-radius: var(--x-r-3);
+  background: transparent;
+}
+html[data-lab-skin] .mc-slot::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--x-card-strip);
+  border-radius: 0;
+  background: var(--x-well);
+}
+html[data-lab-skin] .mc-slot > span {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--x-card-strip);
+  border-radius: var(--x-r-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-slot > span svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+html[data-lab-skin] .mc-empty .mc-h2 {
+  font: 600 var(--x-t-h2) / 1.2 var(--x-font-name, var(--x-font-display));
+}
+html[data-lab-skin] .mc-empty .mc-body {
+  color: var(--x-ink-2);
+  max-width: 44ch;
+}
+
+/* ---------- Things that float: a hairline, and at most one light shadow ---------- */
+html[data-lab-skin] :is(.mc-menu, .mc-popsheet, .mc-view-panel) {
+  border-radius: var(--x-r-3);
+  box-shadow: var(--x-sh-pop);
+  padding: var(--x-s2);
+}
+html[data-lab-skin] .mc-view-panel,
+html[data-lab-skin] .mc-popsheet {
+  padding: var(--x-s4);
+}
+html[data-lab-skin] .mc-menu {
+  width: 260px;
+}
+html[data-lab-skin] .mc-mi {
+  min-height: 32px;
+  gap: var(--x-s2);
+  padding: 0 var(--x-s2);
+  border-radius: var(--x-r-1);
+  font: 400 var(--x-t-body) / 1.2 var(--x-font-ui);
+}
+@media (pointer: coarse) {
+  html[data-lab-skin] .mc-mi {
+    min-height: var(--x-hit);
+  }
+}
+html[data-lab-skin] .mc-mi > .mc-mi-icon {
+  width: 16px;
+}
+html[data-lab-skin] .mc-mi > .mc-mi-icon svg {
+  width: 16px;
+  height: 16px;
+}
+html[data-lab-skin] .mc-mi .mc-mi-dot {
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+}
+html[data-lab-skin] .mc-mi small {
+  font: 400 var(--x-t-sm) var(--x-font-meta);
+}
+html[data-lab-skin] .mc-mi.is-active {
+  background: var(--x-well);
+}
+html[data-lab-skin] .mc-mi[aria-checked='true'] :is(.mc-mi-icon, small) {
+  color: var(--x-sel);
+}
+html[data-lab-skin] .mc-toast {
+  min-height: 40px;
+  gap: var(--x-s3);
+  padding: var(--x-s1) var(--x-s1) var(--x-s1) var(--x-s3);
+  border-radius: var(--x-r-2);
+  background: var(--x-ink);
+  color: var(--x-paper);
+  font: 500 var(--x-t-body) / 1.3 var(--x-font-ui);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-toast .mc-toast-mark {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--x-r-1);
+}
+html[data-lab-skin] .mc-toast .mc-toast-mark svg {
+  width: 12px;
+  height: 12px;
+}
+html[data-lab-skin] .mc-toast button {
+  height: 32px;
+  padding: 0 var(--x-s3);
+  border-radius: var(--x-r-1);
+  background: transparent;
+  box-shadow: 0 0 0 var(--x-bw) color-mix(in srgb, var(--x-paper) 50%, transparent) inset;
+  color: inherit;
+  font: 600 var(--x-t-body) / 32px var(--x-font-ui);
+}
+html[data-lab-skin] .mc-selbar,
+html[data-lab-skin] .mc-ev-page .mc-selbar {
+  gap: var(--x-s1);
+  padding: var(--x-s1) var(--x-s1) var(--x-s1) var(--x-s3);
+  border-radius: var(--x-r-3);
+  box-shadow: var(--x-sh-pop);
+}
+html[data-lab-skin] .mc-ev-page .mc-selbar .mc-btn {
+  height: var(--x-ctl);
+  padding: 0 var(--x-s3);
+  border-radius: var(--x-r-2);
+  font: 500 var(--x-t-body) / 1 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-ev-page .mc-selbar .mc-rb {
+  width: var(--x-ctl);
+  height: var(--x-ctl);
+}
+html[data-lab-skin] :is(.mc-selbar-count, .mc-ev-page .mc-selbar-count) {
+  font: 600 var(--x-t-body) / 1.2 var(--x-font-ui);
+}
+html[data-lab-skin] dialog.mc-sheet {
+  box-shadow: var(--x-sh-pop);
+}
+html[data-lab-skin] .mc-sk,
+html[data-lab-skin] .mc-card.is-loading .mc-card-pic {
+  border-radius: var(--x-r-1);
+}
+
+/* ---------- Narrower ---------- */
+@media (max-width: 1100px) {
+  html[data-lab-skin] .mc-top {
+    padding: var(--x-s3) var(--x-s6);
+  }
+  html[data-lab-skin] .mc-page {
+    --mc-page-x: var(--x-s6);
+    padding: var(--x-s4) var(--x-s6) 96px;
+  }
+  html[data-lab-skin] .mc-ev-head {
+    margin-inline: calc(-1 * var(--x-s6));
+    padding-inline: var(--x-s6);
+  }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 760px) {
+  html[data-lab-skin] {
+    --x-page-x: 16px;
+    --x-gutter: 12px;
+  }
+  html[data-lab-skin] .mc-top {
+    padding: calc(var(--x-s2) + env(safe-area-inset-top)) var(--x-page-x) var(--x-s2);
+    gap: var(--x-s2);
+  }
+  html[data-lab-skin] .mc-top-right {
+    gap: var(--x-s2);
+  }
+  html[data-lab-skin] .mc-top-right :is(.mc-rb, .mc-inbox-btn) {
+    height: 40px;
+  }
+  html[data-lab-skin] .mc-top-right .mc-rb {
+    width: 40px;
+  }
+  html[data-lab-skin] .mc-page {
+    --mc-page-x: var(--x-page-x);
+    padding: var(--x-s3) var(--x-page-x) calc(96px + env(safe-area-inset-bottom));
+  }
+  /* The tab bar: docked to the bottom edge, a hairline over it, + at its right */
+  html[data-lab-skin] .mc-top .mc-seg,
+  html[data-lab-skin] .mc-shell:has(.mc-phone-plus) .mc-top .mc-seg {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(56px + env(safe-area-inset-bottom));
+    padding: 6px calc(var(--x-page-x) + 44px + var(--x-s3)) calc(6px + env(safe-area-inset-bottom)) var(--x-page-x);
+    gap: var(--x-s1);
+    align-items: stretch;
+    justify-content: flex-start;
+    border-radius: 0;
+    background: var(--x-paper);
+    box-shadow: 0 -1px 0 var(--x-line);
+  }
+  html[data-lab-skin] .mc-top .mc-seg :is(a, button) {
+    flex: 1;
+    height: 44px;
+    padding: 0 var(--x-s2);
+    font: 500 var(--x-t-md) / 44px var(--x-font-ui);
+    text-align: center;
+  }
+  html[data-lab-skin] .mc-top .mc-seg .is-on {
+    font-weight: 600;
+  }
+  html[data-lab-skin] .mc-plus.mc-phone-plus {
+    right: var(--x-page-x);
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    width: 44px;
+    height: 44px;
+    box-shadow: none;
+  }
+  html[data-lab-skin] .mc-plus.mc-phone-plus svg {
+    width: 22px;
+    height: 22px;
+  }
+  html[data-lab-skin] .mc-field {
+    height: var(--x-hit);
+    padding-left: var(--x-s3);
+  }
+  /* 16px in a phone's text field, so iOS doesn't zoom the page */
+  html[data-lab-skin] .mc-field :is(input, textarea),
+  html[data-lab-skin] .mc-ev-field input,
+  html:root[data-lab-skin] .mc-jr-composer .jr-composer-input {
+    font-size: 16px;
+  }
+  html[data-lab-skin] .mc-ev-head {
+    margin: calc(-1 * var(--x-s3)) calc(-1 * var(--x-page-x)) 0;
+    padding: var(--x-s2) var(--x-page-x) var(--x-s1);
+  }
+  html[data-lab-skin] .mc-ev-bar {
+    gap: var(--x-s2);
+  }
+  html[data-lab-skin] .mc-field.mc-ev-field {
+    height: var(--x-hit);
+    padding-left: var(--x-s3);
+  }
+  html[data-lab-skin] .mc-ev-tools .mc-rb {
+    width: var(--x-hit);
+    height: var(--x-hit);
+  }
+  html[data-lab-skin] .mc-paste {
+    width: 36px;
+    height: 36px;
+  }
+  /* Chips are drawn 32px high in a 44px row: the row is the touch target */
+  html[data-lab-skin] .mc-ev-chips {
+    margin: var(--x-s1) calc(-1 * var(--x-page-x)) 0;
+    padding: 0 var(--x-page-x);
+    gap: 6px;
+    height: var(--x-hit);
+  }
+  html[data-lab-skin] :is(.mc-ev-facet, .mc-ev-chip) {
+    height: 32px;
+    padding: 0 var(--x-s3);
+    font-size: var(--x-t-body);
+  }
+  html[data-lab-skin] .mc-ev-chip {
+    padding-right: 4px;
+  }
+  html[data-lab-skin] .mc-ev-chip-x {
+    width: 28px;
+    height: 28px;
+  }
+  html[data-lab-skin] .mc-ev-count-inline {
+    height: var(--x-hit);
+    min-width: 0;
+    padding-right: var(--x-s1);
+    font-size: var(--x-t-sm);
+  }
+  html[data-lab-skin] .memex-masonry.mc-grid:where(.mc-density-compact *) {
+    column-gap: min(var(--x-grid-gap), 12px);
+    row-gap: min(var(--x-grid-gap), 12px);
+  }
+  html[data-lab-skin] .mc-deck,
+  html[data-lab-skin] .is-work .mc-deck {
+    padding: var(--x-s4) var(--x-s3) var(--x-s3);
+  }
+  html[data-lab-skin] .mc-deck .mc-lb.mc-deck-lb {
+    margin: var(--x-s4) calc(-1 * var(--x-s3)) calc(-1 * var(--x-s3));
+    padding: 0 var(--x-s3);
+  }
+  html[data-lab-skin] .mc-deck-name,
+  html[data-lab-skin] .is-work .mc-deck-name {
+    font-size: 24px;
+  }
+  html[data-lab-skin] .mc-deck-actions :is(.mc-btn, .mc-rb) {
+    height: var(--x-hit);
+  }
+  html[data-lab-skin] .mc-deck-actions .mc-rb {
+    width: var(--x-hit);
+  }
+  html[data-lab-skin] .mc-deck-actions .mc-tg,
+  html[data-lab-skin] .mc-deck-actions .mc-tg button {
+    height: 40px;
+    line-height: 40px;
+  }
+  html[data-lab-skin] .mc-deck-actions .mc-tg button {
+    flex: 1;
+  }
+  html[data-lab-skin] .mc-deck-row-link,
+  html[data-lab-skin] .mc-deck.mc-density-compact .mc-deck-row-link {
+    min-height: 48px;
+    padding-left: 0;
+    gap: var(--x-s2);
+  }
+  html[data-lab-skin] .mc-deck-remove {
+    width: var(--x-hit);
+    height: var(--x-hit);
+    margin-top: calc(var(--x-hit) / -2);
+    right: -8px;
+  }
+  html[data-lab-skin] .mc-shared .mc-deck-actions .mc-btn {
+    height: var(--x-hit);
+  }
+  html:root[data-lab-skin] .jr-bubble {
+    font-size: 15px;
+    padding: var(--x-s2) var(--x-s3);
+  }
+  html:root[data-lab-skin] .mc-jr-composer {
+    padding: var(--x-s2) 0 calc(64px + env(safe-area-inset-bottom));
+  }
+  html:root[data-lab-skin] .mc-jr-composer .jr-composer-field.mc-field {
+    min-height: var(--x-hit);
+  }
+  html[data-lab-skin] .mc-toast {
+    min-height: var(--x-hit);
+    font-size: var(--x-t-md);
+    border-radius: var(--x-r-2);
+  }
+  html[data-lab-skin] .mc-toast-host {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- Fixes over the kit's own page maths (the top bar is shorter here) ---------- */
+html[data-lab-skin] .mc-ev-page.is-timeline {
+  height: calc(100dvh - var(--x-ctl) - 2 * var(--x-s3) - 1px);
+  padding-bottom: 0;
+}
+html[data-lab-skin] .mc-field .mc-paste {
+  box-shadow: none;
+  background: transparent;
+  color: var(--x-ink-2);
+}
+/* A filing strip in the Timeline: the label strip, as a tag */
+html[data-lab-skin] .mc-strip {
+  height: var(--x-card-strip);
+  gap: 6px;
+  padding: 0 var(--x-s2);
+  border-radius: var(--x-r-1);
+  background: var(--c, var(--x-well));
+  color: #15181d;
+  font: 600 var(--x-t-sm) / 1 var(--x-font-ui);
+  box-shadow: none;
+}
+html[data-lab-skin] .mc-strip > b {
+  display: none;
+}
+html[data-lab-skin] .mc-lb > span:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+html[data-lab-skin] .mc-lb i {
+  flex: 0 0 auto;
+  max-width: 50%;
+}
+@media (max-width: 760px) {
+  html[data-lab-skin] .mc-ev-page.is-timeline {
+    height: calc(100dvh - 57px - env(safe-area-inset-top) - var(--mc-kb, 0px));
+    padding-bottom: 0;
+  }
+  html:root[data-lab-skin] .mc-jr-composer {
+    padding: var(--x-s2) 0 calc(56px + var(--x-s2) + env(safe-area-inset-bottom));
+  }
+  html.has-keyboard[data-lab-skin] .mc-jr-composer.jr-composer {
+    padding-bottom: var(--x-s2);
+  }
+}
+html:root[data-lab-skin] .mc-density-dense .mc-list .memex-row-meta {
+  flex: 0 0 auto;
+  max-width: 50%;
+}
+html[data-lab-skin] .mc-deck-item .mc-deck-item-link .mc-lb {
+  margin: 0;
+}
+
+/* A task row (the Timeline, Tasks) */
+html[data-lab-skin] .mc-trow {
+  min-height: 44px;
+  gap: var(--x-s3);
+  padding: var(--x-s2) var(--x-s3);
+  border-radius: var(--x-r-3);
+  background: var(--x-paper);
+  box-shadow: 0 0 0 var(--x-bw) var(--x-line) inset;
+  font: 500 var(--x-t-md) / 1.3 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-trow.is-selected {
+  box-shadow: 0 0 0 var(--x-ring-w) var(--x-sel) inset;
+}
+/* A strip with no deck colour of its own is neutral, and reads in both themes */
+html[data-lab-skin] :is(.mc-card > .mc-lb, .mc-strip):not([style*='--c']) {
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .mc-card > .mc-lb:not([style*='--c']) > span:first-child {
+  color: var(--x-ink);
+}
+
+/* A deck with no colour wears the line colour (NEUTRAL_DECK_COLOR), which is a
+   dark well in dark mode: its strip words take the page's ink, not the ink
+   meant for a palette fill. (Today's design has the same fault in dark mode.) */
+html[data-lab-skin] :is(.mc-deck-item, .mc-deck)[style*='--mc-line'] .mc-lb,
+html[data-lab-skin] :is(.mc-deck-item, .mc-deck)[style*='--mc-line'] .mc-lb > * {
+  color: var(--x-ink-2);
+}

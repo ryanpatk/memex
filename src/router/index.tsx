@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import RootRoute from "./RootRoute.tsx";
 import SignInPage from "../pages/auth/SignInPage.tsx";
 import SignUpPage from "../pages/auth/SignUpPage.tsx";
@@ -22,6 +22,22 @@ const StyleguidePage = lazy(() => import("../pages/StyleguidePage.tsx"));
 // A shared deck (/d/:token): public, its own small chunk, outside Providers
 // (no session, no query cache, nothing signed in is read)
 const SharedDeckPage = lazy(() => import("../pages/SharedDeckPage.tsx"));
+
+// The design lab (design/explorations/): /lab and /lab/<direction>, in dev
+// with made-up data only. `import.meta.env.DEV` is false in a build, so the
+// routes, the pages and their styles are dropped from it.
+const labRoutes: RouteObject[] =
+  import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES
+    ? [
+        { path: "/lab", lazy: async () => ({ Component: (await import("../lab/LabPages.tsx")).LabIndex }) },
+        { path: "/lab/round-2/:view", lazy: async () => ({ Component: (await import("../lab/Round2Mocks.tsx")).LabRound2View }) },
+        { path: "/lab/round-3/controls", lazy: async () => ({ Component: (await import("../lab/round4/ControlsBefore.tsx")).ControlsBefore }) },
+        { path: "/lab/round-3/:view", lazy: async () => ({ Component: (await import("../lab/round3/Workspace.tsx")).Workspace }) },
+        { path: "/lab/round-4/controls", lazy: async () => ({ Component: (await import("../lab/round4/Controls.tsx")).Controls }) },
+        { path: "/lab/round-4/:view", lazy: async () => ({ Component: (await import("../lab/round4/Workspace.tsx")).Workspace }) },
+        { path: "/lab/:direction", lazy: async () => ({ Component: (await import("../lab/LabPages.tsx")).LabDirection }) },
+      ]
+    : [];
 
 const router = createBrowserRouter([
   // I recommend you reflect the routes here in the pages folder
@@ -155,6 +171,7 @@ const router = createBrowserRouter([
       </Suspense>
     ),
   },
+  ...labRoutes,
   {
     path: "*",
     element: <NotFoundPage />,

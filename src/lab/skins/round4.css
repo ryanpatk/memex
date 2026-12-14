@@ -1,0 +1,2314 @@
+/*
+ * Pocket Cards, Round 4: Lively without the ledges.
+ *
+ * Three rules hold the control language together:
+ *   1. A key is a flat fill. Under the pointer or thumb it deepens; it never
+ *      grows a ledge, an outline or an offset shadow.
+ *   2. A shadow means "this floats over content" (a card, the + on a picture,
+ *      a menu, a sheet). A control that sits on the surface has none.
+ *   3. Only transform and opacity move. Press is 90ms in and springs back;
+ *      only a confirmation (pin, add, save) overshoots.
+ *
+ * The first section also dresses the running fixture app.
+ */
+html:root[data-lab='round-4'] {
+  --r4-label: var(--x-strip-ink);
+  --r4-ctl: var(--x-ctl);
+  --r4-gap: var(--x-grid-gap);
+  --r4-page: var(--x-page-x);
+  --r4-bar: 68px;
+  --r4-bottom: calc(10px + env(safe-area-inset-bottom));
+  accent-color: var(--x-accent-ink);
+  caret-color: var(--x-accent-ink);
+  scrollbar-color: var(--x-line-strong) transparent;
+  -webkit-tap-highlight-color: transparent;
+
+  ::selection {
+    background: color-mix(in srgb, var(--x-accent) 34%, transparent);
+    color: var(--x-ink);
+  }
+  :is(button, a, [tabindex], summary, input):focus-visible {
+    outline: var(--x-ring-w) solid var(--x-ring);
+    outline-offset: var(--x-ring-off);
+  }
+
+  /* The field owns the ring. Standalone inputs keep their own focus indicator. */
+  .mc-field, .mc-inp {
+    transition: none;
+  }
+  :is(.r4-search label, .mc-field):focus-within {
+    outline: none;
+    box-shadow: inset 0 0 0 var(--x-ring-w) var(--x-ring);
+  }
+  :is(.r4-search label, .mc-field) :is(input, textarea):focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .mc-inp:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 var(--x-ring-w) var(--x-ring);
+  }
+
+  /* ---------- The wordmark and its stack ---------- */
+  .mc-wm {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    font: 900 28px/1 var(--x-font-mark);
+    letter-spacing: -0.04em;
+  }
+  .memex-wordmark {
+    --wordmark-ink: var(--x-accent-ink);
+  }
+  /* Three real cards, not one card and two shadow copies: coral and gold behind, blue in front. */
+  .mc-wm::before,
+  .mc-wm::after {
+    content: '';
+    flex: none;
+    transform: rotate(-8deg);
+  }
+  .mc-wm::before {
+    width: 25px;
+    height: 28px;
+    margin-right: 8px;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 25 28'%3E%3Crect width='19' height='22' rx='4' fill='%23ff5a6f'/%3E%3Crect x='3' y='3' width='19' height='22' rx='4' fill='%23ffc928'/%3E%3C/svg%3E")
+      0 0 / 100% 100% no-repeat;
+  }
+  .mc-wm::after {
+    position: absolute;
+    left: 6px;
+    top: calc(50% - 8px);
+    width: 19px;
+    height: 22px;
+    border-radius: 4px;
+    background: var(--x-accent);
+    /* Turn about the same point as the two cards behind, so the three stay a stack */
+    transform-origin: 6.5px 8px;
+  }
+
+  /* ---------- Keys: the save + and the gold Pinned ---------- */
+  :is(.mc-plus, .r4-plus) {
+    --fill: var(--x-accent);
+    --fill-hover: var(--x-accent-hover);
+    --fill-press: var(--x-accent-press);
+    --on: var(--x-on-accent);
+  }
+  :is(.mc-rb.mc-pins-btn, .r4-btn.is-gold) {
+    --fill: var(--x-gold);
+    --fill-hover: var(--x-gold-hover);
+    --fill-press: var(--x-gold-press);
+    --on: var(--x-on-gold);
+  }
+  :is(.mc-plus, .mc-phone-plus.mc-plus, .r4-plus, .mc-rb.mc-pins-btn, .r4-btn.is-gold) {
+    background: var(--fill);
+    color: var(--on);
+    border: 1px solid transparent;
+    /* A quarter of the height: 8px on a 36px control, 12px on the 48px save key */
+    border-radius: var(--x-r-2);
+    box-shadow: var(--x-hi);
+  }
+  :is(.mc-plus, .mc-phone-plus.mc-plus, .r4-plus) {
+    border-radius: var(--x-r-3);
+  }
+  /* Gold is light on a pale canvas: a faint edge of its own hue, inside, gives it a rim. */
+  :is(.mc-rb.mc-pins-btn, .r4-btn.is-gold) {
+    box-shadow:
+      var(--x-hi),
+      inset 0 0 0 1px color-mix(in srgb, var(--x-gold-edge) 34%, transparent);
+  }
+  .mc-plus svg,
+  .r4-plus .r4-glyphs svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 2.5;
+  }
+  :is(.mc-plus, .r4-plus, .mc-rb.mc-pins-btn):is(:disabled, .is-lab-disabled) {
+    background: var(--x-tint-1);
+    color: var(--x-ink-3);
+    box-shadow: none;
+    cursor: default;
+  }
+  :is(.mc-plus, .r4-plus, .mc-rb.mc-pins-btn, .r4-btn):is(.is-hover, .is-lab-hover) {
+    background: var(--fill-hover);
+  }
+  :is(.mc-plus, .r4-plus, .mc-rb.mc-pins-btn, .r4-btn):is(:active, .is-press, .is-lab-press):not(:disabled, .is-lab-disabled) {
+    background: var(--fill-press);
+  }
+
+  /* ---------- Cards ---------- */
+  .mc-density-compact .mc-card-pic {
+    aspect-ratio: 1 !important;
+    object-fit: cover;
+    overflow: hidden;
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+  /* Keep the hairline outside the card so a full-width footer cannot cover it.
+     Match the compact kit's specificity for every card kind. */
+  .mc-card:not(.is-selected, .is-loading),
+  .mc-density-compact .mc-card:not(.is-selected, .is-loading) {
+    box-shadow: var(--x-sh-card);
+    overflow: hidden;
+  }
+  .mc-card:is(.is-note, .is-jot):not(.is-selected) {
+    background: var(--x-note);
+  }
+  /* A hairline in pure black or white keeps a pale picture from bleeding into the paper. */
+  .mc-card-pic {
+    outline: 1px solid var(--x-img-edge);
+    outline-offset: -1px;
+  }
+  .mc-card .mc-lb,
+  .mc-deck-item .mc-lb {
+    font-weight: 700;
+    background: var(--x-well);
+    color: var(--x-ink-2);
+  }
+  .mc-card .mc-lb[style*='--c'],
+  .mc-deck-item[style*='--c']:not([style*='--mc-line']) .mc-lb {
+    background: var(--c);
+    color: var(--r4-label);
+  }
+  .mc-card:is(.is-note, .is-jot):not(.is-selected) .mc-lb:not([style*='--c']) {
+    background: transparent;
+  }
+  .mc-card .mc-lb > span:first-child {
+    max-width: 77%;
+  }
+  .mc-card .mc-lb i {
+    font-weight: 550;
+  }
+  .mc-deck-item-name,
+  .mc-deck-name {
+    font-family: var(--x-font-name);
+    font-weight: 900;
+  }
+  .mc-pin {
+    border-radius: 7px;
+    background: var(--x-gold);
+    color: var(--x-on-gold);
+    box-shadow: var(--x-sh-float);
+  }
+  .mc-pin svg {
+    fill: currentColor;
+    transform: rotate(-18deg);
+  }
+  .mc-shared .mc-deck-title {
+    color: var(--x-link);
+    text-decoration: underline;
+  }
+  .mc-shared a:visited .mc-deck-title {
+    color: var(--x-link-visited);
+  }
+
+  /* ---------- Menus ---------- */
+  :is(.mc-menu, .mc-popsheet, .mc-view-panel) {
+    border: 1px solid transparent;
+    border-radius: var(--x-r-3);
+    box-shadow: var(--x-sh-pop);
+    padding: 4px;
+  }
+  .mc-mi {
+    min-height: 36px;
+    gap: 10px;
+    padding: 0 10px;
+    /* 12px menu, 4px inside: an 8px row */
+    border-radius: var(--x-r-2);
+    font: 500 var(--x-t-md) / 1.2 var(--x-font-ui);
+    text-align: left;
+  }
+  .mc-mi:is(.is-active, .is-hover) {
+    background: var(--x-tint-1);
+  }
+  .mc-mi:is(:active, .is-press):not(:disabled) {
+    background: var(--x-tint-2);
+  }
+  .mc-mi:is(:focus-visible, .is-focus) {
+    outline: none;
+    box-shadow: inset 0 0 0 var(--x-ring-w) var(--x-ring);
+  }
+  /* A deck is a small card wherever it is named. */
+  .mc-mi .mc-mi-dot {
+    width: 10px;
+    height: 12px;
+    margin: 0 3px;
+    border-radius: 3px;
+  }
+  .mc-mi[aria-checked='true'] {
+    font-weight: 650;
+  }
+  /* The kit writes a text tick here; draw the same check the buttons use. */
+  .mc-mi[aria-checked='true'] small {
+    display: block;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin-left: auto;
+    font-size: 0;
+    background: var(--x-accent-ink);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  .mc-mi:disabled {
+    opacity: 0.45;
+  }
+  @media (pointer: coarse) {
+    .mc-mi {
+      min-height: 44px;
+    }
+  }
+
+  /* ---------- Shared type and icons for the lab screens ---------- */
+  :is(.r4-work, .r4-share, .r4-gallery, .r4-spec, .r4-sheet) {
+    font: 500 var(--x-t-md) / 1.4 var(--x-font-ui);
+    color: var(--x-ink);
+    font-variant-numeric: tabular-nums;
+    svg {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      /* 13px semibold beside it: about a 1.7px line */
+      stroke-width: 2.25;
+    }
+    h1 {
+      font: 900 var(--x-t-h1) / 1.12 var(--x-font-name);
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+  }
+  .r4-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .r4-quiet {
+    color: var(--x-ink-2);
+    font-size: var(--x-t-body);
+  }
+  /* Read by a screen reader, not drawn */
+  .r4-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* ---------- Buttons ---------- */
+  .r4-btn {
+    --fill: transparent;
+    --fill-hover: var(--x-tint-1);
+    --fill-press: var(--x-tint-2);
+    --on: var(--x-ink-2);
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex: none;
+    min-height: var(--r4-ctl);
+    min-width: var(--r4-ctl);
+    padding: 0 12px;
+    /* Drawn only in forced-colours mode, where fills and shadows are dropped */
+    border: 1px solid transparent;
+    border-radius: var(--x-r-2);
+    background: var(--fill);
+    color: var(--on);
+    font: 600 var(--x-t-body) / 1.2 var(--x-font-ui);
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .r4-btn.is-soft {
+    --fill: var(--x-tint-1);
+    --fill-hover: var(--x-tint-2);
+    --fill-press: var(--x-tint-3);
+    --on: var(--x-ink);
+  }
+  .r4-btn.is-primary {
+    --fill: var(--x-pri);
+    --fill-hover: var(--x-pri-hover);
+    --fill-press: var(--x-pri-press);
+    --on: var(--x-on-pri);
+    box-shadow: var(--x-hi);
+  }
+  .r4-btn.is-icon {
+    padding: 0;
+  }
+  /* A leading icon sits 2px closer to its edge than the word does to its own. */
+  .r4-btn:has(> svg:first-child):not(.is-icon, .is-gold) {
+    padding-left: 10px;
+  }
+  .r4-btn[aria-pressed='true']:not(.is-gold, .is-primary) {
+    --fill: var(--x-tint-2);
+    --fill-hover: var(--x-tint-3);
+    --on: var(--x-ink);
+  }
+  .r4-btn.is-gold[aria-pressed='true'] svg {
+    fill: currentColor;
+    transform: rotate(-18deg);
+  }
+  .r4-btn:is(:disabled, .is-disabled) {
+    --fill: var(--x-tint-1);
+    --on: var(--x-ink-3);
+    box-shadow: none;
+    opacity: 0.62;
+    cursor: default;
+  }
+  .r4-kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: var(--x-tint-1);
+    color: var(--x-ink-2);
+    font: 600 12px/1 var(--x-font-ui);
+  }
+  :is(.is-gold, .r4-pin[data-on='true']) .r4-kbd {
+    background: color-mix(in srgb, var(--x-on-gold) 14%, transparent);
+    color: var(--x-on-gold);
+  }
+
+  /* Two glyphs in one cell; a state change swaps which is drawn. */
+  .r4-glyphs {
+    display: inline-grid;
+    place-items: center;
+    > * {
+      grid-area: 1 / 1;
+    }
+    > :last-child,
+    &[data-on='true'] > :first-child {
+      opacity: 0;
+      transform: scale(0.5) rotate(-24deg);
+    }
+    &[data-on='true'] > :last-child {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* Two labels in one cell: the box keeps the wider one, so a changed word moves nothing. */
+  .r4-swap {
+    display: inline-grid;
+    > * {
+      grid-area: 1 / 1;
+      text-align: center;
+    }
+    > :last-child,
+    &[data-on='true'] > :first-child {
+      visibility: hidden;
+    }
+    &[data-on='true'] > :last-child {
+      visibility: visible;
+    }
+  }
+
+  /* The save key */
+  .r4-plus {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  /* Add to deck, on a card: a 44px target around a 32px face that floats on the picture. */
+  .r4-add {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .r4-add-face {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--x-paper);
+    color: var(--x-ink);
+    box-shadow: var(--x-sh-float);
+  }
+  .r4-add-face::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--x-pri);
+    box-shadow: var(--x-hi);
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  .r4-add[aria-pressed='true'] .r4-add-face::before {
+    opacity: 1;
+    transform: none;
+  }
+  .r4-add[aria-pressed='true'] .r4-glyphs > :last-child {
+    color: var(--x-on-pri);
+  }
+  .r4-add.is-hover .r4-add-face {
+    background: var(--x-well);
+  }
+  .r4-add:is(:focus-visible, .is-focus) {
+    outline: none;
+  }
+  /* A paper halo under the ring: it reads on any picture. */
+  .r4-add:is(:focus-visible, .is-focus) .r4-add-face {
+    outline: var(--x-ring-w) solid var(--x-ring);
+    outline-offset: 2px;
+    box-shadow:
+      0 0 0 2px var(--x-paper),
+      var(--x-sh-float);
+  }
+  .r4-add:is(:disabled, .is-disabled) {
+    cursor: default;
+    .r4-add-face {
+      background: var(--x-well);
+      color: var(--x-ink-3);
+      box-shadow: none;
+      opacity: 0.8;
+    }
+  }
+
+  /* Pin, on an open card: quiet until it is on, then gold. */
+  .r4-pin {
+    --on: var(--x-ink);
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    min-height: var(--r4-ctl);
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: var(--x-r-2);
+    background: var(--x-tint-1);
+    color: var(--on);
+    font: 600 var(--x-t-body) / 1.2 var(--x-font-ui);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .r4-pin::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -1px;
+    border-radius: inherit;
+    background: var(--x-gold);
+    box-shadow:
+      var(--x-hi),
+      inset 0 0 0 1px color-mix(in srgb, var(--x-gold-edge) 34%, transparent);
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  .r4-pin[data-on='true'] {
+    --on: var(--x-on-gold);
+  }
+  .r4-pin[data-on='true']::before {
+    opacity: 1;
+    transform: none;
+  }
+  .r4-pin .r4-glyphs > :last-child {
+    fill: currentColor;
+  }
+  .r4-pin[data-on='true'] .r4-glyphs > :last-child {
+    transform: rotate(-18deg);
+  }
+  .r4-pin.is-hover {
+    background: var(--x-tint-2);
+  }
+  .r4-pin:is(:active, .is-press) {
+    background: var(--x-tint-3);
+  }
+  .r4-pin[data-on='true'].is-hover::before {
+    background: var(--x-gold-hover);
+  }
+  .r4-pin[data-on='true']:is(:active, .is-press)::before {
+    background: var(--x-gold-press);
+  }
+  .r4-pin:is(:disabled, .is-disabled) {
+    --on: var(--x-ink-3);
+    opacity: 0.62;
+    cursor: default;
+  }
+
+  /* Choose one: a tinted track with a paper thumb that slides. 10px track, 3px inset, 7px thumb. */
+  .r4-seg {
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    flex: none;
+    height: var(--r4-ctl);
+    padding: 0 3px;
+    border-radius: 10px;
+    background: var(--x-tint-1);
+  }
+  .r4-seg::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc((100% - 6px) / var(--n, 2));
+    border-radius: 7px;
+    background: var(--x-thumb);
+    box-shadow:
+      0 0 0 1px #17203914,
+      0 1px 2px #1720391f;
+    transform: translateX(calc(var(--i, 0) * 100%));
+  }
+  .r4-seg > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    padding: 0 12px;
+    border-radius: 7px;
+    color: var(--x-ink-2);
+    font: 600 var(--x-t-body) / 1.2 var(--x-font-ui);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .r4-seg > button[aria-pressed='true'] {
+    color: var(--x-ink);
+  }
+  .r4-seg > button:is(:active, .is-press):not([aria-pressed='true'], :disabled) {
+    background: var(--x-tint-1);
+  }
+  .r4-seg > button:is(:focus-visible, .is-focus) {
+    outline-offset: -3px;
+  }
+  .r4-seg > button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* A filter you can take off again */
+  .r4-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: var(--r4-ctl);
+    padding: 0 0 0 10px;
+    border-radius: var(--x-r-2);
+    background: var(--x-tint-1);
+    color: var(--x-ink);
+    font: 600 var(--x-t-body) / 1.2 var(--x-font-ui);
+    white-space: nowrap;
+    svg {
+      width: 15px;
+      height: 15px;
+    }
+  }
+  .r4-chip.is-gold {
+    background: var(--x-gold-soft);
+    color: var(--x-on-gold-soft);
+    > svg:first-child {
+      fill: currentColor;
+      transform: rotate(-18deg);
+    }
+  }
+  .r4-chip > button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    /* The whole end of the chip takes the tap; the tint is drawn 4px inside it */
+    width: var(--r4-ctl);
+    height: var(--r4-ctl);
+    margin-left: -6px;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .r4-chip:has(button:disabled) { opacity: .5; }
+  .r4-expand[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .r4-chip > button::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    /* 8px chip, 4px inset */
+    border-radius: 4px;
+  }
+  .r4-chip > button svg {
+    position: relative;
+  }
+  .r4-chip > button:is(.is-hover)::before {
+    background: var(--x-tint-2);
+  }
+  .r4-chip > button:is(:active, .is-press)::before {
+    background: var(--x-tint-3);
+  }
+  .r4-chip > button:is(:focus-visible, .is-focus) {
+    outline-offset: -4px;
+    border-radius: var(--x-r-2);
+  }
+  /* A state said in a word on its own tint, never by colour alone */
+  .r4-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--x-tint-1);
+    color: var(--x-ink-2);
+    font: 600 var(--x-t-sm) / 16px var(--x-font-ui);
+    white-space: nowrap;
+    svg {
+      width: 12px;
+      height: 12px;
+      stroke-width: 3;
+    }
+  }
+
+  /* A deck's name on its own colour */
+  .r4-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 5px 9px;
+    border-radius: var(--x-r-1);
+    background: var(--c);
+    color: var(--r4-label);
+    font: 700 var(--x-t-body) / 1.3 var(--x-font-ui);
+    svg {
+      width: 15px;
+      height: 15px;
+    }
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* On or off */
+  .r4-switch.is-hover i { outline: 2px solid var(--x-tint-2); }
+  .r4-switch:is(.is-press, :active):not(:disabled) i { scale: .88; }
+  .r4-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: var(--r4-ctl);
+    color: var(--x-ink);
+    font: 600 var(--x-t-body) / 1.2 var(--x-font-ui);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    > span:first-child {
+      position: relative;
+      flex: none;
+      width: 40px;
+      height: 24px;
+      border-radius: var(--x-r-pill);
+      background: var(--x-line-strong);
+    }
+    > span:first-child::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: var(--x-pri);
+      opacity: 0;
+    }
+    i {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 2px #1720393d;
+    }
+    &[aria-checked='true'] > span:first-child::before {
+      opacity: 1;
+    }
+    &[aria-checked='true'] i {
+      transform: translateX(16px);
+    }
+    &:is(:focus-visible, .is-focus) {
+      outline: none;
+    }
+    &:is(:focus-visible, .is-focus) > span:first-child {
+      outline: var(--x-ring-w) solid var(--x-ring);
+      outline-offset: var(--x-ring-off);
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+
+  /* What just happened, said once, with a way back */
+  .r4-toast[data-tone='error'] > svg { color: var(--x-toast-warn); }
+  .r4-toast {
+    position: fixed;
+    z-index: 10;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 24px);
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: var(--x-r-3);
+    background: var(--x-toast);
+    color: var(--x-on-toast);
+    box-shadow: var(--x-sh-pop);
+    font: 600 var(--x-t-body) / 1.2 var(--x-font-ui);
+    white-space: nowrap;
+    translate: -50% 0;
+    svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2.75;
+    }
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    &:has(button) {
+      padding-right: 4px;
+    }
+    button {
+      min-height: 36px;
+      padding: 0 10px;
+      border-radius: var(--x-r-2);
+      color: var(--x-toast-action);
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button.is-hover {
+      background: color-mix(in srgb, var(--x-on-toast) 14%, transparent);
+    }
+    button:focus-visible {
+      outline-color: var(--x-on-toast);
+      outline-offset: -2px;
+    }
+    &[data-open='false'] {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+  }
+
+  /* ---------- Everything. The narrow layout moves the same form into thumb reach. ---------- */
+  .r4-work {
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    max-width: 1680px;
+    margin: auto;
+    padding: 0 var(--r4-page) 32px;
+  }
+  .r4-head {
+    min-height: 64px;
+    padding-top: env(safe-area-inset-top);
+    gap: 8px;
+    .mc-wm {
+      margin-right: 12px;
+    }
+    nav {
+      margin-right: auto;
+    }
+  }
+  .r4-tabs {
+    display: flex;
+    gap: 4px;
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: var(--r4-ctl);
+      min-width: var(--r4-ctl);
+      padding-inline: 10px;
+      border-radius: var(--x-r-2);
+      font: 600 var(--x-t-body)/1.2 var(--x-font-ui);
+      color: var(--x-ink-2);
+      text-decoration: none;
+    }
+    a:is([aria-current], .is-hover) {
+      background: var(--x-tint-1);
+      color: var(--x-ink);
+    }
+    a:is(:active, .is-press) { background: var(--x-tint-2); }
+  }
+  .r4-toolbar, .r4-tiles-head {
+    min-height: 60px;
+    color: var(--x-ink-2);
+    font-size: var(--x-t-body);
+    h1 { color: var(--x-ink); font-size: 22px; }
+  }
+  .r4-toolbar {
+    gap: 14px;
+    margin-bottom: 8px;
+    .r4-search { flex: 1; min-width: 0; margin: 0; }
+  }
+  .r4-count { font-variant-numeric: tabular-nums; }
+  .r4-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  /* The title row and the deck's header share a height, so the two panes start on one line. */
+  .r4-pane-head {
+    min-height: 52px;
+    color: var(--x-ink-2);
+    font-size: var(--x-t-body);
+    h1 {
+      color: var(--x-ink);
+      font-size: 22px;
+    }
+    > :is(.r4-seg, .r4-btn):first-of-type {
+      margin-left: auto;
+    }
+  }
+  .r4-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 12px;
+    label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      height: var(--x-field);
+      padding: 0 8px 0 14px;
+      border-radius: var(--x-r-3);
+      background: var(--x-paper);
+      color: var(--x-ink-2);
+      /* A field's edge is how you find it: 3:1 against what is around it */
+      box-shadow: inset 0 0 0 1px var(--x-line-strong);
+      cursor: text;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      background: transparent;
+      color: var(--x-ink);
+      font-size: 16px;
+      outline: none;
+    }
+    input::placeholder {
+      color: var(--x-ink-3);
+      opacity: 1;
+    }
+  }
+  @media (min-width: 901px) {
+    /* The 48px field leaves 10px on three sides of the 28px shortcut. */
+    .r4-search label:has(.r4-kbd) {
+      --key-inset: 10px;
+      padding-right: var(--key-inset);
+      .r4-kbd {
+        width: calc(var(--x-field) - 2 * var(--key-inset));
+        height: calc(var(--x-field) - 2 * var(--key-inset));
+        border-radius: calc(var(--x-r-3) - var(--key-inset));
+        font-size: 15px;
+      }
+    }
+    .mc-ev-field.is-empty .mc-kb {
+      min-width: 28px;
+      height: 28px;
+      line-height: 28px;
+      font-size: 15px;
+      border-radius: 2px;
+    }
+  }
+  .r4-filter {
+    min-height: var(--r4-ctl);
+    margin: 0 0 12px;
+    flex-wrap: wrap;
+  }
+  .r4-grid {
+    gap: var(--r4-gap);
+    .r4-cell {
+      position: relative;
+      min-width: 0;
+    }
+    .mc-card {
+      padding: var(--x-card-pad) var(--x-card-pad) 0;
+    }
+    .mc-card-pic {
+      height: auto;
+      object-fit: cover;
+    }
+    .mc-card-body {
+      padding: 5px 5px 10px;
+    }
+    .mc-card-title {
+      letter-spacing: -0.015em;
+      overflow-wrap: anywhere;
+    }
+    .mc-card .mc-lb {
+      margin: auto -6px 0;
+      padding: 0 10px;
+    }
+    .mc-card .mc-lb > span:first-child {
+      flex-shrink: 1;
+    }
+    .mc-pin {
+      left: 12px;
+      top: 12px;
+      width: 28px;
+      height: 28px;
+    }
+    .mc-pin svg {
+      width: 15px;
+      height: 15px;
+    }
+    .mc-card:not(.is-picture) .mc-pin {
+      left: auto;
+      right: 8px;
+      top: 6px;
+    }
+    .r4-source {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      margin: 9px 5px 0;
+      color: var(--x-ink-2);
+      font-size: var(--x-t-sm);
+      line-height: 16px;
+      > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      img,
+      svg {
+        width: 15px;
+        height: 15px;
+        flex: none;
+      }
+    }
+    /* Leave the corner to the add button on a card with no picture */
+    .r4-cell:has(.r4-add) .mc-card:not(.is-picture) .r4-source {
+      margin-right: 44px;
+    }
+  }
+  .mc-density-compact.r4-grid .mc-card.is-picture .mc-card-title {
+    min-height: 36px;
+    -webkit-line-clamp: 2;
+  }
+  .r4-empty {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 40px 16px;
+    color: var(--x-ink-2);
+    text-align: center;
+    text-wrap: balance;
+    b {
+      color: var(--x-ink);
+      font: 900 var(--x-t-h3) / 1.2 var(--x-font-name);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* ---------- The deck being built: a side pane, or a tray over the field on a phone ---------- */
+  .r4-work[data-building='true'] .r4-panels {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 420px);
+  }
+  .r4-pane {
+    position: sticky;
+    top: 12px;
+    align-self: start;
+    min-width: 0;
+    max-height: calc(100dvh - 88px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid transparent;
+    border-radius: var(--x-r-3);
+    background: var(--x-paper);
+    box-shadow: var(--x-sh-card);
+    .r4-pane-head {
+      position: sticky;
+      z-index: 1;
+      top: 0;
+      gap: 8px;
+      padding: 0 8px 0 12px;
+      background: var(--x-paper);
+      border-bottom: 1px solid var(--x-line);
+    }
+    .r4-pane-head h2 { min-width: 0; }
+    .r4-pane-head .r4-label { max-width: 100%; vertical-align: middle; }
+    .r4-pane-head > span:nth-child(2) {
+      flex: none;
+      margin-right: auto;
+    }
+    .r4-expand {
+      display: none;
+    }
+
+    .r4-tray {
+      padding: 12px 12px 12px 16px;
+    }
+    .r4-tray-bar {
+      min-height: 36px;
+      color: var(--x-ink-2);
+      font-size: var(--x-t-body);
+      > .r4-btn:first-of-type {
+        margin-left: auto;
+      }
+    }
+    ol {
+      margin-top: 8px;
+    }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      color: var(--x-ink-3);
+      font-size: var(--x-t-sm);
+    }
+    li + li {
+      border-top: 1px solid var(--x-line);
+    }
+    li > span:first-child {
+      flex: none;
+      width: 14px;
+      text-align: center;
+    }
+    .r4-member {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      border-radius: var(--x-r-2);
+      color: var(--x-ink);
+      font: 600 var(--x-t-body) / 1.3 var(--x-font-ui);
+      text-align: left;
+      cursor: pointer;
+    }
+    .r4-member :is(img, i) {
+      flex: none;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--x-r-1);
+      object-fit: cover;
+      outline: 1px solid var(--x-img-edge);
+      outline-offset: -1px;
+    }
+    .r4-member i {
+      display: grid;
+      place-items: center;
+      background: var(--x-well);
+      color: var(--x-ink-3);
+    }
+    .r4-member > span {
+      min-width: 0;
+    }
+    .r4-member > span > span,
+    .r4-member small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .r4-member small {
+      margin-top: 2px;
+      color: var(--x-ink-2);
+      font-size: var(--x-t-sm);
+      font-weight: 500;
+    }
+    .r4-tray-empty {
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+      padding: 20px 0 12px;
+      color: var(--x-ink-2);
+      text-align: center;
+      text-wrap: balance;
+    }
+    .r4-tray-empty svg {
+      box-sizing: content-box;
+      padding: 10px;
+      border: 2px dashed var(--x-line-strong);
+      border-radius: var(--x-r-2);
+      color: var(--x-ink-3);
+    }
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      padding-top: 12px;
+      border-top: 1px solid var(--x-line);
+      color: var(--x-ink-2);
+      font-size: var(--x-t-sm);
+    }
+    footer .r4-kbd + .r4-kbd,
+    footer .r4-kbd:nth-of-type(2) {
+      margin-left: 8px;
+    }
+  }
+
+  /* ---------- Deck covers. Each print is a member of that deck. ---------- */
+  .r4-tiles {
+    h1 {
+      margin: 12px 0 20px;
+      font-size: var(--x-t-display);
+    }
+    .r4-tiles-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--r4-gap);
+    }
+    .r4-cover {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid transparent;
+      border-radius: var(--x-r-3);
+      background: var(--x-paper);
+      box-shadow: var(--x-sh-card);
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+      padding: 16px 0 0;
+      color: var(--x-ink);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .r4-cover:focus-visible {
+      outline-offset: -3px;
+      border-radius: var(--x-r-3);
+    }
+    strong {
+      max-width: calc(100% - 20px);
+      overflow: hidden;
+      font: 900 18px/1.2 var(--x-font-name);
+      letter-spacing: -0.02em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .r4-strip {
+      width: 100%;
+      margin-top: 6px;
+      padding-inline: 12px;
+      justify-content: space-between;
+      min-height: 40px;
+
+      background: var(--c);
+      color: var(--r4-label);
+      font-size: var(--x-t-body);
+      font-weight: 650;
+    }
+    .r4-fan {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 118px;
+    }
+    .r4-fan img,
+    .r4-fan i {
+      width: 90px;
+      height: 102px;
+      border: 3px solid var(--x-paper);
+      border-radius: 8px;
+      object-fit: cover;
+      box-shadow: var(--x-sh-float);
+    }
+    .r4-fan img + img {
+      margin-left: -54px;
+    }
+    .r4-fan img:nth-child(2):not(:last-child) {
+      position: relative;
+      z-index: 1;
+    }
+    .r4-fan img:first-child:not(:only-child) {
+      transform: rotate(-9deg);
+    }
+    .r4-fan img:last-child:not(:only-child) {
+      transform: rotate(9deg);
+    }
+    /* An empty deck: the slot a first card will fill */
+    .r4-fan i {
+      display: grid;
+      place-items: center;
+      border: 2px dashed var(--x-line-strong);
+      background: transparent;
+      box-shadow: none;
+      color: var(--x-ink-3);
+    }
+  }
+
+  /* ---------- An open card. The browser owns focus containment and restoration. ---------- */
+  &:has(.r4-sheet[open]) {
+    overflow: hidden;
+  }
+  .r4-sheet {
+    width: min(540px, 100%);
+    max-width: 100%;
+    max-height: 90dvh;
+    /* Hung from the top: when it grows (a font lands, a deck is added) it grows down and nothing you were about to press moves */
+    margin: 5dvh auto auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid transparent;
+    /* 6px hero + 14px inset */
+    border-radius: 20px;
+    background: var(--x-paper);
+    color: var(--x-ink);
+    box-shadow: var(--x-sh-sheet);
+    &[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    &::backdrop {
+      background: var(--x-scrim);
+    }
+    &[data-closing],
+    &[data-closing]::backdrop {
+      opacity: 0;
+    }
+    .r4-sheet-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 0 14px 18px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-padding-block: 12px 72px;
+    }
+    .r4-back {
+      min-height: 60px;
+      color: var(--x-ink-2);
+      font-size: var(--x-t-body);
+    }
+    .r4-back > span {
+      margin-right: auto;
+    }
+    /* A page on a phone goes Back; a window on a desk closes */
+    .r4-back > .r4-btn:first-child {
+      display: none;
+      margin-left: -4px;
+    }
+    .r4-close {
+      border-radius: 50%;
+    }
+    .r4-hero {
+      display: block;
+      width: 100%;
+      max-height: 42dvh;
+      border-radius: var(--x-r-1);
+      background: var(--x-well);
+      object-fit: contain;
+      outline: 1px solid var(--x-img-edge);
+      outline-offset: -1px;
+    }
+    h1 {
+      margin: 16px 0 0;
+      font: 740 24px/1.15 var(--x-font-ui);
+      letter-spacing: -0.02em;
+      overflow-wrap: anywhere;
+    }
+    .r4-url {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+    }
+    /* One line whatever the address: the whole of it is in the link itself */
+    .r4-url > span {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      padding-bottom: 3px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .r4-url img {
+      width: 18px;
+      height: 18px;
+      flex: none;
+    }
+    .r4-note {
+      padding: 12px 14px;
+      border-radius: var(--x-r-2);
+      background: var(--x-note);
+      line-height: 1.5;
+      text-wrap: pretty;
+    }
+    .r4-members {
+      margin-top: 16px;
+      border-top: 1px solid var(--x-line);
+    }
+    .r4-members .r4-row {
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .r4-members h2 {
+      font: 650 var(--x-t-md) / 1.2 var(--x-font-ui);
+    }
+    .r4-members .mc-anchor {
+      margin-left: auto;
+    }
+    .r4-order {
+      margin-top: 8px;
+    }
+    .r4-order > li {
+      display: flex;
+      gap: 12px;
+      padding: 12px 0;
+      overflow-wrap: anywhere;
+    }
+    .r4-order > li + li {
+      border-top: 1px solid var(--x-line);
+    }
+    .r4-order b {
+      flex: none;
+      width: 20px;
+      color: var(--x-ink-3);
+      font-weight: 600;
+    }
+    .r4-order small {
+      display: block;
+      margin-top: 4px;
+      color: var(--x-ink-2);
+      font-size: var(--x-t-sm);
+    }
+    .r4-toast {
+      position: absolute;
+      bottom: 18px;
+    }
+  }
+
+  /* Raw links: royal blue, underlined, purple once visited. Only here and on Share. */
+  .r4-share li a,
+  .r4-sheet .r4-url {
+    color: var(--x-link);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    &:visited,
+    &.visited {
+      color: var(--x-link-visited);
+    }
+  }
+
+  /* ---------- A shared deck ---------- */
+  /* Contain the public page margin so the body stays at y=0 on mount. */
+  #root:has(.r4-share) {
+    display: flow-root;
+  }
+  .r4-share {
+    width: min(100%, 820px);
+    margin: 24px auto;
+    padding: 0 28px 20px;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    background: var(--x-paper);
+    box-shadow: var(--x-sh-card);
+    header {
+      min-height: 68px;
+      border-bottom: 1px solid var(--x-line);
+      color: var(--x-ink-2);
+      font-size: var(--x-t-body);
+    }
+    header > span:last-child {
+      margin-left: auto;
+    }
+    .r4-palette {
+      display: flex;
+      gap: 3px;
+    }
+    .r4-palette i {
+      width: 8px;
+      height: 16px;
+      border-radius: 2px;
+      background: var(--c);
+      transform: skew(-10deg);
+    }
+    section {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--x-line);
+    }
+    .r4-byline {
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      color: var(--x-ink-2);
+      font-size: var(--x-t-body);
+    }
+    h1 {
+      margin: 12px 0 6px;
+      font-size: clamp(28px, 4vw, 38px);
+    }
+    section p {
+      max-width: 65ch;
+      color: var(--x-ink-2);
+      line-height: 1.5;
+      text-wrap: pretty;
+    }
+    .r4-share-actions {
+      margin-top: 16px;
+    }
+    .r4-share-actions > .r4-btn {
+      --r4-ctl: 44px;
+      border-radius: var(--x-r-3);
+    }
+    .r4-share-actions > .r4-btn:not(.is-icon) {
+      min-width: 132px;
+    }
+    li {
+      position: relative;
+      display: grid;
+      grid-template-columns: 18px 18px 1fr 44px;
+      gap: 12px;
+      align-items: start;
+      padding: 14px 0;
+    }
+    li + li {
+      border-top: 1px solid var(--x-line);
+    }
+    li > span:first-child,
+    li img {
+      margin-top: 3px;
+    }
+    li > span:first-child,
+    li small {
+      color: var(--x-ink-3);
+      font-size: var(--x-t-sm);
+    }
+    li > span:first-child {
+      text-align: right;
+    }
+    li small {
+      display: block;
+      margin-top: 4px;
+    }
+    li p {
+      margin-top: 5px;
+      font-size: var(--x-t-body);
+      font-weight: 400;
+    }
+    li a {
+      font: 620 16px/1.4 var(--x-font-ui);
+      overflow-wrap: anywhere;
+    }
+    /* The same add button a card wears, here in the row */
+    li .r4-add {
+      position: static;
+    }
+    li .r4-add-face {
+      background: var(--x-tint-1);
+      box-shadow: none;
+    }
+  }
+
+  /* ---------- The review page and the controls specimen ---------- */
+  .r4-gallery {
+    max-width: 1488px;
+    margin: auto;
+    padding: 16px var(--r4-page) 48px;
+    :is(header, nav, figcaption) {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--x-line);
+    }
+    header h1 {
+      margin-right: auto;
+      font-size: 22px;
+    }
+    nav {
+      padding: 12px 0;
+    }
+    nav > span {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+    iframe {
+      display: block;
+      box-sizing: content-box;
+      max-width: 100%;
+      border: 0;
+      border-radius: var(--x-r-3);
+      background: var(--x-paper);
+      box-shadow: var(--x-sh-card);
+    }
+    .r4-frames {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    figure {
+      max-width: 100%;
+      margin: 0;
+    }
+    figcaption {
+      min-height: 44px;
+      justify-content: space-between;
+    }
+    .r4-desktop-label {
+      margin: 24px 0 8px;
+      justify-content: space-between;
+    }
+    .r4-desktop-frame {
+      width: 100%;
+    }
+    details {
+      margin-top: 24px;
+      min-height: 0;
+      padding: 16px;
+      overflow: auto;
+    }
+    summary {
+      min-height: 44px;
+      cursor: pointer;
+    }
+  }
+  /* A plain page, so a full-height screenshot can take all of it */
+  #root:has(.r4-spec) {
+    display: flow-root;
+  }
+  .r4-spec {
+    max-width: 1180px;
+    margin: auto;
+    padding: 16px var(--r4-page) 64px;
+    > header {
+      min-height: 64px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    > header h1 {
+      margin: 0 auto 0 8px;
+      font-size: 22px;
+    }
+    > header + p {
+      max-width: 70ch;
+      margin-bottom: 8px;
+      color: var(--x-ink-2);
+    }
+    section {
+      padding: 20px 0 4px;
+    }
+    section + section {
+      border-top: 1px solid var(--x-line);
+    }
+    h2 {
+      font: 900 var(--x-t-h3) / 1.2 var(--x-font-name);
+      letter-spacing: -0.02em;
+    }
+    h2 + p {
+      max-width: 70ch;
+      margin-top: 4px;
+      color: var(--x-ink-2);
+      font-size: var(--x-t-body);
+    }
+    .r4-states {
+      display: grid;
+      grid-template-columns: 132px repeat(6, minmax(0, 1fr));
+      gap: 0 8px;
+      align-items: center;
+      padding: 8px 0;
+    }
+    .r4-states > b {
+      font-size: var(--x-t-body);
+      font-weight: 600;
+    }
+    .r4-states > div {
+      display: grid;
+      justify-items: center;
+      gap: 8px;
+      min-width: 0;
+      padding: 12px 4px 10px;
+    }
+    .r4-states small {
+      color: var(--x-ink-3);
+      font-size: var(--x-t-sm);
+    }
+    .r4-states .r4-na {
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      color: var(--x-ink-3);
+    }
+    /* The picture an add button floats over */
+    .r4-on-pic {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 72px;
+      height: 60px;
+      border-radius: var(--x-r-1);
+      background: center / cover var(--pic);
+    }
+    .r4-on-pic .r4-add {
+      position: static;
+    }
+    .r4-on-paper {
+      padding: 12px;
+      border-radius: var(--x-r-3);
+      background: var(--x-paper);
+      box-shadow: var(--x-sh-card);
+    }
+    .r4-loose {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 0;
+    }
+    .r4-loose > small {
+      width: 100%;
+      color: var(--x-ink-3);
+      font-size: var(--x-t-sm);
+    }
+    .r4-menu-still {
+      position: static;
+      width: 240px;
+      max-height: none;
+    }
+    .r4-tray-still {
+      position: static;
+      align-self: start;
+      width: min(100%, 390px);
+      max-height: none;
+      border-radius: 16px 16px 0 0;
+      transform: none;
+    }
+    .r4-tray-still.is-shut .r4-pane-head {
+      border-bottom-color: transparent;
+    }
+    .r4-tray-still .r4-expand {
+      display: inline-flex;
+    }
+    .r4-tray-still footer {
+      display: none;
+    }
+    .r4-phone-still {
+      display: grid;
+      align-self: end;
+      width: min(100%, 390px);
+      overflow: hidden;
+      border-radius: 16px 16px var(--x-r-3) var(--x-r-3);
+      box-shadow: var(--x-sh-card);
+    }
+    .r4-phone-still .r4-tray-still {
+      width: auto;
+      box-shadow: none;
+    }
+    .r4-field-still {
+      position: static;
+      margin: 0;
+      padding: 10px 12px;
+      border-top: 1px solid var(--x-line);
+      background: var(--x-paper);
+    }
+    .r4-field-still label {
+      background: var(--x-well);
+    }
+    .r4-field-still label.is-focus {
+      box-shadow: inset 0 0 0 2px var(--x-ring);
+    }
+    .r4-toast-still {
+      position: static;
+      translate: none;
+    }
+  }
+  @media (min-width: 901px) and (max-width: 1110px) {
+    .r4-spec .r4-states { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .r4-spec .r4-states > b { grid-column: 1 / -1; }
+  }
+  .r4-spec :is(.r4-tabs a, .r4-btn, .r4-plus, .r4-pin, .r4-seg > button, .r4-chip > button).is-focus {
+    outline: var(--x-ring-w) solid var(--x-ring);
+    outline-offset: var(--x-ring-off);
+  }
+  .r4-spec .r4-chip > button.is-focus {
+    outline-offset: -4px;
+  }
+
+  /* ---------- Narrow windows ---------- */
+  @media (max-width: 900px) {
+    --r4-page: 12px;
+    --r4-ctl: 44px;
+    --r4-gap: 10px;
+    .r4-work {
+      padding-bottom: calc(var(--r4-bar) + 24px + env(safe-area-inset-bottom));
+      /* Nothing a key lands on hides behind the field or the tray */
+      scroll-padding-block: 12px calc(var(--r4-bar) + 16px + env(safe-area-inset-bottom));
+    }
+    .r4-work[data-building='true'] {
+      padding-bottom: calc(var(--r4-bar) + 82px + env(safe-area-inset-bottom));
+      scroll-padding-bottom: calc(var(--r4-bar) + 72px + env(safe-area-inset-bottom));
+    }
+    .r4-work[data-building='true']:has(.r4-pane[data-expanded='true']) {
+      scroll-padding-bottom: calc(50dvh + var(--r4-bar) + 16px);
+    }
+    .r4-work[data-building='true'] .r4-panels {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .r4-head {
+      min-height: 60px;
+      padding-block: calc(8px + env(safe-area-inset-top)) 8px;
+      .mc-wm {
+        margin-right: auto;
+      }
+      nav {
+        margin: 0;
+      }
+    }
+    .r4-toolbar {
+      gap: 8px;
+      min-height: 48px;
+      margin-bottom: 4px;
+      .r4-seg { margin-left: auto; }
+    }
+    .r4-pane-head {
+      min-height: 48px;
+    }
+    /* The one form, at the bottom: search as you type, + or Enter to save */
+    .r4-search {
+      position: fixed;
+      z-index: 5;
+      inset: auto 0 0;
+      margin: 0;
+      padding: 10px var(--r4-page) var(--r4-bottom);
+      border-top: 1px solid var(--x-line);
+      background: var(--x-paper);
+      label {
+        background: var(--x-well);
+      }
+    }
+    .r4-filter {
+      margin: 2px 0 10px;
+    }
+    .r4-pane {
+      position: fixed;
+      z-index: 4;
+      inset: auto 0 calc(var(--r4-bar) + env(safe-area-inset-bottom));
+      top: auto;
+      max-height: 50dvh;
+      border-radius: 16px 16px 0 0;
+      box-shadow:
+        0 -1px 0 var(--x-line),
+        0 -10px 28px -12px #17203938;
+      /* Shut, only its 48px header shows; the list waits behind the field */
+      transform: translateY(calc(100% - 49px));
+      .r4-expand {
+        display: inline-flex;
+      }
+      .r4-pane-head .r4-label {
+        flex: 0 1 auto;
+      }
+      .r4-pane-head > span:nth-child(2) {
+        flex: none;
+        white-space: nowrap;
+      }
+      .r4-tray {
+        padding: 8px 12px 12px 16px;
+      }
+      footer {
+        display: none;
+      }
+    }
+    .r4-pane[data-expanded='true'] {
+      transform: none;
+    }
+    .r4-tiles .r4-tiles-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .r4-tiles {
+      h1 {
+        margin: 8px 0 16px;
+      }
+      .r4-cover {
+        padding: 12px 0 0;
+      }
+      .r4-fan {
+        height: 88px;
+      }
+      .r4-fan img,
+      .r4-fan i {
+        width: 62px;
+        height: 76px;
+      }
+      .r4-fan img + img {
+        margin-left: -34px;
+      }
+      strong {
+        font-size: 16px;
+      }
+      .r4-strip {
+        min-height: 44px;
+        padding-inline: 10px;
+        font-size: var(--x-t-sm);
+      }
+    }
+    .r4-toast {
+      bottom: calc(var(--r4-bar) + 12px + env(safe-area-inset-bottom));
+    }
+    .r4-toast button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .r4-work[data-building='true'] > .r4-toast {
+      bottom: calc(var(--r4-bar) + 62px + env(safe-area-inset-bottom));
+    }
+    .r4-kbd {
+      display: none;
+    }
+    .r4-grid .mc-card .mc-lb {
+      padding: 0 8px;
+      gap: 4px;
+    }
+    .r4-grid .mc-card .mc-lb i {
+      font-size: 12px;
+    }
+    .r4-share {
+      margin: 0 auto;
+      padding: env(safe-area-inset-top) 14px var(--r4-bottom);
+      border-radius: 0;
+      box-shadow: none;
+      section {
+        padding: 16px 0;
+      }
+      .r4-share-actions > .r4-btn:not(.is-icon) {
+        flex: 1;
+        min-width: 0;
+        padding: 0 6px;
+      }
+      li {
+        grid-template-columns: 18px 1fr 44px;
+        gap: 10px;
+      }
+      li > span:first-child {
+        display: none;
+      }
+      li a {
+        display: block;
+        min-height: 44px;
+      }
+      .r4-palette {
+        gap: 2px;
+      }
+      .r4-palette i {
+        width: 6px;
+        height: 12px;
+      }
+    }
+    /* The fixture app's own controls keep a full target under the skin */
+    .mc-top .mc-top-right :is(.mc-rb, .mc-inbox-btn),
+    .mc-top .mc-wm,
+    .mc-mi,
+    .mc-ev-facet,
+    .mc-paste,
+    .mc-ev-chip-x,
+    .mc-menu .mc-mi {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .mc-density-compact .mc-card-task .mc-chk::after {
+      inset: -13px;
+    }
+    .mc-density-compact .mc-card-task {
+      padding-left: 9px;
+    }
+    .r4-gallery {
+      .r4-desktop-label,
+      .r4-desktop-frame {
+        display: none;
+      }
+      header h1 {
+        font-size: 17px;
+      }
+      .r4-frames {
+        gap: 14px;
+      }
+    }
+    .r4-spec .r4-states {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .r4-spec .r4-states > b {
+      grid-column: 1 / -1;
+      padding-top: 8px;
+    }
+  }
+  @media (max-width: 440px) {
+    .r4-spec .r4-states {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 540px) {
+    .r4-sheet {
+      min-height: 100dvh;
+      max-height: 100dvh;
+      margin: 0 auto;
+      border-radius: 0;
+      .r4-sheet-body {
+        padding: env(safe-area-inset-top) 12px var(--r4-bottom);
+      }
+      .r4-back {
+        min-height: 64px;
+      }
+      .r4-back > span {
+        margin-right: 0;
+      }
+      .r4-back > .r4-btn:first-child {
+        display: inline-flex;
+        margin-right: auto;
+      }
+      .r4-close {
+        display: none;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      .r4-url {
+        font-size: var(--x-t-body);
+      }
+    }
+    /* Still named for a screen reader; drawn as its picture */
+    .r4-toolbar .r4-seg > button {
+      padding: 0;
+    }
+    .r4-toolbar .r4-seg > button > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .r4-head .r4-tabs a[aria-current],
+    .r4-head .r4-tabs svg,
+    .r4-head .is-gold > span {
+      display: none;
+    }
+    .r4-head .r4-btn {
+      padding: 0 10px;
+    }
+    .r4-head .r4-btn.is-gold {
+      padding: 0;
+    }
+    .r4-head .mc-wm {
+      font-size: 24px;
+    }
+    .r4-pane .r4-label {
+      font-size: var(--x-t-sm);
+    }
+  }
+  @media (max-width: 340px) {
+    .r4-head {
+      gap: 4px;
+    }
+    .r4-toolbar h1 { font-size: 19px; }
+    .r4-head .r4-tabs a { padding-inline: 4px; }
+    .r4-head .r4-btn:not(.is-gold) {
+      padding: 0 8px;
+    }
+  }
+  @media (max-width: 380px) {
+    .r4-share .r4-share-actions > .r4-btn {
+      font-size: var(--x-t-sm);
+    }
+    .r4-head .mc-wm {
+      font-size: 22px;
+    }
+    .r4-head .r4-split svg {
+      display: none;
+    }
+  }
+
+  /* ---------- Under a pointer ---------- */
+  @media (hover: hover) and (pointer: fine) {
+    :is(.mc-plus, .r4-plus, .mc-rb.mc-pins-btn, .r4-btn):hover:not(:disabled, .is-disabled, .is-lab-disabled) {
+      background: var(--fill-hover);
+    }
+    .mc-mi:hover:not(:disabled) {
+      background: var(--x-tint-1);
+    }
+    .r4-add:hover:not(:disabled, [aria-pressed='true']) .r4-add-face {
+      background: var(--x-well);
+    }
+    .r4-pin:hover:not(:disabled, [data-on='true']) {
+      background: var(--x-tint-2);
+    }
+    .r4-pin[data-on='true']:hover::before {
+      background: var(--x-gold-hover);
+    }
+    .r4-seg > button:hover:not(:disabled, [aria-pressed='true']) {
+      color: var(--x-ink);
+    }
+    .r4-chip > button:hover::before {
+      background: var(--x-tint-2);
+    }
+    .r4-tabs a:hover { color: var(--x-ink); background: var(--x-tint-1); }
+    .r4-switch:hover:not(:disabled) i { outline: 2px solid var(--x-tint-2); }
+    .r4-toast button:hover {
+      background: color-mix(in srgb, var(--x-on-toast) 14%, transparent);
+    }
+    .r4-cell .mc-card:hover,
+    .memex-masonry-cell:hover > .mc-card:not(.is-selected),
+    .r4-tiles .r4-cover:hover {
+      box-shadow: var(--x-sh-card-hover);
+    }
+    .r4-pane .r4-member:hover > span > span {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  /* ---------- Motion: transform and opacity, nothing else ---------- */
+  @media (prefers-reduced-motion: no-preference) {
+    /* Press lands at once and lets go on the spring */
+    :is(.mc-plus, .r4-plus, .mc-rb.mc-pins-btn, .r4-btn, .r4-pin, .r4-add-face, .r4-cover) {
+      transition: transform var(--x-m-write) var(--x-spring);
+    }
+    :is(.mc-plus, .r4-plus, .mc-rb.mc-pins-btn, .r4-btn, .r4-pin):is(:active, .is-press, .is-lab-press):not(:disabled, .is-disabled, .is-lab-disabled),
+    .r4-add:is(:active, .is-press):not(:disabled) .r4-add-face {
+      transform: scale(var(--x-press-scale));
+      transition: transform var(--x-m-press) var(--x-ease);
+    }
+    .r4-cell .mc-card {
+      transition: transform var(--x-m-write) var(--x-spring);
+    }
+    .r4-cell .mc-card:active:not(:has(:is(button, a):active)) {
+      transform: scale(0.985);
+      transition: transform var(--x-m-press) var(--x-ease);
+    }
+    .r4-cover:active {
+      transform: scale(0.98);
+      transition: transform var(--x-m-press) var(--x-ease);
+    }
+
+    /* A confirmation: the old glyph goes, the new one arrives on the spring */
+    .r4-glyphs > * {
+      transition:
+        opacity var(--x-m-fast) linear,
+        transform var(--x-m-write) var(--x-spring);
+    }
+    :is(.r4-add-face, .r4-pin)::before {
+      transition:
+        opacity var(--x-m-fast) linear,
+        transform var(--x-m-write) var(--x-spring);
+    }
+    .r4-btn.is-gold svg {
+      transition: transform var(--x-m-write) var(--x-spring);
+    }
+    .r4-switch i {
+      transition: transform var(--x-m-write) var(--x-spring);
+    }
+    .r4-switch > span:first-child::before {
+      transition: opacity var(--x-m-fast) linear;
+    }
+    .r4-seg::before {
+      transition: transform var(--x-m-open) var(--x-ease);
+    }
+    .r4-expand svg {
+      transition: transform var(--x-m-open) var(--x-ease-sheet);
+    }
+    /* The pin a card gains, and the card a save makes */
+    .mc-pin {
+      transition:
+        opacity var(--x-m-fast) linear,
+        transform var(--x-m-write) var(--x-spring);
+      @starting-style {
+        opacity: 0;
+        transform: scale(0.4) rotate(24deg);
+      }
+    }
+    .r4-cell[data-new='true'] .mc-card {
+      @starting-style {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.96);
+      }
+      transition:
+        opacity var(--x-m-base) linear,
+        transform var(--x-m-write) var(--x-spring);
+    }
+
+    /* A card opens out of where it sat; it leaves quicker than it came */
+    .r4-sheet {
+      transition:
+        opacity var(--x-m-base) linear,
+        transform var(--x-m-open) var(--x-ease-sheet);
+      @starting-style {
+        opacity: 0;
+        transform: scale(0.94);
+      }
+    }
+    .r4-sheet::backdrop {
+      transition: opacity var(--x-m-open) linear;
+      @starting-style {
+        opacity: 0;
+      }
+    }
+    .r4-sheet[data-closing] {
+      transform: scale(0.97);
+      transition:
+        opacity var(--x-m-fast) linear,
+        transform var(--x-m-fast) var(--x-ease);
+    }
+    .r4-sheet[data-closing]::backdrop {
+      transition: opacity var(--x-m-fast) linear;
+    }
+    .r4-toast {
+      transition:
+        opacity var(--x-m-base) linear,
+        transform var(--x-m-base) var(--x-ease),
+        visibility 0s;
+    }
+    .r4-toast[data-open='false'] {
+      transition:
+        opacity var(--x-m-fast) linear,
+        transform var(--x-m-fast) var(--x-ease),
+        visibility 0s var(--x-m-fast);
+    }
+    .r4-toast svg {
+      transition: transform var(--x-m-write) var(--x-spring);
+      @starting-style {
+        transform: scale(0.4);
+      }
+    }
+    .mc-popover:is(.mc-menu, .mc-view-panel, .mc-launcher) {
+      animation: r4-pop var(--x-m-base) var(--x-ease) both;
+    }
+    @media (max-width: 900px) {
+      .r4-pane {
+        transition: transform var(--x-m-open) var(--x-ease-sheet);
+      }
+    }
+    @media (hover: hover) and (pointer: fine) {
+      /* The stack fans a little, and so do a deck's cards */
+      .mc-wm::before,
+      .mc-wm::after,
+      .r4-fan img {
+        transition: transform var(--x-m-write) var(--x-spring);
+      }
+      a.mc-wm:hover::before,
+      .r4-head .mc-wm:hover::before {
+        transform: rotate(-13deg) translate(-1px, -1px);
+      }
+      a.mc-wm:hover::after,
+      .r4-head .mc-wm:hover::after {
+        transform: rotate(-3deg);
+      }
+      .r4-cover:hover .r4-fan img:first-child:not(:only-child) {
+        transform: rotate(-13deg) translate(-5px, -1px);
+      }
+      .r4-cover:hover .r4-fan img:last-child:not(:only-child) {
+        transform: rotate(13deg) translate(5px, -1px);
+      }
+    }
+    /* A key is an instruction, not a gesture: what it does happens at once */
+    &[data-r4-input='key'] :is(.r4-work, .r4-share, .r4-sheet, .r4-toast, .r4-spec) :is(*, *::before, *::after),
+    &[data-r4-input='key'] :is(.r4-sheet, .r4-toast, .mc-popover),
+    &[data-r4-input='key'] .r4-sheet::backdrop {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
+  }
+  /* Less motion: nothing travels or scales. A short fade still says what changed. */
+  @media (prefers-reduced-motion: reduce) {
+    :is(.r4-work, .r4-share, .r4-sheet, .r4-spec) :is(*, *::before, *::after),
+    .r4-sheet,
+    .r4-toast,
+    .mc-pin {
+      animation: none !important;
+      transition: opacity var(--x-m-fast) linear !important;
+    }
+    :is(.r4-glyphs > *, .r4-add-face::before, .r4-pin::before) {
+      transform: none !important;
+    }
+    .r4-pin[data-on='true'] .r4-glyphs > :last-child,
+    .mc-pin svg {
+      transform: rotate(-18deg) !important;
+    }
+    .r4-toast[data-open='false'] {
+      transform: none;
+    }
+    .mc-popover {
+      animation: none !important;
+    }
+    @media (max-width: 900px) {
+      .r4-pane {
+        transition: none !important;
+      }
+    }
+  }
+  /* Forced colours drop fills and shadows: give every control back an edge */
+  @media (forced-colors: active) {
+    /* High contrast mode suppresses box shadows. */
+    :is(.r4-search label, .mc-field):focus-within,
+    .mc-inp:focus-visible {
+      outline: var(--x-ring-w) solid Highlight;
+    }
+    :is(.r4-btn, .r4-plus, .r4-pin, .r4-add-face, .r4-seg, .r4-chip, .r4-label, .mc-card, .r4-sheet, .r4-pane) {
+      border: 1px solid CanvasText;
+    }
+    .r4-seg > button[aria-pressed='true'],
+    .r4-add[aria-pressed='true'] .r4-add-face {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+}
+@keyframes r4-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}

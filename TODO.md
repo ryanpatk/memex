@@ -17,6 +17,12 @@ What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → �
 - [ ] **The owner, to decide** (each is small to change; the list is in `docs/link-content.md` → “Choices the owner can reverse”): fxtwitter sees which post ids are saved (take it out of `X_CHAIN` if that isn't acceptable); the line counts per density; a post's card title is the first 80 characters of its text; the extension no longer writes a post's words to the description.
 - [ ] **Known limits until Milestone B2:** links saved before 2026-12-13 have no excerpt (they draw from their description); a failed fetch stays failed (no retry, no Refresh); a page's whole text isn't searched.
 
+## Design lab
+
+- [x] [Round 4 · Pocket Cards](design/explorations/round-4/RATIONALE.md) — refine Lively controls, motion and phone layouts in the fixture lab.
+
+- [x] [Round 3 · Pocket Cards](design/explorations/round-3/RATIONALE.md) — compare Calm and Lively on fixture data. Production design unchanged.
+
 ## 🃏 Everything + Decks (Milestone A, built 2026-12-12)
 
 What it is and every default: `docs/DECISIONS.md` → “Everything + Decks (Milestone A)”, `docs/decks.md`, `docs/library-views.md`.

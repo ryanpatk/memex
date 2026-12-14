@@ -1,0 +1,214 @@
+/*
+ * Pocket Cards, Round 4. Lively's colours with a flat, polished control language:
+ * no ledges, no hard offsets. Colour, type and motion carry the character.
+ * Every colour a control can wear is a literal here so contrast.mjs can check it.
+ */
+html[data-lab='round-4'] {
+  --x-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --x-font-display: var(--x-font-ui);
+  --x-font-meta: var(--x-font-ui);
+  --x-font-mark: 'Nunito', 'Nunito Fallback', ui-rounded, system-ui, sans-serif;
+  --x-font-name: var(--x-font-mark);
+  --x-t-display: 36px;
+  --x-t-h1: 26px;
+  --x-t-h2: 20px;
+  --x-t-h3: 18px;
+  --x-t-lg: 15px;
+  --x-t-md: 14px;
+  --x-t-body: 13px;
+  --x-t-sm: 12px;
+  --x-lh-display: 1;
+  --x-lh-head: 1.15;
+  --x-lh-body: 1.4;
+  --x-track-display: -0.03em;
+  --x-track-head: -0.015em;
+  --x-track-caps: 0.06em;
+  --x-w-500: 400;
+  --x-w-600: 500;
+  --x-w-700: 600;
+  --x-w-800: 600;
+  --x-w-900: 700;
+
+  --x-s1: 4px;
+  --x-s2: 8px;
+  --x-s3: 12px;
+  --x-s4: 16px;
+  --x-s5: 20px;
+  --x-s6: 24px;
+  --x-s8: 32px;
+  --x-s10: 40px;
+  --x-s12: 48px;
+  --x-page-x: 24px;
+  --x-gutter: 16px;
+
+  /* Concentric: a 12px card with 6px of padding holds a 6px picture. */
+  --x-r-1: 6px;
+  --x-r-2: 8px;
+  --x-r-3: 12px;
+  --x-r-pill: 999px;
+
+  --x-bw: 1px;
+  --x-ring-w: 2px;
+  --x-ring-off: 2px;
+
+  --x-ctl: 36px;
+  --x-ctl-sm: 28px;
+  --x-field: 48px;
+  --x-hit: 44px;
+  --x-row-dense: 34px;
+  --x-row-touch: 44px;
+  --x-icon: 16px;
+
+  --x-grid-gap: 12px;
+  --x-card-pad: 6px;
+  --x-card-title: 600 14px/18px var(--x-font-ui);
+  --x-card-strip: 28px;
+
+  /*
+   * Motion. Press lands in 90ms and lets go on the spring. Things that open
+   * decelerate. Only a confirmation (pin, add, save) is allowed to overshoot.
+   */
+  --x-m-press: 90ms;
+  --x-m-fast: 120ms;
+  --x-m-base: 180ms;
+  --x-m-open: 260ms;
+  --x-m-write: 380ms;
+  --x-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --x-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A damped spring (ratio 0.6): 9.5% over its travel, peaking 38% of the way in. */
+  --x-spring: cubic-bezier(0.3, 1.36, 0.6, 1);
+  --x-press-scale: 0.96;
+
+  --x-bg: #e8effd;
+  --x-paper: #ffffff;
+  --x-well: #eef2f9;
+  --x-note: #fff2b5;
+  --x-ink: #172039;
+  --x-ink-2: #45516a;
+  --x-ink-3: #53607a;
+  --x-line: #c9d2e5;
+  --x-line-strong: #73809a;
+  --x-rule: var(--x-line);
+
+  /* The blue + is Joyful blue, with deeper steps for hover and press. */
+  --x-accent: #5077ff;
+  --x-accent-hover: #4067f2;
+  --x-accent-press: #3359e0;
+  --x-accent-ink: #244bc8;
+  --x-on-accent: #ffffff;
+  /* A main action that carries a word: the nearest step to Joyful blue that holds white text at 4.5:1. */
+  --x-pri: #4668f5;
+  --x-pri-hover: #3c5eea;
+  --x-pri-press: #3254db;
+  --x-on-pri: #ffffff;
+  /* Gold is Pinned, and only Pinned. */
+  --x-gold: #ffc928;
+  --x-gold-hover: #fbbd0d;
+  --x-gold-press: #edb000;
+  --x-on-gold: #392900;
+  --x-gold-edge: #967000;
+  /* The Pinned filter chip: gold let down with paper. */
+  --x-gold-soft: #ffe8a5;
+  --x-on-gold-soft: #392900;
+
+  /* Neutral controls are tints of the ink, so they sit on canvas, paper and jot alike. */
+  --x-tint-1: #1720390f;
+  --x-tint-2: #1720391a;
+  --x-tint-3: #17203926;
+  /* The chosen segment, and a toggle that is on: a paper thumb with one soft edge. */
+  --x-thumb: #ffffff;
+  --x-sh-thumb: 0 0 0 1px #17203914, 0 1px 2px #1720391f;
+
+  --x-link: #0033cc;
+  --x-link-visited: #641dae;
+  --x-ring: var(--x-accent-ink);
+  --x-sel: var(--x-ring);
+  --x-sel-bg: #e4ecff;
+  --x-ok: #136d46;
+  --x-warn: #855300;
+  --x-err: #bd2732;
+  --x-err-bg: #fdecec;
+  --x-toast: #172039;
+  --x-on-toast: #ffffff;
+  --x-toast-action: #b9caff;
+  --x-toast-warn: #ff9aa6;
+  --x-scrim: #0d162b85;
+
+  --x-strip-ink: #111629;
+  --x-deck-coral: #ff5a6f;
+  --x-deck-cyan: #00b8f0;
+  --x-deck-gold: var(--x-gold);
+  --x-deck-blue: #5077ff;
+  --x-deck-violet: #b38cfd;
+  --x-deck-green: #2fbf71;
+  --x-deck-orange: #ff9f2e;
+  --x-deck-pink: #ff8fc8;
+
+  /*
+   * Depth. A card's edge is one soft ring with a short shadow under it, tinted
+   * navy like the canvas. Only what floats over content gets more than that.
+   */
+  --x-sh-card: 0 0 0 1px #17203914, 0 1px 2px -1px #1720391f, 0 2px 6px #1720390a;
+  --x-sh-card-hover: 0 0 0 1px #17203929, 0 2px 4px -1px #17203924, 0 6px 14px #17203914;
+  --x-sh-float: 0 0 0 1px #17203914, 0 1px 2px #1720391f, 0 3px 8px #1720391a;
+  --x-sh-pop: 0 0 0 1px #17203914, 0 4px 10px -2px #17203924, 0 14px 32px -6px #17203933;
+  --x-sh-sheet: 0 0 0 1px #17203914, 0 12px 28px -6px #1720392e, 0 32px 72px -12px #17203947;
+  /* The one highlight a coloured key carries: a 1px lit top edge, inside. */
+  --x-hi: inset 0 1px 0 #ffffff26;
+  --x-img-edge: #0000001a;
+  color-scheme: light;
+}
+
+html[data-lab='round-4'][data-theme='dark'] {
+  --x-bg: #10182b;
+  --x-paper: #1d273d;
+  --x-well: #29354d;
+  --x-note: #40371f;
+  --x-ink: #f5f7ff;
+  --x-ink-2: #c3cde1;
+  --x-ink-3: #a8b6d0;
+  --x-line: #404e68;
+  --x-line-strong: #8493ae;
+  --x-accent-ink: #acc2ff;
+  /* Blue keys keep their light-theme steps: they deepen under the pointer, so the white glyph only gains contrast. */
+  --x-gold-hover: #ffd34d;
+  --x-gold-press: #ffdc70;
+  --x-gold-soft: #534e38;
+  --x-on-gold-soft: #ffd65a;
+  --x-tint-1: #f5f7ff14;
+  --x-tint-2: #f5f7ff21;
+  --x-tint-3: #f5f7ff2e;
+  --x-thumb: #3a4762;
+  --x-sh-thumb: 0 0 0 1px #ffffff14, 0 1px 2px #00000052;
+  --x-link: #90b4ff;
+  --x-link-visited: #d4a7ff;
+  --x-sel-bg: #243969;
+  --x-ok: #6ee5a8;
+  --x-warn: #ffd171;
+  --x-err: #ff939c;
+  --x-err-bg: #432833;
+  --x-toast: #f5f7ff;
+  --x-on-toast: #172039;
+  --x-toast-action: #244bc8;
+  --x-toast-warn: #bd2732;
+  --x-scrim: #050a16ad;
+  /* Shadows vanish on navy, so the edge is a faint light ring. */
+  --x-sh-card: 0 0 0 1px #ffffff17;
+  --x-sh-card-hover: 0 0 0 1px #ffffff33;
+  --x-sh-float: 0 0 0 1px #ffffff24, 0 2px 8px #00000052;
+  --x-sh-pop: 0 0 0 1px #ffffff24, 0 8px 24px -4px #00000080;
+  --x-sh-sheet: 0 0 0 1px #ffffff24, 0 24px 64px -12px #000000a6;
+  --x-hi: inset 0 1px 0 #ffffff1f;
+  --x-img-edge: #ffffff1a;
+  color-scheme: dark;
+}
+
+/* A real spring where the browser can draw one. The curve above is the fallback. */
+@supports (transition-timing-function: linear(0, 1)) {
+  html[data-lab='round-4'] {
+    --x-spring: linear(
+      0, 0.046, 0.159, 0.308, 0.469, 0.624, 0.761, 0.874, 0.962, 1.025, 1.066, 1.087, 1.095, 1.091, 1.081, 1.068, 1.052, 1.038, 1.024, 1.013,
+      1.005, 0.998, 0.994, 0.992, 0.991, 0.991, 0.992, 0.993, 0.995, 0.996, 0.998, 0.999, 1
+    );
+  }
+}

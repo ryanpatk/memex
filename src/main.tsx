@@ -34,6 +34,8 @@ initCardsFont();
 
 // Dev with made-up data only: the “Demo data / Worst case” switch. Never in a build.
 if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES) void import('./dev/DataSwitch');
+// Dev with made-up data only: the design lab's directions (design/explorations/). Never in a build.
+if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES) void import('./lab/boot');
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -1,0 +1,441 @@
+/*
+ * The lab's own pages (/lab, /lab/<direction>) and the lab-only post card.
+ * The pages' chrome is deliberately plain system type: it is a tool for
+ * comparing, not part of any design under test.
+ */
+.lab-page {
+  --lab-ink: #111;
+  --lab-mut: #5b5b5b;
+  --lab-line: #d4d4d4;
+  --lab-ground: #fafafa;
+  min-height: 100vh;
+  padding: 24px 32px 96px;
+  background: var(--lab-ground);
+  color: var(--lab-ink);
+  font: 400 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+html[data-theme='dark'] .lab-page {
+  --lab-ink: #f2f2f2;
+  --lab-mut: #a8a8a8;
+  --lab-line: #3a3a3a;
+  --lab-ground: #0a0a0a;
+}
+.lab-page.is-only {
+  padding: 24px;
+  min-height: 0;
+}
+.lab-page > h1 {
+  margin: 24px 0 4px;
+  font: 700 28px/1.1 system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.lab-lead {
+  margin: 0 0 24px;
+  max-width: 72ch;
+  color: var(--lab-mut);
+}
+.lab-page code {
+  font: 12px/1.4 ui-monospace, Menlo, monospace;
+}
+.lab-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--lab-line);
+  font-weight: 500;
+}
+.lab-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--lab-mut);
+  text-decoration: none;
+}
+.lab-nav a:hover,
+.lab-nav a[aria-current='page'] {
+  color: var(--lab-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.lab-nav a:focus-visible,
+.lab-index a:focus-visible,
+.lab-frame a:focus-visible {
+  outline: 2px solid #2f55d6;
+  outline-offset: 2px;
+}
+.lab-nav-home {
+  font-weight: 700;
+  color: var(--lab-ink) !important;
+}
+.lab-nav-theme {
+  margin-left: auto;
+}
+.lab-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.lab-index a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 120px;
+  padding: 16px;
+  border: 1px solid var(--lab-line);
+  color: inherit;
+  text-decoration: none;
+}
+.lab-index a:hover {
+  border-color: var(--lab-ink);
+}
+.lab-index strong {
+  font-size: 18px;
+}
+.lab-index span {
+  color: var(--lab-mut);
+}
+.lab-index code {
+  margin-top: auto;
+}
+.lab-section {
+  margin-top: 40px;
+}
+.lab-page.is-only .lab-section {
+  margin-top: 0;
+}
+.lab-section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-bottom: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--lab-ink);
+}
+.lab-section > header h2 {
+  margin: 0;
+  font: 700 16px/1.3 system-ui, sans-serif;
+}
+.lab-section > header p {
+  margin: 0;
+  color: var(--lab-mut);
+}
+.lab-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px 24px;
+}
+.lab-frame {
+  margin: 0;
+  max-width: 100%;
+}
+.lab-frame figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.lab-frame figcaption a {
+  color: var(--lab-mut);
+}
+.lab-frame-box {
+  overflow: hidden;
+  outline: 1px solid var(--lab-line);
+  max-width: 100%;
+}
+.lab-frame iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+  background: #fff;
+}
+/* A stage wears the direction: the real components sit on the direction's own ground */
+.lab-stage {
+  padding: 24px;
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  outline: 1px solid var(--lab-line);
+  font-family: var(--mc-font-ui);
+  overflow-x: auto;
+}
+.lab-stage h3 {
+  margin: 0 0 12px;
+  font: 600 12px/1.3 system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mc-mut);
+}
+.lab-bar + .lab-bar {
+  margin-top: 32px;
+}
+.lab-bar .mc-ev-head {
+  position: static;
+  margin: 0;
+  padding: 0;
+}
+
+/* ---- The text-led post card (lab only; see src/lab/XPostCard.tsx) ---- */
+.lab-xposts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 2.4fr);
+  gap: 32px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .lab-xposts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.lab-xpost-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 380px;
+}
+.lab-xpost-grid.is-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 460px;
+  align-items: start;
+}
+.lab-xpost .mc-card {
+  cursor: default;
+}
+.lab-xpost-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 12px 0;
+  min-width: 0;
+  font: 600 16px/1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+  white-space: nowrap;
+}
+.lab-xpost-author strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 800;
+  color: var(--mc-ink);
+}
+.lab-xpost-author span[translate] {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lab-xpost-author time {
+  margin-left: auto;
+  flex: none;
+}
+.lab-xpost-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--mc-ink);
+  color: var(--mc-paper);
+}
+.lab-xpost .mc-card .mc-card-title {
+  font: 500 19px/1.45 var(--mc-font-ui);
+  letter-spacing: 0;
+  white-space: pre-line;
+  -webkit-line-clamp: 8;
+}
+.lab-xpost-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  margin-top: 12px;
+  border-radius: var(--mc-r-pic);
+}
+.mc-density-compact .lab-xpost-author {
+  margin: 2px 6px 0;
+  gap: 6px;
+  font-size: 12px;
+}
+.mc-density-compact .lab-xpost-author span[translate] {
+  display: none;
+}
+.mc-density-compact .lab-xpost-x {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+.mc-density-compact .lab-xpost-x svg {
+  width: 10px;
+  height: 10px;
+}
+.mc-density-compact .lab-xpost .mc-card .mc-card-title {
+  font: 500 14px/19px var(--mc-font-ui);
+  -webkit-line-clamp: 5;
+}
+.mc-density-compact .lab-xpost-photo {
+  margin-top: 8px;
+  border-radius: 8px;
+}
+.lab-xpost-list {
+  display: flex;
+  flex-direction: column;
+}
+.lab-xpost-row .memex-row-leading {
+  color: var(--mc-ink);
+}
+
+/* The post card in a direction: the author line and the words in the direction's type */
+html[data-lab-skin] .lab-xpost-author {
+  margin: var(--x-s1) var(--x-s1) 0;
+  gap: var(--x-s2);
+  font: 400 var(--x-t-sm) / 1.3 var(--x-font-meta);
+  color: var(--x-ink-2);
+}
+html[data-lab-skin] .lab-xpost-author strong {
+  font: 600 var(--x-t-body) / 1.3 var(--x-font-ui);
+}
+html[data-lab-skin] .lab-xpost-x {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--x-r-1);
+  background: var(--x-ink);
+  color: var(--x-paper);
+}
+html[data-lab-skin] .lab-xpost-x svg {
+  width: 10px;
+  height: 10px;
+}
+html[data-lab-skin] .lab-xpost .mc-card,
+html[data-lab-skin] .mc-density-compact .lab-xpost .mc-card {
+  padding: var(--x-s3) var(--x-s3) 0;
+}
+html[data-lab-skin] .lab-xpost .mc-card .mc-lb,
+html[data-lab-skin] .mc-density-compact .lab-xpost .mc-card .mc-lb {
+  margin-inline: calc(-1 * var(--x-s3));
+  padding-inline: calc(var(--x-s3) + var(--x-s1));
+}
+html[data-lab-skin] .lab-xpost .mc-card .mc-card-body {
+  padding: var(--x-s2) var(--x-s1) var(--x-s3);
+}
+html[data-lab-skin] .lab-xpost .mc-card .mc-card-title {
+  font: 400 var(--x-t-lg) / 1.5 var(--x-font-ui);
+}
+html[data-lab-skin] .mc-density-compact .lab-xpost .mc-card .mc-card-title {
+  font: 400 var(--x-t-body) / 1.45 var(--x-font-ui);
+}
+html[data-lab-skin] .lab-xpost-photo,
+html[data-lab-skin] .mc-density-compact .lab-xpost-photo {
+  margin-top: var(--x-s2);
+  border-radius: var(--x-r-1);
+}
+
+/* ---- The signature element's states ---- */
+.lab-states {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(120px, 1fr));
+  gap: 24px 16px;
+  align-items: end;
+}
+.lab-states.is-quiet {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--mc-line);
+}
+.lab-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.lab-state-name {
+  font: 500 12px/1.3 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mc-mut);
+}
+.lab-na {
+  font: 400 12px/1.4 system-ui, sans-serif;
+  color: var(--mc-mut);
+  max-width: 22ch;
+}
+
+/* ---- The token sheet ---- */
+.lab-tokens {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .lab-tokens {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.lab-tokens h3:not(:first-child) {
+  margin-top: 24px;
+}
+.lab-tokens ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lab-tokens li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: 12px/1.3 ui-monospace, Menlo, monospace;
+  color: var(--mc-ink);
+}
+.lab-tokens li span {
+  margin-left: auto;
+  color: var(--mc-mut);
+  white-space: nowrap;
+}
+.lab-tokens li code {
+  white-space: nowrap;
+}
+.lab-swatches i {
+  flex: none;
+  width: 28px;
+  height: 20px;
+  outline: 1px solid var(--mc-line);
+  outline-offset: -1px;
+}
+.lab-swatches i.is-radius {
+  background: transparent;
+  outline: 0;
+  border: 1.5px solid var(--mc-ink);
+}
+.lab-type li {
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--mc-line);
+}
+.lab-type b {
+  flex: 1 0 100%;
+  font-family: var(--mc-font-ui);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lab-space i {
+  flex: none;
+  height: 12px;
+  background: var(--mc-ink);
+}
