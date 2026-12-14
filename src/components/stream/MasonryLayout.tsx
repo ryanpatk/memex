@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -305,25 +306,32 @@ const MasonryLayout = ({
 
   const restoredRef = useRef(false);
   const lastKeyRef = useRef(scrollKey);
+  const lastItemsForScrollRef = useRef(items);
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller || layout.boxes.length === 0 && items.length > 0) return;
+    if (!scroller || (layout.boxes.length === 0 && items.length > 0)) return;
     if (!restoredRef.current) {
       // First layout with real geometry: come back to where this grid was left
       restoredRef.current = true;
       lastKeyRef.current = scrollKey;
+      lastItemsForScrollRef.current = items;
       const saved = scrollMemory().get(scrollKey);
       if (saved !== undefined) scroller.scrollTop = saved;
     } else if (lastKeyRef.current !== scrollKey) {
-      // A new query starts at the top (Back/Forward returns where it was)
       lastKeyRef.current = scrollKey;
+      const itemsChanged = lastItemsForScrollRef.current !== items;
+      lastItemsForScrollRef.current = items;
+      // Consecutive keystrokes returning the exact same ordered items must not
+      // jump scroll or churn the viewport window (Back/Forward still restores).
+      if (!itemsChanged && !restoreOnKeyChange) return;
       const saved = restoreOnKeyChange ? scrollMemory().get(scrollKey) : undefined;
       scroller.scrollTop = saved ?? queryTopRef.current?.() ?? 0;
     } else {
+      lastItemsForScrollRef.current = items;
       return;
     }
     commitViewport(readViewport(), true);
-  }, [commitViewport, items.length, layout, readViewport, restoreOnKeyChange, scrollKey]);
+  }, [commitViewport, items, layout, readViewport, restoreOnKeyChange, scrollKey]);
 
   /* ---------- Scroll anchoring ---------- */
 
@@ -519,4 +527,4 @@ const MasonryLayout = ({
   );
 };
 
-export default MasonryLayout;
+export default memo(MasonryLayout);

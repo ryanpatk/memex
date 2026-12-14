@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { memo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { dragAttrs } from '../../utils/itemDrag';
 
@@ -89,4 +89,4 @@ const StreamRow = ({
   );
 };
 
-export default StreamRow;
+export default memo(StreamRow);

@@ -34,6 +34,7 @@ import {
   withoutWords,
 } from '@memex/core';
 import { openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
+import { useStableList } from '../hooks/useStableKeyedList';
 
 /*
  * ⌘/Ctrl K, on every signed-in page: a “Go to” palette over your decks, the
@@ -139,7 +140,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
     };
   }, []);
 
-  const results = useMemo(() => {
+  const rawResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     const matches = (d: Destination) => !q || `${d.label} ${d.aliases ?? ''}`.toLowerCase().includes(q);
     const rank = (list: Destination[]) =>
@@ -236,6 +237,10 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       ...rank(pinned.filter(matches)),
     ];
   }, [countOf, deckColor, decks, inboxCount, index, jots, links, notes, query, spaces, tasks]);
+  const results = useStableList(
+    rawResults,
+    (a, b) => a.key === b.key && a.label === b.label && a.meta === b.meta && a.to === b.to,
+  );
 
   const current = Math.min(active, Math.max(results.length - 1, 0));
 

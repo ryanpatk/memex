@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useDeckData } from './useDecks';
 import { NEUTRAL_DECK_COLOR, useDeckColor } from './useDeckColor';
 import type { CardLabel } from '../components/cards/LabelStrip';
@@ -16,6 +16,9 @@ export const useDeckLabels = () => {
   const { decks, index } = useDeckData();
   const colorOf = useDeckColor();
   const deckById = useMemo(() => new Map(decks.map((deck) => [deck.id, deck])), [decks]);
+  // Reuse the previous label object across index rebuilds when its fields are
+  // unchanged so memoized cards skip re-rendering when another card is saved.
+  const stableRef = useRef(new Map<string, CardLabel>());
 
   // One label object per key per render of the data, so memoized cards stay put
   const labelFor = useMemo(() => {
@@ -28,8 +31,15 @@ export const useDeckLabels = () => {
       if (ids.length) {
         const first = deckById.get(ids[0])!;
         const color = colorOf(first);
-        label = { name: first.name, color: color === NEUTRAL_DECK_COLOR ? null : color, extra: ids.length - 1 };
+        const nextColor = color === NEUTRAL_DECK_COLOR ? null : color;
+        const extra = ids.length - 1;
+        const prev = stableRef.current.get(key);
+        label =
+          prev && prev.name === first.name && prev.color === nextColor && prev.extra === extra
+            ? prev
+            : { name: first.name, color: nextColor, extra };
       }
+      stableRef.current.set(key, label);
       cache.set(key, label);
       return label;
     };

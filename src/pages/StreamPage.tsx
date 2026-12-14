@@ -164,6 +164,7 @@ import { loadStateOf } from '../utils/loadState';
 import { useSpaceColors } from '../hooks/useSpaceColors';
 import { useShownCount } from '../hooks/useShownCount';
 import { useStableCallback } from '../hooks/useStableCallback';
+import { useStableList } from '../hooks/useStableKeyedList';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { usePhone } from '../hooks/usePhone';
 import { getImageRatio, getShownRatio, layoutRatio, prefetchImageRatios, subscribeImageRatios } from '../utils/imageRatios';
@@ -358,14 +359,17 @@ const StreamPage = () => {
 
   /* ---------- URL state: type filter, tag filter, open note ---------- */
 
-  // The search as the URL has it: the chips (every operator and facet) and the words
+  // The search as the URL has it: keyed only on the query params themselves so
+  // unrelated URL changes (?note=, ?link=, ?view=, ?sort=) never re-filter/re-sort
+  const queryParamSig = QUERY_KEYS.map((key) => searchParams.get(QUERY_PARAM_NAMES[key]) ?? '').join('\0');
   const urlQuery = useMemo<SearchQuery>(() => {
+    const values = queryParamSig.split('\0');
     const params = {} as QueryParams;
-    QUERY_KEYS.forEach((key) => {
-      params[key] = searchParams.get(QUERY_PARAM_NAMES[key]);
+    QUERY_KEYS.forEach((key, index) => {
+      params[key] = values[index] || null;
     });
     return parseQueryParams(params);
-  }, [searchParams]);
+  }, [queryParamSig]);
   /** What the chips stand for: the URL's search without the plain words (those live in the field). */
   const chipQuery = useMemo(() => withoutWords(urlQuery), [urlQuery]);
   const sortParam = searchParams.get(SORT_PARAM);
@@ -546,10 +550,13 @@ const StreamPage = () => {
   );
   const jotTest = useMemo(() => compileJotQuery(liveQuery), [liveQuery]);
 
-  const filteredItems = useMemo(
+  const rawFilteredItems = useMemo(
     () => sortItems(searching ? allItems.filter(itemTest) : allItems, sort, { spaceNamesOf }),
     [allItems, itemTest, searching, sort, spaceNamesOf],
   );
+  // Keep the previous array identity when consecutive keystrokes match the exact
+  // same ordered items so cards never re-render or flicker.
+  const filteredItems = useStableList(rawFilteredItems);
 
   /* ---------- The search in the URL: chips, and the words once typing pauses ---------- */
 
@@ -1268,26 +1275,14 @@ const StreamPage = () => {
     });
   });
 
-  /** What the stream shows: a new value is a new query (scroll to top, crossfade). */
+  /** What the stream shows: a new value is a new query (scroll memory key). */
   const gridQueryKey = useMemo(
     () => JSON.stringify([liveQuery, sort]),
     [liveQuery, sort],
   );
 
-  // A new set of results fades in over the old (opacity only, ≤300ms) rather
-  // than snapping; the old results stay up until the new ones are ready
   const streamBodyRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
-  const shownQueryKey = useRef(gridQueryKey);
-  useLayoutEffect(() => {
-    if (shownQueryKey.current === gridQueryKey) return;
-    shownQueryKey.current = gridQueryKey;
-    const body = streamBodyRef.current;
-    if (!body) return;
-    if (view !== 'grid') body.scrollTop = 0; // the grid keeps its own scroll memory
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    body.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-  }, [gridQueryKey, view]);
 
   /** Whether a link card is image-first (a preview that hasn't failed). */
   const previewUrlOf = useCallback(
@@ -1580,17 +1575,18 @@ const StreamPage = () => {
   // search that asks for a type, a site or a deck leaves them out (core
   // compileJotQuery)
   const mcJotsEligible = (sort.field === 'updated' || sort.field === 'saved') && sort.direction === 'desc';
-  const mcJots = useMemo(() => {
+  const rawMcJots = useMemo(() => {
     if (!allJots) return [];
     if (!mcJotsEligible) return [];
     return allJots
       .filter((jot) => !hiddenJotIds.has(jot.id) && jotTest(jot))
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }, [allJots, hiddenJotIds, jotTest, mcJotsEligible]);
+  const mcJots = useStableList(rawMcJots);
   const mcJotsById = useMemo(() => new Map(mcJots.map((jot) => [jot.id, jot])), [mcJots]);
 
   // Tasks are cards in the grid (the task band is gone); done ones stay in Tasks
-  const mcGridKeys = useMemo(() => {
+  const rawMcGridKeys = useMemo(() => {
     const items = openItems.map((item) => ({
       key: item.key,
       at: sort.field === 'saved' ? itemCreatedAt(item) : item.updatedAt,
@@ -1601,22 +1597,41 @@ const StreamPage = () => {
       mcJots.map((jot) => ({ key: `jot:${jot.id}`, at: jot.created_at })),
     );
   }, [mcJots, openItems, sort.field]);
+  const mcGridKeys = useStableList(rawMcGridKeys);
 
   const mcMasonryItems = useMemo<MasonryItem[]>(() => mcGridKeys.map((key) => ({ key })), [mcGridKeys]);
 
-  const displayOrder = useMemo(() => {
+  const rawDisplayOrder = useMemo(() => {
     if (view === 'grid') return mcGridKeys;
     const items = view === 'list' ? listGroups.flatMap((group) => group.items) : filteredItems;
     return items.map((item) => item.key);
   }, [filteredItems, listGroups, mcGridKeys, view]);
+  const displayOrder = useStableList(rawDisplayOrder);
   useLayoutEffect(() => {
     orderRef.current = displayOrder;
   }, [displayOrder]);
 
+  // Only reset List/Table scroll & paging when the ordered results actually change
+  // (never when consecutive keystrokes match the exact same items).
+  const resultsVersionRef = useRef(0);
+  const prevDisplayOrderRef = useRef(displayOrder);
+  if (prevDisplayOrderRef.current !== displayOrder) {
+    prevDisplayOrderRef.current = displayOrder;
+    resultsVersionRef.current += 1;
+  }
+  const resultsVersion = resultsVersionRef.current;
+  const shownResultsVersion = useRef(resultsVersion);
+  useLayoutEffect(() => {
+    if (shownResultsVersion.current === resultsVersion) return;
+    shownResultsVersion.current = resultsVersion;
+    const body = streamBodyRef.current;
+    if (body && view !== 'grid') body.scrollTop = 0;
+  }, [resultsVersion, view]);
+
   // List and Table render a page of rows, then more as you scroll
   const { count: rowsShown, endRef: rowsEndRef, showAtLeast: showRows } = useShownCount(
     view === 'grid' ? 0 : displayOrder.length,
-    `${view} ${gridQueryKey}`,
+    `${view}|${resultsVersion}`,
   );
 
   const compact = density === 'compact';
@@ -1693,53 +1708,78 @@ const StreamPage = () => {
     else handleOpenNote(note);
   });
 
-  const renderMemoryCard = (key: string) => {
-    const isSelected = selectedKeySet.has(key);
-    const label = labelFor(key);
-    if (key.startsWith('jot:')) {
-      const jot = mcJotsById.get(key.slice(4));
-      return jot ? (
-        <JotMemoryCard jot={jot} label={label} onActivate={openJotCard} selected={isSelected} selectionMode={selectionMode} />
-      ) : null;
-    }
-    const item = itemsByKey.get(key);
-    if (!item) return null;
-    if (item.type === 'link') {
+  const isLinkPinned = pinsApi.isPinned;
+  const renderMemoryCard = useCallback(
+    (key: string) => {
+      const isSelected = selectedKeySet.has(key);
+      const label = labelFor(key);
+      if (key.startsWith('jot:')) {
+        const jot = mcJotsById.get(key.slice(4));
+        return jot ? (
+          <JotMemoryCard jot={jot} label={label} onActivate={openJotCard} selected={isSelected} selectionMode={selectionMode} />
+        ) : null;
+      }
+      const item = itemsByKey.get(key);
+      if (!item) return null;
+      if (item.type === 'link') {
+        return (
+          <LinkMemoryCard
+            link={item.link}
+            label={label}
+            withPicture={Boolean(cardPicture(item.link)) && !brokenPreviews.has(item.id)}
+            onActivate={activateLink}
+            onImageError={previewBroken}
+            onRemove={removeLinkCard}
+            selected={isSelected}
+            selectionMode={selectionMode}
+            pinned={isLinkPinned(item.link.id)}
+            inBuilderDeck={builderOpen && builderLinkIds.has(item.link.id)}
+            onToggleBuilderDeck={builderOpen ? toggleLinkInBuilder : undefined}
+            onAddToDeck={handleCardAddToDeck}
+            onBackgroundOpen={handleCardBackgroundOpen}
+            onCopyLink={handleCardCopyLink}
+          />
+        );
+      }
+      if (item.type === 'note') {
+        return (
+          <NoteMemoryCard note={item.note} label={label} onActivate={activateNoteCard} selected={isSelected} selectionMode={selectionMode} />
+        );
+      }
       return (
-        <LinkMemoryCard
-          link={item.link}
+        <TaskMemoryCard
+          task={item.task}
           label={label}
-          withPicture={Boolean(cardPicture(item.link)) && !brokenPreviews.has(item.id)}
-          onActivate={activateLink}
-          onImageError={previewBroken}
-          onRemove={removeLinkCard}
+          onToggleDone={toggleTaskCard}
+          onActivate={selectionMode ? toggleSelectTask : undefined}
           selected={isSelected}
           selectionMode={selectionMode}
-          pinned={pinsApi.isPinned(item.link.id)}
-          inBuilderDeck={builderOpen && builderLinkIds.has(item.link.id)}
-          onToggleBuilderDeck={builderOpen ? toggleLinkInBuilder : undefined}
-          onAddToDeck={handleCardAddToDeck}
-          onBackgroundOpen={handleCardBackgroundOpen}
-          onCopyLink={handleCardCopyLink}
         />
       );
-    }
-    if (item.type === 'note') {
-      return (
-        <NoteMemoryCard note={item.note} label={label} onActivate={activateNoteCard} selected={isSelected} selectionMode={selectionMode} />
-      );
-    }
-    return (
-      <TaskMemoryCard
-        task={item.task}
-        label={label}
-        onToggleDone={toggleTaskCard}
-        onActivate={selectionMode ? toggleSelectTask : undefined}
-        selected={isSelected}
-        selectionMode={selectionMode}
-      />
-    );
-  };
+    },
+    [
+      activateLink,
+      activateNoteCard,
+      brokenPreviews,
+      builderLinkIds,
+      builderOpen,
+      handleCardAddToDeck,
+      handleCardBackgroundOpen,
+      handleCardCopyLink,
+      isLinkPinned,
+      itemsByKey,
+      labelFor,
+      mcJotsById,
+      openJotCard,
+      previewBroken,
+      removeLinkCard,
+      selectedKeySet,
+      selectionMode,
+      toggleLinkInBuilder,
+      toggleSelectTask,
+      toggleTaskCard,
+    ],
+  );
 
   const resetView = useCallback(() => {
     updateParams((params) => {

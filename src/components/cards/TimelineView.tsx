@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Plus, Search } from 'lucide-react';
 import type { StreamItem } from '@memex/core';
 import { useJournal } from '../../hooks/useJournal';
+import { useStableList } from '../../hooks/useStableKeyedList';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import JournalFeed from '../journal/JournalFeed';
 import LoadErrorState from '../LoadErrorState';
@@ -34,7 +35,7 @@ interface TimelineViewProps {
 const TimelineView = ({ filtered, itemsByKey, itemTest, jotTest, flash, dismiss, onCount, onClear }: TimelineViewProps) => {
   const { isLoading, loadState, refetch, spaces, entries, filer } = useJournal();
 
-  const shown = useMemo(() => {
+  const rawShown = useMemo(() => {
     if (!filtered) return entries;
     return entries.filter((entry) => {
       if (entry.kind === 'jot') return jotTest(entry.jot);
@@ -43,6 +44,7 @@ const TimelineView = ({ filtered, itemsByKey, itemTest, jotTest, flash, dismiss,
       return item ? itemTest(item) : false;
     });
   }, [entries, filtered, itemTest, itemsByKey, jotTest]);
+  const shown = useStableList(rawShown);
 
   const count = loadState === 'ready' ? shown.length : undefined;
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import {
@@ -21,6 +21,7 @@ import { useDeckColor } from '../hooks/useDeckColor';
 import { useProfiles } from '../hooks/useProfiles';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { usePhone } from '../hooks/usePhone';
+import { useStableList } from '../hooks/useStableKeyedList';
 import { addToDeck, createDeck, deleteDeck } from '../data/writes';
 import { useDeviceDensity, useWorkMode } from '../utils/density';
 import { openAll } from '../utils/openAll';
@@ -62,7 +63,7 @@ const SHOWN_ICONS = 5;
  * links' icons, and the label strip in the deck's colour saying what it
  * follows. A link to its page, and a place to drop cards.
  */
-const DeckItem = ({ deck, count, links, follows, color, current, href, onAdd }: DeckItemProps) => {
+const DeckItem = memo(({ deck, count, links, follows, color, current, href, onAdd }: DeckItemProps) => {
   const [over, setOver] = useState(false);
   const accepts = (event: DragEvent) => event.dataTransfer.types.includes(ITEM_DRAG_TYPE);
   const covers = links
@@ -124,7 +125,7 @@ const DeckItem = ({ deck, count, links, follows, color, current, href, onAdd }: 
       </Link>
     </li>
   );
-};
+});
 
 const DecksPage = () => {
   const { deckId } = useParams<{ deckId?: string }>();
@@ -169,13 +170,14 @@ const DecksPage = () => {
   const orderKey = visible.map((deck) => deck.id).join(' ');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const recent = useMemo(() => decksByRecent(visible).map((deck) => deck.id), [orderKey]);
-  const listed = useMemo(() => {
+  const rawListed = useMemo(() => {
     const byId = new Map(visible.map((deck) => [deck.id, deck]));
     const words = searchWords(filter);
     return recent
       .flatMap((id) => byId.get(id) ?? [])
       .filter((deck) => words.every((word) => foldText(deck.name).includes(word)));
   }, [filter, recent, visible]);
+  const listed = useStableList(rawListed);
 
   const chosen = deckId ? visible.find((deck) => deck.id === deckId) : phone ? undefined : listed[0];
   const renameFirst = Boolean((location.state as { rename?: boolean } | null)?.rename) && chosen?.id === deckId;
@@ -333,7 +335,10 @@ const DecksPage = () => {
                 {filter ? `No deck is called “${filter}”.` : 'No decks yet. Search in Everything and press S to make one.'}
               </p>
             ) : (
-              <ul className="mc-deck-items">
+              <ul
+                className="mc-deck-items"
+                onScroll={(event) => event.currentTarget.classList.toggle('is-scrolled', event.currentTarget.scrollTop > 2)}
+              >
                 {listed.map((deck) => (
                   <DeckItem
                     key={deck.id}

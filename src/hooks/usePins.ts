@@ -13,6 +13,7 @@ import { SPACES_PATH } from '../constants/modules';
 import { useAllLinks } from './useLinks';
 import { useProfileLinkMembership } from './useProfileLinks';
 import { useProfiles } from './useProfiles';
+import { useStableList } from './useStableKeyedList';
 
 /*
  * Pinned sites on the web (docs/pinned-sites.md): the Pinned launcher (the
@@ -43,7 +44,8 @@ export function usePins(spaceId: string | null) {
   const { data: links } = useAllLinks();
   const { data: membership } = useProfileLinkMembership();
 
-  const pins = useMemo(() => pinsFor(links ?? [], membership ?? [], spaceId), [links, membership, spaceId]);
+  const rawPins = useMemo(() => pinsFor(links ?? [], membership ?? [], spaceId), [links, membership, spaceId]);
+  const pins = useStableList(rawPins);
 
   /** Each pin's current place in this scope. */
   const positions = useMemo(() => {
