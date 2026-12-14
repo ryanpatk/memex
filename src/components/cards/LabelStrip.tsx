@@ -34,13 +34,21 @@ const LabelStrip = ({ label, meta, metaIcon, date }: LabelStripProps) => (
       {label.name}
       {label.name && label.extra > 0 && ` +${label.extra}`}
     </span>
-    {meta && (
+    {(metaIcon || meta || date) && (
       <i translate="no">
         {metaIcon}
-        <span className="mc-lb-meta-text">
-          {meta}
-          {date && <span className="mc-lb-date"> · {date}</span>}
-        </span>
+        {metaIcon ? (
+          date && (
+            <span className="mc-lb-meta-text">
+              <span className="mc-lb-date">{date}</span>
+            </span>
+          )
+        ) : (
+          <span className="mc-lb-meta-text">
+            {meta}
+            {date && <span className="mc-lb-date">{meta ? ` · ${date}` : date}</span>}
+          </span>
+        )}
       </i>
     )}
   </div>

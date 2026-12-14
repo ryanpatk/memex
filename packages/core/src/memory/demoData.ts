@@ -29,7 +29,7 @@ const picture = (hueA: number, hueB: number, shape: 'sun' | 'arch' | 'hills' | '
     grid: Array.from({ length: 9 }, (_, i) => `<rect x="${w * 0.18 + (i % 3) * w * 0.22}" y="${h * 0.22 + Math.floor(i / 3) * w * 0.22}" width="${w * 0.18}" height="${w * 0.18}" rx="${w * 0.03}" fill="${i % 2 ? a : ink}" opacity=".75"/>`).join(''),
     leaf: `<ellipse cx="${w * 0.5}" cy="${h * 0.5}" rx="${w * 0.22}" ry="${h * 0.32}" transform="rotate(28 ${w * 0.5} ${h * 0.5})" fill="${ink}" opacity=".55"/><path d="M${w * 0.36} ${h * 0.76}L${w * 0.64} ${h * 0.24}" stroke="${a}" stroke-width="10" stroke-linecap="round"/>`,
   };
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/>${shapes[shape]}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/>${shapes[shape]}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 

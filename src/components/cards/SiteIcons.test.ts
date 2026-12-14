@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { siteBrandOf } from './siteBrand';
+import { SITE_BRAND_LABELS, siteBrandOf } from './siteBrand';
 
 describe('siteBrandOf', () => {
   it('detects all supported brands from URLs and capture sources', () => {
@@ -14,6 +14,17 @@ describe('siteBrandOf', () => {
     expect(siteBrandOf({ url: 'https://github.com/org/repo' })).toBe('github');
     expect(siteBrandOf({ url: 'https://www.tiktok.com/@creator/video/123' })).toBe('tiktok');
     expect(siteBrandOf({ url: 'https://bsky.app/profile/sample.bsky.social/post/123' })).toBe('bluesky');
+  });
+
+  it('provides accessible labels for every supported brand', () => {
+    expect(SITE_BRAND_LABELS.x).toBe('X');
+    expect(SITE_BRAND_LABELS.pinterest).toBe('Pinterest');
+    expect(SITE_BRAND_LABELS.youtube).toBe('YouTube');
+    expect(SITE_BRAND_LABELS.instagram).toBe('Instagram');
+    expect(SITE_BRAND_LABELS.reddit).toBe('Reddit');
+    expect(SITE_BRAND_LABELS.github).toBe('GitHub');
+    expect(SITE_BRAND_LABELS.tiktok).toBe('TikTok');
+    expect(SITE_BRAND_LABELS.bluesky).toBe('Bluesky');
   });
 
   it('returns null for unknown sites', () => {

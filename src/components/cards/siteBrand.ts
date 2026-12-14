@@ -10,6 +10,17 @@ export type SiteBrand =
   | 'tiktok'
   | 'bluesky';
 
+export const SITE_BRAND_LABELS: Record<SiteBrand, string> = {
+  x: 'X',
+  pinterest: 'Pinterest',
+  youtube: 'YouTube',
+  instagram: 'Instagram',
+  reddit: 'Reddit',
+  github: 'GitHub',
+  tiktok: 'TikTok',
+  bluesky: 'Bluesky',
+};
+
 /**
  * Resolves a link's URL / capture source to one of the locally bundled site
  * brand marks. Returns null for unknown sites so they keep the plain host

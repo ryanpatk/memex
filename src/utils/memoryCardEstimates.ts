@@ -21,12 +21,12 @@ const EXCERPT_CHAR = 8.2;
 export const linesFor = (length: number, textWidth: number, charPx: number, max: number) =>
   Math.min(max, Math.max(1, Math.ceil((length * charPx) / Math.max(60, textWidth))));
 
-/** The tallest a card's picture box gets (height ÷ width): tall pins crop, so one can't fill a column. */
-export const MC_MAX_PICTURE_RATIO = 1.25;
+/** The tallest a card's picture box gets (height ÷ width): allows portrait & collage cards to keep their natural shape in Cozy while capping extreme skyscrapers. */
+export const MC_MAX_PICTURE_RATIO = 1.65;
 
-/** A picture's box inside the card, clamped like LinkMemoryCard (0.45–1.25). */
+/** A picture's box inside the card, clamped like LinkMemoryCard (0.4–1.65). */
 export const memoryPictureHeight = (cardWidth: number, ratio: number) =>
-  (cardWidth - 24) * Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.45, ratio));
+  (cardWidth - 12) * Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.4, ratio));
 
 /** A page's first words under its title: 16px/23px, at most three lines (styles/cards/content.css). */
 const SAYS_LINE = 23;
@@ -82,7 +82,7 @@ export const postCardHeight = (cardWidth: number, text: string, { pictureRatio =
   24 +
   10 +
   POST_LINE * textLines(text, cardWidth - 48, POST_CHAR, 8) +
-  (pictureRatio === null ? 0 : 12 + (cardWidth - 48) * Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.45, pictureRatio))) +
+  (pictureRatio === null ? 0 : 12 + (cardWidth - 48) * Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.4, pictureRatio))) +
   (quoted ? 10 + 23 + 18 + 2 + 20 * textLines(quoted.replace(/\n/g, ' '), cardWidth - 75, QUOTE_CHAR, 2) : 0) +
   22 +
   LABEL;

@@ -250,7 +250,9 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
               })()}
               meta={
                 kind === 'link' && parsed.kind === 'link'
-                  ? hostOf(parsed.url)
+                  ? siteBrandOf({ url: parsed.url })
+                    ? undefined
+                    : hostOf(parsed.url)
                   : kind === 'jot'
                     ? new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date())
                     : kind

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getShownRatio, setShownRatio } from '../utils/imageRatios';
+import { getImageRatio, getShownRatio, setShownRatio } from '../utils/imageRatios';
 
 /* One IntersectionObserver for every picture card. */
 const callbacks = new WeakMap<Element, (entry: IntersectionObserverEntry) => void>();
@@ -10,15 +10,15 @@ const shared = () =>
   }));
 
 /**
- * The aspect ratio a picture card shows. It starts at what the card showed
- * last (or `target`), and moves to a newly learned `target` only while the
- * card is below the viewport: a card on screen or above it never resizes
- * (masonry would carry the change into the cards on screen); its picture
- * crops to the box (`object-fit: cover`) until then. While the grid's
- * first screen is still settling (hidden, see MasonryLayout) anything goes.
+ * The aspect ratio a picture card shows. If the image's natural ratio is
+ * already known when the card mounts, it uses that directly (so switching
+ * from Compact to Cozy or returning from a deck never stays stuck on an old
+ * guess). Otherwise it starts at what the card showed last (or `target`), and
+ * moves to a newly learned `target` only while the card is below the viewport
+ * or the first screen is settling: a card on screen never resizes mid-view.
  */
 export const useShownRatio = (url: string, target: number) => {
-  const [shown, setShown] = useState(() => getShownRatio(url) ?? target);
+  const [shown, setShown] = useState(() => getImageRatio(url) ?? getShownRatio(url) ?? target);
   const below = useRef(false);
   const node = useRef<Element | null>(null);
   const free = () => below.current || Boolean(node.current?.closest('.is-settling'));
@@ -34,8 +34,8 @@ export const useShownRatio = (url: string, target: number) => {
   );
 
   useEffect(() => {
-    if (getShownRatio(url) === undefined) setShownRatio(url, shown);
-    // record once per mount; later changes go through adopt
+    if (getShownRatio(url) !== shown) setShownRatio(url, shown);
+    // sync initial mounted ratio; later changes go through adopt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 

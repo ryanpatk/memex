@@ -43,6 +43,9 @@ const agentOf = (row: { captured_by?: string | null; captured_client?: string | 
 
 const timeOf = (iso: string) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
+/** URLs whose image has already decoded once this session: never replay the fade-in. */
+const loadedImageUrls = new Set<string>();
+
 /** How long a card just made wears its “✓ Saved” stamp. */
 const NEW_CARD_MS = 1600;
 
@@ -141,26 +144,38 @@ const LinkMemoryCardBase = ({
   const host = useMemo(() => hostOf(link.url), [link.url]);
   const { ratio, imageRef } = useImageRatio(imageUrl);
   const [shownRatio, holdRef] = useShownRatio(imageUrl, ratio ?? guessImageRatio(link.url, link.source));
-  const [loaded, setLoaded] = useState(false);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(() =>
+    imageUrl && loadedImageUrls.has(imageUrl) ? imageUrl : null,
+  );
+  const loaded = Boolean(imageUrl && (loadedUrl === imageUrl || loadedImageUrls.has(imageUrl)));
   const [faviconFailed, setFaviconFailed] = useState(false);
 
-  const reveal = useCallback((img: HTMLImageElement) => {
-    if (typeof img.decode !== 'function') return setLoaded(true);
-    img.decode().then(
-      () => setLoaded(true),
-      () => setLoaded(true),
-    );
-  }, []);
+  const reveal = useCallback(
+    (img: HTMLImageElement) => {
+      const done = () => {
+        if (imageUrl) {
+          loadedImageUrls.add(imageUrl);
+          setLoadedUrl(imageUrl);
+        }
+      };
+      if (typeof img.decode !== 'function') return done();
+      img.decode().then(done, done);
+    },
+    [imageUrl],
+  );
   const setImage = useCallback(
     (node: HTMLImageElement | null) => {
       imageRef(node);
-      if (node?.complete && node.naturalWidth > 0) setLoaded(true);
+      if (node?.complete && node.naturalWidth > 0 && imageUrl) {
+        loadedImageUrls.add(imageUrl);
+        setLoadedUrl(imageUrl);
+      }
     },
-    [imageRef],
+    [imageRef, imageUrl],
   );
 
   const safeHref = openableUrl(link.url) ? link.url : undefined;
-  const pictureAspect = `1 / ${Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.45, shownRatio))}`;
+  const pictureAspect = `1 / ${Math.min(MC_MAX_PICTURE_RATIO, Math.max(0.4, shownRatio))}`;
   // Wrap the <img> with a transparent pointer shield so hover-zoom browser
   // extensions listening for mouseover on <img> never steal the cursor during drags.
   const picture = imageUrl ? (
@@ -271,7 +286,7 @@ const LinkMemoryCardBase = ({
   );
   const shared = {
     label,
-    meta,
+    meta: siteBrand ? undefined : meta,
     metaIcon: siteBrand ? <SiteIcon brand={siteBrand} /> : undefined,
     itemKey: itemKey('link', link.id),
     href: safeHref,
