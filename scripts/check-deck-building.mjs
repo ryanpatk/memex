@@ -146,22 +146,61 @@ try {
   await sleep(300);
 
   const trayInfo = await evaluate(`(() => {
+    const tray = document.querySelector('.mc-tray');
     const scroll = document.querySelector('.mc-tray-scroll');
-    const deckPills = document.querySelectorAll('.mc-tray-pills .mc-pill').length;
-    const actionLabels = [...document.querySelectorAll('.mc-tray-actions .mc-pill')].map((p) => p.textContent.trim());
+    const pills = [...document.querySelectorAll('.mc-tray-pills .mc-pill')];
+    const deckPills = pills.length;
+    const actionPills = [...document.querySelectorAll('.mc-tray-actions .mc-pill')];
+    const actionLabels = actionPills.map((p) => p.textContent.trim());
     const overscroll = scroll ? getComputedStyle(scroll).overscrollBehaviorY : '';
+    const firstPill = pills[0];
+    const firstDot = firstPill?.querySelector('.mc-pill-dot');
+    const firstDotSvg = firstDot?.querySelector('svg');
+    const pinDisc = document.querySelector('.mc-tray-pin-disc');
+    const pinPill = document.querySelector('.mc-tray-pin');
+    const zTray = tray ? Number(getComputedStyle(tray).zIndex) : 0;
+    const zBar = document.querySelector('.mc-ev-head') ? Number(getComputedStyle(document.querySelector('.mc-ev-head')).zIndex) : 0;
+    const pillRect = firstPill?.getBoundingClientRect();
+    const dotSvgRect = firstDotSvg?.getBoundingClientRect();
+    const pinPillRect = pinPill?.getBoundingClientRect();
+    const pinDiscRect = pinDisc?.getBoundingClientRect();
+    const scrollRectObj = scroll?.getBoundingClientRect();
+    const firstVisibleNotClipped = Boolean(
+      pillRect && scrollRectObj &&
+      pillRect.top >= scrollRectObj.top - 1 &&
+      pillRect.left >= scrollRectObj.left - 1 &&
+      pillRect.right <= scrollRectObj.right + 1 &&
+      pillRect.height <= 46 &&
+      dotSvgRect && dotSvgRect.width <= 16 && dotSvgRect.height <= 16 &&
+      pinPillRect && pinDiscRect && pinDiscRect.height <= pinPillRect.height
+    );
     return {
-      open: Boolean(document.querySelector('.mc-tray')),
+      open: Boolean(tray),
       deckPills,
       actionLabels,
       scrollable: Boolean(scroll && scroll.scrollHeight > scroll.clientHeight),
       overscroll,
-      scrollRect: scroll ? (() => { const r = scroll.getBoundingClientRect(); return { x: r.left + r.width / 2, bottom: r.bottom }; })() : null,
+      zAboveHead: zTray > zBar,
+      firstVisibleNotClipped,
+      firstPillRect: pillRect ? { x: pillRect.left + pillRect.width / 2, y: pillRect.top + pillRect.height / 2, h: Math.round(pillRect.height) } : null,
+      scrollRect: scrollRectObj ? { x: scrollRectObj.left + scrollRectObj.width / 2, bottom: scrollRectObj.bottom } : null,
     };
   })()`);
   check('5b. Dragging from a card image center starts drag and opens tray', Boolean(dragData) && trayInfo.open, `started=${Boolean(dragData)}, key=${picStart.key}`);
   check('1. Drag tray lists all 29 decks (not capped at 12)', trayInfo.deckPills === 29, `deckPills=${trayInfo.deckPills}`);
   check('1. Drag tray pins All decks…, New deck, and Pin', ['All decks…', 'New deck', 'Pin'].every((t) => trayInfo.actionLabels.includes(t)), trayInfo.actionLabels.join(' · '));
+  check('1b. Drag tray renders Round 4 deck strips above header without clipping or oversized icons', trayInfo.zAboveHead && trayInfo.firstVisibleNotClipped, JSON.stringify({ zAboveHead: trayInfo.zAboveHead, firstVisibleNotClipped: trayInfo.firstVisibleNotClipped, h: trayInfo.firstPillRect?.h }));
+
+  // Hover a deck pill in the tray and verify active .is-drop highlight
+  if (trayInfo.firstPillRect && dragData) {
+    await send('Input.dispatchDragEvent', { type: 'dragEnter', x: trayInfo.firstPillRect.x, y: trayInfo.firstPillRect.y, data: dragData });
+    await send('Input.dispatchDragEvent', { type: 'dragOver', x: trayInfo.firstPillRect.x, y: trayInfo.firstPillRect.y, data: dragData });
+    await sleep(100);
+    const hoveredActive = await evaluate(`Boolean(document.querySelector('.mc-tray-pills .mc-pill.is-drop'))`);
+    check('1b. Hovering a tray deck target activates .is-drop state', hoveredActive);
+  } else {
+    check('1b. Hovering a tray deck target activates .is-drop state', false, 'no firstPillRect');
+  }
 
   // Auto-scroll near bottom edge of .mc-tray-scroll
   if (trayInfo.scrollRect && dragData) {
@@ -262,6 +301,14 @@ try {
   const panelOpen = await evaluate(`Boolean(document.querySelector('.mc-builder-panel')) && localStorage.getItem('memex.builder.open') === '1'`);
   check('4. Desktop: Build deck toggles open the right-hand panel and remembers state', panelOpen);
 
+  // Either/or product rule: while the builder is open, the top "In a deck" dropdown is suppressed
+  const deckDropdownWhileBuilderOpen = await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck'));
+    const menu = document.querySelector('[role="menu"][aria-label="In a deck"]');
+    return { hasBtn: Boolean(btn), hasMenu: Boolean(menu) };
+  })()`);
+  check('4b. Product rule: top "In a deck" dropdown is suppressed while builder is open', !deckDropdownWhileBuilderOpen.hasBtn && !deckDropdownWhileBuilderOpen.hasMenu, JSON.stringify(deckDropdownWhileBuilderOpen));
+
   const countBefore = await evaluate(`document.querySelectorAll('.mc-builder-row').length`);
   // Click + on a card not yet in the active deck
   const addedClick = await evaluate(`(() => {
@@ -309,12 +356,17 @@ try {
     check(`4. Phone (${w}px): bottom tray expands to show the deck's live list`, expanded);
   }
 
-  // Turn off builder mode and confirm remembered
+  // Turn off builder mode and confirm remembered, and verify top "In a deck" dropdown returns and opens
   await size(1440, 900, false);
   await go('/everything?view=grid');
   await evaluate(`document.querySelector('.mc-ev-build')?.click()`);
-  await sleep(200);
+  await sleep(250);
   check('4. Toggling building-deck mode off closes it and remembers', !(await evaluate(`Boolean(document.querySelector('.mc-builder-panel'))`)) && (await evaluate(`localStorage.getItem('memex.builder.open')`)) === null);
+  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck'))?.click()`);
+  await sleep(250);
+  const deckDropdownRestored = await evaluate(`Boolean(document.querySelector('[role="menu"][aria-label="In a deck"]'))`);
+  check('4b. Product rule: closing builder restores the top "In a deck" dropdown', deckDropdownRestored);
+  await key('Escape');
 
   // ── 6. Native card links, Cmd/Ctrl-click, Open in background + tip ────────
   const linkChecks = await evaluate(`(() => {

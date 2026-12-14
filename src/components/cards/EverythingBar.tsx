@@ -235,7 +235,11 @@ const EverythingBar = (props: EverythingBarProps) => {
         {facet(typeName, typeOn > 0, typeEntries)}
         {facet('Site', query.sites.length + query.sources.length > 0, siteEntries)}
         {facet('Saved', query.saved !== null, savedEntries)}
-        {facet('In a deck', query.in === 'deck' || query.decks.length > 0, deckEntries, { searchable: props.decks.length > 8, searchPlaceholder: 'Filter decks…' })}
+        {!props.builderOpen &&
+          facet('In a deck', query.in === 'deck' || query.decks.length > 0, deckEntries, {
+            searchable: props.decks.length > 8,
+            searchPlaceholder: 'Filter decks…',
+          })}
         <button type="button" className={`mc-ev-facet${query.in === 'loose' ? ' is-on' : ''}`} aria-pressed={query.in === 'loose'} onClick={() => onQuery({ ...query, in: query.in === 'loose' ? null : 'loose', decks: query.in === 'loose' ? query.decks : [] })}>
           Loose
         </button>
