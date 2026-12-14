@@ -1,11 +1,14 @@
 import {
   CANVAS_COLOR_STORAGE_KEY,
   DEFAULT_CANVAS_COLOR_ID,
+  MC_COLORS_DARK,
+  MC_COLORS_LIGHT,
   buildCanvasGradient,
   buildThemeSurfaceColors,
   getCanvasColorOption,
   getCanvasGradientStops,
   isCanvasColorId,
+  oklchToHex,
   type CanvasColorId,
   type ThemeSurfaceColors,
 } from '@memex/core';
@@ -38,25 +41,42 @@ function applyThemeSurfaceColors(surfaces: ThemeSurfaceColors): void {
   root.setProperty('--color-1-ink', surfaces.prominentText);
 }
 
+/**
+ * Round 4 canvas background hex for a chosen hue, calibrated to the same
+ * lightness as default periwinkle (#e8effd light / #10182b dark) so every
+ * ink and control pairing stays above WCAG AA contrast floors in both themes.
+ */
+export function resolvePocketCanvasHex(colorId: CanvasColorId, dark: boolean): string {
+  if (colorId === DEFAULT_CANVAS_COLOR_ID) {
+    return dark ? MC_COLORS_DARK.bg : MC_COLORS_LIGHT.bg;
+  }
+  const option = getCanvasColorOption(colorId);
+  const spec = dark
+    ? `oklch(0.205 0.034 ${option.shadowHue})`
+    : `oklch(0.948 0.032 ${option.shadowHue})`;
+  return oklchToHex(spec) ?? (dark ? MC_COLORS_DARK.bg : MC_COLORS_LIGHT.bg);
+}
+
 export function applyCanvasColor(colorId: CanvasColorId): void {
   const option = getCanvasColorOption(colorId);
   const dark = isDarkTheme();
   const baseColor = dark ? option.dark : option.light;
   const surfaces = buildThemeSurfaceColors(baseColor, dark, option.source);
   const root = document.documentElement.style;
+  const pocketBg = resolvePocketCanvasHex(colorId, dark);
 
   root.setProperty('--bookmark-experiment-bg', buildCanvasGradient(baseColor, dark));
   root.setProperty('--bookmark-canvas-base', baseColor);
   if (colorId === DEFAULT_CANVAS_COLOR_ID) {
     root.removeProperty('--mc-canvas-tint');
   } else {
-    root.setProperty('--mc-canvas-tint', baseColor);
+    root.setProperty('--mc-canvas-tint', pocketBg);
   }
   applyThemeSurfaceColors(surfaces);
 
   const stops = getCanvasGradientStops(baseColor, dark);
   updateThemedFavicon(stops.top, stops.base, dark);
-  updateThemeColorMeta(baseColor);
+  updateThemeColorMeta(pocketBg);
 }
 
 let themeObserver: MutationObserver | null = null;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
+import { DEFAULT_CANVAS_COLOR_ID, type CanvasColorId } from '@memex/core';
 import { useDarkMode } from '../../hooks/useDarkMode';
 import { useSoundPreference } from '../../hooks/useSoundPreference';
 import { useCanvasColor } from '../../hooks/useCanvasColor';
@@ -22,8 +23,13 @@ const FONT_OPTIONS: readonly { value: CardsFont; label: string }[] = [
   { value: 'plex', label: 'Plex' },
 ];
 
+const DEFAULT_SWATCH_PREVIEW = '#8fa8ff';
+
+const swatchLabel = (id: CanvasColorId, label: string) =>
+  id === DEFAULT_CANVAS_COLOR_ID ? 'Periwinkle' : label;
+
 /**
- * Settings (d31): three tiles (Dark mode, Sounds, Font), the canvas
+ * Settings (d31): three tiles (Dark mode, Sounds, Font), the background hue
  * swatches, rows into Access tokens and Agent tokens, and the account with
  * Sign out. Card captions are gone: picture cards always caption below
  * (decision 12).
@@ -77,18 +83,27 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
         </div>
 
         <div className="mc-setrow mc-set-canvas">
-          <span id="mc-set-canvas">Canvas</span>
+          <div className="mc-set-canvas-head">
+            <span id="mc-set-canvas">Background hue</span>
+            <span className="mc-set-canvas-name">
+              {swatchLabel(colorId, options.find((o) => o.id === colorId)?.label ?? 'Periwinkle')}
+            </span>
+          </div>
           <div className="mc-swatches" role="radiogroup" aria-labelledby="mc-set-canvas">
-            {options.map((option) => (
-              <Swatch
-                key={option.id}
-                small
-                color={option.source ?? 'var(--mc-line)'}
-                label={option.label}
-                checked={colorId === option.id}
-                onSelect={() => setColorId(option.id)}
-              />
-            ))}
+            {options.map((option) => {
+              const name = swatchLabel(option.id, option.label);
+              const label = option.id === DEFAULT_CANVAS_COLOR_ID ? `${name} (default)` : name;
+              return (
+                <Swatch
+                  key={option.id}
+                  small
+                  color={option.id === DEFAULT_CANVAS_COLOR_ID ? DEFAULT_SWATCH_PREVIEW : (option.source ?? DEFAULT_SWATCH_PREVIEW)}
+                  label={label}
+                  checked={colorId === option.id}
+                  onSelect={() => setColorId(option.id)}
+                />
+              );
+            })}
           </div>
         </div>
         <button type="button" className="mc-setrow" onClick={() => setSub('api')}>

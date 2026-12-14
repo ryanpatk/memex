@@ -247,8 +247,8 @@ html:root {
   --mc-orange: #ff9f2e;
   --mc-pink: #ff8fc8;
 
-  /* Canvas: pure periwinkle by default; custom Settings → Canvas swatch tints it gently */
-  --mc-bg: color-mix(in oklab, var(--mc-canvas-tint, var(--mc-bg-base)) 28%, var(--mc-bg-base));
+  /* Canvas: pure periwinkle by default; custom Settings → Background hue sets --mc-canvas-tint */
+  --mc-bg: var(--mc-canvas-tint, var(--mc-bg-base));
 
   /* Flat control language: no neobrutalist ledges or molded plastic bevels */
   --mc-bevel: 0 0 #0000;
@@ -350,7 +350,7 @@ html:root[data-theme='dark'] {
   --mc-tint: 0%;
   --mc-bevel: 0 0 #0000;
   --mc-hi: inset 0 1px 0 #ffffff1f;
-  --mc-bg: color-mix(in oklab, var(--mc-canvas-tint, var(--mc-bg-base)) 12%, var(--mc-bg-base));
+  --mc-bg: var(--mc-canvas-tint, var(--mc-bg-base));
   --mc-sh-card: 0 0 0 1px #ffffff17;
   --mc-sh-card-hover: 0 0 0 1px #ffffff33;
   --mc-sh-float: 0 0 0 1px #ffffff24, 0 2px 8px #00000052;
