@@ -20,3 +20,4 @@ import './content.css';
 import './builder.css';
 import './palette.css';
 import './auth.css';
+import './pocketCards.css';

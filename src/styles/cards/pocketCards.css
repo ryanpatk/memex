@@ -1,0 +1,2353 @@
+/*
+ * Pocket Cards (Round 4 Memory Cards) — production control language & surfaces.
+ *
+ * Flat, polished controls with zero neobrutalism (no bottom ledges, no molded
+ * plastic bevels, no hard offset shadows). Soft periwinkle canvas (#e8effd /
+ * #10182b), 8 full-colour Joyful deck strips (#111629 ink), butter-yellow jots
+ * (#fff2b5 / #40371f), tilted multicolour 3-card stack beside Nunito Black
+ * wordmark, 1:1 square image crops in Compact, and raw royal-blue / visited-
+ * purple hyperlinks ONLY on the public Share page and card detail URL.
+ *
+ * Includes all four final polish fixes from design/round-4 (0d8d5fb):
+ *  1. Pin glyph centred in icon-only buttons
+ *  2. 28px "/" keycap with 10px inset and nested 2px radius
+ *  3. Continuous soft card edge around full-width colour footer bands
+ *  4. Single focus ring on the search field (:focus-within on wrapper only)
+ */
+
+/* ---------- Global base & typography ---------- */
+
+html:root {
+  --mc-phone-bar: 64px;
+}
+
+html:root body {
+  background: var(--mc-bg);
+  color: var(--mc-ink);
+  font: 400 var(--mc-t-body) / 1.4 var(--mc-font-ui);
+}
+
+html:root :where(.mc-hero, .mc-h1, .mc-h2, .mc-h3) {
+  font-family: var(--mc-font-display);
+  letter-spacing: -0.02em;
+}
+html:root .mc-hero {
+  font: 900 var(--mc-t-hero) / 1 var(--mc-font-display);
+  letter-spacing: -0.03em;
+}
+html:root .mc-hero sup,
+html:root .mc-h1 sup {
+  font: 500 var(--mc-t-body) / 1 var(--mc-font-ui);
+  color: var(--mc-mut);
+  margin-left: 8px;
+  top: 4px;
+}
+html:root .mc-h1 {
+  font: 900 var(--mc-t-h1) / 1.15 var(--mc-font-display);
+}
+html:root .mc-h2 {
+  font: 800 var(--mc-t-h2) / 1.2 var(--mc-font-display);
+}
+html:root .mc-h3 {
+  font: 600 var(--mc-t-h3) / 1.25 var(--mc-font-ui);
+  letter-spacing: -0.01em;
+}
+html:root .mc-body {
+  font: 400 var(--mc-t-body) / 1.45 var(--mc-font-ui);
+}
+html:root .mc-lab {
+  font: 500 var(--mc-t-lab) / 1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+html:root .mc-sec {
+  font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mc-mut);
+}
+
+/* ---------- Single crisp focus ring ---------- */
+
+html:root
+  :where(
+    .mc-btn,
+    .mc-rb,
+    .mc-pill,
+    .mc-plus,
+    .mc-card,
+    .mc-trow,
+    .mc-lrow,
+    .mc-tile,
+    .mc-sw,
+    .mc-chk,
+    .mc-key,
+    .mc-stile,
+    .mc-seg a,
+    .mc-tg button,
+    .mc-mi,
+    .mc-switch,
+    .mc-strip,
+    .mc-lb-link,
+    .mc-choice,
+    .mc-ev-facet,
+    .mc-ev-chip-x,
+    .mc-ev-clear-btn,
+    .mc-deck-item-link,
+    .mc-deck-row-link,
+    .mc-deck-name-btn,
+    .mc-builder-pick-btn,
+    .mc-builder-close,
+    .mc-builder-icon,
+    .mc-builder-row-main,
+    .mc-builder-tray-toggle,
+    .mc-builder-action,
+    .mc-builder-open-link,
+    .mc-open-url,
+    .mc-open-pin-btn,
+    .mc-wm
+  ):focus-visible {
+  outline: var(--mc-ring-w) solid var(--mc-ring);
+  outline-offset: var(--mc-ring-off);
+}
+
+/* ---------- Wordmark (tilted 3-card stack + Nunito Black) ---------- */
+
+html:root .mc-wm {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--mc-r-ctl);
+  text-decoration: none;
+  flex: none;
+}
+html:root .memex-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 900 22px / 1 var(--mc-font-mark);
+  letter-spacing: -0.04em;
+  color: var(--mc-ink);
+  text-shadow: none;
+}
+html:root .memex-wordmark-gloss {
+  display: none;
+}
+html:root .mc-wm-stack {
+  position: relative;
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+html:root .mc-wm-stack i {
+  position: absolute;
+  inset: 2px 3px;
+  border-radius: 3px;
+  box-shadow: 0 1px 2px #1720392e;
+  transition: transform var(--mc-m-base) var(--mc-spring);
+}
+html:root .mc-wm-stack i:nth-child(1) {
+  background: var(--mc-coral);
+  transform: rotate(-14deg) translate(-3px, 1px);
+}
+html:root .mc-wm-stack i:nth-child(2) {
+  background: var(--mc-gold);
+  transform: rotate(-4deg) translateY(-1px);
+}
+html:root .mc-wm-stack i:nth-child(3) {
+  background: var(--mc-accent);
+  transform: rotate(9deg) translate(3px, 1px);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-wm:hover .mc-wm-stack i:nth-child(1) {
+    transform: rotate(-18deg) translate(-4px, 0);
+  }
+  html:root .mc-wm:hover .mc-wm-stack i:nth-child(2) {
+    transform: rotate(-3deg) translateY(-2px);
+  }
+  html:root .mc-wm:hover .mc-wm-stack i:nth-child(3) {
+    transform: rotate(13deg) translate(4px, 0);
+  }
+}
+
+/* ---------- Flat buttons, round buttons, + save key & gold Pinned ---------- */
+
+html:root .mc-btn,
+html:root .mc-rb,
+html:root .mc-plus,
+html:root .mc-ev-facet,
+html:root .mc-open-pin-btn {
+  transition:
+    background-color var(--mc-m-fast) var(--mc-ease),
+    color var(--mc-m-fast) var(--mc-ease),
+    box-shadow var(--mc-m-fast) var(--mc-ease),
+    transform var(--mc-m-base) var(--mc-spring);
+}
+
+html:root .mc-btn {
+  height: var(--mc-ctl);
+  padding: 0 14px;
+  gap: 6px;
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-tint-1);
+  color: var(--mc-ink);
+  box-shadow: none;
+  font: 600 var(--mc-t-body) / 1 var(--mc-font-ui);
+  letter-spacing: -0.005em;
+}
+html:root .mc-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+html:root .mc-btn.is-small {
+  height: var(--mc-ctl-sm);
+  padding: 0 10px;
+  font-size: var(--mc-t-sm);
+}
+html:root .mc-btn.is-primary {
+  background: var(--mc-pri);
+  color: #ffffff;
+  box-shadow: var(--mc-hi);
+}
+html:root .mc-btn.is-danger {
+  background: var(--mc-err);
+  color: #ffffff;
+  box-shadow: var(--mc-hi);
+}
+html:root .mc-btn.is-quiet {
+  background: transparent;
+  color: var(--mc-mut);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-btn:hover:not(:disabled, [aria-disabled='true'], [aria-busy='true']),
+  html:root .mc-btn[aria-expanded='true']:not(.is-quiet) {
+    transform: none;
+    filter: none;
+    background: var(--mc-tint-2);
+    box-shadow: none;
+  }
+  html:root .mc-btn:hover::after {
+    display: none;
+  }
+  html:root .mc-btn.is-primary:hover:not(:disabled, [aria-busy='true']),
+  html:root .mc-btn.is-primary[aria-expanded='true'] {
+    background: var(--mc-pri-hover);
+    box-shadow: var(--mc-hi);
+  }
+  html:root .mc-btn.is-danger:hover:not(:disabled, [aria-busy='true']) {
+    background: color-mix(in srgb, var(--mc-err) 88%, #000);
+    box-shadow: var(--mc-hi);
+  }
+  html:root .mc-btn.is-quiet:hover:not(:disabled, [aria-disabled='true']),
+  html:root .mc-btn.is-quiet[aria-expanded='true'] {
+    background: var(--mc-tint-1);
+    color: var(--mc-ink);
+    box-shadow: none;
+  }
+}
+html:root .mc-btn:active:not(:disabled, [aria-disabled='true']) {
+  transform: scale(var(--mc-press-scale));
+  transition-duration: var(--mc-m-press);
+  transition-timing-function: var(--mc-ease);
+  background: var(--mc-tint-3);
+  box-shadow: none;
+  filter: none;
+}
+html:root .mc-btn.is-primary:active:not(:disabled) {
+  background: var(--mc-pri-press);
+  box-shadow: none;
+  filter: none;
+}
+html:root .mc-btn.is-danger:active:not(:disabled) {
+  background: color-mix(in srgb, var(--mc-err) 78%, #000);
+  box-shadow: none;
+  filter: none;
+}
+html:root .mc-btn.is-quiet:active:not(:disabled) {
+  background: var(--mc-tint-2);
+}
+
+/* Round / icon buttons: flat tint fill, no bevels */
+html:root .mc-rb {
+  width: var(--mc-ctl);
+  height: var(--mc-ctl);
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-tint-1);
+  color: var(--mc-ink);
+  box-shadow: none;
+  font: 600 var(--mc-t-body) / 1 var(--mc-font-ui);
+}
+html:root .mc-rb svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+}
+html:root .mc-rb.is-small {
+  width: var(--mc-ctl-sm);
+  height: var(--mc-ctl-sm);
+  font-size: var(--mc-t-sm);
+}
+html:root .mc-rb.is-small svg {
+  width: 15px;
+  height: 15px;
+}
+html:root .mc-rb.is-primary {
+  background: var(--mc-pri);
+  color: #ffffff;
+  box-shadow: var(--mc-hi);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-rb:hover:not(:disabled),
+  html:root .mc-rb[aria-expanded='true'] {
+    transform: none;
+    background: var(--mc-tint-2);
+    box-shadow: none;
+  }
+  html:root .mc-rb.is-primary:hover:not(:disabled),
+  html:root .mc-rb.is-primary[aria-expanded='true'] {
+    background: var(--mc-pri-hover);
+    box-shadow: var(--mc-hi);
+  }
+}
+html:root .mc-rb:active:not(:disabled) {
+  transform: scale(var(--mc-press-scale));
+  transition-duration: var(--mc-m-press);
+  transition-timing-function: var(--mc-ease);
+  background: var(--mc-tint-3);
+  box-shadow: none;
+}
+
+/* Global Pinned button: gold fill, dark amber ink, faint inner rim, Fix 1 centered glyph */
+html:root .mc-rb.mc-pins-btn {
+  width: auto;
+  height: var(--mc-ctl);
+  padding: 0 12px;
+  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-gold);
+  color: var(--mc-on-gold);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--mc-on-gold) 18%, transparent),
+    var(--mc-hi);
+  font: 600 var(--mc-t-body) / 1 var(--mc-font-ui);
+}
+html:root .mc-rb.mc-pins-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 0;
+  fill: currentColor;
+  transform: rotate(22deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-rb.mc-pins-btn:hover:not(:disabled),
+  html:root .mc-rb.mc-pins-btn[aria-expanded='true'] {
+    background: var(--mc-gold-hover);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--mc-on-gold) 24%, transparent),
+      var(--mc-hi);
+  }
+}
+html:root .mc-rb.mc-pins-btn:active:not(:disabled) {
+  background: var(--mc-gold-press);
+  transform: scale(var(--mc-press-scale));
+}
+
+/* The Joyful blue + save key with springy check confirmation */
+html:root .mc-plus {
+  width: var(--mc-field);
+  height: var(--mc-field);
+  border-radius: 10px;
+  background: var(--mc-accent);
+  color: #ffffff;
+  box-shadow: var(--mc-hi);
+  display: inline-grid;
+  place-items: center;
+}
+html:root .mc-plus svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.5;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-plus:hover:not(:disabled) {
+    transform: none;
+    background: var(--mc-accent-hover);
+    box-shadow: var(--mc-hi);
+  }
+}
+html:root .mc-plus:active:not(:disabled) {
+  transform: scale(var(--mc-press-scale));
+  transition-duration: var(--mc-m-press);
+  transition-timing-function: var(--mc-ease);
+  background: var(--mc-accent-press);
+  box-shadow: none;
+}
+/* Overlapping + and ✓ glyphs for zero-shift springy confirmation */
+html:root .mc-glyphs {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+html:root .mc-glyphs > svg {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--mc-m-fast) var(--mc-ease),
+    transform var(--mc-m-base) var(--mc-spring);
+}
+html:root .mc-glyphs > svg:last-child {
+  opacity: 0;
+  transform: scale(0.5);
+}
+html:root .mc-plus.is-done .mc-glyphs > svg:first-child {
+  opacity: 0;
+  transform: scale(0.5) rotate(90deg);
+}
+html:root .mc-plus.is-done .mc-glyphs > svg:last-child {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Key caps */
+html:root .mc-kb {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--mc-tint-1);
+  box-shadow: none;
+  font: 600 11px / 1 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+
+/* Segmented controls (ToggleGroup): flat tint track with sliding-look paper thumb */
+html:root .mc-tg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 10px;
+  background: var(--mc-tint-1);
+  box-shadow: none;
+}
+html:root .mc-tg button {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--mc-r-ctl);
+  background: transparent;
+  color: var(--mc-mut);
+  box-shadow: none;
+  font: 500 var(--mc-t-sm) / 1 var(--mc-font-ui);
+  transition:
+    background-color var(--mc-m-fast) var(--mc-ease),
+    color var(--mc-m-fast) var(--mc-ease),
+    box-shadow var(--mc-m-fast) var(--mc-ease),
+    transform var(--mc-m-press) var(--mc-ease);
+}
+html:root .mc-tg button[aria-checked='true'] {
+  background: var(--mc-thumb);
+  color: var(--mc-ink);
+  font-weight: 600;
+  box-shadow: var(--mc-sh-thumb);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-tg button:not([aria-checked='true']):hover {
+    color: var(--mc-ink);
+  }
+}
+
+/* Switch */
+html:root .mc-switch {
+  width: 44px;
+  height: 26px;
+  border-radius: var(--mc-r-pill);
+  background: var(--mc-line-strong);
+  box-shadow: none;
+}
+html:root .mc-switch[aria-checked='true'] {
+  background: var(--mc-pri);
+}
+html:root .mc-switch::after {
+  width: 20px;
+  height: 20px;
+  top: 3px;
+  left: 3px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px #1720392e;
+}
+html:root .mc-switch[aria-checked='true']::after {
+  transform: translateX(18px);
+}
+
+/* Space / deck pills (flat full-colour pills with dark ink) */
+html:root .mc-pill {
+  height: 32px;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-paper);
+  color: var(--mc-ink);
+  box-shadow: var(--mc-sh-card);
+  font: 600 var(--mc-t-sm) / 1 var(--mc-font-ui);
+}
+html:root .mc-pill.is-xs {
+  height: 28px;
+  padding: 0 10px;
+  font-size: var(--mc-t-lab);
+}
+html:root .mc-pill > .mc-pill-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: none;
+  font-size: 0;
+}
+html:root .mc-pill.is-selected {
+  background: var(--c, var(--mc-well));
+  color: var(--mc-on-c);
+  box-shadow: none;
+}
+html:root .mc-pill.is-selected > .mc-pill-dot {
+  display: none;
+}
+html:root .mc-pill.is-add {
+  background: var(--mc-tint-1);
+  color: var(--mc-ink);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-pill:hover:not(.is-on, .is-selected, :disabled) {
+    transform: none;
+    box-shadow: var(--mc-sh-card-hover);
+  }
+  html:root .mc-pill.is-add:hover:not(:disabled) {
+    background: var(--mc-tint-2);
+    box-shadow: none;
+  }
+}
+
+/* ---------- Top bar & shell ---------- */
+
+html:root .mc-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--mc-line);
+  background: var(--mc-bg);
+}
+html:root .mc-top .mc-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  margin-right: auto;
+}
+html:root .mc-top .mc-seg :is(a, button) {
+  height: var(--mc-ctl);
+  padding: 0 12px;
+  border-radius: var(--mc-r-ctl);
+  color: var(--mc-mut);
+  background: transparent;
+  box-shadow: none;
+  font: 600 var(--mc-t-body) / var(--mc-ctl) var(--mc-font-ui);
+  text-decoration: none;
+  transition:
+    background-color var(--mc-m-fast) var(--mc-ease),
+    color var(--mc-m-fast) var(--mc-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-top .mc-seg :is(a, button):hover:not(.is-on) {
+    background: var(--mc-tint-1);
+    color: var(--mc-ink);
+  }
+}
+html:root .mc-top .mc-seg .is-on {
+  background: var(--mc-tint-2);
+  color: var(--mc-ink);
+  box-shadow: none;
+}
+html:root .mc-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html:root .mc-inbox-btn {
+  height: var(--mc-ctl);
+  padding: 0 12px;
+  gap: 6px;
+}
+html:root .mc-badge {
+  position: static;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--mc-mut);
+  font: 600 var(--mc-t-lab) / 1 var(--mc-font-ui);
+}
+html:root .mc-inbox-btn.is-primary .mc-badge {
+  color: inherit;
+}
+html:root .mc-avatar {
+  width: var(--mc-ctl);
+  height: var(--mc-ctl);
+  border-radius: var(--mc-r-ctl);
+  overflow: hidden;
+  font-size: var(--mc-t-body);
+}
+html:root .mc-avatar-img,
+html:root .mc-avatar:has(> .mc-avatar-img)::after {
+  border-radius: var(--mc-r-ctl);
+}
+html:root .mc-avatar:has(> .mc-avatar-img)::after {
+  box-shadow: 0 0 0 1px var(--mc-line) inset;
+}
+
+/* Page spacing */
+html:root .mc-page {
+  --mc-page-x: 24px;
+  padding: 16px var(--mc-page-x) 80px;
+}
+html:root .mc-page-head {
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+/* ---------- Everything: search field, Fix 2 (/), Fix 4 (single ring), chips ---------- */
+
+html:root .mc-ev-page {
+  --mc-ev-r: var(--mc-r-ctl);
+}
+html:root .mc-ev-head {
+  margin: -16px calc(-1 * var(--mc-page-x)) 0;
+  padding: 12px var(--mc-page-x) 10px;
+  background: var(--mc-bg);
+}
+html:root .mc-ev-bar {
+  gap: 12px;
+}
+
+/* The form holds the paper input box and the Joyful blue + key beside it */
+html:root .mc-field.mc-ev-field {
+  flex: 1 1 0;
+  height: auto;
+  padding: 0;
+  gap: 8px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html:root .mc-field.mc-ev-field:hover,
+html:root .mc-field.mc-ev-field:focus-within {
+  box-shadow: none;
+}
+
+/* Fix 4: single focus ring on the wrapper, zero ring on the inner input */
+html:root .mc-ev-input-box {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--mc-field);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+  transition: box-shadow var(--mc-m-fast) var(--mc-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-ev-input-box:hover:not(:focus-within) {
+    box-shadow: var(--mc-sh-card-hover);
+  }
+}
+html:root .mc-ev-input-box:focus-within {
+  box-shadow: inset 0 0 0 var(--mc-ring-w) var(--mc-ring);
+}
+html:root .mc-ev-input-box .mc-field-glyph {
+  color: var(--mc-faint);
+}
+html:root .mc-ev-input-box .mc-field-glyph svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+}
+html:root .mc-ev-input-box input {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  outline: none !important;
+  box-shadow: none !important;
+  font: 400 var(--mc-t-lg) / 1.35 var(--mc-font-ui);
+  color: var(--mc-ink);
+  padding: 0;
+}
+html:root .mc-ev-input-box input::placeholder {
+  color: var(--mc-faint);
+}
+
+/* Fix 2: 28px "/" keycap with 10px inset and nested 2px radius (12px - 10px = 2px) */
+html:root .mc-ev-input-box .mc-kb {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 2px;
+  background: var(--mc-tint-1);
+  color: var(--mc-mut);
+  font: 600 12px / 28px var(--mc-font-ui);
+  box-shadow: none;
+  flex: none;
+}
+
+html:root .mc-ev-clear-btn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--mc-r-chip);
+  background: transparent;
+  color: var(--mc-mut);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+html:root .mc-ev-clear-btn svg {
+  width: 15px;
+  height: 15px;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-ev-clear-btn:hover {
+    background: var(--mc-tint-1);
+    color: var(--mc-ink);
+  }
+}
+
+html:root .mc-ev-field .mc-plus {
+  width: var(--mc-field);
+  height: var(--mc-field);
+  border-radius: var(--mc-r-card);
+}
+html:root .mc-ev-field .mc-plus svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Other .mc-field inputs (Decks filter, Settings, etc.) */
+html:root .mc-field:not(.mc-ev-field) {
+  height: 44px;
+  gap: 10px;
+  padding: 0 8px 0 14px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-field:not(.mc-ev-field):focus-within {
+  box-shadow: inset 0 0 0 var(--mc-ring-w) var(--mc-ring);
+}
+html:root .mc-field:not(.mc-ev-field) :is(input, textarea) {
+  font: 400 var(--mc-t-lg) / 1.35 var(--mc-font-ui);
+  outline: none !important;
+  box-shadow: none !important;
+}
+html:root .mc-inp {
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-paper);
+  box-shadow: 0 0 0 1px var(--mc-line-strong) inset;
+  font: 400 var(--mc-t-lg) / 1.35 var(--mc-font-ui);
+}
+html:root .mc-inp:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: 0 0 0 var(--mc-ring-w) var(--mc-ring) inset;
+}
+
+/* Everything meta + tools */
+html:root .mc-ev-meta {
+  gap: 8px;
+}
+html:root .mc-ev-count,
+html:root .mc-ev-count-inline {
+  min-width: 7ch;
+  font: 400 var(--mc-t-sm) / 1.2 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+html:root :is(.mc-ev-count, .mc-ev-count-inline) strong {
+  font-weight: 600;
+  color: var(--mc-ink);
+}
+html:root .mc-ev-tools {
+  gap: 6px;
+}
+html:root .mc-ev-tools .mc-rb {
+  width: var(--mc-ctl);
+  height: var(--mc-ctl);
+}
+html:root .mc-dot-badge {
+  width: 7px;
+  height: 7px;
+  right: 4px;
+  top: 4px;
+  background: var(--mc-pri);
+  box-shadow: 0 0 0 2px var(--mc-bg);
+}
+
+/* Filter chips & facets */
+html:root .mc-ev-chips {
+  gap: 6px;
+  margin-top: 10px;
+}
+html:root :is(.mc-ev-facet, .mc-ev-chip) {
+  height: 32px;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-tint-1);
+  color: var(--mc-ink);
+  box-shadow: none;
+  font: 500 var(--mc-t-sm) / 1 var(--mc-font-ui);
+}
+html:root .mc-ev-facet svg {
+  width: 14px;
+  height: 14px;
+  color: var(--mc-mut);
+}
+html:root .mc-ev-facet.is-on {
+  background: var(--mc-thumb);
+  color: var(--mc-pri-ink);
+  font-weight: 600;
+  box-shadow: var(--mc-sh-thumb);
+}
+html:root .mc-ev-facet.is-on svg {
+  color: var(--mc-pri-ink);
+}
+html:root .mc-ev-facet.is-quiet {
+  background: transparent;
+  box-shadow: none;
+  color: var(--mc-mut);
+  text-decoration: none;
+}
+html:root .mc-ev-facet:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-ev-facet:not(.is-on, :disabled, .is-quiet):hover {
+    background: var(--mc-tint-2);
+    box-shadow: none;
+  }
+  html:root .mc-ev-facet.is-quiet:hover:not(:disabled) {
+    background: var(--mc-tint-1);
+    color: var(--mc-ink);
+  }
+}
+html:root .mc-ev-facet:active:not(:disabled) {
+  transform: scale(var(--mc-press-scale));
+  transition-duration: var(--mc-m-press);
+  background: var(--mc-tint-3);
+}
+html:root .mc-ev-facet .mc-kb {
+  min-width: 18px;
+  height: 18px;
+  font-size: 10px;
+  line-height: 18px;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+html:root .mc-ev-chip {
+  padding-right: 3px;
+  background: var(--mc-sel-bg);
+  color: var(--mc-pri-ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+html:root .mc-ev-chip-x {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--mc-r-chip);
+}
+html:root .mc-ev-chip-x svg {
+  width: 13px;
+  height: 13px;
+}
+html:root .mc-ev-page .memex-stream-body.mc-stream {
+  margin-top: 12px;
+}
+
+/* ---------- Cards: Fix 3 (continuous outer soft edge), 1:1 Compact, butter jots ---------- */
+
+html:root .memex-masonry.mc-grid {
+  column-gap: 16px;
+  row-gap: 16px;
+}
+html:root .memex-masonry.mc-grid:where(.mc-density-compact *) {
+  column-gap: var(--mc-grid-gap);
+  row-gap: var(--mc-grid-gap);
+}
+
+/* Fix 3: shadow lives outside the card so overflow:hidden clips the colour footer cleanly
+   without breaking or covering the card edge */
+html:root .mc-card {
+  border-radius: var(--mc-r-card);
+  padding: 8px 8px 0;
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+  overflow: hidden;
+  outline-offset: var(--mc-ring-off);
+  transition:
+    box-shadow var(--mc-m-fast) var(--mc-ease),
+    transform var(--mc-m-base) var(--mc-spring);
+}
+html:root .mc-card:active {
+  transform: scale(0.985);
+  transition-duration: var(--mc-m-press);
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-card.is-selected {
+  box-shadow: 0 0 0 var(--mc-ring-w) var(--mc-ring), var(--mc-sh-card);
+  background: var(--mc-sel-bg);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-card:hover,
+  html:root :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card,
+  html:root .is-work .mc-card:not(.memex-masonry-cell > *, .mc-sp-cell > *):hover,
+  html:root .is-work :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card {
+    transform: none;
+    box-shadow: var(--mc-sh-card-hover);
+  }
+  html:root :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card.is-selected,
+  html:root .mc-card.is-selected:hover {
+    box-shadow: 0 0 0 var(--mc-ring-w) var(--mc-ring), var(--mc-sh-card-hover);
+  }
+}
+
+/* Pictures: Cozy natural aspect ratio, Compact 1:1 square crop */
+html:root .mc-card-pic-wrap {
+  border-radius: var(--mc-r-pic);
+  outline: 1px solid var(--mc-pic-edge);
+  outline-offset: -1px;
+}
+html:root .mc-card-pic {
+  border-radius: var(--mc-r-pic);
+}
+html:root .mc-density-compact .mc-card-pic-wrap {
+  aspect-ratio: 1 !important;
+  border-radius: var(--mc-r-pic);
+}
+
+html:root .mc-card-body {
+  padding: 10px 6px 12px;
+}
+html:root .mc-card-title {
+  font: 600 var(--mc-t-lg) / 1.3 var(--mc-font-ui);
+  letter-spacing: -0.01em;
+}
+html:root .mc-card-excerpt {
+  margin-top: 6px;
+  font: 400 var(--mc-t-sm) / 1.4 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+html:root .mc-card-says {
+  margin-top: 6px;
+  font: 400 var(--mc-t-sm) / 1.4 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+html:root .mc-card-fav {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mc-r-ctl);
+  margin: 6px 6px 0;
+  font: 700 15px / 1 var(--mc-font-ui);
+}
+html:root .mc-card-fav img {
+  width: 20px;
+  height: 20px;
+}
+
+/* Butter-yellow jots and notes (both themes via --mc-notep) */
+html:root .mc-card:is(.is-note, .is-jot),
+html:root .mc-card:is(.is-note, .is-jot).is-unfiled-card {
+  background: var(--mc-notep);
+  color: var(--mc-ink);
+  padding: 8px 8px 0;
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-card.is-selected:is(.is-note, .is-jot) {
+  background: var(--mc-sel-bg);
+}
+html:root .mc-card:is(.is-note, .is-jot) .mc-card-body {
+  padding: 10px 8px 12px;
+}
+html:root .mc-card:is(.is-note, .is-jot) .mc-card-title {
+  font: 500 var(--mc-t-lg) / 1.4 var(--mc-font-ui);
+  letter-spacing: 0;
+  padding-bottom: 0;
+}
+html:root .mc-card.is-jot .mc-lb {
+  margin: auto -8px 0;
+  background: var(--c, color-mix(in srgb, var(--mc-ink) 8%, transparent));
+  color: var(--mc-on-c);
+}
+html:root .mc-card.is-jot.is-unfiled-card .mc-lb {
+  background: color-mix(in srgb, var(--mc-ink) 7%, transparent);
+  color: var(--mc-mut);
+}
+
+/* Tasks */
+html:root .mc-card.is-task {
+  padding: 8px 8px 0;
+}
+html:root .mc-card-task {
+  gap: 10px;
+  padding: 8px 6px 12px;
+}
+html:root .mc-card.is-task .mc-lb {
+  margin: auto -8px 0;
+}
+html:root .mc-chk {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-paper);
+  box-shadow: 0 0 0 1.5px var(--mc-line-strong) inset;
+}
+html:root .mc-chk[aria-checked='true'] {
+  background: var(--mc-pri);
+  box-shadow: none;
+}
+html:root .mc-chk svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.8;
+}
+
+/* The 8 full-colour Joyful label strips with #111629 ink */
+html:root .mc-lb {
+  height: var(--mc-label-h);
+  margin: auto -8px 0;
+  padding: 0 12px;
+  background: var(--c, var(--mc-well));
+  color: var(--mc-on-c);
+  font: 600 var(--mc-t-lab) / 1.4 var(--mc-font-ui);
+  box-shadow: none;
+}
+html:root .mc-lb i {
+  font: 400 var(--mc-t-lab) / 1.4 var(--mc-font-ui);
+  opacity: 0.82;
+}
+html:root .mc-lb.is-unfiled,
+html:root .mc-card > .mc-lb:not([style*='--c']) {
+  background: var(--mc-well);
+  color: var(--mc-mut);
+}
+html:root .mc-card > .mc-lb:not([style*='--c']) > span:first-child {
+  color: var(--mc-ink);
+}
+
+/* Compact cards */
+html:root .mc-density-compact .mc-card,
+html:root .mc-density-compact .mc-card.is-jot,
+html:root .mc-density-compact .mc-card.is-task {
+  padding: var(--mc-card-pad) var(--mc-card-pad) 0;
+  border-radius: var(--mc-r-card);
+}
+html:root .mc-density-compact .mc-card:not(.is-selected) {
+  box-shadow: var(--mc-sh-card);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-density-compact :is(.memex-masonry-cell, .mc-sp-cell):hover > .mc-card:not(.is-selected),
+  html:root .mc-density-compact .mc-card:not(.is-selected):hover {
+    box-shadow: var(--mc-sh-card-hover);
+  }
+}
+html:root .mc-density-compact :is(.mc-card-body, .mc-card.is-plain .mc-card-body, .mc-card.is-note .mc-card-body, .mc-card-task) {
+  padding: 8px 4px 8px;
+}
+html:root .mc-density-compact :is(.mc-card-title, .mc-card.is-note .mc-card-title, .mc-card.is-jot .mc-card-title) {
+  font: 600 14px / 18px var(--mc-font-ui);
+  letter-spacing: -0.005em;
+}
+html:root .mc-density-compact :is(.mc-lb, .mc-card.is-jot .mc-lb, .mc-card.is-task .mc-lb) {
+  height: var(--mc-label-h);
+  margin: auto calc(-1 * var(--mc-card-pad)) 0;
+  padding: 0 10px;
+  font: 600 var(--mc-t-lab) / 1.4 var(--mc-font-ui);
+  box-shadow: none;
+}
+html:root .mc-density-compact .mc-lb i {
+  font: 400 var(--mc-t-lab) / 1.4 var(--mc-font-ui);
+}
+
+/* X post cards */
+html:root .mc-card.is-post .mc-card-body {
+  gap: 8px;
+  padding: 10px 10px 12px;
+}
+html:root .mc-post-by {
+  height: 22px;
+  font: 500 13px / 22px var(--mc-font-ui);
+}
+html:root .mc-post-by b {
+  font-weight: 600;
+}
+html:root .mc-post-text {
+  font: 400 15px / 21px var(--mc-font-ui);
+}
+html:root .mc-post-quote {
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mc-r-ctl);
+  padding: 8px 10px;
+}
+html:root .mc-density-compact .mc-card.is-post .mc-card-body {
+  gap: 6px;
+  padding: 6px 6px 8px;
+}
+html:root .mc-density-compact .mc-post-text {
+  font: 400 13px / 18px var(--mc-font-ui);
+}
+
+/* Pin badge & selection tick on cards */
+html:root .mc-pin {
+  width: 24px;
+  height: 24px;
+  right: 8px;
+  top: 8px;
+  left: auto;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-gold);
+  color: var(--mc-on-gold);
+  box-shadow: var(--mc-sh-float);
+  transform: none;
+}
+html:root .mc-pin svg {
+  width: 13px;
+  height: 13px;
+  fill: currentColor;
+  transform: rotate(22deg);
+}
+html:root .mc-density-compact .mc-card .mc-pin,
+html:root .mc-density-compact .mc-card.is-link .mc-pin,
+html:root .mc-density-compact .mc-card.is-post .mc-pin {
+  transform: none;
+  right: 8px;
+  top: 8px;
+}
+html:root .mc-tick {
+  width: 24px;
+  height: 24px;
+  right: 8px;
+  top: 8px;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-pri);
+  box-shadow: var(--mc-sh-float);
+}
+html:root .mc-tick.is-off {
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-float);
+}
+html:root .mc-card-hover {
+  right: 8px;
+  top: 8px;
+  gap: 4px;
+}
+html:root .mc-card-hover .mc-rb {
+  width: 30px;
+  height: 30px;
+  background: color-mix(in srgb, var(--mc-paper) 92%, transparent);
+  box-shadow: var(--mc-sh-float);
+  backdrop-filter: blur(8px);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-card-hover .mc-rb:hover {
+    background: var(--mc-paper);
+  }
+}
+html:root .mc-card-build-btn.is-in {
+  background: var(--mc-pri) !important;
+  color: #ffffff !important;
+  box-shadow: var(--mc-sh-float) !important;
+}
+
+/* ---------- List & Table ---------- */
+
+html:root .mc-list .memex-list-group {
+  margin-bottom: 24px;
+}
+html:root .mc-list .memex-list-label {
+  margin: 12px 0 8px;
+  gap: 8px;
+  font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mc-mut);
+}
+html:root .mc-list .memex-list-count {
+  font: 500 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+  letter-spacing: 0;
+  color: var(--mc-faint);
+}
+html:root .mc-list .memex-list-rows {
+  gap: 0;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+  overflow: hidden;
+}
+html:root .mc-list .memex-row,
+html:root .mc-density-compact .mc-list .memex-row {
+  min-height: 52px;
+  padding: 8px 12px;
+  gap: 12px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -1px 0 var(--mc-line);
+}
+html:root .mc-list .memex-row:last-child {
+  box-shadow: none;
+}
+html:root .mc-list .memex-row.is-selected,
+html:root .mc-density-dense .mc-list .memex-row.is-selected {
+  background: var(--mc-sel-bg);
+  box-shadow: inset 0 -1px 0 var(--mc-line);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-list .memex-row:hover,
+  html:root .mc-density-dense .mc-list .memex-row:hover {
+    background: var(--mc-well);
+  }
+}
+html:root .mc-list .memex-row-title,
+html:root .mc-density-compact .mc-list .memex-row-title {
+  font: 500 var(--mc-t-body) / 1.35 var(--mc-font-ui);
+}
+html:root .mc-list .memex-row-meta {
+  font: 400 var(--mc-t-lab) / 1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+html:root .mc-list .memex-row-thumb,
+html:root .mc-density-compact .mc-list .memex-row-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mc-r-chip);
+}
+html:root .mc-density-dense .mc-list .memex-row {
+  min-height: var(--mc-row-dense);
+  padding: 0 10px;
+  gap: 8px;
+}
+html:root .mc-density-dense .mc-list .memex-row-title {
+  font: 500 var(--mc-t-sm) / 1.3 var(--mc-font-ui);
+}
+@media (pointer: coarse) {
+  html:root .mc-density-dense .mc-list .memex-row,
+  html:root .mc-deck.mc-density-dense .mc-deck-row-link {
+    min-height: var(--mc-hit);
+  }
+}
+
+html:root .mc-table-wrap .memex-table-wrap {
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-table-wrap .memex-table th {
+  height: 44px;
+  font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--mc-well);
+}
+html:root .mc-table-wrap .memex-table td {
+  height: 52px;
+  font: 400 var(--mc-t-body) / 1.35 var(--mc-font-ui);
+  border-bottom: 1px solid var(--mc-line);
+}
+html:root .mc-table-wrap .memex-table-title,
+html:root .mc-table-wrap .memex-table-title * {
+  font: 600 var(--mc-t-body) / 1.3 var(--mc-font-ui);
+}
+
+/* ---------- Timeline (Journal) ---------- */
+
+html:root .mc-ev-page.is-timeline {
+  height: calc(100dvh - 61px);
+  padding-bottom: 0;
+}
+html:root .jr-day span {
+  font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mc-mut);
+  background: transparent;
+  box-shadow: none;
+}
+html:root .jr-time {
+  font: 400 var(--mc-t-lab) / 1.3 var(--mc-font-ui);
+  color: var(--mc-faint);
+}
+html:root .jr-bubble {
+  max-width: 560px;
+  padding: 10px 14px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-notep);
+  color: var(--mc-ink);
+  box-shadow: var(--mc-sh-card);
+  font: 400 var(--mc-t-lg) / 1.45 var(--mc-font-ui);
+}
+html:root .jr-bubble--edit {
+  box-shadow: inset 0 0 0 var(--mc-ring-w) var(--mc-ring), var(--mc-sh-card);
+}
+html:root .mc-jr-composer .jr-composer-field.mc-field {
+  min-height: var(--mc-field);
+  padding: 0 6px 0 14px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-jr-composer .jr-composer-field.mc-field:focus-within {
+  box-shadow: inset 0 0 0 var(--mc-ring-w) var(--mc-ring);
+}
+html:root .mc-jr-composer .jr-send.mc-plus {
+  width: var(--mc-ctl);
+  height: var(--mc-ctl);
+  border-radius: var(--mc-r-ctl);
+}
+html:root .mc-strip {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--mc-r-chip);
+  background: var(--c, var(--mc-well));
+  color: var(--mc-on-c);
+  font: 600 var(--mc-t-lab) / 1 var(--mc-font-ui);
+  box-shadow: none;
+}
+html:root .mc-strip > b {
+  display: none;
+}
+
+/* ---------- Tasks page ---------- */
+
+html:root .mc-trow {
+  min-height: 48px;
+  padding: 10px 14px;
+  gap: 12px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+  font: 500 var(--mc-t-lg) / 1.35 var(--mc-font-ui);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-trow:hover {
+    transform: none;
+    box-shadow: var(--mc-sh-card-hover);
+  }
+  html:root .mc-trow:hover::after {
+    display: none;
+  }
+}
+
+/* ---------- Floating layers: Menus, PopSheets, ViewPanel, SelectionBar, Toast, Sheets ---------- */
+
+html:root :is(.mc-menu, .mc-popsheet, .mc-view-panel) {
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-pop);
+  padding: 6px;
+}
+html:root .mc-popsheet,
+html:root .mc-view-panel {
+  padding: 16px;
+}
+html:root .mc-menu {
+  width: 256px;
+}
+html:root .mc-mi {
+  min-height: 34px;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: var(--mc-r-ctl);
+  font: 500 var(--mc-t-sm) / 1.25 var(--mc-font-ui);
+}
+@media (pointer: coarse) {
+  html:root .mc-mi {
+    min-height: var(--mc-hit);
+  }
+}
+html:root .mc-mi > .mc-mi-icon {
+  width: 16px;
+}
+html:root .mc-mi > .mc-mi-icon svg {
+  width: 15px;
+  height: 15px;
+}
+html:root .mc-mi .mc-mi-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin: 0 3px;
+}
+html:root .mc-mi.is-active,
+html:root .mc-mi:hover:not(:disabled) {
+  background: var(--mc-tint-1);
+}
+html:root .mc-mi[aria-checked='true'] :is(.mc-mi-icon, small) {
+  color: var(--mc-pri-ink);
+}
+html:root .mc-mhd {
+  font: 600 11px / 1.2 var(--mc-font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mc-faint);
+  padding: 8px 10px 4px;
+}
+html:root .mc-msep {
+  border: 0;
+  border-top: 1px solid var(--mc-line);
+  margin: 4px 0;
+}
+
+/* Toast */
+html:root .mc-toast {
+  min-height: 44px;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-toast);
+  color: var(--mc-on-toast);
+  font: 500 var(--mc-t-body) / 1.3 var(--mc-font-ui);
+  box-shadow: var(--mc-sh-pop);
+}
+html:root .mc-toast .mc-toast-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--mc-r-chip);
+}
+html:root .mc-toast button {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--mc-r-chip);
+  background: transparent;
+  box-shadow: none;
+  color: var(--mc-toast-action);
+  font: 600 var(--mc-t-body) / 32px var(--mc-font-ui);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-toast button:hover {
+    background: color-mix(in srgb, var(--mc-on-toast) 14%, transparent);
+  }
+}
+
+/* Selection bar */
+html:root .mc-selbar,
+html:root .mc-ev-page .mc-selbar {
+  gap: 6px;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-pop);
+}
+html:root .mc-ev-page .mc-selbar .mc-btn {
+  height: var(--mc-ctl);
+  padding: 0 12px;
+  border-radius: var(--mc-r-ctl);
+  font: 600 var(--mc-t-sm) / 1 var(--mc-font-ui);
+}
+html:root .mc-ev-page .mc-selbar .mc-rb {
+  width: var(--mc-ctl);
+  height: var(--mc-ctl);
+}
+html:root :is(.mc-selbar-count, .mc-ev-page .mc-selbar-count) {
+  font: 600 var(--mc-t-body) / 1.2 var(--mc-font-ui);
+}
+
+/* Sheets */
+html:root dialog.mc-sheet {
+  border-radius: var(--mc-r-sheet);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-sheet);
+  padding: 20px;
+}
+html:root dialog.mc-sheet::backdrop {
+  background: var(--mc-scrim);
+}
+html:root .mc-sheet-title.mc-h1 {
+  font-size: var(--mc-t-h2);
+}
+
+/* Drop tray */
+html:root .mc-tray {
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-sheet);
+  border-radius: 0 0 var(--mc-r-sheet) var(--mc-r-sheet);
+}
+
+/* Empty states */
+html:root .mc-empty {
+  gap: 10px;
+  padding: 40px 16px;
+}
+html:root .mc-slot {
+  width: 148px;
+  height: 98px;
+  margin-bottom: 8px;
+  border: 1.5px dashed var(--mc-line-strong);
+  border-radius: var(--mc-r-card);
+  background: transparent;
+}
+html:root .mc-slot::after {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--mc-label-h);
+  border-radius: 0;
+  background: var(--mc-well);
+}
+html:root .mc-slot > span {
+  width: 32px;
+  height: 32px;
+  margin-bottom: var(--mc-label-h);
+  border-radius: var(--mc-r-ctl);
+  background: transparent;
+  box-shadow: none;
+  color: var(--mc-mut);
+}
+
+/* ---------- Card Detail (OpenCardSheet): raw royal-blue URL, butter note, neutral->gold Pin ---------- */
+
+html:root dialog.mc-sheet.mc-open-card {
+  padding: 16px 16px calc(32px + env(safe-area-inset-bottom));
+}
+html:root .mc-open {
+  gap: 24px;
+  min-height: 0;
+}
+html:root .mc-open-pic {
+  border-radius: var(--mc-r-chip);
+  outline: 1px solid var(--mc-pic-edge);
+  outline-offset: -1px;
+}
+html:root .mc-open-body {
+  gap: 12px;
+  padding: 8px 16px 0 0;
+}
+html:root .mc-open-spaces {
+  gap: 6px;
+  margin-bottom: 4px;
+  min-height: 32px;
+}
+html:root .mc-open-title {
+  font: 900 var(--mc-t-h1) / 1.18 var(--mc-font-display);
+  letter-spacing: -0.02em;
+}
+html:root .mc-open-title.is-long {
+  font-size: 22px;
+  line-height: 1.22;
+}
+html:root .mc-open-title.is-very-long {
+  font-size: 18px;
+  line-height: 1.3;
+}
+/* Raw royal-blue underlined hyperlink turning visited purple — card detail URL */
+html:root .mc-open-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  color: var(--mc-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1.5px;
+  font: 500 var(--mc-t-body) / 1.4 var(--mc-font-ui);
+  border-radius: 4px;
+  word-break: break-all;
+}
+html:root .mc-open-url:visited {
+  color: var(--mc-link-visited);
+}
+html:root .mc-open-url img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  flex: none;
+  object-fit: contain;
+}
+html:root .mc-open-url svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+/* Butter-yellow note/description box */
+html:root .mc-open-desc {
+  margin: 0;
+  align-self: stretch;
+  padding: 12px 14px;
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-notep);
+  color: var(--mc-ink);
+  font: 400 var(--mc-t-body) / 1.5 var(--mc-font-ui);
+}
+html:root .mc-open-text {
+  font: 400 16px / 1.55 var(--mc-font-ui);
+}
+html:root .mc-open-text.is-page {
+  font: 400 15px / 1.55 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+html:root .mc-open-actions {
+  gap: 8px;
+  padding: 14px 4px 4px;
+  margin-inline: -4px;
+}
+/* Neutral -> Gold Pin card toggle with zero width shift */
+html:root .mc-open-pin-btn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  height: var(--mc-ctl);
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: var(--mc-r-ctl);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mc-tint-1);
+  color: var(--mc-ink);
+  font: 600 var(--mc-t-body) / 1 var(--mc-font-ui);
+  cursor: pointer;
+}
+html:root .mc-open-pin-btn svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  transition: transform var(--mc-m-base) var(--mc-spring);
+}
+html:root .mc-open-pin-btn[aria-pressed='true'] {
+  background: var(--mc-gold);
+  color: var(--mc-on-gold);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--mc-on-gold) 18%, transparent),
+    var(--mc-hi);
+}
+html:root .mc-open-pin-btn[aria-pressed='true'] svg {
+  fill: currentColor;
+  transform: rotate(22deg);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-open-pin-btn:hover {
+    background: var(--mc-tint-2);
+  }
+  html:root .mc-open-pin-btn[aria-pressed='true']:hover {
+    background: var(--mc-gold-hover);
+  }
+}
+html:root .mc-open-pin-btn:active {
+  transform: scale(var(--mc-press-scale));
+}
+html:root .mc-swap {
+  display: inline-grid;
+  justify-items: start;
+}
+html:root .mc-swap > span {
+  grid-area: 1 / 1;
+}
+html:root .mc-swap > span[aria-hidden='true'] {
+  visibility: hidden;
+}
+html:root .mc-open-edge {
+  height: calc(10px + env(safe-area-inset-bottom));
+  border-radius: 0 0 var(--mc-r-sheet) var(--mc-r-sheet);
+}
+
+/* ---------- Decks page (fanned 3-card covers + preserved scroll containment) ---------- */
+
+html:root .mc-decks {
+  margin-top: 16px;
+  gap: 20px;
+}
+@media (min-width: 761px) {
+  html:root .mc-decks.has-deck {
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  }
+  html:root .mc-deck-list {
+    top: 16px;
+    max-height: calc(100dvh - 120px);
+  }
+}
+html:root .mc-deck-items {
+  gap: 10px;
+}
+html:root :is(.mc-deck-item, .mc-deck-item-link),
+html:root .is-work :is(.mc-deck-item, .mc-deck-item-link) {
+  border-radius: var(--mc-r-card);
+}
+html:root .mc-deck-item-link {
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-deck-item.is-on .mc-deck-item-link {
+  box-shadow: 0 0 0 var(--mc-ring-w) var(--mc-ink), var(--mc-sh-card);
+}
+html:root .mc-deck-item.is-drop .mc-deck-item-link,
+html:root .mc-deck.is-drop {
+  box-shadow: 0 0 0 var(--mc-ring-w) var(--mc-pri), var(--mc-sh-card-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-deck-item-link:hover {
+    transform: none;
+    box-shadow: var(--mc-sh-card-hover);
+  }
+  html:root .mc-deck-item.is-on .mc-deck-item-link:hover {
+    box-shadow: 0 0 0 var(--mc-ring-w) var(--mc-ink), var(--mc-sh-card-hover);
+  }
+}
+html:root .mc-deck-item-link:active {
+  transform: scale(0.985);
+}
+html:root .mc-deck-item-body {
+  gap: 8px;
+  padding: 12px 14px 10px;
+}
+html:root .mc-deck-item-name,
+html:root .is-work .mc-deck-item-name {
+  font: 800 16px / 1.25 var(--mc-font-display);
+  letter-spacing: -0.015em;
+}
+/* Fanned 3-card cover inside deck tiles when the deck has pictures */
+html:root .mc-deck-fan {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 68px;
+  padding-top: 4px;
+}
+html:root .mc-deck-fan img {
+  width: 52px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-well);
+  box-shadow: 0 0 0 1.5px var(--mc-paper), var(--mc-sh-float);
+  transition: transform var(--mc-m-base) var(--mc-spring);
+}
+html:root .mc-deck-fan img + img {
+  margin-left: -24px;
+}
+html:root .mc-deck-fan img:nth-child(1):not(:only-child) {
+  transform: rotate(-8deg) translateY(3px);
+}
+html:root .mc-deck-fan img:nth-child(2) {
+  z-index: 1;
+  transform: translateY(-2px);
+}
+html:root .mc-deck-fan img:nth-child(3) {
+  transform: rotate(8deg) translateY(3px);
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-deck-item-link:hover .mc-deck-fan img:nth-child(1):not(:only-child) {
+    transform: rotate(-12deg) translate(-3px, 2px);
+  }
+  html:root .mc-deck-item-link:hover .mc-deck-fan img:nth-child(3) {
+    transform: rotate(12deg) translate(3px, 2px);
+  }
+}
+html:root .mc-deck-item .mc-deck-item-link .mc-lb {
+  height: var(--mc-label-h);
+  margin: 0;
+  padding: 0 14px;
+  font: 600 var(--mc-t-lab) / 1.4 var(--mc-font-ui);
+  box-shadow: none;
+}
+html:root .mc-deck-item .mc-deck-item-link .mc-lb i {
+  font: 400 var(--mc-t-lab) / 1.4 var(--mc-font-ui);
+}
+html:root :is(.mc-deck-item, .mc-deck)[style*='--mc-line'] .mc-lb,
+html:root :is(.mc-deck-item, .mc-deck)[style*='--mc-line'] .mc-lb > * {
+  background: var(--mc-well);
+  color: var(--mc-mut);
+}
+
+/* DeckView */
+html:root .mc-deck,
+html:root .is-work .mc-deck {
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+  padding: 20px 20px 0;
+}
+html:root .mc-deck:not(:has(> .mc-deck-lb)) {
+  padding-bottom: 20px;
+}
+html:root .mc-deck .mc-lb.mc-deck-lb {
+  margin: 20px -20px 0;
+  padding: 0 20px;
+}
+html:root .mc-deck-name,
+html:root .is-work .mc-deck-name {
+  font: 900 var(--mc-t-h1) / 1.15 var(--mc-font-display);
+  letter-spacing: -0.02em;
+}
+html:root .mc-deck-actions {
+  gap: 8px;
+}
+html:root .mc-deck-rows {
+  margin-top: 16px;
+  gap: 0;
+  border-top: 1px solid var(--mc-line);
+}
+html:root .mc-deck-row {
+  border-radius: 0;
+  box-shadow: inset 0 -1px 0 var(--mc-line);
+}
+html:root .mc-deck-row:last-child {
+  box-shadow: none;
+}
+html:root .mc-deck-row-link,
+html:root .mc-deck.mc-density-compact .mc-deck-row-link {
+  min-height: 44px;
+  padding: 6px 8px;
+  gap: 10px;
+  border-radius: 0;
+  background: transparent;
+}
+html:root .mc-deck.mc-density-cozy .mc-deck-row-link {
+  min-height: 52px;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-deck-row-link:hover {
+    background: var(--mc-well);
+  }
+}
+html:root .mc-deck-fav,
+html:root .mc-deck.mc-density-compact .mc-deck-fav {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-well);
+  box-shadow: none;
+  font: 600 11px / 1 var(--mc-font-ui);
+}
+html:root .mc-deck-fav img {
+  width: 16px;
+  height: 16px;
+}
+html:root .mc-deck-title,
+html:root .mc-deck.mc-density-compact .mc-deck-title {
+  font: 500 var(--mc-t-body) / 1.35 var(--mc-font-ui);
+}
+html:root .mc-deck-host,
+html:root .mc-deck.mc-density-compact .mc-deck-host,
+html:root .mc-deck-date {
+  font: 400 var(--mc-t-lab) / 1.3 var(--mc-font-ui);
+  color: var(--mc-mut);
+}
+html:root .mc-deck-n {
+  width: 20px;
+  font: 400 var(--mc-t-lab) / 1 var(--mc-font-ui);
+  color: var(--mc-faint);
+}
+html:root .mc-deck-remove {
+  width: var(--mc-ctl-sm);
+  height: var(--mc-ctl-sm);
+  margin-top: calc(var(--mc-ctl-sm) / -2);
+  background: transparent;
+  color: var(--mc-mut);
+}
+
+/* ---------- Two-panel Deck Builder (Desktop pane + Phone tray) ---------- */
+
+html:root {
+  --mc-builder-w: clamp(296px, 28vw, 360px);
+  --mc-builder-gap: 16px;
+  --mc-builder-top: 112px;
+  --mc-builder-radius: var(--mc-r-card);
+  --mc-builder-tray-bottom: calc(var(--mc-phone-bar) + env(safe-area-inset-bottom));
+  --mc-builder-tray-h: 52px;
+}
+html:root .mc-builder-panel {
+  border-radius: var(--mc-r-card);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-builder-panel.is-drop,
+html:root .mc-builder-tray.is-drop {
+  box-shadow: 0 0 0 var(--mc-ring-w) var(--mc-pri), var(--mc-sh-pop);
+}
+html:root .mc-builder-head {
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--mc-line);
+}
+html:root .mc-builder-pick-btn {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--mc-r-ctl);
+  background: var(--mc-tint-1);
+  font: 700 var(--mc-t-body) / 1.2 var(--mc-font-ui);
+}
+html:root .mc-builder-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+html:root .mc-builder-row {
+  border-radius: var(--mc-r-ctl);
+  padding: 4px 6px;
+}
+html:root .mc-builder-row-title {
+  font: 500 var(--mc-t-sm) / 1.3 var(--mc-font-ui);
+}
+html:root .mc-builder-row-host {
+  font: 400 var(--mc-t-lab) / 1.25 var(--mc-font-ui);
+}
+html:root .mc-builder-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mc-r-chip);
+}
+html:root .mc-builder-action,
+html:root .mc-builder-open-link {
+  padding: 4px 8px;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-tint-1);
+  color: var(--mc-ink);
+  font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+}
+html:root .mc-builder-action.is-primary {
+  background: var(--mc-pri);
+  color: #ffffff;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-builder-action:hover,
+  html:root .mc-builder-open-link:hover {
+    background: var(--mc-tint-2);
+  }
+  html:root .mc-builder-action.is-primary:hover {
+    background: var(--mc-pri-hover);
+  }
+}
+
+/* ---------- Public Share Page (/d/:token): raw royal-blue & visited-purple links ---------- */
+
+html:root .mc-shared {
+  background: var(--mc-bg);
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom));
+}
+html:root .mc-shared-top {
+  max-width: 720px;
+  margin: 0 auto 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mc-line);
+}
+html:root .mc-shared-main {
+  max-width: 720px;
+}
+html:root .mc-shared .mc-deck {
+  border-radius: 16px;
+  box-shadow: var(--mc-sh-card);
+  padding: 24px;
+}
+html:root .mc-shared-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--mc-mut);
+}
+html:root .mc-shared-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--mc-r-chip);
+  background: var(--mc-gold);
+  color: var(--mc-on-gold);
+  font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* Raw HTML hyperlinks: royal blue underlined, turning visited purple (ONLY Share page & OpenCardSheet URL) */
+html:root .mc-shared .mc-deck-row-link {
+  color: var(--mc-link);
+}
+html:root .mc-shared .mc-deck-row-link .mc-deck-title {
+  color: var(--mc-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1.5px;
+  font-weight: 500;
+}
+html:root .mc-shared .mc-deck-row-link:visited .mc-deck-title {
+  color: var(--mc-link-visited);
+}
+html:root .mc-shared .mc-deck-row-link .mc-deck-host,
+html:root .mc-shared .mc-deck-row-link .mc-deck-n {
+  color: var(--mc-mut);
+  text-decoration: none;
+}
+
+/* ---------- Auth / Signed-out page ---------- */
+
+html:root .mc-auth {
+  background: var(--mc-bg);
+}
+html:root .mc-auth-card {
+  border-radius: var(--mc-r-sheet);
+  background: var(--mc-paper);
+  box-shadow: var(--mc-sh-card);
+}
+html:root .mc-auth-wm .memex-wordmark {
+  font-size: 32px;
+}
+
+/* ---------- Narrow / Tablet ---------- */
+
+@media (max-width: 1100px) {
+  html:root .mc-top {
+    padding: 12px 16px;
+  }
+  html:root .mc-page {
+    --mc-page-x: 16px;
+    padding: 14px 16px 80px;
+  }
+  html:root .mc-ev-head {
+    margin: -14px -16px 0;
+    padding: 10px 16px 8px;
+  }
+}
+
+/* ---------- Phone PWA (<= 760px): header nav, bottom search/save field + +, tray above field ---------- */
+
+@media (max-width: 760px) {
+  html:root {
+    --mc-t-hero: var(--mc-t-hero-m);
+    --mc-t-h3: 16px;
+    --mc-phone-bar: 64px;
+  }
+  html:root .mc-top {
+    flex-wrap: wrap;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    gap: 8px;
+    min-height: 0;
+  }
+  html:root .mc-top .mc-wm {
+    margin-right: auto;
+  }
+  html:root .memex-wordmark {
+    font-size: 20px;
+    gap: 6px;
+  }
+  html:root .mc-top-right {
+    gap: 6px;
+  }
+  /* Fix 1: icon-only gold Pinned button on phone, 44px touch target, pin dead-centre */
+  html:root .mc-rb.mc-pins-btn {
+    width: var(--mc-hit);
+    height: var(--mc-hit);
+    padding: 0;
+    gap: 0;
+  }
+  html:root .mc-rb.mc-pins-btn .mc-pins-word {
+    display: none;
+  }
+  html:root .mc-top-right .mc-inbox-btn {
+    height: var(--mc-hit);
+    padding: 0 10px;
+    font-size: var(--mc-t-sm);
+  }
+  html:root .mc-top-right .mc-avatar {
+    width: var(--mc-hit);
+    height: var(--mc-hit);
+  }
+
+  /* Phone header nav: Everything | Decks cleanly in the header so the bottom is the search/save field */
+  html:root .mc-top .mc-seg,
+  html:root .mc-shell:has(.mc-phone-plus) .mc-top .mc-seg {
+    position: static;
+    inset: auto;
+    order: 3;
+    flex: 1 0 100%;
+    height: auto;
+    padding: 3px;
+    gap: 3px;
+    border-radius: 10px;
+    background: var(--mc-tint-1);
+    box-shadow: none;
+    margin-right: 0;
+  }
+  html:root .mc-top .mc-seg :is(a, button) {
+    flex: 1;
+    height: 38px;
+    min-height: 38px;
+    line-height: 38px;
+    padding: 0 8px;
+    font: 600 var(--mc-t-body) / 38px var(--mc-font-ui);
+    text-align: center;
+    border-radius: var(--mc-r-ctl);
+  }
+  html:root .mc-top .mc-seg .is-on {
+    background: var(--mc-thumb);
+    color: var(--mc-ink);
+    box-shadow: var(--mc-sh-thumb);
+  }
+
+  /* Page padding leaves room for the fixed bottom search/save field */
+  html:root .mc-page {
+    --mc-page-x: 12px;
+    padding: 10px 12px calc(var(--mc-phone-bar) + 28px + env(safe-area-inset-bottom));
+  }
+  html:root .mc-ev-head {
+    position: static;
+    margin: -10px -12px 0;
+    padding: 6px 12px 6px;
+  }
+  html:root .mc-ev-bar {
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  html:root .mc-ev-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+  html:root .mc-ev-meta .mc-ev-count {
+    display: block;
+    text-align: left;
+  }
+  html:root .mc-ev-count-inline {
+    display: none;
+  }
+  html:root .mc-ev-tools .mc-rb {
+    width: var(--mc-hit);
+    height: var(--mc-hit);
+  }
+
+  /* Bottom phone search/save field + blue + button (Everything non-Timeline) */
+  html:root .mc-ev-page:not(.is-timeline) .mc-field.mc-ev-field {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: var(--mc-z-bar);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--mc-line);
+    background: var(--mc-paper);
+    gap: 8px;
+  }
+  html:root .mc-ev-page:not(.is-timeline) .mc-ev-input-box {
+    height: var(--mc-hit);
+    background: var(--mc-well);
+    border-radius: 10px;
+    box-shadow: none;
+    padding: 0 8px 0 12px;
+  }
+  html:root .mc-ev-page:not(.is-timeline) .mc-ev-input-box:focus-within {
+    box-shadow: inset 0 0 0 var(--mc-ring-w) var(--mc-ring);
+  }
+  html:root .mc-ev-input-box input,
+  html:root .mc-field :is(input, textarea),
+  html:root .mc-jr-composer .jr-composer-input {
+    /* 16px prevents iOS Safari auto-zoom on focus */
+    font-size: 16px;
+  }
+  html:root .mc-ev-input-box .mc-kb {
+    display: none;
+  }
+  html:root .mc-ev-page:not(.is-timeline) .mc-ev-field .mc-plus {
+    width: var(--mc-hit);
+    height: var(--mc-hit);
+    border-radius: 10px;
+  }
+  /* Keep the bottom search field's + button visible on touch devices */
+  html:root .mc-ev-page .mc-field.is-empty:has(.mc-paste) .mc-plus {
+    display: inline-grid;
+  }
+  html:root .mc-ev-input-box .mc-paste {
+    width: 34px;
+    height: 34px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--mc-mut);
+  }
+
+  /* Hide duplicate PhoneCapture FAB on Everything (bottom field / Timeline composer already has +) */
+  html:root .mc-shell:has(.mc-ev-page) .mc-phone-plus {
+    display: none;
+  }
+  /* On /decks, /tasks, /inbox, PhoneCapture stays cleanly bottom-right */
+  html:root .mc-plus.mc-phone-plus {
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    box-shadow: var(--mc-hi), var(--mc-sh-pop);
+  }
+  html:root .mc-plus.mc-phone-plus svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Chips row on phone: 34px chips inside a 44px touch-friendly scroll strip */
+  html:root .mc-ev-chips {
+    margin: 6px -12px 0;
+    padding: 5px 12px;
+    gap: 6px;
+    min-height: var(--mc-hit);
+  }
+  html:root :is(.mc-ev-facet, .mc-ev-chip) {
+    height: 34px;
+    padding: 0 10px;
+    font-size: var(--mc-t-sm);
+  }
+  html:root .mc-ev-chip {
+    padding-right: 4px;
+  }
+  html:root .mc-ev-chip-x {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Phone grid spacing */
+  html:root .memex-masonry.mc-grid,
+  html:root .memex-masonry.mc-grid:where(.mc-density-compact *) {
+    column-gap: 10px;
+    row-gap: 10px;
+  }
+
+  /* Phone builder tray: flush edge-to-edge right above the bottom search/save field */
+  html:root .mc-builder-tray {
+    inset-inline: 0;
+    bottom: calc(var(--mc-phone-bar) + env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+    box-shadow:
+      0 -1px 0 var(--mc-line),
+      0 -10px 28px -12px #17203938;
+    max-height: 52dvh;
+  }
+  html:root .mc-ev-page.has-builder .memex-stream-body.mc-stream {
+    padding-bottom: calc(var(--mc-builder-tray-h) + 24px);
+  }
+  html:root .mc-ev-page .mc-selbar {
+    bottom: calc(var(--mc-phone-bar) + 10px + env(safe-area-inset-bottom));
+    inset-inline: 10px;
+    padding: 6px;
+  }
+  html:root .mc-ev-page.has-selection-bar .mc-builder-tray {
+    bottom: calc(var(--mc-phone-bar) + 74px + env(safe-area-inset-bottom));
+  }
+
+  /* Phone Timeline height & composer */
+  html:root .mc-ev-page.is-timeline {
+    height: calc(100dvh - 108px - env(safe-area-inset-top) - var(--mc-kb, 0px));
+    padding-bottom: 0;
+  }
+  html:root .mc-ev-page.is-timeline .mc-field.mc-ev-field {
+    position: static;
+    border-top: 0;
+    padding: 0;
+    background: transparent;
+  }
+  html:root .mc-ev-page.is-timeline .mc-ev-bar {
+    flex-wrap: nowrap;
+  }
+  html:root .mc-ev-page.is-timeline .mc-ev-meta {
+    width: auto;
+  }
+  html:root .mc-jr-composer {
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+
+  /* Toasts sit cleanly above the bottom search bar (and builder tray if open) */
+  html:root .mc-toast-host {
+    bottom: calc(var(--mc-phone-bar) + 12px + env(safe-area-inset-bottom));
+  }
+  html:root .mc-shell:has(.mc-ev-page.has-builder) .mc-toast-host {
+    bottom: calc(var(--mc-phone-bar) + 64px + env(safe-area-inset-bottom));
+  }
+
+  /* Phone sheets & card detail */
+  html:root dialog.mc-sheet {
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  }
+  html:root .mc-open-actions :is(.mc-btn, .mc-rb, .mc-open-pin-btn) {
+    height: var(--mc-hit);
+  }
+  html:root .mc-open-actions .mc-rb {
+    width: var(--mc-hit);
+  }
+  html:root .mc-deck {
+    padding: 16px 14px 0;
+  }
+  html:root .mc-deck .mc-lb.mc-deck-lb {
+    margin: 16px -14px 0;
+    padding: 0 14px;
+  }
+  html:root .mc-deck-actions :is(.mc-btn, .mc-rb) {
+    height: var(--mc-hit);
+  }
+  html:root .mc-deck-actions .mc-rb {
+    width: var(--mc-hit);
+  }
+  html:root .mc-shared {
+    padding: env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom));
+  }
+  html:root .mc-shared-top {
+    padding: 10px 14px;
+    margin-bottom: 0;
+  }
+  html:root .mc-shared .mc-deck {
+    border-radius: 0;
+    box-shadow: none;
+    padding: 16px 14px;
+  }
+}
+
+/* Ultra-narrow screens (320px): keep zero horizontal overflow */
+@media (max-width: 360px) {
+  html:root .mc-top {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  html:root .mc-top-right {
+    gap: 4px;
+  }
+  html:root .mc-top-right .mc-inbox-btn {
+    padding: 0 8px;
+  }
+}
+
+/* ---------- Reduced motion & forced colours ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  html:root *,
+  html:root *::before,
+  html:root *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  html:root :is(.mc-btn, .mc-rb, .mc-plus, .mc-card, .mc-deck-item-link, .mc-open-pin-btn):active {
+    transform: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  html:root :is(.mc-btn, .mc-rb, .mc-plus, .mc-card, .mc-ev-input-box, .mc-deck, .mc-deck-item-link, .mc-menu, dialog.mc-sheet) {
+    border: 1px solid CanvasText;
+  }
+}

@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
-import { ArrowDownUp, ChevronDown, Layers, PanelRight, Plus, Search, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Layers, PanelRight, Plus, Search, X } from 'lucide-react';
 import {
   MEDIA_KINDS,
   SAVED_LABELS,
@@ -71,6 +71,8 @@ interface EverythingBarProps {
   /** Optional building-deck mode toggle. */
   builderOpen?: boolean;
   onToggleBuilder?: () => void;
+  /** Briefly true right after a save lands: shows a springy check on +. */
+  justSaved?: boolean;
 }
 
 const EverythingBar = (props: EverythingBarProps) => {
@@ -133,36 +135,57 @@ const EverythingBar = (props: EverythingBarProps) => {
             props.onSubmit();
           }}
         >
-          <span className="mc-field-glyph" aria-hidden="true">
-            <Search />
-          </span>
-          <label className="mc-sr-only" htmlFor="mc-ev-field">
-            Search everything, or save something
-          </label>
-          <input
-            id="mc-ev-field"
-            ref={props.fieldRef}
-            type="text"
-            name="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            placeholder="Search or save a link, a thought…"
-            value={props.value}
-            onChange={(event) => props.onChange(event.target.value)}
-            onKeyDown={props.onKeyDown}
-            aria-describedby="mc-ev-field-hint"
-          />
-          <span id="mc-ev-field-hint" className="mc-sr-only">
-            Typing filters your cards. Words like site:, type: and deck: narrow it. Enter saves what you typed as a new card.
-          </span>
-          <kbd className="mc-kb" aria-hidden="true">
-            {typed ? '↵ save' : '/'}
-          </kbd>
-          {!props.value && <PasteButton onPaste={props.onPasteSave} label="Paste and save" />}
-          <button type="submit" className="mc-plus" aria-label="Save something">
-            <Plus aria-hidden="true" />
+          <div className="mc-ev-input-box">
+            <span className="mc-field-glyph" aria-hidden="true">
+              <Search />
+            </span>
+            <label className="mc-sr-only" htmlFor="mc-ev-field">
+              Search everything, or save something
+            </label>
+            <input
+              id="mc-ev-field"
+              ref={props.fieldRef}
+              type="text"
+              name="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder="Search or save a link, a thought…"
+              value={props.value}
+              onChange={(event) => props.onChange(event.target.value)}
+              onKeyDown={props.onKeyDown}
+              aria-describedby="mc-ev-field-hint"
+            />
+            <span id="mc-ev-field-hint" className="mc-sr-only">
+              Typing filters your cards. Words like site:, type: and deck: narrow it. Enter saves what you typed as a new card.
+            </span>
+            {typed ? (
+              <button
+                type="button"
+                className="mc-ev-clear-btn"
+                aria-label="Clear search text"
+                onClick={() => props.onChange('')}
+              >
+                <X aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd className="mc-kb" aria-hidden="true">
+                /
+              </kbd>
+            )}
+            {!props.value && <PasteButton onPaste={props.onPasteSave} label="Paste and save" />}
+          </div>
+          <button
+            type="submit"
+            className={`mc-plus${props.justSaved ? ' is-done' : ''}`}
+            data-done={props.justSaved ? 'true' : undefined}
+            aria-label="Save something"
+          >
+            <span className="mc-glyphs" aria-hidden="true">
+              <Plus />
+              <Check />
+            </span>
           </button>
         </form>
         <div className="mc-ev-meta">

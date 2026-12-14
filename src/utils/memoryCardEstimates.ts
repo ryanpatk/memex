@@ -102,24 +102,23 @@ export const taskCardHeight = (cardWidth: number, titleLength: number, hasDue: b
   24 + Math.max(48, TITLE_LINE * linesFor(titleLength, cardWidth - 48 - 64, TITLE_CHAR, 4) + (hasDue ? 48 : 0)) + 24 + LABEL;
 
 /*
- * Compact cards (density, docs/decks.md → Density; styles/cards/decks.css
- * “Compact”): the memory card scaled down. An 8px inset, a 16:10 picture
- * (any ratio), a 15px/20px title of at most two lines with 10px above and
- * 12px below, and a 28px label strip. Every kind is the same shape.
+ * Compact cards (Round 4 Pocket Cards, styles/cards/pocketCards.css):
+ * a 6px inset, a 1:1 square picture, a 14px/18px title of at most two lines,
+ * and a 28px label strip.
  */
-const COMPACT_TITLE_LINE = 20;
-const COMPACT_TITLE_CHAR = 7.9;
+const COMPACT_TITLE_LINE = 18;
+const COMPACT_TITLE_CHAR = 7.4;
 const COMPACT_LABEL = 28;
-export const COMPACT_PICTURE_RATIO = 0.625;
+export const COMPACT_PICTURE_RATIO = 1;
 
 export const compactCardHeight = (cardWidth: number, hasPicture: boolean, titleLength: number, saysLength = 0) =>
+  6 +
+  (hasPicture ? (cardWidth - 12) * COMPACT_PICTURE_RATIO : 0) +
   8 +
-  (hasPicture ? (cardWidth - 16) * COMPACT_PICTURE_RATIO : 0) +
-  10 +
-  COMPACT_TITLE_LINE * linesFor(titleLength, cardWidth - 28, COMPACT_TITLE_CHAR, 2) +
+  COMPACT_TITLE_LINE * linesFor(titleLength, cardWidth - 20, COMPACT_TITLE_CHAR, 2) +
   // A page's first words: 13px/18px, at most two lines
-  (saysLength > 0 ? 4 + 18 * linesFor(saysLength, cardWidth - 28, 6.9, 2) : 0) +
-  12 +
+  (saysLength > 0 ? 4 + 18 * linesFor(saysLength, cardWidth - 20, 6.9, 2) : 0) +
+  8 +
   COMPACT_LABEL;
 
 /**

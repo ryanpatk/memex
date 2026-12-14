@@ -1,15 +1,15 @@
 /**
- * The memex wordmark: Nunito Black in Joyful Systems blue with a white keyline,
- * a soft blue drop, and a split-gloss highlight on the upper half of each
- * letter (a duplicate layer with a white→clear gradient clipped to the glyphs).
- * Size comes from the parent's font-size. Styles: components.css → “Wordmark”.
+ * The memex wordmark (Round 4 Pocket Cards): three tilted multicolour cards
+ * beside Nunito Black "memex". Size comes from the parent's font-size.
  */
 const Wordmark = ({ className }: { className?: string }) => (
   <span className={className ? `memex-wordmark ${className}` : 'memex-wordmark'} translate="no">
-    memex
-    <span className="memex-wordmark-gloss" aria-hidden="true">
-      memex
+    <span className="mc-wm-stack" aria-hidden="true">
+      <i />
+      <i />
+      <i />
     </span>
+    <span>memex</span>
   </span>
 );
 

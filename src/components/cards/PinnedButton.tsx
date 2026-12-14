@@ -93,6 +93,9 @@ const PinnedButton = ({ shortcuts = true }: { shortcuts?: boolean }) => {
         onClick={() => setOpen((value) => !value)}
       >
         <Pin aria-hidden="true" />
+        <span className="mc-pins-word" aria-hidden="true">
+          Pinned
+        </span>
       </button>
       <span className="mc-sr-only" role="status" aria-live="polite">
         {announcement}

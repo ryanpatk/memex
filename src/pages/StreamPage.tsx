@@ -312,8 +312,8 @@ const StreamPage = () => {
   const deckColor = useDeckColor();
 
   // Optional building-deck mode: desktop right-hand live panel / phone compact bottom tray
-  const [builderOpen, setBuilderOpen] = useState(() => readBuilderPreference().open);
-  const [builderDeckId, setBuilderDeckId] = useState<string | null>(() => readBuilderPreference().deckId);
+  const [builderOpen, setBuilderOpen] = useState(() => Boolean(searchParams.get('build')) || readBuilderPreference().open);
+  const [builderDeckId, setBuilderDeckId] = useState<string | null>(() => searchParams.get('build') || readBuilderPreference().deckId);
   const toggleBuilder = useCallback(() => {
     setBuilderOpen((prev) => {
       const next = !prev;
@@ -325,6 +325,23 @@ const StreamPage = () => {
     setBuilderDeckId(id);
     writeBuilderDeckId(id);
   }, []);
+  // Auto-open the deck builder when arriving from a deck's "Add cards" action (?build=<deckId>)
+  const buildParam = searchParams.get('build');
+  useEffect(() => {
+    if (!buildParam) return;
+    setBuilderDeckId(buildParam);
+    writeBuilderDeckId(buildParam);
+    setBuilderOpen(true);
+    writeBuilderOpen(true);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('build');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [buildParam, setSearchParams]);
   const activeBuilderDeck = useMemo(() => resolveBuilderDeck(decks, builderDeckId), [builderDeckId, decks]);
   const activeBuilderContents = useMemo(
     () => (builderOpen && activeBuilderDeck ? deckIndex.contents(activeBuilderDeck.id) : null),
@@ -1513,10 +1530,21 @@ const StreamPage = () => {
   const { data: allJots } = useAllSelfMessages();
   const captureRef = useRef<CaptureSheetHandle>(null);
   const closeCapture = useCallback(() => setSearchQuery(''), []);
+  const [justSaved, setJustSaved] = useState(false);
+  const justSavedTimer = useRef<number | null>(null);
+  const markJustSaved = useCallback(() => {
+    setJustSaved(true);
+    if (justSavedTimer.current !== null) window.clearTimeout(justSavedTimer.current);
+    justSavedTimer.current = window.setTimeout(() => setJustSaved(false), 900);
+  }, []);
+  useEffect(() => () => {
+    if (justSavedTimer.current !== null) window.clearTimeout(justSavedTimer.current);
+  }, []);
   /** Ready for the next paste (not on touch: it would pop the keyboard up). */
   const afterCapture = useCallback(() => {
+    markJustSaved();
     if (window.matchMedia('(hover: hover)').matches) fieldRef.current?.focus();
-  }, []);
+  }, [markJustSaved]);
   /** Save `text` as it is: a link as a link, anything else as a jot, into the chosen space. */
   const saveNow = (text: string) => {
     const result = parseComposer(text, []);
@@ -1533,6 +1561,7 @@ const StreamPage = () => {
       const { id } = createJot({ body: text.trim(), profile_id: null });
       undo = () => deleteJot(id);
     }
+    markJustSaved();
     cue('confirm');
     flash('Saved.', { label: 'Undo', onClick: undo });
   };
@@ -2249,6 +2278,7 @@ const StreamPage = () => {
               canSaveDeck={searching || selectedLinks.length > 0}
               builderOpen={builderOpen}
               onToggleBuilder={toggleBuilder}
+              justSaved={justSaved}
               tools={
                 <>
                   <DensityButton density={density} onChange={setDeviceDensity} />
