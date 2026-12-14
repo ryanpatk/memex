@@ -648,6 +648,58 @@ try {
     ),
     JSON.stringify({ cozy: cozyFooter, journal: journalFooter }),
   );
+
+  // ── 11. Journal bottom input gap & bar height match Cozy within 1px at 390px (0px and 34px safe-area) ──
+  await size(390, 844, true);
+  await evaluate(`localStorage.setItem('memex.density', 'cozy')`);
+  for (const safeBottom of [0, 34]) {
+    await send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { top: 0, left: 0, bottom: safeBottom, right: 0 },
+    });
+    const measureBottomBar = async (path, isTimeline) => {
+      await go(path);
+      if (isTimeline) await sleep(350);
+      else {
+        await waitForCards();
+        await sleep(200);
+      }
+      return evaluate(`(() => {
+        const vh = window.innerHeight;
+        const bar = document.querySelector(${JSON.stringify(isTimeline ? '.mc-ev-timeline .mc-jr-composer' : '.mc-ev-page .mc-field.mc-ev-field')});
+        const box = document.querySelector(${JSON.stringify(isTimeline ? '.mc-ev-timeline .jr-composer-field' : '.mc-ev-page .mc-ev-input-box')});
+        if (!bar || !box) return null;
+        const br = bar.getBoundingClientRect();
+        const ir = box.getBoundingClientRect();
+        return {
+          barHeight: Number(br.height.toFixed(2)),
+          barBottomGap: Number((vh - br.bottom).toFixed(2)),
+          inputHeight: Number(ir.height.toFixed(2)),
+          inputBottomGap: Number((vh - ir.bottom).toFixed(2)),
+          overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          outerScrollY: Math.max(0, document.documentElement.scrollHeight - document.documentElement.clientHeight),
+        };
+      })()`);
+    };
+    const cozyBar = await measureBottomBar('/everything?view=grid', false);
+    const journalBar = await measureBottomBar('/everything?view=timeline', true);
+    const ok = Boolean(
+      cozyBar &&
+        journalBar &&
+        Math.abs(journalBar.inputBottomGap - cozyBar.inputBottomGap) <= 1 &&
+        Math.abs(journalBar.barBottomGap - cozyBar.barBottomGap) <= 1 &&
+        Math.abs(journalBar.barHeight - cozyBar.barHeight) <= 1 &&
+        journalBar.overflowX <= 0 &&
+        journalBar.outerScrollY <= 1,
+    );
+    check(
+      `11. Journal bottom input gap & bar height match Cozy at 390px (safe-area-bottom=${safeBottom}px)`,
+      ok,
+      JSON.stringify({ cozy: cozyBar, journal: journalBar }),
+    );
+  }
+  await send('Emulation.setSafeAreaInsetsOverride', {
+    insets: { top: 0, left: 0, bottom: 0, right: 0 },
+  });
 } catch (error) {
   check('script ran without throwing', false, error.message);
 }
