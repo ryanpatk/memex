@@ -8,6 +8,8 @@ import type { ToastAction } from '../../hooks/useFeedbackToast';
 import { cue } from '../../utils/sound';
 import { ToggleGroup } from './Controls';
 import LabelStrip from './LabelStrip';
+import { SiteIcon } from './SiteIcons';
+import { siteBrandOf } from './siteBrand';
 import PasteButton from './PasteButton';
 import Sheet from './Sheet';
 import SpacePill from './SpacePill';
@@ -241,6 +243,11 @@ const CaptureSheet = forwardRef<CaptureSheetHandle, CaptureSheetProps>(({ onClos
             )}
             <LabelStrip
               label={label}
+              metaIcon={(() => {
+                if (kind !== 'link' || parsed.kind !== 'link') return undefined;
+                const brand = siteBrandOf({ url: parsed.url });
+                return brand ? <SiteIcon brand={brand} /> : undefined;
+              })()}
               meta={
                 kind === 'link' && parsed.kind === 'link'
                   ? hostOf(parsed.url)

@@ -33,6 +33,8 @@ import MemoryCard from './MemoryCard';
 import Menu from './Menu';
 import { linkLabelMeta } from './cardMeta';
 import type { CardLabel } from './LabelStrip';
+import { SiteIcon } from './SiteIcons';
+import { siteBrandOf } from './siteBrand';
 import { AuthorLine, QuotedPost } from './PostParts';
 import { shortDate } from '../../utils/postDates';
 
@@ -135,6 +137,7 @@ const LinkMemoryCardBase = ({
   const [heldPictureFailed, setHeldPictureFailed] = useState(false);
   const [more, setMore] = useState(false);
   const meta = useMemo(() => linkLabelMeta(link), [link]);
+  const siteBrand = useMemo(() => siteBrandOf(link), [link]);
   const host = useMemo(() => hostOf(link.url), [link.url]);
   const { ratio, imageRef } = useImageRatio(imageUrl);
   const [shownRatio, holdRef] = useShownRatio(imageUrl, ratio ?? guessImageRatio(link.url, link.source));
@@ -269,6 +272,7 @@ const LinkMemoryCardBase = ({
   const shared = {
     label,
     meta,
+    metaIcon: siteBrand ? <SiteIcon brand={siteBrand} /> : undefined,
     itemKey: itemKey('link', link.id),
     href: safeHref,
     onActivate: () => onActivate(link),

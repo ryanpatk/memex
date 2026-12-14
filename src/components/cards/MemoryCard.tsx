@@ -11,6 +11,8 @@ export interface MemoryCardProps {
   label: CardLabel;
   /** Right side of the label strip: host, “note”, “task” or a time. */
   meta?: string;
+  /** Locally bundled brand icon beside the footer meta label. */
+  metaIcon?: ReactNode;
   /** After the meta in densities that show it (LabelStrip). */
   metaDate?: string;
   /** `${type}:${id}`: lets the page resolve ⌘/⇧-clicks, ⌘A and drags. */
@@ -56,6 +58,7 @@ const MemoryCard = ({
   title,
   label,
   meta,
+  metaIcon,
   metaDate,
   itemKey,
   href,
@@ -158,7 +161,7 @@ const MemoryCard = ({
         </div>
       )}
       {agent && !textKind && kind !== 'task' && <AgentBadge name={agent} />}
-      <LabelStrip label={label} meta={meta} date={metaDate} />
+      <LabelStrip label={label} meta={meta} metaIcon={metaIcon} date={metaDate} />
       {selectionMode ? (
         <span className={`mc-tick${selected ? '' : ' is-off'}`} aria-hidden="true">
           <Check />

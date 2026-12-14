@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 export interface CardLabel {
   /** The first deck's (or space's) name, or null when the card is in none: the strip then says nothing. */
@@ -13,6 +13,8 @@ interface LabelStripProps {
   label: CardLabel;
   /** Right side: source, kind or time. */
   meta?: string;
+  /** Locally bundled brand mark beside the meta label for known sites. */
+  metaIcon?: ReactNode;
   /** After the source, where a density shows it (Compact: “site · Dec 3”). */
   date?: string;
 }
@@ -22,7 +24,7 @@ interface LabelStripProps {
  * the space's own colour, the source, kind or time on the right. A card in no
  * deck keeps the strip (same height, neutral) with no words on the left.
  */
-const LabelStrip = ({ label, meta, date }: LabelStripProps) => (
+const LabelStrip = ({ label, meta, metaIcon, date }: LabelStripProps) => (
   <div
     className={`mc-lb${label.name ? '' : ' is-unfiled'}`}
     style={label.color ? ({ '--c': label.color } as CSSProperties) : undefined}
@@ -34,8 +36,11 @@ const LabelStrip = ({ label, meta, date }: LabelStripProps) => (
     </span>
     {meta && (
       <i translate="no">
-        {meta}
-        {date && <span className="mc-lb-date"> · {date}</span>}
+        {metaIcon}
+        <span className="mc-lb-meta-text">
+          {meta}
+          {date && <span className="mc-lb-date"> · {date}</span>}
+        </span>
       </i>
     )}
   </div>

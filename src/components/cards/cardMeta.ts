@@ -4,6 +4,6 @@ import { hostOf, sourceOf, type LinkWithTag } from '@memex/core';
 export const linkLabelMeta = (link: Pick<LinkWithTag, 'url' | 'source'>) => {
   const source = sourceOf(link);
   if (source.key === 'pinterest') return 'pinterest';
-  if (source.key === 'x') return 'X';
+  if (source.key === 'x') return 'x.com';
   return hostOf(link.url);
 };
