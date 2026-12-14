@@ -959,18 +959,34 @@ html:root .mc-card-body {
   padding: 10px 6px 12px;
 }
 html:root .mc-card-title {
-  font: 600 var(--mc-t-lg) / 1.3 var(--mc-font-ui);
+  font: 600 var(--mc-t-lg) / 20px var(--mc-font-ui);
   letter-spacing: -0.01em;
 }
 html:root .mc-card-excerpt {
   margin-top: 6px;
-  font: 400 var(--mc-t-sm) / 1.4 var(--mc-font-ui);
+  font: 400 var(--mc-t-sm) / 18px var(--mc-font-ui);
   color: var(--mc-mut);
 }
 html:root .mc-card-says {
   margin-top: 6px;
-  font: 400 var(--mc-t-sm) / 1.4 var(--mc-font-ui);
+  font: 400 var(--mc-t-sm) / 20px var(--mc-font-ui);
   color: var(--mc-mut);
+}
+html:root .mc-card.is-held.is-link .mc-card-title {
+  min-height: 40px;
+}
+html:root .mc-card.is-held .mc-card-says:not(.is-description) {
+  min-height: 60px;
+}
+html:root .mc-density-compact .mc-card-says {
+  margin-top: 4px;
+  font: 400 13px / 18px var(--mc-font-ui);
+}
+html:root .mc-density-compact .mc-card.is-held.is-link .mc-card-title {
+  min-height: 36px;
+}
+html:root .mc-density-compact .mc-card.is-held .mc-card-says:not(.is-description) {
+  min-height: 36px;
 }
 html:root .mc-card-fav {
   width: 36px;
@@ -1291,8 +1307,15 @@ html:root .mc-table-wrap .memex-table-title * {
 
 /* ---------- Timeline (Journal) ---------- */
 
+html:root .mc-shell-main:has(> .mc-ev-page.is-timeline) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 html:root .mc-ev-page.is-timeline {
-  height: calc(100dvh - 61px);
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
   padding-bottom: 0;
 }
 html:root .jr-day span {
@@ -1498,6 +1521,7 @@ html:root .mc-sheet-title.mc-h1 {
 
 /* Drop tray */
 html:root .mc-tray {
+  --mc-tray-scroll-max-h: min(24dvh, 136px);
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-sheet);
   border-radius: 0 0 var(--mc-r-sheet) var(--mc-r-sheet);
@@ -1619,6 +1643,12 @@ html:root .mc-open-actions {
   gap: 8px;
   padding: 14px 4px 4px;
   margin-inline: -4px;
+}
+html:root .mc-open-actions :is(.mc-btn, .mc-rb, .mc-open-pin-btn) {
+  height: var(--mc-hit);
+}
+html:root .mc-open-actions .mc-rb {
+  width: var(--mc-hit);
 }
 /* Neutral -> Gold Pin card toggle with zero width shift */
 html:root .mc-open-pin-btn {
@@ -2260,7 +2290,9 @@ html:root .mc-auth-wm .memex-wordmark {
 
   /* Phone Timeline height & composer */
   html:root .mc-ev-page.is-timeline {
-    height: calc(100dvh - 108px - env(safe-area-inset-top) - var(--mc-kb, 0px));
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
     padding-bottom: 0;
   }
   html:root .mc-ev-page.is-timeline .mc-field.mc-ev-field {

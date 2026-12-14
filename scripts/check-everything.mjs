@@ -228,13 +228,20 @@ await section('nav', async () => {
   for (const width of [375, 390, 430]) {
     await screen(width);
     await open(GRID);
-    const bar = await get(`(() => {
-      const items = [...document.querySelectorAll('.mc-seg a'), document.querySelector('.mc-phone-plus')].filter(Boolean);
-      return items.map((el) => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim() || el.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && r.top > innerHeight / 2 }; });
+    const navAndBar = await get(`(() => {
+      const tabs = [...document.querySelectorAll('.mc-top .mc-seg a')].map((el) => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth + 0.5 }; });
+      const field = document.querySelector('.mc-ev-field');
+      const plus = field?.querySelector('.mc-plus');
+      const fr = field?.getBoundingClientRect();
+      const pr = plus?.getBoundingClientRect();
+      return {
+        tabs,
+        bottomField: fr && pr ? { inside: fr.left >= 0 && fr.right <= innerWidth + 0.5 && fr.bottom <= innerHeight + 0.5 && fr.top > innerHeight / 2, plusLabel: plus.getAttribute('aria-label'), plusW: Math.round(pr.width), plusH: Math.round(pr.height) } : null,
+      };
     })()`);
-    const names = bar.map((b) => b.text);
-    check(`${width}px: the bottom bar is Everything · Decks · +`, JSON.stringify(names) === JSON.stringify(['Everything', 'Decks', 'Save something']), names.join(' · '));
-    check(`${width}px: it fits, each target at least 44px`, bar.length === 3 && bar.every((b) => b.inside && b.w >= 44 && b.h >= 44), JSON.stringify(bar));
+    const names = navAndBar.tabs.map((b) => b.text);
+    check(`${width}px: header nav is Everything · Decks and search/+ sit at the bottom`, JSON.stringify(names) === JSON.stringify(['Everything', 'Decks']) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
+    check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.length === 2 && navAndBar.tabs.every((b) => b.inside && b.w >= 44 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
     check(`${width}px: the page doesn’t scroll sideways`, await get(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.mc-shell-main').scrollWidth <= innerWidth`), await get(`document.querySelector('.mc-shell-main').scrollWidth`));
     if (width === 375) await shot('phone-375');
   }

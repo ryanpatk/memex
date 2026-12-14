@@ -290,13 +290,15 @@ try {
     await go('/everything?view=grid');
     const trayCollapsed = await evaluate(`(() => {
       const tray = document.querySelector('.mc-builder-tray');
+      const field = document.querySelector('.mc-ev-field');
       const r = tray?.getBoundingClientRect();
+      const fr = field?.getBoundingClientRect();
       return {
         open: Boolean(tray),
         hasName: Boolean(tray?.querySelector('.mc-builder-tray-name')?.textContent?.trim()),
         hasCount: Boolean(tray?.querySelector('.mc-builder-count')?.textContent?.trim()),
         fitsWidth: document.documentElement.scrollWidth <= innerWidth + 1,
-        aboveTabBar: r ? r.bottom <= innerHeight - 70 : false,
+        aboveTabBar: r && fr ? r.bottom <= fr.top + 2 : false,
       };
     })()`);
     check(`4. Phone (${w}px): compact bottom tray shows name/count above tab bar`, trayCollapsed.open && trayCollapsed.hasName && trayCollapsed.hasCount && trayCollapsed.fitsWidth && trayCollapsed.aboveTabBar, JSON.stringify(trayCollapsed));
