@@ -82,7 +82,7 @@ html[data-lab='round-4'] {
   --x-bg: #e8effd;
   --x-paper: #ffffff;
   --x-well: #eef2f9;
-  --x-note: #fff2b5;
+  --x-note: #f6f8fc;
   --x-ink: #172039;
   --x-ink-2: #45516a;
   --x-ink-3: #53607a;
@@ -163,7 +163,7 @@ html[data-lab='round-4'][data-theme='dark'] {
   --x-bg: #10182b;
   --x-paper: #1d273d;
   --x-well: #29354d;
-  --x-note: #40371f;
+  --x-note: #232e46;
   --x-ink: #f5f7ff;
   --x-ink-2: #c3cde1;
   --x-ink-3: #a8b6d0;

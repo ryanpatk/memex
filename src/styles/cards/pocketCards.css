@@ -427,27 +427,29 @@ html:root .mc-kb {
   color: var(--mc-mut);
 }
 
-/* Segmented controls (ToggleGroup): even 3px inset, equal-width slots, 7px nested radius, flat paper pill */
+/* Segmented controls (ToggleGroup): even 3px inset, equal-width slots, concentric nested radius, flat paper pill */
 html:root .mc-tg {
+  --mc-seg-r: 10px;
+  --mc-seg-pad: 3px;
   display: inline-grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
   height: auto;
-  padding: 3px;
-  gap: 3px;
-  border-radius: 10px;
+  padding: var(--mc-seg-pad);
+  gap: var(--mc-seg-pad);
+  border-radius: var(--mc-seg-r);
   background: var(--mc-tint-1);
   box-shadow: none;
 }
 html:root .mc-tg button {
-  height: calc(var(--mc-ctl) - 6px);
+  height: calc(var(--mc-ctl) - var(--mc-seg-pad) * 2);
   min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: max(4px, calc(var(--mc-seg-r) - var(--mc-seg-pad)));
   background: transparent;
   color: var(--mc-mut);
   box-shadow: none;
@@ -674,7 +676,10 @@ html:root .mc-avatar:has(> .mc-avatar-img)::after {
   box-shadow: 0 0 0 1px var(--mc-line) inset;
 }
 
-/* Page spacing */
+/* Page spacing & symmetrical scroll gutters (no right-side scrollbar-gutter bias) */
+html:root .mc-shell-main {
+  scrollbar-gutter: auto;
+}
 html:root .mc-page {
   --mc-page-x: 24px;
   padding: 16px var(--mc-page-x) 80px;
@@ -693,6 +698,57 @@ html:root .mc-ev-head {
   margin: -16px calc(-1 * var(--mc-page-x)) 0;
   padding: 12px var(--mc-page-x) 10px;
   background: var(--mc-bg);
+}
+/* Desktop top edge fade: cards dissolve smoothly into the active canvas colour
+   under the sticky search bar & filter chips (reuses --mc-top-fade-h & --mc-bg) */
+@media (min-width: 761px) {
+  html:root .mc-shell {
+    position: relative;
+  }
+  html:root .mc-ev-page:not(.is-timeline) .mc-ev-head::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: var(--mc-top-fade-h, 28px);
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--mc-bg) 0%,
+      color-mix(in srgb, var(--mc-bg) 0%, transparent) 100%
+    );
+    opacity: 0;
+    transition: opacity var(--mc-m-fast) var(--mc-ease);
+  }
+  html:root .mc-shell-main.is-scrolled .mc-ev-page:not(.is-timeline) .mc-ev-head::after {
+    opacity: 1;
+  }
+  /* With the right-hand deck builder open, restrict the fade strictly to the left cards column */
+  html:root .mc-ev-page.has-builder:not(.is-timeline) .mc-ev-head::after {
+    right: calc(var(--mc-builder-w) + var(--mc-builder-gap) + var(--mc-page-x));
+  }
+  /* Decks (and other scrolled pages without a sticky .mc-ev-head or Timeline mask) */
+  html:root .mc-shell.is-decks::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--mc-top-fade-h, 28px);
+    pointer-events: none;
+    z-index: var(--mc-z-stick);
+    background: linear-gradient(
+      to bottom,
+      var(--mc-bg) 0%,
+      color-mix(in srgb, var(--mc-bg) 0%, transparent) 100%
+    );
+    opacity: 0;
+    transition: opacity var(--mc-m-fast) var(--mc-ease);
+  }
+  html:root .mc-shell.is-decks.is-scrolled::after {
+    opacity: 1;
+  }
 }
 html:root .mc-ev-bar {
   gap: 12px;
@@ -715,14 +771,16 @@ html:root .mc-field.mc-ev-field:focus-within {
 
 /* Fix 4: single focus ring on the wrapper, zero ring on the inner input */
 html:root .mc-ev-input-box {
+  --mc-field-r: var(--mc-r-card);
+  --mc-field-inset: 10px;
   flex: 1 1 0;
   min-width: 0;
   height: var(--mc-field);
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 10px 0 14px;
-  border-radius: var(--mc-r-card);
+  padding: 0 var(--mc-field-inset) 0 14px;
+  border-radius: var(--mc-field-r);
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-card);
   transition: box-shadow var(--mc-m-fast) var(--mc-ease);
@@ -758,13 +816,13 @@ html:root .mc-ev-input-box input::placeholder {
   color: var(--mc-faint);
 }
 
-/* Fix 2: 28px "/" keycap with 10px inset and nested 2px radius (12px - 10px = 2px) */
+/* Fix 2: 28px "/" keycap with 10px inset and concentric nested radius (12px - 10px = 2px) */
 html:root .mc-ev-input-box .mc-kb {
   width: 28px;
   min-width: 28px;
   height: 28px;
   padding: 0;
-  border-radius: 2px;
+  border-radius: max(2px, calc(var(--mc-field-r) - var(--mc-field-inset)));
   background: var(--mc-tint-1);
   color: var(--mc-mut);
   font: 600 12px / 28px var(--mc-font-ui);
@@ -779,7 +837,7 @@ html:root .mc-ev-clear-btn {
   padding: 0;
   width: 28px;
   height: 28px;
-  border-radius: var(--mc-r-chip);
+  border-radius: max(4px, calc(var(--mc-field-r) - var(--mc-field-inset)));
   background: transparent;
   color: var(--mc-mut);
   display: inline-grid;
@@ -963,10 +1021,12 @@ html:root .memex-masonry.mc-grid:where(.mc-density-compact *) {
 }
 
 /* Fix 3: shadow lives outside the card so overflow:hidden clips the colour footer cleanly
-   without breaking or covering the card edge */
+   without breaking or covering the card edge. Concentric 12px card / 6px pad -> 6px picture. */
 html:root .mc-card {
-  border-radius: var(--mc-r-card);
-  padding: 8px 8px 0;
+  --mc-card-r: var(--mc-r-card);
+  --mc-card-inset: var(--mc-card-pad);
+  border-radius: var(--mc-card-r);
+  padding: var(--mc-card-inset) var(--mc-card-inset) 0;
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-card);
   overflow: hidden;
@@ -998,18 +1058,25 @@ html:root .mc-card.is-selected {
   }
 }
 
-/* Pictures: Cozy natural aspect ratio, Compact 1:1 square crop */
+/* Pictures: Cozy natural aspect ratio, Compact 1:1 square crop; concentric nested radius */
 html:root .mc-card-pic-wrap {
-  border-radius: var(--mc-r-pic);
+  border-radius: max(4px, calc(var(--mc-card-r, var(--mc-r-card)) - var(--mc-card-inset, var(--mc-card-pad))));
   outline: 1px solid var(--mc-pic-edge);
   outline-offset: -1px;
 }
 html:root .mc-card-pic {
-  border-radius: var(--mc-r-pic);
+  border-radius: max(4px, calc(var(--mc-card-r, var(--mc-r-card)) - var(--mc-card-inset, var(--mc-card-pad))));
 }
 html:root .mc-density-compact .mc-card-pic-wrap {
   aspect-ratio: 1 !important;
-  border-radius: var(--mc-r-pic);
+  border-radius: max(4px, calc(var(--mc-card-r, var(--mc-r-card)) - var(--mc-card-inset, var(--mc-card-pad))));
+}
+html:root .mc-jr-card .mc-card-pic-wrap {
+  aspect-ratio: auto !important;
+  height: 140px;
+}
+html:root .mc-jr-card .mc-card-pic-wrap > .mc-card-pic {
+  height: 100%;
 }
 
 html:root .mc-card-body {
@@ -1057,45 +1124,50 @@ html:root .mc-card-fav img {
   height: 20px;
 }
 
-/* Butter-yellow jots and notes (both themes via --mc-notep) */
+/* Neutral notes and jots (distinguished by type and layout, not yellow colour) */
 html:root .mc-card:is(.is-note, .is-jot),
 html:root .mc-card:is(.is-note, .is-jot).is-unfiled-card {
   background: var(--mc-notep);
   color: var(--mc-ink);
-  padding: 8px 8px 0;
+  padding: var(--mc-card-inset) var(--mc-card-inset) 0;
   box-shadow: var(--mc-sh-card);
 }
 html:root .mc-card.is-selected:is(.is-note, .is-jot) {
   background: var(--mc-sel-bg);
 }
 html:root .mc-card:is(.is-note, .is-jot) .mc-card-body {
-  padding: 10px 8px 12px;
+  padding: 12px 8px 14px;
 }
-html:root .mc-card:is(.is-note, .is-jot) .mc-card-title {
-  font: 500 var(--mc-t-lg) / 1.4 var(--mc-font-ui);
-  letter-spacing: 0;
+html:root .mc-card.is-note .mc-card-title {
+  font: 700 var(--mc-t-lg) / 1.35 var(--mc-font-display);
+  letter-spacing: -0.015em;
+  padding-bottom: 0;
+}
+html:root .mc-card.is-jot .mc-card-title {
+  font: 400 var(--mc-t-lg) / 1.5 var(--mc-font-ui);
+  letter-spacing: -0.005em;
   padding-bottom: 0;
 }
 html:root .mc-card.is-jot .mc-lb {
-  margin: auto -8px 0;
-  background: var(--c, color-mix(in srgb, var(--mc-ink) 8%, transparent));
+  margin: auto calc(-1 * var(--mc-card-inset)) 0;
+  background: var(--c, var(--mc-well));
   color: var(--mc-on-c);
 }
 html:root .mc-card.is-jot.is-unfiled-card .mc-lb {
-  background: color-mix(in srgb, var(--mc-ink) 7%, transparent);
+  background: var(--mc-well);
   color: var(--mc-mut);
 }
 
 /* Tasks */
 html:root .mc-card.is-task {
-  padding: 8px 8px 0;
+  padding: var(--mc-card-inset) var(--mc-card-inset) 0;
 }
 html:root .mc-card-task {
   gap: 10px;
   padding: 8px 6px 12px;
 }
 html:root .mc-card.is-task .mc-lb {
-  margin: auto -8px 0;
+  margin: auto calc(-1 * var(--mc-card-inset)) 0;
 }
 html:root .mc-chk {
   width: 20px;
@@ -1117,7 +1189,7 @@ html:root .mc-chk svg {
 /* The 8 full-colour Joyful label strips with #111629 ink */
 html:root .mc-lb {
   height: var(--mc-label-h);
-  margin: auto -8px 0;
+  margin: auto calc(-1 * var(--mc-card-inset, var(--mc-card-pad))) 0;
   padding: 0 12px;
   background: var(--c, var(--mc-well));
   color: var(--mc-on-c);
@@ -1250,7 +1322,7 @@ html:root .mc-post-text {
 }
 html:root .mc-post-quote {
   border: 1px solid var(--mc-line);
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(4px, calc(var(--mc-card-r, var(--mc-r-card)) - var(--mc-card-inset, var(--mc-card-pad))));
   padding: 8px 10px;
 }
 html:root .mc-density-compact .mc-card.is-post .mc-card-body {
@@ -1261,14 +1333,14 @@ html:root .mc-density-compact .mc-post-text {
   font: 400 13px / 18px var(--mc-font-ui);
 }
 
-/* Pin badge & selection tick on cards */
+/* Pin badge, selection tick & hover buttons on cards (concentric 6px inset -> 6px radius) */
 html:root .mc-pin {
   width: 24px;
   height: 24px;
-  right: 8px;
-  top: 8px;
+  right: var(--mc-card-inset, var(--mc-card-pad));
+  top: var(--mc-card-inset, var(--mc-card-pad));
   left: auto;
-  border-radius: var(--mc-r-chip);
+  border-radius: max(4px, calc(var(--mc-card-r, var(--mc-r-card)) - var(--mc-card-inset, var(--mc-card-pad))));
   background: var(--mc-gold);
   color: var(--mc-on-gold);
   box-shadow: var(--mc-sh-float);
@@ -1284,15 +1356,15 @@ html:root .mc-density-compact .mc-card .mc-pin,
 html:root .mc-density-compact .mc-card.is-link .mc-pin,
 html:root .mc-density-compact .mc-card.is-post .mc-pin {
   transform: none;
-  right: 8px;
-  top: 8px;
+  right: var(--mc-card-pad);
+  top: var(--mc-card-pad);
 }
 html:root .mc-tick {
   width: 24px;
   height: 24px;
-  right: 8px;
-  top: 8px;
-  border-radius: var(--mc-r-chip);
+  right: var(--mc-card-inset, var(--mc-card-pad));
+  top: var(--mc-card-inset, var(--mc-card-pad));
+  border-radius: max(4px, calc(var(--mc-card-r, var(--mc-r-card)) - var(--mc-card-inset, var(--mc-card-pad))));
   background: var(--mc-pri);
   box-shadow: var(--mc-sh-float);
 }
@@ -1301,13 +1373,14 @@ html:root .mc-tick.is-off {
   box-shadow: var(--mc-sh-float);
 }
 html:root .mc-card-hover {
-  right: 8px;
-  top: 8px;
+  right: var(--mc-card-inset, var(--mc-card-pad));
+  top: var(--mc-card-inset, var(--mc-card-pad));
   gap: 4px;
 }
 html:root .mc-card-hover .mc-rb {
   width: 30px;
   height: 30px;
+  border-radius: max(4px, calc(var(--mc-card-r, var(--mc-r-card)) - var(--mc-card-inset, var(--mc-card-pad))));
   background: color-mix(in srgb, var(--mc-paper) 92%, transparent);
   box-shadow: var(--mc-sh-float);
   backdrop-filter: blur(8px);
@@ -1608,9 +1681,11 @@ html:root .jr-actions .memex-icon-button:focus-visible {
 }
 html:root .jr-menu.memex-menu,
 html:root .jr-picker.memex-menu {
+  --mc-menu-r: 14px;
+  --mc-menu-pad: 6px;
   min-width: 224px;
-  padding: 6px;
-  border-radius: var(--mc-r-card);
+  padding: var(--mc-menu-pad);
+  border-radius: var(--mc-menu-r);
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-pop);
 }
@@ -1619,7 +1694,7 @@ html:root .jr-picker.memex-menu > button {
   gap: 8px;
   min-height: 34px;
   padding: 0 10px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(4px, calc(var(--mc-menu-r) - var(--mc-menu-pad)));
   font: 500 var(--mc-t-sm) / 1.25 var(--mc-font-ui);
 }
 @media (pointer: coarse) {
@@ -1658,14 +1733,19 @@ html:root .mc-jr-composer .jr-hint .memex-kbd {
 /* ---------- Floating layers: Menus, PopSheets, PinLauncher, ViewPanel, SelectionBar, Toast, Sheets ---------- */
 
 html:root :is(.mc-menu, .mc-popsheet, .mc-view-panel, .mc-launcher) {
-  border-radius: var(--mc-r-card);
+  --mc-menu-r: 14px;
+  --mc-menu-pad: 6px;
+  border-radius: var(--mc-menu-r);
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-pop);
-  padding: 6px;
+  padding: var(--mc-menu-pad);
 }
 html:root .mc-popsheet,
 html:root .mc-view-panel {
-  padding: 16px;
+  --mc-panel-r: 18px;
+  --mc-panel-pad: 12px;
+  border-radius: var(--mc-panel-r);
+  padding: var(--mc-panel-pad);
 }
 html:root .mc-menu {
   width: 256px;
@@ -1675,7 +1755,7 @@ html:root .mc-menu-search-wrap {
   padding: 0 10px;
   margin-bottom: 6px;
   gap: 8px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(4px, calc(var(--mc-menu-r) - var(--mc-menu-pad)));
   background: var(--mc-well);
 }
 html:root .mc-menu-search-wrap:focus-within {
@@ -1699,7 +1779,7 @@ html:root .mc-mi {
   min-height: 34px;
   gap: 8px;
   padding: 0 10px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(4px, calc(var(--mc-menu-r) - var(--mc-menu-pad)));
   font: 500 var(--mc-t-sm) / 1.25 var(--mc-font-ui);
 }
 @media (pointer: coarse) {
@@ -1745,13 +1825,19 @@ html:root .mc-msep {
   margin: 4px 0;
 }
 
-/* Pinned launcher popover (PinLauncher) */
+/* Pinned launcher popover (PinLauncher): 4-level concentric radii (20px -> 14px -> 12px -> 6px) */
 html:root .mc-launcher {
+  --mc-launch-r: 20px;
+  --mc-launch-pad: 6px;
+  --mc-launch-tile-r: max(6px, calc(var(--mc-launch-r) - var(--mc-launch-pad)));
+  --mc-launch-box-r: 12px;
+  --mc-launch-box-gap: 6px;
   width: 344px;
-  padding: 14px 14px 10px;
+  border-radius: var(--mc-launch-r);
+  padding: var(--mc-launch-pad);
 }
 html:root .mc-launch-head {
-  padding: 2px 4px 10px;
+  padding: 8px 10px 8px;
   gap: 10px;
 }
 html:root .mc-launch-title {
@@ -1759,7 +1845,7 @@ html:root .mc-launch-title {
   letter-spacing: -0.02em;
 }
 html:root .mc-launch-empty {
-  padding: 4px 4px 10px;
+  padding: 6px 10px 10px;
   font: 400 var(--mc-t-body) / 1.45 var(--mc-font-ui);
 }
 html:root .mc-launch-grid {
@@ -1768,30 +1854,30 @@ html:root .mc-launch-grid {
 html:root .mc-launch-site {
   gap: 8px;
   padding: 10px 6px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: var(--mc-launch-tile-r);
   font: 500 var(--mc-t-sm) / 1.25 var(--mc-font-ui);
   transition: background-color var(--mc-m-fast) var(--mc-ease);
 }
 html:root .mc-launch-site .mc-rb.is-large {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--mc-launch-box-r);
   background: var(--mc-tint-1);
   box-shadow: none;
   transition: background-color var(--mc-m-fast) var(--mc-ease);
 }
 html:root .mc-pin-fav {
-  width: 24px;
-  height: 24px;
-  border-radius: 5px;
+  width: 32px;
+  height: 32px;
+  border-radius: max(4px, calc(var(--mc-launch-box-r) - var(--mc-launch-box-gap)));
 }
 html:root .mc-pin-letter {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--mc-r-chip);
+  width: 32px;
+  height: 32px;
+  border-radius: max(4px, calc(var(--mc-launch-box-r) - var(--mc-launch-box-gap)));
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-card);
-  font: 800 13px / 1 var(--mc-font-display);
+  font: 800 14px / 1 var(--mc-font-display);
 }
 @media (hover: hover) and (pointer: fine) {
   html:root .mc-launch-site:hover {
@@ -1819,8 +1905,8 @@ html:root .mc-launch-x svg {
 }
 html:root .mc-launch-foot {
   border-top: 1px solid var(--mc-line);
-  margin-top: 8px;
-  padding: 8px 4px 0;
+  margin-top: 6px;
+  padding: 8px 10px 4px;
 }
 html:root .mc-launch-hint {
   font: 400 var(--mc-t-lab) / 1.35 var(--mc-font-ui);
@@ -1849,7 +1935,7 @@ html:root .mc-choice {
   min-height: 68px;
   padding: 10px 8px;
   gap: 6px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(6px, calc(var(--mc-panel-r, 18px) - var(--mc-panel-pad, 10px)));
   background: var(--mc-tint-1);
   color: var(--mc-ink);
   box-shadow: none;
@@ -1996,17 +2082,20 @@ html:root .mc-oa-tip {
   padding: 12px 14px;
   border-radius: var(--mc-r-card);
   background: var(--mc-notep);
+  box-shadow: inset 0 0 0 1px var(--mc-line);
 }
 html:root .mc-oa-tip ul {
   font: 400 var(--mc-t-sm) / 1.45 var(--mc-font-ui);
 }
 
-/* Toast */
+/* Toast & Update notice ("memex has been updated. Reload"): concentric nested radii, flat button */
 html:root .mc-toast {
+  --mc-toast-r: 12px;
+  --mc-toast-pad: 6px;
   min-height: 44px;
   gap: 10px;
-  padding: 6px 8px 6px 14px;
-  border-radius: var(--mc-r-card);
+  padding: var(--mc-toast-pad) var(--mc-toast-pad) var(--mc-toast-pad) 14px;
+  border-radius: var(--mc-toast-r);
   background: var(--mc-toast);
   color: var(--mc-on-toast);
   font: 500 var(--mc-t-body) / 1.3 var(--mc-font-ui);
@@ -2015,12 +2104,12 @@ html:root .mc-toast {
 html:root .mc-toast .mc-toast-mark {
   width: 20px;
   height: 20px;
-  border-radius: var(--mc-r-chip);
+  border-radius: max(4px, calc(var(--mc-toast-r) - var(--mc-toast-pad)));
 }
 html:root .mc-toast button {
   height: 32px;
   padding: 0 10px;
-  border-radius: var(--mc-r-chip);
+  border-radius: max(4px, calc(var(--mc-toast-r) - var(--mc-toast-pad)));
   background: transparent;
   box-shadow: none;
   color: var(--mc-toast-action);
@@ -2032,33 +2121,72 @@ html:root .mc-toast button {
   }
 }
 html:root .mc-update {
-  padding: 8px 10px 8px 14px;
-  gap: 10px;
-  border-radius: var(--mc-r-card);
+  --mc-update-r: 12px;
+  --mc-update-pad: 4px;
+  min-height: 44px;
+  padding: var(--mc-update-pad) var(--mc-update-pad) var(--mc-update-pad) 14px;
+  gap: 12px;
+  border-radius: var(--mc-update-r);
   background: var(--mc-toast);
   color: var(--mc-on-toast);
   font: 500 var(--mc-t-body) / 1.3 var(--mc-font-ui);
   box-shadow: var(--mc-sh-pop);
 }
+html:root .mc-update .mc-btn {
+  height: var(--mc-ctl);
+  padding: 0 12px;
+  border-radius: max(4px, calc(var(--mc-update-r) - var(--mc-update-pad)));
+  box-shadow: none;
+  font: 600 var(--mc-t-body) / 1 var(--mc-font-ui);
+}
+html:root .mc-update .mc-btn.is-primary {
+  background: var(--mc-pri);
+  color: #ffffff;
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-update .mc-btn.is-primary:hover:not(:disabled) {
+    background: var(--mc-pri-hover);
+    box-shadow: none;
+  }
+}
+html:root .mc-update .mc-btn.is-primary:active:not(:disabled) {
+  background: var(--mc-pri-press);
+  box-shadow: none;
+}
+html:root .mc-update .mc-btn.is-quiet {
+  color: var(--mc-on-toast);
+  opacity: 0.82;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root .mc-update .mc-btn.is-quiet:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--mc-on-toast) 14%, transparent);
+    color: var(--mc-on-toast);
+    opacity: 1;
+  }
+}
 
-/* Selection bar */
+/* Selection bar: concentric nested radii (14px outer, 6px pad -> 8px controls) */
 html:root .mc-selbar,
 html:root .mc-ev-page .mc-selbar {
+  --mc-selbar-r: 14px;
+  --mc-selbar-pad: 6px;
   gap: 6px;
-  padding: 6px 6px 6px 14px;
-  border-radius: var(--mc-r-card);
+  padding: var(--mc-selbar-pad) var(--mc-selbar-pad) var(--mc-selbar-pad) 14px;
+  border-radius: var(--mc-selbar-r);
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-pop);
 }
 html:root .mc-ev-page .mc-selbar .mc-btn {
   height: var(--mc-ctl);
   padding: 0 12px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(4px, calc(var(--mc-selbar-r) - var(--mc-selbar-pad)));
   font: 600 var(--mc-t-sm) / 1 var(--mc-font-ui);
 }
 html:root .mc-ev-page .mc-selbar .mc-rb {
   width: var(--mc-ctl);
   height: var(--mc-ctl);
+  border-radius: max(4px, calc(var(--mc-selbar-r) - var(--mc-selbar-pad)));
 }
 html:root :is(.mc-selbar-count, .mc-ev-page .mc-selbar-count) {
   font: 600 var(--mc-t-body) / 1.2 var(--mc-font-ui);
@@ -2066,6 +2194,7 @@ html:root :is(.mc-selbar-count, .mc-ev-page .mc-selbar-count) {
 
 /* Sheets, Inputs, Capture, GoTo ⌘K, Keys, Settings & Sub-sheets, Note document */
 html:root dialog.mc-sheet {
+  --mc-sheet-x-gap: 12px;
   border-radius: var(--mc-r-sheet);
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-sheet);
@@ -2075,10 +2204,11 @@ html:root dialog.mc-sheet::backdrop {
   background: var(--mc-scrim);
 }
 html:root .mc-sheet-x {
-  right: 14px;
-  top: 14px;
+  right: var(--mc-sheet-x-gap);
+  top: var(--mc-sheet-x-gap);
   width: 32px;
   height: 32px;
+  border-radius: max(6px, calc(var(--mc-r-sheet) - var(--mc-sheet-x-gap)));
 }
 html:root .mc-sheet-title {
   margin: 0 0 16px;
@@ -2129,15 +2259,16 @@ html:root .mc-capture-text {
   padding-bottom: 10px;
 }
 
-/* GoTo ⌘K palette */
+/* GoTo ⌘K palette: 20px outer sheet, 12px pad -> 8px nested field & rows */
 html:root dialog.mc-sheet.mc-goto {
-  padding: 14px;
+  --mc-goto-pad: 12px;
+  padding: var(--mc-goto-pad);
 }
 html:root .mc-goto-field {
   height: 44px;
   padding: 0 12px;
   gap: 10px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(6px, calc(var(--mc-r-sheet) - var(--mc-goto-pad)));
   background: var(--mc-well);
   box-shadow: none;
 }
@@ -2160,7 +2291,7 @@ html:root .mc-goto-row {
   min-height: 40px;
   padding: 0 10px;
   gap: 10px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: max(6px, calc(var(--mc-r-sheet) - var(--mc-goto-pad)));
   font: 500 var(--mc-t-body) / 1.25 var(--mc-font-ui);
 }
 @media (pointer: coarse) {
@@ -2379,6 +2510,10 @@ html:root .mc-token-scope .mc-choice {
 /* Note document (NoteEditor) */
 html:root .mc-note-band {
   box-shadow: none;
+}
+html:root .mc-note-band.is-unfiled {
+  background: var(--mc-notep);
+  border-bottom: 1px solid var(--mc-line);
 }
 html:root .mc-note-band .mc-rb {
   box-shadow: none;
@@ -2637,13 +2772,14 @@ html:root .mc-open-url svg {
   height: 14px;
   flex: none;
 }
-/* Butter-yellow note/description box */
+/* Neutral note/description box on Card Detail */
 html:root .mc-open-desc {
   margin: 0;
   align-self: stretch;
   padding: 12px 14px;
   border-radius: var(--mc-r-ctl);
   background: var(--mc-notep);
+  box-shadow: inset 0 0 0 1px var(--mc-line);
   color: var(--mc-ink);
   font: 400 var(--mc-t-body) / 1.5 var(--mc-font-ui);
 }
@@ -2736,10 +2872,13 @@ html:root .mc-decks {
     grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
   }
   html:root .mc-deck-list {
-    top: 16px;
+    top: var(--mc-top-fade-h, 28px);
     max-height: calc(100dvh - 168px);
     padding: 3px;
     margin: -3px;
+  }
+  html:root .mc-deck-list .mc-deck-items.is-scrolled {
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mc-top-fade-h, 28px));
   }
 }
 html:root .mc-deck-items {
@@ -2933,7 +3072,10 @@ html:root {
   --mc-builder-tray-h: 52px;
 }
 html:root .mc-builder-panel {
-  border-radius: var(--mc-r-card);
+  --mc-builder-r: 14px;
+  --mc-builder-list-pad: 6px;
+  --mc-builder-row-r: max(6px, calc(var(--mc-builder-r) - var(--mc-builder-list-pad)));
+  border-radius: var(--mc-builder-r);
   background: var(--mc-paper);
   box-shadow: var(--mc-sh-card);
 }
@@ -2948,7 +3090,7 @@ html:root .mc-builder-head {
 html:root .mc-builder-pick-btn {
   min-height: 36px;
   padding: 0 10px;
-  border-radius: var(--mc-r-ctl);
+  border-radius: var(--mc-builder-row-r, var(--mc-r-ctl));
   background: var(--mc-tint-1);
   font: 700 var(--mc-t-body) / 1.2 var(--mc-font-ui);
 }
@@ -2958,8 +3100,9 @@ html:root .mc-builder-dot {
   border-radius: 3px;
 }
 html:root .mc-builder-row {
-  border-radius: var(--mc-r-ctl);
-  padding: 4px 6px;
+  --mc-builder-row-pad: 4px;
+  border-radius: var(--mc-builder-row-r, var(--mc-r-ctl));
+  padding: var(--mc-builder-row-pad) 6px;
 }
 html:root .mc-builder-row-title {
   font: 500 var(--mc-t-sm) / 1.3 var(--mc-font-ui);
@@ -2970,7 +3113,7 @@ html:root .mc-builder-row-host {
 html:root .mc-builder-thumb {
   width: 32px;
   height: 32px;
-  border-radius: var(--mc-r-chip);
+  border-radius: max(4px, calc(var(--mc-builder-row-r, 8px) - var(--mc-builder-row-pad, 4px)));
 }
 html:root .mc-builder-action,
 html:root .mc-builder-open-link {
@@ -3145,6 +3288,8 @@ html:root .mc-auth-wm .memex-wordmark {
   /* Phone header nav: Everything | Decks cleanly in the header using the same flat segmented control */
   html:root .mc-top .mc-seg,
   html:root .mc-shell:has(.mc-phone-plus) .mc-top .mc-seg {
+    --mc-seg-r: 10px;
+    --mc-seg-pad: 3px;
     position: static;
     inset: auto;
     order: 3;
@@ -3153,9 +3298,9 @@ html:root .mc-auth-wm .memex-wordmark {
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     height: auto;
-    padding: 3px;
-    gap: 3px;
-    border-radius: 10px;
+    padding: var(--mc-seg-pad);
+    gap: var(--mc-seg-pad);
+    border-radius: var(--mc-seg-r);
     background: var(--mc-tint-1);
     box-shadow: none;
     margin-right: 0;
@@ -3167,7 +3312,7 @@ html:root .mc-auth-wm .memex-wordmark {
     padding: 0 8px;
     font: 600 var(--mc-t-body) / 38px var(--mc-font-ui);
     text-align: center;
-    border-radius: 7px;
+    border-radius: max(4px, calc(var(--mc-seg-r) - var(--mc-seg-pad)));
   }
   html:root .mc-top .mc-seg .is-on {
     background: var(--mc-thumb);
@@ -3354,14 +3499,19 @@ html:root .mc-auth-wm .memex-wordmark {
 
   /* Phone sheets & card detail */
   html:root dialog.mc-sheet {
-    border-radius: 20px 20px 0 0;
+    --mc-sheet-x-gap: 12px;
+    border-radius: var(--mc-r-sheet) var(--mc-r-sheet) 0 0;
     padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
   }
   html:root dialog.mc-sheet .mc-sheet-x {
-    right: 12px;
-    top: 12px;
+    right: var(--mc-sheet-x-gap);
+    top: var(--mc-sheet-x-gap);
     width: var(--mc-hit);
     height: var(--mc-hit);
+    border-radius: max(6px, calc(var(--mc-r-sheet) - var(--mc-sheet-x-gap)));
+  }
+  html:root .mc-update .mc-btn {
+    height: var(--mc-ctl);
   }
   html:root .mc-sheet-title {
     padding-right: 52px;

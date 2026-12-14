@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, TASKS_PATH } from '../constants/modules';
 import GoToPalette from './GoToPalette';
@@ -26,21 +26,37 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
 
   const { pathname } = useLocation();
   const phone = usePhone();
+  const shellRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const onDecks = pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`);
+
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const sync = () => {
+      const scrolled = el.scrollTop > 2;
+      el.classList.toggle('is-scrolled', scrolled);
+      shellRef.current?.classList.toggle('is-scrolled', scrolled);
+    };
+    sync();
+    el.addEventListener('scroll', sync, { passive: true });
+    return () => el.removeEventListener('scroll', sync);
+  }, [pathname]);
 
   useEffect(() => {
     // The Decks page names itself (the deck that's open); Everything names itself too (Everything or Timeline)
-    if (pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`) || pathname === EVERYTHING_PATH) return;
+    if (onDecks || pathname === EVERYTHING_PATH) return;
     const name = pathname === TASKS_PATH ? 'Tasks' : pathname === INBOX_PATH ? 'Inbox' : null;
     document.title = name ? `${name} · memex` : 'memex';
-  }, [pathname]);
+  }, [onDecks, pathname]);
 
   // Memory Cards (x01): a top bar over one scrolling column, no sidebar
   return (
-    <div className="mc-shell">
+    <div ref={shellRef} className={`mc-shell${onDecks ? ' is-decks' : ''}`}>
       <a className="mc-btn is-primary mc-skip" href="#mc-main">
         Skip to content
       </a>
-      <div className="mc-shell-main" id="mc-main" tabIndex={-1}>
+      <div ref={mainRef} className="mc-shell-main" id="mc-main" tabIndex={-1}>
         <CardsTopBar />
         {children ?? <Outlet />}
         <ShellNotices />

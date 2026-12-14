@@ -741,7 +741,7 @@ pre.mc-inbox-diff {
 
 /* The feed fades out under the hero instead of cutting entries off */
 html:root .mc-jr-paper .jr-scroll {
-  mask-image: linear-gradient(to bottom, transparent 0, #000 28px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--mc-top-fade-h, 28px));
 }
 html:root .mc-jr-paper .jr-feed {
   padding-bottom: 24px;

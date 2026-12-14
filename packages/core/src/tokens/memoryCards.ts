@@ -60,7 +60,7 @@ export interface MemoryCardsColors {
   bg: string;
   paper: string;
   well: string;
-  /** Butter-yellow paper for jots and card detail notes. */
+  /** Subtle neutral paper tint for notes, jots and card detail note boxes. */
   notePaper: string;
   /** Primary action fill (holds white text at 4.5:1). */
   primary: string;
@@ -108,7 +108,7 @@ export const MC_COLORS_LIGHT: MemoryCardsColors = {
   bg: '#e8effd',
   paper: '#ffffff',
   well: '#eef2f9',
-  notePaper: '#fff2b5',
+  notePaper: '#f6f8fc',
   primary: '#4668f5',
   primaryHover: '#3c5eea',
   primaryPress: '#3254db',
@@ -150,7 +150,7 @@ export const MC_COLORS_DARK: MemoryCardsColors = {
   bg: '#10182b',
   paper: '#1d273d',
   well: '#29354d',
-  notePaper: '#40371f',
+  notePaper: '#232e46',
   primaryInk: '#acc2ff',
   goldHover: '#ffd34d',
   goldPress: '#ffdc70',
