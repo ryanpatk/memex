@@ -128,13 +128,15 @@ const SharedDeckPage = () => {
           <section className={`mc-deck mc-density-${density}${work ? ' is-work' : ''}`} aria-labelledby="mc-shared-name">
             <header className="mc-deck-head">
               <div className="mc-deck-titles">
-                <p className="mc-lab mc-shared-kicker">Shared read-only deck</p>
+                <p className="mc-lab mc-shared-kicker">
+                  <span className="mc-shared-count-badge">
+                    {n} link{n === 1 ? '' : 's'}
+                  </span>
+                  <span>Shared read-only deck</span>
+                </p>
                 <h1 id="mc-shared-name" className="mc-deck-name">
                   {deck.name}
                 </h1>
-                <p className="mc-lab mc-deck-meta">
-                  {n} link{n === 1 ? '' : 's'}
-                </p>
               </div>
               <div className="mc-deck-actions">
                 <button

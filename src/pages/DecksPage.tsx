@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import {
+  cardPicture,
   compileQuery,
   deckFollows,
   decksByRecent,
@@ -64,6 +65,10 @@ const SHOWN_ICONS = 5;
 const DeckItem = ({ deck, count, links, follows, color, current, href, onAdd }: DeckItemProps) => {
   const [over, setOver] = useState(false);
   const accepts = (event: DragEvent) => event.dataTransfer.types.includes(ITEM_DRAG_TYPE);
+  const covers = links
+    .map((link) => ({ id: link.id, pic: cardPicture(link) }))
+    .filter((item): item is { id: string; pic: string } => Boolean(item.pic))
+    .slice(0, 3);
   return (
     <li
       className={`mc-deck-item${current ? ' is-on' : ''}${over ? ' is-drop' : ''}`}
@@ -89,16 +94,25 @@ const DeckItem = ({ deck, count, links, follows, color, current, href, onAdd }: 
     >
       <Link to={href} className="mc-deck-item-link" aria-current={current ? 'page' : undefined}>
         <span className="mc-deck-item-body">
+          {covers.length > 0 && (
+            <span className="mc-deck-fan" aria-hidden="true">
+              {covers.map(({ id, pic }) => (
+                <img key={id} src={pic} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />
+              ))}
+            </span>
+          )}
           <span className="mc-deck-item-name">{deck.name}</span>
-          <span className="mc-deck-item-favs" aria-hidden="true">
-            {links.slice(0, SHOWN_ICONS).map((link) => (
-              <span key={link.id} className="mc-deck-item-fav">
-                {link.favicon_url ? <img src={link.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" /> : getHostname(link.url).charAt(0).toUpperCase()}
-              </span>
-            ))}
-            {links.length > SHOWN_ICONS && <span className="mc-deck-item-more">+{links.length - SHOWN_ICONS}</span>}
-            {count === 0 && <span className="mc-deck-item-more">{follows ? 'Nothing matches yet' : 'No cards yet'}</span>}
-          </span>
+          {covers.length === 0 && (
+            <span className="mc-deck-item-favs" aria-hidden="true">
+              {links.slice(0, SHOWN_ICONS).map((link) => (
+                <span key={link.id} className="mc-deck-item-fav">
+                  {link.favicon_url ? <img src={link.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" /> : getHostname(link.url).charAt(0).toUpperCase()}
+                </span>
+              ))}
+              {links.length > SHOWN_ICONS && <span className="mc-deck-item-more">+{links.length - SHOWN_ICONS}</span>}
+              {count === 0 && <span className="mc-deck-item-more">{follows ? 'Nothing matches yet' : 'No cards yet'}</span>}
+            </span>
+          )}
         </span>
         <span className="mc-lb">
           <span>{follows ?? 'Hand-picked'}</span>

@@ -225,6 +225,11 @@ const OpenCardSheet = ({
                     )}
                   </div>
                 )}
+                <a className="mc-open-url" href={link.url} target="_blank" rel="noopener noreferrer">
+                  {link.favicon_url && <img src={link.favicon_url} alt="" width={16} height={16} referrerPolicy="no-referrer" />}
+                  <span translate="no">{link.url.replace(/^https?:\/\//, '')}</span>
+                  <ArrowUpRight aria-hidden="true" />
+                </a>
                 <p className="mc-lab">
                   <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
                 </p>
@@ -232,6 +237,11 @@ const OpenCardSheet = ({
             ) : (
               <>
                 <h2 className={`mc-h1 mc-open-title${title.length > 180 ? ' is-very-long' : title.length > 80 ? ' is-long' : ''}`}>{title}</h2>
+                <a className="mc-open-url" href={link.url} target="_blank" rel="noopener noreferrer">
+                  {link.favicon_url && <img src={link.favicon_url} alt="" width={16} height={16} referrerPolicy="no-referrer" />}
+                  <span translate="no">{link.url.replace(/^https?:\/\//, '')}</span>
+                  <ArrowUpRight aria-hidden="true" />
+                </a>
                 <p className="mc-lab">
                   <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
                 </p>
@@ -255,6 +265,19 @@ const OpenCardSheet = ({
               >
                 Open <ArrowUpRight aria-hidden="true" />
               </a>
+              <button
+                type="button"
+                className="mc-open-pin-btn"
+                aria-pressed={isPinned}
+                aria-label={isPinned ? 'Pinned' : 'Pin card'}
+                onClick={togglePin}
+              >
+                <Pin aria-hidden="true" />
+                <span className="mc-swap">
+                  <span aria-hidden={isPinned || undefined}>Pin card</span>
+                  <span aria-hidden={!isPinned || undefined}>Pinned</span>
+                </span>
+              </button>
               <Menu
                 label="Card actions"
                 align="start"

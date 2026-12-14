@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckSquare, Copy, EyeOff, GripVertical, Link2, MoreHorizontal, Snowflake, StickyNote, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeft, CheckSquare, Columns2, Copy, EyeOff, GripVertical, Link2, MoreHorizontal, Snowflake, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import {
   DENSITIES,
   DENSITY_LABELS,
@@ -30,7 +30,7 @@ import {
   type StreamItem,
 } from '@memex/core';
 import { addToDeck, freezeDeck, hideInDeck, markDeckOpened, putBackInDeck, removeFromDeck, renameDeck, reorderDeck, setDeckRowHidden, unhideInDeck, updateDeck } from '../../data/writes';
-import { DECKS_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
+import { DECKS_PATH, EVERYTHING_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
 import { usePhone } from '../../hooks/usePhone';
 import { useDensity, useDensityKeyTarget, useWorkMode } from '../../utils/density';
 import { openAll, openOne } from '../../utils/openAll';
@@ -367,6 +367,10 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
           <button type="button" className="mc-btn is-primary mc-deck-open" onClick={open} disabled={n === 0} aria-keyshortcuts="Meta+Enter">
             Open {n} tab{n === 1 ? '' : 's'}
           </button>
+          <Link to={`${EVERYTHING_PATH}?view=grid&build=${encodeURIComponent(deck.id)}`} className="mc-btn mc-deck-add-cards">
+            <Columns2 aria-hidden="true" />
+            Add cards
+          </Link>
           <ToggleGroup<Density>
             label="Density for this deck"
             value={density}

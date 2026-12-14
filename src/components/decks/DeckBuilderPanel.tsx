@@ -333,6 +333,12 @@ const DeckBuilderPanel = ({
         className={`mc-builder-tray${expanded ? ' is-expanded' : ''}${dragOver ? ' is-drop' : ''}`}
         style={{ '--mc-builder-c': activeColor } as CSSProperties}
         aria-label="Building deck"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && expanded) {
+            event.preventDefault();
+            setExpanded(false);
+          }
+        }}
         {...dropProps}
       >
         <div className="mc-builder-tray-bar">
@@ -437,10 +443,10 @@ const DeckBuilderPanel = ({
             {activeDeck && links.length > 0 && (
               <button
                 type="button"
-                className="mc-builder-action"
+                className="mc-builder-action is-primary"
                 onClick={() => openAll(links, { name: activeDeck.name, say: flash, onOpened: () => markDeckOpened(activeDeck.id) })}
               >
-                <ExternalLink aria-hidden="true" /> Open
+                <ExternalLink aria-hidden="true" /> Open {links.length}
               </button>
             )}
             {activeDeck && (
