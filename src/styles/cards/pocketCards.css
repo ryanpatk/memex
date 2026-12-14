@@ -1012,8 +1012,8 @@ html:root .mc-ev-page .memex-stream-body.mc-stream {
 /* ---------- Cards: Fix 3 (continuous outer soft edge), 1:1 Compact, butter jots ---------- */
 
 html:root .memex-masonry.mc-grid {
-  column-gap: 16px;
-  row-gap: 16px;
+  column-gap: var(--mc-cozy-gap);
+  row-gap: var(--mc-cozy-gap);
 }
 html:root .memex-masonry.mc-grid:where(.mc-density-compact *) {
   column-gap: var(--mc-grid-gap);
@@ -1507,6 +1507,30 @@ html:root .mc-ev-page.is-timeline {
   min-height: 0;
   height: auto;
   padding-bottom: 0;
+}
+/* Match Cozy's outer gutters (--mc-page-x) and card-to-card rhythm (--mc-cozy-gap)
+   at every width: no centered 1040px inset, no extra paper padding, no viewport bleed. */
+html:root .mc-jr-paper.mc-ev-timeline {
+  max-width: none;
+  margin-inline: 0;
+  padding: 0;
+}
+html:root .mc-ev-timeline .jr-scroll {
+  margin-inline: calc(-1 * var(--mc-page-x));
+  padding-inline: var(--mc-page-x);
+}
+html:root .mc-ev-timeline .jr-feed {
+  gap: var(--mc-cozy-gap);
+  padding: var(--mc-cozy-gap) 0;
+}
+html:root .mc-ev-timeline .jr-day {
+  margin: calc(var(--mc-cozy-gap) / 2) 0 0;
+}
+html:root .mc-ev-timeline .jr-entry--jot.is-cont {
+  margin-top: calc(-1 * var(--mc-cozy-gap) + 4px);
+}
+html:root .jr-actions:empty {
+  display: none;
 }
 html:root .jr-day span {
   font: 600 var(--mc-t-lab) / 1.2 var(--mc-font-ui);
@@ -3248,6 +3272,7 @@ html:root .mc-auth-wm .memex-wordmark {
     --mc-t-hero: var(--mc-t-hero-m);
     --mc-t-h3: 16px;
     --mc-phone-bar: 64px;
+    --mc-cozy-gap: 10px;
   }
   html:root .mc-top {
     flex-wrap: wrap;
@@ -3440,8 +3465,8 @@ html:root .mc-auth-wm .memex-wordmark {
   /* Phone grid spacing */
   html:root .memex-masonry.mc-grid,
   html:root .memex-masonry.mc-grid:where(.mc-density-compact *) {
-    column-gap: 10px;
-    row-gap: 10px;
+    column-gap: var(--mc-cozy-gap);
+    row-gap: var(--mc-cozy-gap);
   }
 
   /* Phone builder tray: flush edge-to-edge right above the bottom search/save field */

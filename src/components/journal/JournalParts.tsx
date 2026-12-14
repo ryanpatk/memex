@@ -392,7 +392,7 @@ const EntryShell = ({
   >
     <div className="jr-entry-row">
       {children}
-      <div className="jr-actions">{actions}</div>
+      {actions && <div className="jr-actions">{actions}</div>}
     </div>
     {/* A held jot's filing row (same place, same author as the rest of its thought) shows once, at the end */}
     {!held && <Filing entry={entry} filer={filer} handlers={handlers} scopeSpaceId={scopeSpaceId} />}
@@ -449,15 +449,17 @@ const RunView = ({ run, spaces, handlers, scopeSpaceId }: { run: Run; spaces: Jo
             </button>
           )}
         </div>
-        <div className="jr-actions">
-          <FileMenu
-            keys={run.entries.map((e) => e.id)}
-            label={`${run.entries.length} ${run.entries.length === 1 ? run.source.one : run.source.many} from ${run.source.label}`}
-            inSpaces={allIn}
-            spaces={spaces}
-            handlers={handlers}
-          />
-        </div>
+        {!handlers.noFiling && (
+          <div className="jr-actions">
+            <FileMenu
+              keys={run.entries.map((e) => e.id)}
+              label={`${run.entries.length} ${run.entries.length === 1 ? run.source.one : run.source.many} from ${run.source.label}`}
+              inSpaces={allIn}
+              spaces={spaces}
+              handlers={handlers}
+            />
+          </div>
+        )}
       </div>
       {filedIn.length > 0 && (
         <div className="jr-filing">
@@ -646,7 +648,7 @@ const CardsEntry = ({
   found?: boolean;
 }) => {
   const shell = { entry: part, filer, handlers, scopeSpaceId, found };
-  const actions = <FileAction entry={part} spaces={spaces} handlers={handlers} />;
+  const actions = handlers.noFiling ? null : <FileAction entry={part} spaces={spaces} handlers={handlers} />;
   if (part.kind === 'task') {
     return (
       <EntryShell {...shell} className="jr-entry--task mc-jr-entry" actions={actions}>

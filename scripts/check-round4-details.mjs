@@ -518,6 +518,74 @@ try {
       JSON.stringify(listGutter),
     );
   }
+
+  // ── 9. Journal/Timeline spacing matches Cozy (gutters & gaps within 1px at 390 and 1440) ──
+  await evaluate(`localStorage.setItem('memex.density', 'cozy')`);
+  for (const [w, h, mobile] of [
+    [390, 844, true],
+    [1440, 900, false],
+  ]) {
+    await size(w, h, mobile);
+    await go('/everything?view=grid');
+    await waitForCards();
+    await sleep(250);
+    const cozyMetrics = await evaluate(`(() => {
+      const vw = window.innerWidth;
+      const cells = [...document.querySelectorAll('.mc-grid .memex-masonry-cell')].map((c) => c.getBoundingClientRect());
+      const left = Math.min(...cells.map((r) => r.left));
+      const right = vw - Math.max(...cells.map((r) => r.right));
+      const col0 = cells.filter((r) => Math.abs(r.left - left) < 2).sort((a, b) => a.top - b.top);
+      const gap = col0.length > 1 ? col0[1].top - col0[0].bottom : null;
+      return { left: Number(left.toFixed(2)), right: Number(right.toFixed(2)), gap: gap !== null ? Number(gap.toFixed(2)) : null };
+    })()`);
+
+    await go('/everything?view=timeline');
+    await sleep(400);
+    const timelineMetrics = await evaluate(`(() => {
+      const vw = window.innerWidth;
+      const main = document.querySelector('.mc-shell-main');
+      const scroll = document.querySelector('.jr-scroll');
+      const entries = [...document.querySelectorAll('.jr-feed > .jr-entry')];
+      const cards = [...document.querySelectorAll('.jr-feed .mc-jr-card')];
+      const entryRects = entries.map((e) => e.getBoundingClientRect());
+      const cardRects = cards.map((c) => c.getBoundingClientRect());
+      const left = Math.min(...entryRects.map((r) => r.left));
+      const right = vw - Math.max(...entryRects.map((r) => r.right));
+      const cardLeft = cardRects.length ? Math.min(...cardRects.map((r) => r.left)) : left;
+      const cardRight = cardRects.length ? vw - Math.max(...cardRects.map((r) => r.right)) : right;
+      const gaps = [];
+      for (let i = 1; i < entries.length; i++) {
+        const prev = entries[i - 1];
+        const curr = entries[i];
+        if (curr.classList.contains('is-cont') || prev.nextElementSibling !== curr) continue;
+        gaps.push(Number((curr.getBoundingClientRect().top - prev.getBoundingClientRect().bottom).toFixed(2)));
+      }
+      return {
+        left: Number(left.toFixed(2)),
+        right: Number(right.toFixed(2)),
+        cardLeft: Number(cardLeft.toFixed(2)),
+        cardRight: Number(cardRight.toFixed(2)),
+        gap: gaps[0] ?? null,
+        overflow: document.documentElement.scrollWidth - vw,
+        outerScrollDiff: main ? main.scrollHeight - main.clientHeight : null,
+        hasFadeMask: Boolean(scroll && getComputedStyle(scroll).maskImage.includes('linear-gradient')),
+      };
+    })()`);
+
+    const leftOk = Math.abs(timelineMetrics.left - cozyMetrics.left) <= 1 && Math.abs(timelineMetrics.cardLeft - cozyMetrics.left) <= 1;
+    const rightOk =
+      Math.abs(timelineMetrics.right - cozyMetrics.right) <= 1 &&
+      (!mobile || Math.abs(timelineMetrics.cardRight - cozyMetrics.right) <= 1);
+    const gapOk =
+      cozyMetrics.gap !== null &&
+      timelineMetrics.gap !== null &&
+      Math.abs(timelineMetrics.gap - cozyMetrics.gap) <= 1;
+    check(
+      `9. Journal/Timeline (${w}px): gutters and card gaps match Cozy within 1px`,
+      leftOk && rightOk && gapOk && timelineMetrics.overflow <= 0 && timelineMetrics.outerScrollDiff <= 1 && timelineMetrics.hasFadeMask,
+      JSON.stringify({ cozy: cozyMetrics, timeline: timelineMetrics }),
+    );
+  }
 } catch (error) {
   check('script ran without throwing', false, error.message);
 }
