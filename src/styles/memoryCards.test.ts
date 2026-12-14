@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   MC_COLORS_DARK,
@@ -11,6 +13,8 @@ import {
   type MemoryCardsColors,
 } from '@memex/core';
 import css from './cards/tokens.css?raw';
+
+const round4Css = readFileSync(resolve(process.cwd(), 'design/explorations/round-4/tokens.css'), 'utf8');
 
 /*
  * @memex/core's Memory Cards constants are a copy of cards/tokens.css for
@@ -35,18 +39,36 @@ const COLOR_VARS: Record<keyof Omit<MemoryCardsColors, 'noteTint'>, string> = {
   muted: 'mut',
   faint: 'faint',
   line: 'line',
+  lineStrong: 'line-strong',
   bg: 'bg-base',
   paper: 'paper',
   well: 'well',
   notePaper: 'notep',
   primary: 'pri',
+  primaryHover: 'pri-hover',
+  primaryPress: 'pri-press',
   primaryInk: 'pri-ink',
+  accent: 'accent',
+  accentHover: 'accent-hover',
+  accentPress: 'accent-press',
+  gold: 'gold',
+  goldHover: 'gold-hover',
+  goldPress: 'gold-press',
+  onGold: 'on-gold',
+  goldSoft: 'gold-soft',
+  onGoldSoft: 'on-gold-soft',
+  link: 'link',
+  linkVisited: 'link-visited',
   ring: 'ring',
+  selBg: 'sel-bg',
   ok: 'ok',
   warn: 'warn',
   error: 'err',
   errorBg: 'err-bg',
   toast: 'toast',
+  onToast: 'on-toast',
+  toastAction: 'toast-action',
+  toastWarn: 'toast-warn',
   agent: 'agent',
   agentBg: 'agent-bg',
   onColor: 'on-c',
@@ -94,5 +116,38 @@ describe('Memory Cards tokens match cards/tokens.css', () => {
 
   it('nothing smaller than the label size', () => {
     expect(Math.min(...Object.values(MC_TYPE))).toBe(MC_TYPE.label);
+  });
+
+  it('stays in sync with Round 4 exploration tokens', () => {
+    const xVars = (selector: string) => {
+      const start = round4Css.indexOf(`${selector} {`);
+      expect(start, selector).toBeGreaterThan(-1);
+      const body = round4Css.slice(start, round4Css.indexOf('\n}', start));
+      return Object.fromEntries([...body.matchAll(/--x-([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().toLowerCase()]));
+    };
+    const r4Light = xVars("html[data-lab='round-4']");
+    const r4Dark = { ...r4Light, ...xVars("html[data-lab='round-4'][data-theme='dark']") };
+    const pairs: [keyof MemoryCardsColors, string][] = [
+      ['bg', 'bg'],
+      ['paper', 'paper'],
+      ['well', 'well'],
+      ['notePaper', 'note'],
+      ['ink', 'ink'],
+      ['muted', 'ink-2'],
+      ['faint', 'ink-3'],
+      ['line', 'line'],
+      ['lineStrong', 'line-strong'],
+      ['primary', 'pri'],
+      ['accent', 'accent'],
+      ['gold', 'gold'],
+      ['onGold', 'on-gold'],
+      ['link', 'link'],
+      ['linkVisited', 'link-visited'],
+      ['onColor', 'strip-ink'],
+    ];
+    for (const [mcKey, xKey] of pairs) {
+      expect(MC_COLORS_LIGHT[mcKey].toString().toLowerCase(), `light ${mcKey}`).toBe(r4Light[xKey]);
+      expect(MC_COLORS_DARK[mcKey].toString().toLowerCase(), `dark ${mcKey}`).toBe(r4Dark[xKey]);
+    }
   });
 });

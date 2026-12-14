@@ -47,6 +47,11 @@ export function applyCanvasColor(colorId: CanvasColorId): void {
 
   root.setProperty('--bookmark-experiment-bg', buildCanvasGradient(baseColor, dark));
   root.setProperty('--bookmark-canvas-base', baseColor);
+  if (colorId === DEFAULT_CANVAS_COLOR_ID) {
+    root.removeProperty('--mc-canvas-tint');
+  } else {
+    root.setProperty('--mc-canvas-tint', baseColor);
+  }
   applyThemeSurfaceColors(surfaces);
 
   const stops = getCanvasGradientStops(baseColor, dark);
