@@ -32,6 +32,23 @@ html:root[data-lab='round-4'] {
     outline-offset: var(--x-ring-off);
   }
 
+  /* The field owns the ring. Standalone inputs keep their own focus indicator. */
+  .mc-field, .mc-inp {
+    transition: none;
+  }
+  :is(.r4-search label, .mc-field):focus-within {
+    outline: none;
+    box-shadow: inset 0 0 0 var(--x-ring-w) var(--x-ring);
+  }
+  :is(.r4-search label, .mc-field) :is(input, textarea):focus {
+    outline: none;
+    box-shadow: none;
+  }
+  .mc-inp:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 var(--x-ring-w) var(--x-ring);
+  }
+
   /* ---------- The wordmark and its stack ---------- */
   .mc-wm {
     position: relative;
@@ -130,7 +147,10 @@ html:root[data-lab='round-4'] {
       object-fit: cover;
     }
   }
-  .mc-card:not(.is-selected, .is-loading) {
+  /* Keep the hairline outside the card so a full-width footer cannot cover it.
+     Match the compact kit's specificity for every card kind. */
+  .mc-card:not(.is-selected, .is-loading),
+  .mc-density-compact .mc-card:not(.is-selected, .is-loading) {
     box-shadow: var(--x-sh-card);
     overflow: hidden;
   }
@@ -324,7 +344,7 @@ html:root[data-lab='round-4'] {
     padding: 0;
   }
   /* A leading icon sits 2px closer to its edge than the word does to its own. */
-  .r4-btn:has(> svg:first-child):not(.is-icon) {
+  .r4-btn:has(> svg:first-child):not(.is-icon, .is-gold) {
     padding-left: 10px;
   }
   .r4-btn[aria-pressed='true']:not(.is-gold, .is-primary) {
@@ -904,9 +924,6 @@ html:root[data-lab='round-4'] {
       /* A field's edge is how you find it: 3:1 against what is around it */
       box-shadow: inset 0 0 0 1px var(--x-line-strong);
       cursor: text;
-      &:focus-within {
-        box-shadow: inset 0 0 0 2px var(--x-ring);
-      }
     }
     input {
       flex: 1;
@@ -920,6 +937,26 @@ html:root[data-lab='round-4'] {
     input::placeholder {
       color: var(--x-ink-3);
       opacity: 1;
+    }
+  }
+  @media (min-width: 901px) {
+    /* The 48px field leaves 10px on three sides of the 28px shortcut. */
+    .r4-search label:has(.r4-kbd) {
+      --key-inset: 10px;
+      padding-right: var(--key-inset);
+      .r4-kbd {
+        width: calc(var(--x-field) - 2 * var(--key-inset));
+        height: calc(var(--x-field) - 2 * var(--key-inset));
+        border-radius: calc(var(--x-r-3) - var(--key-inset));
+        font-size: 15px;
+      }
+    }
+    .mc-ev-field.is-empty .mc-kb {
+      min-width: 28px;
+      height: 28px;
+      line-height: 28px;
+      font-size: 15px;
+      border-radius: 2px;
     }
   }
   .r4-filter {
@@ -2253,6 +2290,11 @@ html:root[data-lab='round-4'] {
   }
   /* Forced colours drop fills and shadows: give every control back an edge */
   @media (forced-colors: active) {
+    /* High contrast mode suppresses box shadows. */
+    :is(.r4-search label, .mc-field):focus-within,
+    .mc-inp:focus-visible {
+      outline: var(--x-ring-w) solid Highlight;
+    }
     :is(.r4-btn, .r4-plus, .r4-pin, .r4-add-face, .r4-seg, .r4-chip, .r4-label, .mc-card, .r4-sheet, .r4-pane) {
       border: 1px solid CanvasText;
     }
