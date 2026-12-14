@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Plus, Search } from 'lucide-react';
-import type { StreamItem } from '@memex/core';
+import type { LinkWithTag, StreamItem } from '@memex/core';
 import { useJournal } from '../../hooks/useJournal';
 import { useStableList } from '../../hooks/useStableKeyedList';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
@@ -30,9 +30,12 @@ interface TimelineViewProps {
   /** How many entries the feed shows, once they're in. */
   onCount: (count: number | undefined) => void;
   onClear: () => void;
+  onAddToDeck?: (link: LinkWithTag, anchor: HTMLElement | null) => void;
+  onBackgroundOpen?: (link: LinkWithTag) => void;
+  onCopyLink?: (link: LinkWithTag) => void;
 }
 
-const TimelineView = ({ filtered, itemsByKey, itemTest, jotTest, flash, dismiss, onCount, onClear }: TimelineViewProps) => {
+const TimelineView = ({ filtered, itemsByKey, itemTest, jotTest, flash, dismiss, onCount, onClear, onAddToDeck, onBackgroundOpen, onCopyLink }: TimelineViewProps) => {
   const { isLoading, loadState, refetch, spaces, entries, filer } = useJournal();
 
   const rawShown = useMemo(() => {
@@ -61,6 +64,9 @@ const TimelineView = ({ filtered, itemsByKey, itemTest, jotTest, flash, dismiss,
         isLoading={isLoading}
         label="Timeline"
         noFiling
+        onAddToDeck={onAddToDeck}
+        onBackgroundOpen={onBackgroundOpen}
+        onCopyLink={onCopyLink}
         flash={flash}
         dismiss={dismiss}
         failure={loadState === 'failed' ? <LoadErrorState what="your timeline" onRetry={refetch} /> : undefined}

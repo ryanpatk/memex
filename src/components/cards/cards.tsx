@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Check, Copy, ExternalLink, Layers, MoreHorizontal, Plus } from 'lucide-react';
 import {
   type LinkWithTag,
@@ -445,6 +445,10 @@ interface TaskMemoryCardProps {
   onActivate?: (task: TaskWithTags) => void;
   selected?: boolean;
   selectionMode?: boolean;
+  /** Optional time-of-day stamp in the Timeline footer strip. */
+  metaDate?: string;
+  /** Skip setting data-item-key when wrapped by an outer EntryShell that already carries it. */
+  omitItemKey?: boolean;
 }
 
 /** A task as a card: a big check, the title, its due chip. */
@@ -455,13 +459,16 @@ const TaskMemoryCardBase = ({
   onActivate,
   selected = false,
   selectionMode = false,
+  metaDate,
+  omitItemKey = false,
 }: TaskMemoryCardProps) => (
   <MemoryCard
     kind="task"
     title={task.title}
     label={label}
     meta="task"
-    itemKey={itemKey('task', task.id)}
+    metaDate={metaDate}
+    itemKey={omitItemKey ? undefined : itemKey('task', task.id)}
     onActivate={onActivate ? () => onActivate(task) : undefined}
     selected={selected}
     selectionMode={selectionMode}
@@ -498,19 +505,39 @@ interface JotMemoryCardProps {
   jot: SelfMessage;
   label: CardLabel;
   onActivate?: (jot: SelfMessage) => void;
+  onDoubleClick?: () => void;
+  actions?: ReactNode;
+  className?: string;
+  hideLabelStrip?: boolean;
+  omitItemKey?: boolean;
   selected?: boolean;
   selectionMode?: boolean;
 }
 
-/** A jot: full colour, the words big, the time on the label. */
-const JotMemoryCardBase = ({ jot, label, onActivate, selected = false, selectionMode = false }: JotMemoryCardProps) => (
+/** A jot: neutral paper card, the words big, the time on the shared label strip. */
+const JotMemoryCardBase = ({
+  jot,
+  label,
+  onActivate,
+  onDoubleClick,
+  actions,
+  className,
+  hideLabelStrip = false,
+  omitItemKey = false,
+  selected = false,
+  selectionMode = false,
+}: JotMemoryCardProps) => (
   <MemoryCard
     kind="jot"
+    className={className}
     title={jot.body}
     label={label}
     meta={timeOf(jot.created_at)}
-    itemKey={`jot:${jot.id}`}
+    itemKey={omitItemKey ? undefined : `jot:${jot.id}`}
     onActivate={onActivate ? () => onActivate(jot) : undefined}
+    onDoubleClick={onDoubleClick}
+    actions={actions}
+    hideLabelStrip={hideLabelStrip}
     selected={selected}
     selectionMode={selectionMode}
     isNew={useJustSaved(jot.save_state)}

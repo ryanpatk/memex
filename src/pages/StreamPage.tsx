@@ -2149,6 +2149,9 @@ const StreamPage = () => {
           dismiss={dismissToast}
           onCount={setTimelineCount}
           onClear={clearSearch}
+          onAddToDeck={handleCardAddToDeck}
+          onBackgroundOpen={handleCardBackgroundOpen}
+          onCopyLink={handleCardCopyLink}
         />
       );
     } else if (loadState === 'failed') {

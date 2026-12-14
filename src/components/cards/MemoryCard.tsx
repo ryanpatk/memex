@@ -43,6 +43,10 @@ export interface MemoryCardProps {
   actions?: ReactNode;
   ariaLabel?: string;
   done?: boolean;
+  /** Double-click handler (e.g. inline jot editing in the Timeline). */
+  onDoubleClick?: () => void;
+  /** Hide the bottom label strip (used for held middle jots in a stacked thought). */
+  hideLabelStrip?: boolean;
   /** Ref for the root (picture cards hold their size while on screen). */
   rootRef?: (node: HTMLElement | null) => void;
 }
@@ -77,6 +81,8 @@ const MemoryCard = ({
   actions,
   ariaLabel,
   done = false,
+  onDoubleClick,
+  hideLabelStrip = false,
   rootRef,
 }: MemoryCardProps) => {
   const interactive = typeof onActivate === 'function';
@@ -128,6 +134,7 @@ const MemoryCard = ({
       data-item-key={itemKey}
       {...(itemKey ? dragAttrs(itemKey, title) : {})}
       onClick={handleClick}
+      onDoubleClick={onDoubleClick}
       onKeyDown={handleKeyDown}
     >
       {pinned && (
@@ -161,7 +168,7 @@ const MemoryCard = ({
         </div>
       )}
       {agent && !textKind && kind !== 'task' && <AgentBadge name={agent} />}
-      <LabelStrip label={label} meta={meta} metaIcon={metaIcon} date={metaDate} />
+      {!hideLabelStrip && <LabelStrip label={label} meta={meta} metaIcon={metaIcon} date={metaDate} />}
       {selectionMode ? (
         <span className={`mc-tick${selected ? '' : ' is-off'}`} aria-hidden="true">
           <Check />

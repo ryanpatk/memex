@@ -8,10 +8,13 @@ import {
   type Entry,
   type Filer,
   type JournalSpace,
+  type LinkWithTag,
   type SelfMessage,
   type TaskWithTags,
 } from '@memex/core';
 import { useAddToSpace } from '../../hooks/useAddToSpace';
+import { useDeckLabels } from '../../hooks/useDeckLabels';
+import { usePins } from '../../hooks/usePins';
 import { useRemoveFromSpace } from '../../hooks/useRemoveFromSpace';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import { useAllLinks } from '../../hooks/useLinks';
@@ -65,6 +68,10 @@ interface JournalFeedProps {
   dismiss: () => void;
   /** Everything's Timeline: no filing menus or suggestions. */
   noFiling?: boolean;
+  /** Shared link card actions matching Everything's grid cards. */
+  onAddToDeck?: (link: LinkWithTag, anchor: HTMLElement | null) => void;
+  onBackgroundOpen?: (link: LinkWithTag) => void;
+  onCopyLink?: (link: LinkWithTag) => void;
 }
 
 /** The feed while it loads: where the last few entries will sit. */
@@ -77,11 +84,13 @@ const FeedSkeleton = () => (
 );
 
 const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
-  ({ entries, spaces, filer, isLoading, scope, empty, failure, label, flash, dismiss, noFiling = false }, ref) => {
+  ({ entries, spaces, filer, isLoading, scope, empty, failure, label, flash, dismiss, noFiling = false, onAddToDeck, onBackgroundOpen, onCopyLink }, ref) => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const jotParam = searchParams.get(JOT_PARAM);
     const { data: allLinks } = useAllLinks();
+    const { labelFor } = useDeckLabels();
+    const pinsApi = usePins(scope?.id ?? null);
     const addToSpace = useAddToSpace(flash);
     const removeFromSpace = useRemoveFromSpace(flash);
 
@@ -379,6 +388,7 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
       [dismiss, flash],
     );
 
+    const isLinkPinned = pinsApi.isPinned;
     const handlers = useMemo<JournalHandlers>(
       () => ({
         onFile: handleFile,
@@ -391,8 +401,13 @@ const JournalFeed = forwardRef<JournalFeedHandle, JournalFeedProps>(
         onDeleteJot: handleDeleteJot,
         onEditJot: handleEditJot,
         onOpenLink: (link) => openLink(link.id),
+        labelFor,
+        isPinned: isLinkPinned,
+        onAddToDeck,
+        onBackgroundOpen,
+        onCopyLink,
       }),
-      [convertJot, handleDeleteJot, handleEditJot, handleFile, handleToggleTask, handleUnfile, noFiling, openLink, openNote],
+      [convertJot, handleDeleteJot, handleEditJot, handleFile, handleToggleTask, handleUnfile, isLinkPinned, labelFor, noFiling, onAddToDeck, onBackgroundOpen, onCopyLink, openLink, openNote],
     );
 
     return (

@@ -18,8 +18,10 @@ import {
 } from '@memex/core';
 import { getInitials } from '../../utils/streamCardFormat';
 import { dragAttrs } from '../../utils/itemDrag';
-import { LinkMemoryCard, NoteMemoryCard, DueChip } from '../cards/cards';
-import { AgentBadge } from '../cards/MemoryCard';
+import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../cards/cards';
+import LabelStrip, { type CardLabel } from '../cards/LabelStrip';
+import { SiteIcon } from '../cards/SiteIcons';
+import { siteBrandOf } from '../cards/siteBrand';
 import Popover from '../cards/Popover';
 import { entryLabel } from '../cards/journal/entryLabel';
 
@@ -49,6 +51,14 @@ export interface JournalHandlers {
   onEditJot?: (jot: SelfMessage, body: string) => void;
   /** Memory Cards: open a link's card (the centred card on Cards). */
   onOpenLink?: (link: LinkWithTag) => void;
+  /** Shared deck labels (Everything's Timeline uses the same deck strip labels as Cozy). */
+  labelFor?: (key: string) => CardLabel;
+  /** Shared pin status (Everything's Timeline shows the same gold pin badge as Cozy). */
+  isPinned?: (linkId: string) => boolean;
+  /** Shared card menu actions on Timeline link cards. */
+  onAddToDeck?: (link: LinkWithTag, anchor: HTMLElement | null) => void;
+  onBackgroundOpen?: (link: LinkWithTag) => void;
+  onCopyLink?: (link: LinkWithTag) => void;
 }
 
 interface PartProps {
@@ -67,13 +77,6 @@ interface PartProps {
 }
 
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const fullFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-const Time = ({ at }: { at: string }) => (
-  <time className="jr-time" dateTime={at} title={fullFmt.format(new Date(at))}>
-    {timeFmt.format(new Date(at))}
-  </time>
-);
 
 const hue = (space: JournalSpace) => ({ '--hue': space.color }) as CSSProperties;
 
@@ -131,10 +134,12 @@ const Picture = ({ link, className }: { link: LinkWithTag; className?: string })
 const Menu = ({
   label,
   icon,
+  buttonClassName = 'memex-icon-button is-compact',
   children,
 }: {
   label: string;
   icon: ReactNode;
+  buttonClassName?: string;
   children: (close: () => void) => ReactNode;
 }) => {
   const [open, setOpen] = useState(false);
@@ -184,7 +189,7 @@ const Menu = ({
       <button
         ref={setButton}
         type="button"
-        className="memex-icon-button is-compact"
+        className={buttonClassName}
         aria-label={label}
         title={label}
         aria-haspopup="menu"
@@ -266,8 +271,18 @@ const FileMenu = ({
   </Menu>
 );
 
-const JotMenu = ({ jot, handlers, onEdit }: { jot: SelfMessage; handlers: JournalHandlers; onEdit?: () => void }) => (
-  <Menu label="Jot actions" icon={<Ellipsis aria-hidden="true" />}>
+const JotMenu = ({
+  jot,
+  handlers,
+  onEdit,
+  buttonClassName = 'mc-rb is-small',
+}: {
+  jot: SelfMessage;
+  handlers: JournalHandlers;
+  onEdit?: () => void;
+  buttonClassName?: string;
+}) => (
+  <Menu label="Jot actions" icon={<Ellipsis aria-hidden="true" />} buttonClassName={buttonClassName}>
     {(close) => (
       <>
         {onEdit && (
@@ -305,53 +320,34 @@ const JotMenu = ({ jot, handlers, onEdit }: { jot: SelfMessage; handlers: Journa
 /* Filing row                                                          */
 /* ------------------------------------------------------------------ */
 
-const SpaceChip = ({ space }: { space: JournalSpace }) => (
-  <span className="jr-chip" style={hue(space)}>
-    <i className="jr-dot" aria-hidden="true" />
-    <span className="jr-ellipsis">{space.name}</span>
-  </span>
-);
+/** Resolve a card's shared label strip: live deck labels on Everything's Timeline, space labels on legacy space pages. */
+const resolveLabel = (
+  key: string,
+  entrySpaces: readonly JournalSpace[],
+  handlers: JournalHandlers,
+  scopeSpaceId?: string,
+): CardLabel => (handlers.noFiling && handlers.labelFor ? handlers.labelFor(key) : entryLabel(entrySpaces, scopeSpaceId));
 
-/** The agent client that wrote an entry (MCP write tools), or null when the user did. */
-const agentClient = (entry: Entry): string | null => {
-  const row = entry.kind === 'jot' ? entry.jot : entry.kind === 'link' ? entry.link : entry.kind === 'note' ? entry.note : entry.task;
-  return row.captured_by === 'agent' ? row.captured_client || 'an agent' : null;
-};
-
-const Filing = ({ entry, filer, handlers, scopeSpaceId }: { entry: Entry; filer: Filer; handlers: JournalHandlers; scopeSpaceId?: string }) => {
+const Filing = ({ entry, filer, handlers }: { entry: Entry; filer: Filer; handlers: JournalHandlers; scopeSpaceId?: string }) => {
+  // Links, notes, tasks and jots all render as MemoryCard with their own shared LabelStrip + AgentBadge.
+  // Only legacy space-page filing suggestions stay below the card.
   const suggestion = handlers.noFiling ? null : filer.suggest(entry);
-  const via = agentClient(entry);
-  const chips = entry.spaces.filter((s) => s.id !== scopeSpaceId);
-  // Links and notes are memory cards whose label strip already names
-  // their spaces and agent, so only jots and tasks show filled strips
-  const asCard = entry.kind === 'link' || entry.kind === 'note';
-  const shownChips = asCard ? [] : chips;
-  const shownVia = asCard ? null : via;
-  if (!shownChips.length && !suggestion && !shownVia) return null;
+  if (!suggestion) return null;
   return (
     <div className="jr-filing mc-jr-filing">
-      {shownVia && <AgentBadge name={shownVia} />}
-      {shownChips.map((s) => (
-        <span key={s.id} className="mc-strip mc-jr-strip" style={{ '--c': s.color } as CSSProperties}>
-          <b aria-hidden="true" />
-          <span translate="no">{s.name}</span>
+      <button
+        type="button"
+        className="mc-strip is-suggest"
+        style={{ '--c': suggestion.space.color } as CSSProperties}
+        title={suggestion.reason}
+        aria-label={`File in ${suggestion.space.name}: ${suggestion.reason}`}
+        onClick={() => handlers.onFile([entry.id], suggestion.space.id)}
+      >
+        <b aria-hidden="true" />
+        <span>
+          File in <span translate="no">{suggestion.space.name}</span>?
         </span>
-      ))}
-      {suggestion && (
-        <button
-          type="button"
-          className="mc-strip is-suggest"
-          style={{ '--c': suggestion.space.color } as CSSProperties}
-          title={suggestion.reason}
-          aria-label={`File in ${suggestion.space.name}: ${suggestion.reason}`}
-          onClick={() => handlers.onFile([entry.id], suggestion.space.id)}
-        >
-          <b aria-hidden="true" />
-          <span>
-            File in <span translate="no">{suggestion.space.name}</span>?
-          </span>
-        </button>
-      )}
+      </button>
     </div>
   );
 };
@@ -406,6 +402,9 @@ const RunView = ({ run, spaces, handlers, scopeSpaceId }: { run: Run; spaces: Jo
   // Spaces every save in the run is in (on a space page, at least that space): pressing one takes the run out
   const allIn = spaces.filter((s) => run.entries.every((e) => e.spaces.some((x) => x.id === s.id)));
   const n = run.entries.length;
+  const firstEntry = run.entries[0];
+  const runLabel = resolveLabel(firstEntry.id, filedIn, handlers, scopeSpaceId);
+  const runBrand = siteBrandOf(firstEntry.link);
   return (
     <article
       className="jr-entry jr-entry--run"
@@ -417,15 +416,11 @@ const RunView = ({ run, spaces, handlers, scopeSpaceId }: { run: Run; spaces: Jo
       <div className="jr-entry-row">
         <div className="jr-gallery">
           <div className="jr-run-head">
-            <Favicon link={run.entries[0].link} />
             <span className="jr-ellipsis">
               <strong>
                 {n} {n === 1 ? run.source.one : run.source.many} saved
               </strong>{' '}
               on {run.source.label}
-            </span>
-            <span className="jr-push">
-              <Time at={run.at} />
             </span>
           </div>
           <div className="jr-gallery-grid">
@@ -448,6 +443,12 @@ const RunView = ({ run, spaces, handlers, scopeSpaceId }: { run: Run; spaces: Jo
               {expanded ? 'Show fewer' : `Show all ${n}`}
             </button>
           )}
+          <LabelStrip
+            label={runLabel}
+            meta={runBrand ? undefined : run.source.label}
+            metaIcon={runBrand ? <SiteIcon brand={runBrand} /> : undefined}
+            date={timeFmt.format(new Date(run.at))}
+          />
         </div>
         {!handlers.noFiling && (
           <div className="jr-actions">
@@ -461,13 +462,6 @@ const RunView = ({ run, spaces, handlers, scopeSpaceId }: { run: Run; spaces: Jo
           </div>
         )}
       </div>
-      {filedIn.length > 0 && (
-        <div className="jr-filing">
-          {filedIn.map((s) => (
-            <SpaceChip key={s.id} space={s} />
-          ))}
-        </div>
-      )}
     </article>
   );
 };
@@ -495,20 +489,20 @@ const JotEntry = ({
   const [editing, setEditing] = useState(false);
   const canEdit = Boolean(handlers.onEditJot);
   const startEdit = canEdit ? () => setEditing(true) : undefined;
+  const label = resolveLabel(entry.id, entry.spaces, handlers, shell.scopeSpaceId);
+  const jotActions = editing ? undefined : (
+    <>
+      <FileMenu keys={[entry.id]} label={jot.body} inSpaces={entry.spaces} spaces={spaces} handlers={handlers} single />
+      <JotMenu jot={jot} handlers={handlers} onEdit={startEdit} />
+    </>
+  );
   return (
     <EntryShell
       {...shell}
-      className={`jr-entry--jot${editing ? ' is-editing' : ''}`}
+      className={`jr-entry--jot mc-jr-entry${editing ? ' is-editing' : ''}`}
       cont={cont}
       held={held && !editing}
-      actions={
-        editing ? null : (
-          <>
-            <FileMenu keys={[entry.id]} label={jot.body} inSpaces={entry.spaces} spaces={spaces} handlers={handlers} single />
-            <JotMenu jot={jot} handlers={handlers} onEdit={startEdit} />
-          </>
-        )
-      }
+      actions={null}
     >
       {editing ? (
         <JotEditor
@@ -527,10 +521,17 @@ const JotEntry = ({
           }}
         />
       ) : (
-        <p className="jr-bubble" onDoubleClick={startEdit}>
-          {jot.body}
-          {!held && <Time at={entry.at} />}
-        </p>
+        <div className="mc-jr-card">
+          <JotMemoryCard
+            jot={jot}
+            label={label}
+            className="jr-bubble"
+            onDoubleClick={startEdit}
+            actions={jotActions}
+            hideLabelStrip={held}
+            omitItemKey
+          />
+        </div>
       )}
     </EntryShell>
   );
@@ -649,28 +650,22 @@ const CardsEntry = ({
 }) => {
   const shell = { entry: part, filer, handlers, scopeSpaceId, found };
   const actions = handlers.noFiling ? null : <FileAction entry={part} spaces={spaces} handlers={handlers} />;
+  const label = resolveLabel(part.id, part.spaces, handlers, scopeSpaceId);
   if (part.kind === 'task') {
     return (
       <EntryShell {...shell} className="jr-entry--task mc-jr-entry" actions={actions}>
-        <div className={`mc-trow mc-jr-task${part.task.is_done ? ' is-done' : ''}`}>
-          <button
-            type="button"
-            role="checkbox"
-            className="mc-chk"
-            aria-checked={part.task.is_done}
-            aria-label={`Mark “${part.task.title}” ${part.task.is_done ? 'not done' : 'done'}`}
-            onClick={() => handlers.onToggleTask(part.task)}
-          >
-            <Check aria-hidden="true" />
-          </button>
-          <span className="mc-trow-title">{part.task.title}</span>
-          <DueChip due={part.task.due_date} done={part.task.is_done} />
-          <Time at={part.at} />
+        <div className="mc-jr-card">
+          <TaskMemoryCard
+            task={part.task}
+            label={label}
+            metaDate={timeFmt.format(new Date(part.at))}
+            onToggleDone={handlers.onToggleTask}
+            omitItemKey
+          />
         </div>
       </EntryShell>
     );
   }
-  const label = entryLabel(part.spaces, scopeSpaceId);
   if (part.kind === 'note') {
     return (
       <EntryShell {...shell} className="jr-entry--note mc-jr-entry" actions={actions}>
@@ -687,6 +682,10 @@ const CardsEntry = ({
           link={part.link}
           label={label}
           variant="timeline"
+          pinned={handlers.isPinned?.(part.link.id)}
+          onAddToDeck={handlers.onAddToDeck}
+          onBackgroundOpen={handlers.onBackgroundOpen}
+          onCopyLink={handlers.onCopyLink}
           onActivate={(link) => (handlers.onOpenLink ? handlers.onOpenLink(link) : window.open(link.url, '_blank', 'noopener'))}
         />
       </div>

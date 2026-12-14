@@ -586,6 +586,68 @@ try {
       JSON.stringify({ cozy: cozyMetrics, timeline: timelineMetrics }),
     );
   }
+
+  // ── 10. Journal card footer matches Cozy card footer at 390px (height, padding, child order, deck labels) ──
+  await size(390, 844, true);
+  await evaluate(`localStorage.setItem('memex.density', 'cozy')`);
+  await go('/everything?view=grid');
+  await waitForCards();
+  await sleep(250);
+  const cozyFooter = await evaluate(`(() => {
+    const lb = document.querySelector('.mc-grid .mc-card .mc-lb');
+    const decked = document.querySelector('.mc-grid [data-item-key="link:ln-1"] .mc-lb');
+    if (!lb) return null;
+    const cs = getComputedStyle(lb);
+    return {
+      height: Number(lb.getBoundingClientRect().height.toFixed(2)),
+      padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(' '),
+      children: [...lb.children].map((c) => c.tagName.toLowerCase()),
+      ln1Label: decked?.querySelector(':scope > span')?.textContent?.trim() ?? null,
+    };
+  })()`);
+
+  await go('/everything?view=timeline');
+  await sleep(400);
+  const journalFooter = await evaluate(`(() => {
+    const pick = (sel) => {
+      const lb = document.querySelector(sel);
+      if (!lb) return null;
+      const cs = getComputedStyle(lb);
+      return {
+        height: Number(lb.getBoundingClientRect().height.toFixed(2)),
+        padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].join(' '),
+        children: [...lb.children].map((c) => c.tagName.toLowerCase()),
+        label: lb.querySelector(':scope > span')?.textContent?.trim() ?? null,
+      };
+    };
+    const link = pick('.jr-feed .jr-entry--picture .mc-lb, .jr-feed .jr-entry--link .mc-lb');
+    const jot = pick('.jr-feed .jr-entry--jot:not(.is-held) .mc-lb');
+    const task = pick('.jr-feed .jr-entry--task .mc-lb');
+    const ln1 = pick('.jr-feed [data-item-key="link:ln-1"] .mc-lb');
+    const danglingFiling = document.querySelectorAll('.jr-feed .jr-filing').length;
+    return { link, jot, task, ln1, danglingFiling };
+  })()`);
+
+  const sameFooter = (a, b) =>
+    Boolean(
+      a &&
+        b &&
+        Math.abs(a.height - b.height) <= 0.5 &&
+        a.padding === b.padding &&
+        JSON.stringify(a.children) === JSON.stringify(b.children),
+    );
+  check(
+    '10. Journal card footers (link, jot, task) match Cozy footer height, padding, child order & deck label at 390px',
+    Boolean(
+      cozyFooter &&
+        sameFooter(cozyFooter, journalFooter.link) &&
+        sameFooter(cozyFooter, journalFooter.jot) &&
+        sameFooter(cozyFooter, journalFooter.task) &&
+        journalFooter.danglingFiling === 0 &&
+        (!cozyFooter.ln1Label || journalFooter.ln1?.label === cozyFooter.ln1Label),
+    ),
+    JSON.stringify({ cozy: cozyFooter, journal: journalFooter }),
+  );
 } catch (error) {
   check('script ran without throwing', false, error.message);
 }
