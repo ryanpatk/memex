@@ -20,8 +20,9 @@ import { setDeviceDensity } from '../utils/density';
 import { LAB_SHARE_DECK, LAB_SHARE_TOKEN } from './data';
 import './skins';
 import './speed-instrument/index';
+import './speed-combined/index';
 
-export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4', 'speed-instrument'] as const;
+export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4', 'speed-instrument', 'speed-combined'] as const;
 export type LabDirection = (typeof LAB_DIRECTIONS)[number];
 const isDirection = (value: unknown): value is LabDirection => (LAB_DIRECTIONS as readonly unknown[]).includes(value);
 
@@ -41,7 +42,7 @@ const wear = () => {
   if (direction === 'round-3') root.dataset.dial = dial;
   if (root.dataset.lab !== direction) root.dataset.lab = direction;
   // The speed explorations dress today's look through its own tokens, not the lab's `--x-*` skin
-  if (direction === 'speed-instrument') root.dataset.themeSpeed = 'instrument';
+  if (direction === 'speed-instrument' || direction === 'speed-combined') root.dataset.themeSpeed = direction.slice('speed-'.length);
   else if (direction !== 'current' && root.dataset.labSkin === undefined) root.dataset.labSkin = '';
   if (theme === 'dark' && root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
   if (theme === 'light' && root.hasAttribute('data-theme')) root.removeAttribute('data-theme');

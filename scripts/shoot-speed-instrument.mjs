@@ -5,10 +5,11 @@
  * (design/explorations/speed-instrument/README.md). Made-up data only.
  *
  *   VITE_MEMEX_FIXTURES=1 npx vite --port 5471
- *   node scripts/shoot-speed-instrument.mjs <out dir> [--lab=speed-instrument|current] [--only=<part of a name>] [--base=http://localhost:5471]
+ *   node scripts/shoot-speed-instrument.mjs <out dir> [--lab=speed-instrument|speed-combined|current] [--before=current|speed-instrument] [--only=<part of a name>] [--base=http://localhost:5471]
  *
- * Each run uses a throwaway Chrome profile. `compare-*` shots put today's look
- * beside the direction in one picture.
+ * Each run uses a throwaway Chrome profile. `compare-*` shots put
+ * `--before` (today's look unless told otherwise) beside the direction in one
+ * picture. The Combined direction: --lab=speed-combined --before=speed-instrument.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,6 +24,8 @@ if (!out) {
 }
 const base = flags.base ?? 'http://localhost:5471';
 const lab = flags.lab ?? 'speed-instrument';
+const beforeLab = flags.before ?? 'current';
+const NAMES = { current: 'Current (Pocket Cards)', 'speed-instrument': 'Instrument Panel', 'speed-combined': 'Combined' };
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SHARE = `/d/mxd_${'lab0'.repeat(10)}lab`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -125,14 +128,14 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
-/* Today's look and the direction, side by side in one picture. */
+/* The look before and the direction, side by side in one picture. */
 const beside = async (size, before, after) => {
   const scale = size.mobile ? 2 : 1;
   const [gap, head] = [32, 56];
   const width = size.w * 2 + gap * 3;
   const height = size.h + head + gap;
   const cell = (png, label) => `<figure><figcaption>${label}</figcaption><img src="data:image/png;base64,${png.toString('base64')}" width="${size.w}" height="${size.h}"></figure>`;
-  const html = `<body style="margin:0;background:#e3e5e8;font:500 15px/${head}px Inter,system-ui;color:#14171c"><style>figure{margin:0}img{display:block;outline:1px solid #0002}</style><div style="display:flex;gap:${gap}px;padding:0 ${gap}px">${cell(before, 'Current (Pocket Cards)')}${cell(after, 'Instrument Panel')}</div></body>`;
+  const html = `<body style="margin:0;background:#e3e5e8;font:500 15px/${head}px Inter,system-ui;color:#14171c"><style>figure{margin:0}img{display:block;outline:1px solid #0002}</style><div style="display:flex;gap:${gap}px;padding:0 ${gap}px">${cell(before, NAMES[beforeLab] ?? beforeLab)}${cell(after, NAMES[lab] ?? lab)}</div></body>`;
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
   await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await send('Page.navigate', { url: 'about:blank' });
@@ -150,7 +153,7 @@ if (lab !== 'current') {
     ['compare-desktop-builder-dark', DESK, SCREENS[8][2], 'dark'],
   ]) {
     if (!wanted(name)) continue;
-    const before = await screen(size, address(path, theme, 'current'));
+    const before = await screen(size, address(path, theme, beforeLab));
     const after = await screen(size, address(path, theme));
     keep(name, await beside(size, before, after));
   }

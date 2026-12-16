@@ -30,6 +30,7 @@ export const LAB = {
   'round-4': { name: 'Round 4 · Pocket Cards', line: 'Lively, refined: flat keys with no ledges, soft tints, one spring for a confirmation. Every control in every state.', signature: 'plus' },
   // Its own page (src/lab/speed-instrument/LabInstrument.tsx), like the other speed explorations
   'speed-instrument': { name: 'Speed · Instrument Panel', line: 'Cool greys, hairlines and fixed-width figures. Electric blue is a signal, never decoration.', signature: 'plus' },
+  'speed-combined': { name: 'Speed · Combined', line: 'Instrument Panel’s cards and type, Terminal-Grade’s tight corners, Glass and Light’s canvas, one new blue.', signature: 'plus' },
 } as const;
 type Direction = keyof typeof LAB;
 const isDirection = (value: string | undefined): value is Direction => Boolean(value && value in LAB);

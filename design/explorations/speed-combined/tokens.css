@@ -1,0 +1,271 @@
+/*
+ * Combined: the design tokens (README.md beside this file).
+ *
+ * Two layers. `--sc-*` is the palette and the rules; below it, every `--mc-*`
+ * token the app already reads is pointed at one of them, so the real
+ * components change without their markup changing. Worn only by
+ * html[data-theme-speed="combined"] (src/lab/boot.ts, dev with made-up data).
+ *
+ * `:root` is repeated in the selector so these outrank tokens.css's own dark
+ * theme and phone overrides; what those change is restated here.
+ */
+html:root[data-theme-speed='combined'] {
+  /* Neutrals: one cool ramp, hue ~258, chroma under 0.02 */
+  --sc-n-0: #ffffff;
+  --sc-n-25: #fafbfc;
+  --sc-n-50: #f4f5f7;
+  --sc-n-100: #eceef1;
+  --sc-n-200: #dfe2e7;
+  --sc-n-300: #c8ccd4;
+  --sc-n-400: #9aa1ad;
+  --sc-n-500: #7c8390;
+  --sc-n-600: #5b626e;
+  --sc-n-700: #3c424d;
+  --sc-n-800: #242830;
+  --sc-n-850: #1e2229;
+  --sc-n-900: #111317;
+  --sc-n-950: #0a0b0e;
+
+  /* Blue: the signal */
+  --sc-blue: #0135e1;
+  --sc-blue-hover: #002fcc;
+  --sc-blue-press: #0027a8;
+  --sc-blue-ink: #0135e1;
+  --sc-on-blue: #ffffff;
+  --sc-blue-tint: #e8edfe;
+  --sc-blue-line: #0135e1;
+  --sc-blue-halo: #0135e12e;
+
+  /* The canvas: Glass and Light's ellipse, in this blue's hue */
+  --sc-ambient: #dde8fc;
+  --sc-glow: ellipse 85% 520px at;
+  --sc-top-h: 48px;
+  --sc-canvas: radial-gradient(var(--sc-glow) 80% 0%, var(--sc-ambient), transparent), var(--sc-bg);
+
+  /* Corners: inner = max(2px, outer − gap) */
+  --sc-r-out: 4px; /* what holds things: card, field, menu, panel, sheet, toast */
+  --sc-r-ctl: 3px; /* what stands alone: button, chip, deck pill, input */
+  --sc-r-in: 2px; /* what sits inside: picture, menu row, slot, key cap */
+  --sc-r-dot: 1px; /* marks: the deck square, dots */
+  --sc-r-plus: 8px; /* the save key only */
+
+  /* Surfaces, by role */
+  --sc-bg: var(--sc-n-50);
+  --sc-surface: var(--sc-n-0);
+  --sc-surface-2: var(--sc-n-25);
+  --sc-well: var(--sc-n-100);
+  --sc-ink: var(--sc-n-900);
+  --sc-ink-2: var(--sc-n-600);
+  --sc-ink-3: #616874;
+  /* Hairlines. Alpha, so one line reads the same on the ground and on a card */
+  --sc-hair: 1px;
+  --sc-line: #14171c1f;
+  --sc-line-2: #14171c38;
+  --sc-line-3: #14171c8f; /* a control's only edge (checkbox, field): 3:1 */
+  --sc-tint-1: #14171c0a;
+  --sc-tint-2: #14171c12;
+  --sc-tint-3: #14171c1f;
+  /* The solid key (Open, Save): ink, so blue stays a signal */
+  --sc-key: var(--sc-n-900);
+  --sc-key-hover: var(--sc-n-700);
+  --sc-key-press: #000000;
+  --sc-on-key: var(--sc-n-0);
+
+  /* Type */
+  --sc-font: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, sans-serif;
+  --sc-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --sc-t-micro: 11px;
+
+  /* Motion. In at once, out fast. Nothing overshoots */
+  --sc-m-in: 0ms;
+  --sc-m-out: 100ms;
+  --sc-m-move: 140ms;
+  --sc-m-large: 160ms;
+  --sc-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --sc-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ---------- The app's tokens ---------- */
+
+  --mc-font-ui: var(--sc-font);
+  --mc-font-mark: var(--sc-font);
+  --mc-font-display: var(--sc-font);
+  --mc-t-hero: 24px;
+  --mc-t-hero-m: 22px;
+  --mc-t-h1: 22px;
+  --mc-t-h2: 17px;
+  --mc-t-h3: 15px;
+  --mc-t-lg: 15px;
+  --mc-t-body: 14px;
+  --mc-t-sm: 13px;
+  --mc-t-lab: 12px;
+
+  --mc-r-chip: var(--sc-r-ctl);
+  --mc-r-pill: var(--sc-r-ctl);
+  --mc-r-pic: var(--sc-r-in);
+  --mc-r-ctl: var(--sc-r-ctl);
+  --mc-r-card: var(--sc-r-out);
+  --mc-r-sheet: var(--sc-r-out);
+
+  --mc-bw: 1px;
+  --mc-ring-w: 1px;
+  --mc-ring-off: 2px;
+  --mc-ctl: 32px;
+  --mc-ctl-sm: 26px;
+  --mc-field: 40px;
+  --mc-row-dense: 30px;
+  --mc-grid-gap: 8px;
+  --mc-cozy-gap: 12px;
+  --mc-card-pad: 4px;
+  --mc-label-h: 28px;
+  --mc-top-fade-h: 1px;
+
+  --mc-ink: var(--sc-ink);
+  --mc-mut: var(--sc-ink-2);
+  --mc-faint: var(--sc-ink-3);
+  --mc-pic-edge: #14171c1a;
+  --mc-line: var(--sc-line);
+  --mc-line-strong: var(--sc-line-3);
+  --mc-bg-base: var(--sc-bg);
+  --mc-bg: var(--sc-bg);
+  --mc-paper: var(--sc-surface);
+  --mc-well: var(--sc-well);
+  --mc-notep: var(--sc-surface);
+
+  --mc-pri: var(--sc-blue);
+  --mc-pri-hover: var(--sc-blue-hover);
+  --mc-pri-press: var(--sc-blue-press);
+  --mc-pri-ink: var(--sc-blue-ink);
+  --mc-accent: var(--sc-blue);
+  --mc-accent-hover: var(--sc-blue-hover);
+  --mc-accent-press: var(--sc-blue-press);
+  --mc-ring: var(--sc-blue-line);
+  --mc-sel-bg: var(--sc-blue-tint);
+
+  /* Pinned: the signal, where it was gold */
+  --mc-gold: var(--sc-blue);
+  --mc-gold-hover: var(--sc-blue-hover);
+  --mc-gold-press: var(--sc-blue-press);
+  --mc-on-gold: var(--sc-on-blue);
+  --mc-gold-soft: var(--sc-blue-tint);
+  --mc-on-gold-soft: var(--sc-blue-ink);
+
+  --mc-tint-1: var(--sc-tint-1);
+  --mc-tint-2: var(--sc-tint-2);
+  --mc-tint-3: var(--sc-tint-3);
+  --mc-thumb: var(--sc-surface);
+  --mc-sh-thumb: 0 0 0 var(--sc-hair) var(--sc-line-2);
+
+  --mc-link: var(--sc-blue-ink);
+  --mc-link-visited: #6a31b8;
+  --mc-ok: #0b6b43;
+  --mc-warn: #8a5200;
+  --mc-err: #c2232d;
+  --mc-err-bg: #fdeeee;
+  --mc-toast: var(--sc-n-900);
+  --mc-on-toast: #ffffff;
+  --mc-toast-action: #9fb3ff;
+  --mc-toast-warn: #ff9da3;
+  --mc-scrim: #0a0b0e66;
+  --mc-agent: var(--sc-ink-2);
+  --mc-agent-bg: var(--sc-well);
+  --mc-on-c: var(--sc-ink);
+  --mc-today-bg: var(--sc-well);
+  --mc-today-ink: #8a5200;
+
+  /* Elevation: a hairline, and for what floats one soft contact shadow */
+  --mc-hi: 0 0 #0000;
+  --mc-sh-card: 0 0 0 var(--sc-hair) var(--sc-line);
+  --mc-sh-card-hover: 0 0 0 var(--sc-hair) var(--sc-line-3);
+  --mc-sh-float: 0 0 0 var(--sc-hair) var(--sc-line-2);
+  --mc-sh-pop: 0 0 0 var(--sc-hair) var(--sc-line-2), 0 8px 20px -10px #0a0b0e33;
+  --mc-sh-sheet: 0 0 0 var(--sc-hair) var(--sc-line-2), 0 16px 40px -20px #0a0b0e4d;
+
+  --motion-duration: var(--sc-m-move);
+  --motion-large-duration: var(--sc-m-large);
+  --mc-m-press: 60ms;
+  --mc-m-fast: var(--sc-m-out);
+  --mc-m-base: var(--sc-m-move);
+  --mc-m-open: var(--sc-m-large);
+  --mc-m-write: var(--sc-m-large);
+  --mc-m-exit: var(--sc-m-out);
+  --mc-m-sheet: var(--sc-m-large);
+  --mc-m-sheet-out: 120ms;
+  --mc-ease: var(--sc-ease);
+  --mc-spring: var(--sc-ease);
+  --mc-ease-sheet: var(--sc-ease);
+  --mc-press-scale: 1;
+
+  --mc-builder-gap: 12px;
+  --mc-builder-top: 100px;
+  --mc-builder-tray-h: 52px;
+}
+
+/* A retina hairline is half a pixel: one device pixel, a touch darker */
+@media (min-resolution: 2dppx) {
+  html:root[data-theme-speed='combined'] {
+    --sc-hair: 0.5px;
+    --sc-line: #14171c3d;
+    --sc-line-2: #14171c5c;
+  }
+}
+
+@media (max-width: 760px) {
+  html:root[data-theme-speed='combined'] {
+    --mc-t-hero: var(--mc-t-hero-m);
+    --mc-t-h3: 15px;
+    --mc-cozy-gap: 8px;
+    --mc-field: 44px;
+  }
+}
+
+html:root[data-theme-speed='combined'][data-theme='dark'] {
+  --sc-blue: #1a4fff;
+  --sc-blue-hover: #3362ff;
+  --sc-blue-press: #0f44e6;
+  --sc-blue-ink: #7091ff;
+  --sc-blue-tint: #101f4a;
+  --sc-blue-line: #7091ff;
+  --sc-blue-halo: #1a4fff4d;
+  --sc-ambient: #0f1a37;
+
+  --sc-bg: var(--sc-n-950);
+  --sc-surface: var(--sc-n-900);
+  --sc-surface-2: #15181c;
+  --sc-well: var(--sc-n-850);
+  --sc-ink: #f1f3f6;
+  --sc-ink-2: #a3aab6;
+  --sc-ink-3: #8b929e;
+  --sc-line: #ffffff1c;
+  --sc-line-2: #ffffff33;
+  --sc-line-3: #ffffff6b;
+  --sc-tint-1: #ffffff0d;
+  --sc-tint-2: #ffffff17;
+  --sc-tint-3: #ffffff24;
+  --sc-key: #f1f3f6;
+  --sc-key-hover: #ffffff;
+  --sc-key-press: var(--sc-n-300);
+  --sc-on-key: var(--sc-n-950);
+
+  --mc-pic-edge: #ffffff1f;
+  --mc-link-visited: #c3a1ff;
+  --mc-ok: #4fd39a;
+  --mc-warn: #f0b45a;
+  --mc-err: #ff8a92;
+  --mc-err-bg: #33181b;
+  --mc-toast: #20242b;
+  --mc-on-toast: #f1f3f6;
+  --mc-toast-action: #9fb3ff;
+  --mc-toast-warn: #ff9da3;
+  --mc-scrim: #000000a6;
+  --mc-today-ink: #f0b45a;
+  --mc-thumb: var(--sc-n-800);
+  --mc-sh-pop: 0 0 0 var(--sc-hair) var(--sc-line-2), 0 8px 20px -10px #000000b3;
+  --mc-sh-sheet: 0 0 0 var(--sc-hair) var(--sc-line-2), 0 16px 40px -20px #000000cc;
+}
+
+@media (min-resolution: 2dppx) {
+  html:root[data-theme-speed='combined'][data-theme='dark'] {
+    --sc-line: #ffffff33;
+    --sc-line-2: #ffffff4d;
+  }
+}
