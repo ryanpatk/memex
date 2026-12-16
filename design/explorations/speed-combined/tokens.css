@@ -43,11 +43,10 @@ html:root[data-theme-speed='combined'] {
   --sc-canvas: radial-gradient(var(--sc-glow) 80% 0%, var(--sc-ambient), transparent), var(--sc-bg);
 
   /* Corners: inner = max(2px, outer − gap) */
-  --sc-r-out: 4px; /* what holds things: card, field, menu, panel, sheet, toast */
+  --sc-r-out: 4px; /* what holds things: card, field, menu, panel, sheet, toast; and the + key */
   --sc-r-ctl: 3px; /* what stands alone: button, chip, deck pill, input */
   --sc-r-in: 2px; /* what sits inside: picture, menu row, slot, key cap */
   --sc-r-dot: 1px; /* marks: the deck square, dots */
-  --sc-r-plus: 8px; /* the save key only */
 
   /* Surfaces, by role */
   --sc-bg: var(--sc-n-50);

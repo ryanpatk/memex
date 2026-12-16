@@ -546,10 +546,10 @@ const Motion = () => {
 
 const CORNERS = [
   ['4', 'holds', 'card, search field, menu, panel, sheet, toast', 4],
+  ['4', 'saves', 'the + key, on its own', 4],
   ['3', 'stands alone', 'button, chip, deck pill, input', 3],
   ['2', 'sits inside', 'picture, menu row, segment, key cap, checkbox', 2],
   ['1', 'marks', 'deck square, dots', 1],
-  ['8', 'saves', 'the + key, nothing else', 8],
 ] as const;
 const NESTS = [
   ['Card → picture', 4, 4],
@@ -621,12 +621,12 @@ const Tokens = () => (
         <Canvas t={DARK} />
       </div>
     </Row>
-    <Row label="Corners" note="4, 3, 2 and 1 from Terminal-Grade. The save key keeps Instrument Panel’s 8. Drawn at three times size.">
+    <Row label="Corners" note="4, 3, 2 and 1 from Terminal-Grade. The save key is a 4, like a card. Drawn at three times size.">
       <div className="sc-flow">
         {CORNERS.map(([px, role, what, r]) => (
-          <Cell key={px} name={`${px}px ${role}`}>
-            <span className={`sc-corner${r === 8 ? ' is-plus' : ''}`} style={{ borderRadius: r * 3 }}>
-              {r === 8 && <Plus aria-hidden="true" />}
+          <Cell key={role} name={`${px}px ${role}`}>
+            <span className={`sc-corner${role === 'saves' ? ' is-plus' : ''}`} style={{ borderRadius: r * 3 }}>
+              {role === 'saves' && <Plus aria-hidden="true" />}
             </span>
             <small>{what}</small>
           </Cell>
@@ -717,7 +717,7 @@ export const LabCombined = () => {
       {!only && (
         <div className="sc-intro">
           <h1>Combined</h1>
-          <p>Instrument Panel’s cards, type and hairlines, with Terminal-Grade’s tight corners and the soft light from Glass and Light behind them. One new blue marks where you are, what has focus, what is selected and what is pinned. The key that saves is the only soft corner.</p>
+          <p>Instrument Panel’s cards, type and hairlines, with Terminal-Grade’s tight corners and the soft light from Glass and Light behind them. One new blue marks where you are, what has focus, what is selected and what is pinned.</p>
         </div>
       )}
       <Section id="screens" only={only} title="Screens" note="The real app on made-up data. Every frame is live.">

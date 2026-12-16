@@ -23,7 +23,7 @@ Any page can wear it: add `?lab=speed-combined` (and `&theme=dark`).
 
 | Source | Taken |
 | --- | --- |
-| [Instrument Panel](../speed-instrument/README.md) | Card anatomy, hairlines, the 6px deck square, Inter and Geist Mono, the type scale, neutrals, ink buttons, motion, the 8px save key |
+| [Instrument Panel](../speed-instrument/README.md) | Card anatomy, hairlines, the 6px deck square, Inter and Geist Mono, the type scale, neutrals, ink buttons, motion |
 | Terminal-Grade | The 4 / 3 / 2 / 1 corner scale |
 | Glass and Light | The canvas gradient. Not its frosted bars, blur or shadows |
 | New | The blue |
@@ -50,15 +50,14 @@ Inner = outer − gap, never under 2px.
 
 | | What |
 | --- | --- |
-| 4 | What holds things: card, search field, composer, segmented control, menu, panel, sheet, toast |
+| 4 | What holds things: card, search field, composer, segmented control, menu, panel, sheet, toast. Also the + key, beside the search field and floating on Decks |
 | 3 | What stands alone: button, chip, deck pill, input |
 | 2 | What sits inside: picture, quote, menu row, segment, key cap, checkbox, badge |
 | 1 | Marks: the deck square, dots, the wordmark's planes |
-| 8 | The + key, beside the search field and floating on Decks |
 
 ## Choices the owner can reverse
 
-1. The + docked inside the Timeline composer follows the nesting rule (4px field, 4px gap, so 2px), as it did in Instrument Panel (8 − 4 = 4). Only a + that stands alone is 8.
+1. The + docked inside the Timeline composer follows the nesting rule (4px field, 4px gap, so 2px). A + that stands alone is 4.
 2. Bars are solid, not frosted.
 3. The light canvas is a little bluer than Glass and Light's, because the ground is paler. The dark one is a little darker, so cards never look sunk into it.
 4. On dark, hover goes lighter and pressed goes darker.

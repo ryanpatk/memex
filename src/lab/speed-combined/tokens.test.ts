@@ -55,10 +55,11 @@ describe('Combined tokens', () => {
     }
   });
 
-  it('has five corners, and the save key alone is soft', () => {
+  it('has four corners, and the save key takes the widest', () => {
     const corners = [...css.matchAll(/--sc-r-([a-z]+): (\d+)px;/g)].map(([, name, px]) => [name, Number(px)]);
-    expect(Object.fromEntries(corners)).toEqual({ out: 4, ctl: 3, in: 2, dot: 1, plus: 8 });
+    expect(Object.fromEntries(corners)).toEqual({ out: 4, ctl: 3, in: 2, dot: 1 });
     const skin = readFileSync(fileURLToPath(new URL('./skin.css', import.meta.url)), 'utf8');
+    expect(skin).toMatch(/& \.mc-plus,\s+& \.mc-ev-field \.mc-plus \{\s+border-radius: var\(--sc-r-out\);/);
     // No corner is written by hand: a token, or square
     const loose = [...skin.matchAll(/(?:radius|-r): ([^;]+);/g)].map(([, v]) => v).filter((v) => !/^(0|inherit|var\(--(sc-r|mc-r)-[a-z]+\))$/.test(v));
     expect(loose).toEqual([]);
