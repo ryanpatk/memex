@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <!-- Mix. Block m (two square hooks) plus an x (two diagonals). Stroke 8, about 14% of the whole mark. Flat butt ends, sharp square corners. -->
+  <g stroke="currentColor" stroke-width="8" stroke-linecap="butt" stroke-linejoin="miter">
+    <path d="M7 51V15H19V51" />
+    <path d="M19 15H31V51" />
+    <path d="M41 15L57 51" />
+    <path d="M57 15L41 51" />
+  </g>
+</svg>

@@ -1,0 +1,310 @@
+/*
+ * /lab/logo-grok. A specimen sheet for three placeholder marks.
+ * Scoped to .lg-lab so it does not restyle the app or the other labs.
+ * The palette is the speed exploration's: neutrals plus #0135E1 / #1A4FFF.
+ */
+
+@font-face {
+  font-family: 'Geist Mono Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../speed-instrument/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');
+}
+
+html:has(.lg-lab) {
+  height: auto;
+  min-height: 100%;
+  overflow: auto;
+  background: #f4f5f7;
+}
+html:has(.lg-lab) body,
+html:has(.lg-lab) #root {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: #f4f5f7;
+}
+html:has(.lg-lab.is-dark),
+html:has(.lg-lab.is-dark) body,
+html:has(.lg-lab.is-dark) #root {
+  background: #0a0b0e;
+}
+
+.lg-lab {
+  --lg-bg: #f4f5f7;
+  --lg-paper: #ffffff;
+  --lg-ink: #111317;
+  --lg-ink-2: #5b626e;
+  --lg-ink-3: #616874;
+  --lg-line: #14171c1f;
+  --lg-blue: #0135e1;
+  --lg-font: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, sans-serif;
+  --lg-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --lg-page: clamp(16px, 3vw, 40px);
+  min-height: 100dvh;
+  padding: 0 var(--lg-page) 96px;
+  background: var(--lg-bg);
+  color: var(--lg-ink);
+  font: 400 15px / 1.45 var(--lg-font);
+  letter-spacing: 0;
+  &.is-dark {
+    --lg-bg: #0a0b0e;
+    --lg-paper: #111317;
+    --lg-ink: #f4f5f7;
+    --lg-ink-2: #9aa1ad;
+    --lg-ink-3: #7c8390;
+    --lg-line: #ffffff24;
+    color-scheme: dark;
+  }
+  & h1,
+  & h2,
+  & h3,
+  & p {
+    margin: 0;
+  }
+}
+
+.lg-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  margin-inline: calc(-1 * var(--lg-page));
+  padding-inline: var(--lg-page);
+  background: var(--lg-bg);
+  border-bottom: 1px solid var(--lg-line);
+  & nav {
+    display: flex;
+    gap: 16px;
+    margin-right: auto;
+    overflow-x: auto;
+  }
+  & a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--lg-ink-2);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  & a:hover {
+    color: var(--lg-ink);
+  }
+  & .lg-theme {
+    color: var(--lg-ink);
+    font-weight: 600;
+  }
+}
+
+.lg-intro {
+  display: grid;
+  gap: 8px;
+  max-width: 68ch;
+  padding-block: 36px 8px;
+  & .lg-kicker {
+    color: var(--lg-ink-3);
+    font: 400 11px / 1.4 var(--lg-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  & h1 {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.028em;
+  }
+  & p {
+    color: var(--lg-ink-2);
+    text-wrap: pretty;
+  }
+}
+
+.lg-section {
+  padding-top: 36px;
+  & > header {
+    display: grid;
+    gap: 6px;
+    max-width: 68ch;
+    padding-bottom: 14px;
+  }
+  & h2 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  & h3 {
+    margin-bottom: 8px;
+    color: var(--lg-ink-3);
+    font: 400 11px / 1.4 var(--lg-mono);
+    font-weight: 500;
+  }
+}
+
+.lg-meta {
+  color: var(--lg-ink-3);
+  font: 400 12px / 1.4 var(--lg-mono);
+}
+
+.lg-rationale {
+  color: var(--lg-ink-2);
+  text-wrap: pretty;
+}
+
+.lg-block {
+  padding-top: 18px;
+}
+
+.lg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px 16px;
+}
+
+.lg-tile {
+  margin: 0;
+  & figcaption {
+    margin-top: 6px;
+    color: var(--lg-ink-3);
+    font: 400 11px / 1.3 var(--lg-mono);
+  }
+}
+
+.lg-face {
+  display: block;
+  box-shadow: inset 0 0 0 1px #14171c14;
+  &.is-squircle {
+    border-radius: 22%;
+  }
+}
+
+.lg-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  & svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.lg-fav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px 28px;
+}
+
+.lg-fav-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 0;
+  & figcaption {
+    margin-top: 6px;
+    color: var(--lg-ink-3);
+    font: 400 11px / 1.3 var(--lg-mono);
+  }
+}
+
+.lg-zoom {
+  display: block;
+  image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px #14171c14;
+}
+
+.lg-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  & .lg-lock-mark {
+    display: block;
+    width: 36px;
+    height: 36px;
+    flex: none;
+  }
+}
+
+.lg-word {
+  font-family: var(--lg-font);
+  font-weight: 640;
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+
+.lg-gridtile {
+  position: relative;
+  width: 180px;
+  height: 180px;
+  background: var(--lg-paper);
+  box-shadow: inset 0 0 0 1px var(--lg-line);
+  & .lg-gridlines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  & .lg-mark {
+    position: relative;
+    color: var(--lg-blue);
+  }
+}
+
+.lg-choices {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--lg-line);
+  max-width: 68ch;
+  & h2 {
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  & li + li {
+    margin-top: 6px;
+  }
+  & ul {
+    margin: 0;
+    padding-left: 1.1em;
+    color: var(--lg-ink-2);
+  }
+}
+
+.lg-sheet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding: 8px 0 4px;
+  @media (max-width: 800px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lg-sheet-card {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 12px;
+  background: var(--lg-paper);
+  border-radius: 4px;
+  & h2 {
+    font-size: 16px;
+  }
+}
+
+.lg-sheet-icons,
+.lg-sheet-fav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}

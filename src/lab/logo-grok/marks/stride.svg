@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <!-- Stride. Italic M, one 9-unit band (18% of the ink width). Flat bevels at the peaks and flat butt ends, so the letter still reads at 16px. -->
+  <polyline points="15,52 22.02,14 34.88,36 56.02,14 49,52" stroke="currentColor" stroke-width="9" stroke-linecap="butt" stroke-linejoin="bevel" />
+</svg>

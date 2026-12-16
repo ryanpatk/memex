@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <!-- Hum. Lowercase m, two arches. Stroke 9 (17% of the ink width). Round caps and round joins; the middle stem is drawn twice and reads as one. -->
+  <g stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 50V25A11 11 0 0 1 33 25V50" />
+    <path d="M33 50V25A11 11 0 0 1 55 25V50" />
+  </g>
+</svg>
