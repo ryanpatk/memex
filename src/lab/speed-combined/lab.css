@@ -401,6 +401,40 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
     font-weight: 500;
   }
 }
+/* The placeholder logo: the drawing is a mask, so it takes a colour */
+.sc-mark {
+  display: block;
+  background: var(--sc-blue-ink);
+  mask: url('./notch.svg') 0 0 / 100% 100% no-repeat;
+}
+.sc-logo {
+  gap: 20px;
+  & .sc-cell > span:last-child {
+    color: inherit;
+  }
+}
+/* Each plate keeps its own ink, whatever theme the page is wearing */
+:root[data-theme-speed] .sc-logo :is(.mc-wm, .memex-wordmark, .memex-wordmark span) {
+  color: inherit;
+}
+.sc-logo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 24px;
+}
+.sc-icon {
+  display: grid;
+  place-items: center;
+  border-radius: var(--sc-r-out);
+  background: var(--sc-blue);
+  &.is-favicon {
+    border-radius: var(--sc-r-in);
+  }
+  & .sc-mark {
+    background: var(--sc-on-blue);
+  }
+}
 .sc-plate-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

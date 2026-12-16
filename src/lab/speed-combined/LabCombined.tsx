@@ -570,8 +570,55 @@ const Canvas = ({ t }: { t: Theme }) => (
   </div>
 );
 
+/** At 16 and 24px the drawing's edges fall between pixels; a nudge puts them back, as an exported favicon would. */
+const NUDGE: Record<number, string> = { 16: '0.5px 0.5px', 24: '0.25px -0.25px' };
+const Mark = ({ size }: { size: number }) => <i className="sc-mark" style={{ width: size, height: size, maskPosition: NUDGE[size] }} />;
+
+/** The placeholder logo on one theme's ground: lockup, app icon, favicons. */
+const LogoPlate = ({ t }: { t: Theme }) => (
+  <div className="sc-plate sc-logo" style={{ background: t.bg, color: t.ink, '--sc-blue-ink': t.blueInk, '--sc-blue': t.blue } as CSSProperties}>
+    <p>{t.name}</p>
+    <div className="sc-logo-row">
+      <Cell name={`Lockup, ${t.blueInk}`}>
+        <span className="mc-wm">
+          <Wordmark />
+        </span>
+      </Cell>
+    </div>
+    <div className="sc-logo-row">
+      {([96, 48] as const).map((size) => (
+        <Cell key={size} name={size === 96 ? `App icon, ${t.blue}` : '48px'}>
+          <span className="sc-icon" style={{ width: size, height: size }}>
+            <Mark size={(size * 2) / 3} />
+          </span>
+        </Cell>
+      ))}
+    </div>
+    <div className="sc-logo-row">
+      {([32, 16] as const).map((size) => (
+        <Cell key={size} name={`${size}px, bare`}>
+          <Mark size={size} />
+        </Cell>
+      ))}
+      {([32, 16] as const).map((size) => (
+        <Cell key={size} name={`${size}px, tile`}>
+          <span className="sc-icon is-favicon" style={{ width: size, height: size }}>
+            <Mark size={size === 32 ? 24 : 16} />
+          </span>
+        </Cell>
+      ))}
+    </div>
+  </div>
+);
+
 const Tokens = () => (
   <div className="sc-sheet">
+    <Row label="Logo" note="Placeholder: Neon Notch, a bookmark in two bands. Blue beside the word, white on blue as an icon. The app icon takes the 4px corner. Favicons are drawn at real size.">
+      <div className="sc-plates">
+        <LogoPlate t={LIGHT} />
+        <LogoPlate t={DARK} />
+      </div>
+    </Row>
     <Row label="Neutrals" note="One cool ramp, hue near 258, barely tinted. Light reads from the top, dark from the bottom.">
       <ol className="sc-ramp">
         {NEUTRALS.map(([step, hex, light, dark]) => (

@@ -268,7 +268,7 @@ html:root[data-theme-speed='combined'] {
     stroke-width: 1.6;
   }
 
-  /* ---------- Wordmark: three planes in register, the front one live ---------- */
+  /* ---------- Wordmark: the Neon Notch placeholder (notch.svg) in the card stack's place ---------- */
 
   & .memex-wordmark {
     gap: 9px;
@@ -276,46 +276,25 @@ html:root[data-theme-speed='combined'] {
     font-size: 18px;
     letter-spacing: -0.045em;
   }
+  /* The box keeps its size, so the word stays put. The drawing is 24px, which
+     makes its bands 3px, and is pulled back by its own margins to start on the
+     box's edge and on whole pixels */
   & .mc-wm-stack {
+    position: relative;
     width: 20px;
     height: 18px;
     & i {
-      inset: auto;
-      width: 11px;
-      height: 12px;
-      border-radius: var(--sc-r-dot);
-      box-shadow: none;
+      display: none;
     }
-    & i:nth-child(1) {
-      left: 8px;
-      top: 0;
-      background: var(--sc-bg);
-      box-shadow: inset 0 0 0 1px var(--sc-line-3);
-      transform: none;
-    }
-    & i:nth-child(2) {
-      left: 4px;
-      top: 3px;
-      background: var(--sc-bg);
-      box-shadow: inset 0 0 0 1px var(--sc-ink);
-      transform: none;
-    }
-    & i:nth-child(3) {
-      left: 0;
-      top: 6px;
-      background: var(--sc-blue);
-      transform: none;
-    }
-  }
-  @media (hover: hover) and (pointer: fine) {
-    & .mc-wm:hover .mc-wm-stack i:nth-child(1) {
-      transform: translate(1px, -1px);
-    }
-    & .mc-wm:hover .mc-wm-stack i:nth-child(2) {
-      transform: none;
-    }
-    & .mc-wm:hover .mc-wm-stack i:nth-child(3) {
-      transform: translate(-1px, 1px);
+    &::before {
+      content: '';
+      position: absolute;
+      left: -3.75px;
+      top: -3.25px;
+      width: 24px;
+      height: 24px;
+      background: var(--sc-blue-ink);
+      mask: url('./notch.svg') 0 0 / 100% 100% no-repeat;
     }
   }
 

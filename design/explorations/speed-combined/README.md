@@ -19,6 +19,7 @@ Any page can wear it: add `?lab=speed-combined` (and `&theme=dark`).
 | [`skin.css`](../../../src/lab/speed-combined/skin.css) | Component rules a token can't express |
 | [`tokens.ts`](../../../src/lab/speed-combined/tokens.ts) | The palette as data; a test fails if it drifts from the CSS, drops under AA, or a corner is written by hand |
 | [`LabCombined.tsx`](../../../src/lab/speed-combined/LabCombined.tsx) | The lab page |
+| [`notch.svg`](../../../src/lab/speed-combined/notch.svg) | The placeholder logo, copied from `design/logo-neon` (`4648256`) |
 | [`Backgrounds.tsx`](../../../src/lab/speed-combined/Backgrounds.tsx) | `/lab/speed-combined/bg`: the versions side by side |
 
 ## What came from where
@@ -71,7 +72,18 @@ Inner = outer − gap, never under 2px.
 | 4 | What holds things: card, search field, composer, segmented control, menu, panel, sheet, toast. Also the + key, beside the search field and floating on Decks |
 | 3 | What stands alone: button, chip, deck pill, input |
 | 2 | What sits inside: picture, quote, menu row, segment, key cap, checkbox, badge |
-| 1 | Marks: the deck square, dots, the wordmark's planes |
+| 1 | Marks: the deck square, dots |
+
+## Logo
+
+The placeholder is “Neon Notch”: a bookmark in two bands. The header's card stack becomes the mark, in a box of the same size, so the word does not move. It is drawn by this skin alone; the live app's wordmark, icons, favicon and manifest are untouched.
+
+| | Light | Dark |
+| --- | --- | --- |
+| Beside the word | `#0135e1` | `#7091ff`: thin bands need more than the fill blue's contrast on near black |
+| App icon | White on `#0135e1` | White on `#1a4fff` |
+
+The app icon has the 4px corner, a favicon tile 2px. The token sheet shows both, and favicons at 32px and 16px.
 
 ## Choices the owner can reverse
 

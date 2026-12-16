@@ -81,7 +81,7 @@ await send('Runtime.enable');
 // The dev-only data switch is a tool, not part of the design
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#memex-data-switch{display:none!important}'; document.head.append(s); });` });
 
-const screen = async (size, url, { steps = [], full = false, wait = 1600 } = {}) => {
+const screen = async (size, url, { steps = [], full = false, pick, wait = 1600 } = {}) => {
   await send('Emulation.setDeviceMetricsOverride', { width: size.w, height: size.h, deviceScaleFactor: size.scale, mobile: size.mobile });
   await send('Emulation.setTouchEmulationEnabled', { enabled: size.mobile });
   await send('Page.navigate', { url: 'about:blank' });
@@ -101,6 +101,7 @@ const screen = async (size, url, { steps = [], full = false, wait = 1600 } = {})
     await sleep(1200);
     clip = { x: 0, y: 0, width: size.w, height, scale: 1 };
   }
+  if (pick) clip = { ...(await run(`(() => { const b = document.querySelector(${JSON.stringify(pick)}).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })()`)), scale: 1 };
   let shot;
   // The very first capture can lose a race with Chrome's start
   for (let i = 0; i < 4 && !shot?.data; i++) {
@@ -129,6 +130,7 @@ for (const theme of ['light', 'dark']) {
 }
 
 if (lab === 'speed-combined') {
+  if (wanted('logo-lockup')) keep('logo-lockup', await screen({ ...DESK, scale: 3 }, `${base}/lab/${lab}?only=tokens&theme=light`, { pick: '.sc-plates:has(.sc-logo)' }));
   for (const theme of ['light', 'dark']) {
     const file = `bg-variants-${theme}`;
     if (wanted(file)) keep(file, await screen({ ...DESK, scale: 1.5 }, `${base}/lab/${lab}/bg?theme=${theme}`, { full: true, wait: 5000 }));
