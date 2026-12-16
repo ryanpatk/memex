@@ -1,0 +1,68 @@
+/*
+ * Two optional marks for the round-3 canvases. Both are fixed overlays:
+ * they take no space in the layout. Off unless the lab asks for them.
+ */
+
+html:root[data-theme-speed='combined'][data-r3-marks] .mc-shell::after {
+  content: '';
+  position: fixed;
+  inset: 3px;
+  z-index: 70;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) left top / 6px 1px no-repeat,
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) left top / 1px 6px no-repeat,
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) right top / 6px 1px no-repeat,
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) right top / 1px 6px no-repeat,
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) left bottom / 6px 1px no-repeat,
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) left bottom / 1px 6px no-repeat,
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) right bottom / 6px 1px no-repeat,
+    linear-gradient(var(--sc-ink-3), var(--sc-ink-3)) right bottom / 1px 6px no-repeat;
+}
+
+html:root[data-theme-speed='combined'][data-r3-plate] .mc-shell::before {
+  content: 'MX-04';
+  position: fixed;
+  z-index: 70;
+  top: 114px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: var(--sc-ink-3);
+  font: 500 10px / 1 var(--sc-mono);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+}
+html:root[data-theme-speed='combined'][data-r3-plate][data-r3-bg='ramp'] .mc-shell::before {
+  content: 'MX-04  RAMP';
+}
+html:root[data-theme-speed='combined'][data-r3-plate][data-r3-bg='points'] .mc-shell::before {
+  content: 'MX-04  POINTS';
+}
+html:root[data-theme-speed='combined'][data-r3-plate][data-r3-bg='horizon'] .mc-shell::before {
+  content: 'MX-04  HORIZON';
+}
+html:root[data-theme-speed='combined'][data-r3-plate][data-r3-bg='beam'] .mc-shell::before {
+  content: 'MX-04  BEAM';
+}
+
+.sc-lab .r3-ideas {
+  display: grid;
+  gap: 12px;
+  max-width: 68ch;
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.sc-lab .r3-ideas li {
+  display: grid;
+  gap: 2px;
+}
+.sc-lab .r3-ideas strong {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.sc-lab .r3-ideas span {
+  color: var(--sc-ink-2);
+  font-size: 13px;
+}

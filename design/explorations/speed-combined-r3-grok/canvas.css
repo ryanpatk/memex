@@ -1,0 +1,102 @@
+/*
+ * Round 3 · blue only (README.md beside this file).
+ *
+ * Four canvases over Combined when html[data-r3-bg] is set. No green.
+ * On a phone the cards cover the middle, so each gesture is drawn where the
+ * ground actually shows: the header, the gutters, the gap above the field.
+ *
+ * Stops are opaque. Light never goes past #cce0f9, dark never past #0e1d4d.
+ * Those two still clear 4.5:1 for the faintest ink after an 8% grain speck.
+ * Shapes fade to transparent over a field of the same family, so a pixel
+ * stays inside that pair. Grain is a 128px turbulence tile, on unless
+ * data-r3-grain="off".
+ */
+html:root[data-theme-speed='combined'][data-r3-bg] {
+  --r3-grain-light: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.02 0 0 0 0 0.05 0 0 0 0 0.2 0.16 0 0 0 -0.08'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)'/%3E%3C/svg%3E");
+  --r3-grain-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.62 0 0 0 0 0.75 0 0 0 0 1 0.16 0 0 0 -0.08'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sc-grain: var(--r3-grain-light);
+  /* Light: field, then the deepest sky that still holds the third ink */
+  --r3-paper: #e8edf8;
+  --r3-mid: #d8e6fa;
+  --r3-sky: #cce0f9;
+  /* Dark: deep navy, then the brightest lift that still holds the blue link */
+  --r3-deep: #070e20;
+  --r3-navy: #0c1736;
+  --r3-lift: #0e1d4d;
+}
+
+html:root[data-theme-speed='combined'][data-theme='dark'][data-r3-bg] {
+  --sc-grain: var(--r3-grain-dark);
+}
+
+html:root[data-theme-speed='combined'][data-r3-grain='off'] {
+  --sc-grain: linear-gradient(#0000, #0000);
+}
+
+/* Ramp · the header runs from a pale top into the sky, then holds */
+html:root[data-theme-speed='combined'][data-r3-bg='ramp'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 70% 280px at 100% 0%, var(--r3-sky) 0%, #cce0f900 70%),
+    linear-gradient(180deg, var(--r3-paper) 0%, var(--r3-mid) 14%, var(--r3-sky) 32%, var(--r3-sky) 100%);
+  --sc-canvas-size: 128px 128px, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat;
+}
+html:root[data-theme-speed='combined'][data-theme='dark'][data-r3-bg='ramp'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 70% 280px at 100% 0%, var(--r3-lift) 0%, #0e1d4d00 70%),
+    linear-gradient(180deg, var(--r3-deep) 0%, var(--r3-navy) 16%, var(--r3-lift) 34%, var(--r3-lift) 100%);
+}
+
+/* Points · a bloom in the top-right, one on the left edge, one above the field */
+html:root[data-theme-speed='combined'][data-r3-bg='points'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 88% 340px at 100% -4%, var(--r3-sky) 0%, #cce0f900 62%),
+    radial-gradient(ellipse 58% 460px at -8% 42%, var(--r3-mid) 0%, #d8e6fa00 68%),
+    radial-gradient(ellipse 76% 300px at 70% 108%, var(--r3-mid) 0%, #d8e6fa00 64%),
+    linear-gradient(var(--r3-paper), var(--r3-paper));
+  --sc-canvas-size: 128px 128px, 100% 100dvh, 100% 100dvh, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+html:root[data-theme-speed='combined'][data-theme='dark'][data-r3-bg='points'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 88% 340px at 100% -4%, var(--r3-lift) 0%, #0e1d4d00 62%),
+    radial-gradient(ellipse 58% 460px at -8% 46%, var(--r3-navy) 0%, #0c173600 68%),
+    radial-gradient(ellipse 76% 300px at 64% 108%, var(--r3-navy) 0%, #0c173600 64%),
+    linear-gradient(var(--r3-deep), var(--r3-deep));
+}
+
+/* Horizon · a hard band through the tab row, like a gauge line */
+html:root[data-theme-speed='combined'][data-r3-bg='horizon'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    linear-gradient(180deg, #e8edf800 0 8%, var(--r3-sky) 9.2%, var(--r3-sky) 15%, #e8edf800 16.4%),
+    linear-gradient(180deg, var(--r3-paper) 0%, var(--r3-paper) 70%, var(--r3-mid) 100%);
+  --sc-canvas-size: 128px 128px, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat;
+}
+html:root[data-theme-speed='combined'][data-theme='dark'][data-r3-bg='horizon'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    linear-gradient(180deg, #070e2000 0 8%, var(--r3-lift) 9.2%, var(--r3-lift) 15%, #070e2000 16.4%),
+    linear-gradient(180deg, var(--r3-deep) 0%, var(--r3-deep) 70%, var(--r3-navy) 100%);
+}
+
+/* Beam · a wide shaft from the top-right down across the header */
+html:root[data-theme-speed='combined'][data-r3-bg='beam'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 46% 280px at 0% 100%, var(--r3-mid) 0%, #d8e6fa00 70%),
+    linear-gradient(148deg, var(--r3-paper) 0 18%, var(--r3-mid) 36%, var(--r3-sky) 58%, var(--r3-sky) 100%);
+  --sc-canvas-size: 128px 128px, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat;
+}
+html:root[data-theme-speed='combined'][data-theme='dark'][data-r3-bg='beam'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 46% 280px at 0% 100%, var(--r3-navy) 0%, #0c173600 70%),
+    linear-gradient(148deg, var(--r3-deep) 0 18%, var(--r3-navy) 36%, var(--r3-lift) 58%, var(--r3-lift) 100%);
+}

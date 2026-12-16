@@ -15,6 +15,8 @@ The question they answer: the Memory Cards look is too soft for a utilitarian, h
 
 The speed explorations merged: Instrument Panel's cards and type, Terminal-Grade's corners, a canvas of blue and green light in depth, one new blue. Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5474 --strictPort` and open `/lab/speed-combined`. See [`speed-combined/README.md`](speed-combined/README.md).
 
+Round 3 keeps that system and tries four richer blue-only grounds (no green), with a full-page grain. Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5475 --strictPort` and open `/lab/speed-combined-r3-grok/bg`. See [`speed-combined-r3-grok/README.md`](speed-combined-r3-grok/README.md).
+
 ## Round 4 · [Pocket Cards, refined](round-4/RATIONALE.md)
 
 Open `/lab/round-4` for Lively with flat buttons, or `/lab/round-4/controls` to compare states and try the confirmations.
