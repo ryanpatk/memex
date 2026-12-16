@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor">
+  <title>memex: Open Book</title>
+  <!-- 64 grid. Band 12, gap 5. Pages are quarter rings, radius 19 over 7; ribbon notch is 45 degrees. Flat cuts. -->
+  <path d="M2 48V23A19 19 0 0 1 21 4V16A7 7 0 0 0 14 23V48Z"/>
+  <path d="M26 4H38V60L32 54L26 60Z"/>
+  <path d="M62 48V23A19 19 0 0 0 43 4V16A7 7 0 0 1 50 23V48Z"/>
+</svg>
