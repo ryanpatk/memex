@@ -15,12 +15,13 @@
  *
  * `?theme=dark` and `?density=dense` in the address do the same as the name.
  */
+import '@fontsource-variable/geist-mono';
 import { parseDensity } from '@memex/core';
 import { setDeviceDensity } from '../utils/density';
 import { LAB_SHARE_DECK, LAB_SHARE_TOKEN } from './data';
 import './skins';
 
-export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4'] as const;
+export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4', 'speed-terminal'] as const;
 export type LabDirection = (typeof LAB_DIRECTIONS)[number];
 const isDirection = (value: unknown): value is LabDirection => (LAB_DIRECTIONS as readonly unknown[]).includes(value);
 
@@ -31,6 +32,7 @@ const fromPath = /^\/lab\/([a-z0-9-]+)/.exec(window.location.pathname)?.[1];
 const direction = [fromPath, params.get('lab'), named[0]].find(isDirection) ?? null;
 const theme = params.get('theme') ?? named.find((part) => part === 'dark' || part === 'light') ?? null;
 const density = params.get('density') ?? named.find((part) => part === 'cozy' || part === 'compact' || part === 'dense') ?? null;
+const nobuild = params.get('nobuild') === '1' || named.includes('nobuild');
 
 const dial = (params.get('dial') ?? named[3]) === 'calm' ? 'calm' : 'lively';
 const root = document.documentElement;
@@ -39,14 +41,25 @@ const wear = () => {
   if (!direction) return;
   if (direction === 'round-3') root.dataset.dial = dial;
   if (root.dataset.lab !== direction) root.dataset.lab = direction;
-  if (direction !== 'current' && root.dataset.labSkin === undefined) root.dataset.labSkin = '';
+  if (direction === 'speed-terminal') {
+    if (root.dataset.themeSpeed !== 'terminal') root.dataset.themeSpeed = 'terminal';
+  } else if (direction !== 'current' && root.dataset.labSkin === undefined) {
+    root.dataset.labSkin = '';
+  }
   if (theme === 'dark' && root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
   if (theme === 'light' && root.hasAttribute('data-theme')) root.removeAttribute('data-theme');
 };
 
 if (direction) {
   // Remembered for this window (or frame), so the direction survives a click through the app
-  if (!fromPath) window.name = `lab:${[direction, theme, density, direction === 'round-3' ? dial : ''].join('|')}`;
+  if (!fromPath) window.name = `lab:${[direction, theme, density, direction === 'round-3' ? dial : '', nobuild ? 'nobuild' : ''].join('|')}`;
+  if (nobuild) {
+    try {
+      window.localStorage.removeItem('memex.builder.open');
+    } catch {
+      /* ignore */
+    }
+  }
   wear();
   // The app's own dark-mode switch writes the same attribute; in a lab frame the lab's choice holds
   if (theme) new MutationObserver(wear).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
