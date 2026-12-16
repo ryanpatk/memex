@@ -1177,7 +1177,6 @@ html:root[data-theme-speed='combined'] {
     /* A tile cut off by the end of the list is closed by a hairline while there is more to scroll to */
     @supports (animation-timeline: scroll()) {
       @media (min-width: 761px) {
-        clip-path: inset(0 3px -1px);
         animation: sc-cut linear both;
         animation-timeline: scroll(self);
       }
@@ -1495,7 +1494,8 @@ html:root[data-theme-speed='combined'][data-theme-speed][data-theme-speed] {
 @keyframes sc-cut {
   0%,
   98% {
-    box-shadow: 0 var(--sc-hair) 0 var(--sc-line-2);
+    /* As wide as the tiles: the list's own 4px of room is for their focus ring */
+    box-shadow: 0 calc(4px + var(--sc-hair)) 0 -4px var(--sc-line-2);
   }
   100% {
     box-shadow: none;

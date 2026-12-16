@@ -40,12 +40,12 @@ const dial = (params.get('dial') ?? named[3]) === 'calm' ? 'calm' : 'lively';
  * The Combined direction's options (design/explorations/speed-combined/README.md):
  * ?bg=a|b|c|a1…a6, ?grain=off|low|med, ?plus=inline|separate,
  * ?plusStyle=filled|divider|expand, ?char=ticks,mono,focus,scan or all,
- * ?logo=notch|closed|pulse-loop|pulse-beat|pulse-once. A
+ * ?deckSel=tick|tint|label, ?logo=notch|closed|pulse-loop|pulse-beat|pulse-once. A
  * frame gets the same words in its name. On a /lab page, or
  * with ?lab= in the address, only the address counts.
  */
 const options = new URLSearchParams(fromPath || params.has('lab') ? '' : named[3]);
-for (const key of ['bg', 'grain', 'plus', 'plusStyle', 'char', 'logo']) if (params.has(key)) options.set(key, params.get(key) ?? '');
+for (const key of ['bg', 'grain', 'plus', 'plusStyle', 'char', 'deckSel', 'logo']) if (params.has(key)) options.set(key, params.get(key) ?? '');
 const pick = (key: string, allowed: readonly string[]) => allowed.find((one) => one === options.get(key)) ?? '';
 const CHARACTER = ['ticks', 'mono', 'focus', 'scan'];
 const character = (options.get('char') ?? '').split(',');
@@ -54,6 +54,7 @@ const combined: Record<string, string> = {
   scGrain: pick('grain', ['off', 'low', 'med']),
   scPlus: pick('plus', ['inline']) && (pick('plusStyle', ['divider', 'expand']) || 'filled'),
   scChar: CHARACTER.filter((one) => character.includes('all') || character.includes(one)).join(' '),
+  scDeckSel: pick('deckSel', ['tick', 'tint', 'label']),
   scLogo: pick('logo', LOGO_VERSIONS.slice(1).map(([logo]) => logo)),
 };
 const root = document.documentElement;

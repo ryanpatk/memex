@@ -12,6 +12,7 @@ import { QuotedPost } from '../../components/cards/PostParts';
 import { SiteIcon } from '../../components/cards/SiteIcons';
 import Wordmark from '../../components/ui/Wordmark';
 import { LAB_SHARE_TOKEN } from '../data';
+import { DECK_SELECTIONS } from './deckSelections';
 import { LOGO_VERSIONS, PULSE_SVG } from './logo';
 import { CHARACTER, OptionLinks, PLUSES } from './options';
 import { DARK, LIGHT, NEUTRALS, contrast, type Theme } from './tokens';
@@ -776,7 +777,7 @@ export const LabCombined = () => {
   useEffect(() => {
     document.title = 'Speed, combined · design lab · memex';
   }, []);
-  const worn = new URLSearchParams([...params].filter(([key]) => ['bg', 'grain', 'plus', 'plusStyle', 'char', 'logo'].includes(key)));
+  const worn = new URLSearchParams([...params].filter(([key]) => ['bg', 'grain', 'plus', 'plusStyle', 'char', 'deckSel', 'logo'].includes(key)));
   const frame = { theme, options: worn.toString() };
   /** The same options with some of them set. */
   const wearing = (set: Record<string, string>) => new URLSearchParams({ ...Object.fromEntries(worn), ...set }).toString();
@@ -792,6 +793,7 @@ export const LabCombined = () => {
               ['screens', 'Screens'],
               ['plus', 'The +'],
               ['character', 'Character'],
+              ['deck', 'Open deck'],
               ['logo', 'Logo'],
               ['compare', 'Compare'],
               ['components', 'Components'],
@@ -812,7 +814,7 @@ export const LabCombined = () => {
           <p>Instrument Panel’s cards, type and hairlines, with Terminal-Grade’s tight corners and blue and green light in depth behind them. One new blue marks where you are, what has focus, what is selected and what is pinned.</p>
         </div>
       )}
-      {!only && <OptionLinks show={['theme', 'bg', 'grain', 'plus', 'char', 'logo']} />}
+      {!only && <OptionLinks show={['theme', 'bg', 'grain', 'plus', 'char', 'deckSel', 'logo']} />}
       <Section id="screens" only={only} title="Screens" note="The real app on made-up data. Every frame is live.">
         <div className="sc-frames">
           <Frame {...frame} phone title="Everything, Cozy" path={GRID} density="cozy" />
@@ -870,6 +872,13 @@ export const LabCombined = () => {
         <div className="sc-frames">
           <Frame {...frame} look="speed-instrument" title="Instrument Panel, deck builder" path={BUILDER} />
           <Frame {...frame} title="Combined, deck builder" path={BUILDER} />
+        </div>
+      </Section>
+      <Section id="deck" only={only} title="The open deck" note="Which deck in the list is open. A phone opens a deck on its own page, so there it is a desktop state.">
+        <div className="sc-frames">
+          {([['', 'Now: a 1.5px blue edge', ''], ...DECK_SELECTIONS] as const).map(([deckSel, name]) => (
+            <Frame key={name} theme={theme} options={wearing({ deckSel })} title={name} path="/decks" />
+          ))}
         </div>
       </Section>
       <Section id="logo" only={only} title="Logo" note="The closed mark, and light running along it from the open end, anticlockwise. With reduced motion every version is the closed mark, still.">

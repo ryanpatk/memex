@@ -35,6 +35,7 @@ Each is a query parameter that works on the lab page, on `/lab/speed-combined/bg
 | `grain` | `off`, `low`, `med` | `low` on `a1` … `a6`, off on `a` and `b` |
 | `plus` | `separate`, `inline` | `separate` |
 | `plusStyle` | `filled`, `divider`, `expand` (with `plus=inline`) | `filled` |
+| `deckSel` | `tick`, `tint`, `label` | none: a 1.5px blue edge |
 | `logo` | `notch`, `closed`, `pulse-loop`, `pulse-beat`, `pulse-once` | `notch` |
 | `char` | any of `ticks`, `mono`, `focus`, `scan`, with commas, or `all` | none |
 
@@ -146,6 +147,16 @@ Rest and hover are 0.5px on a retina screen; elsewhere they are 1px, at 12% · 1
 - **Worn by:** cards in the grid, Timeline and Inbox; deck tiles; the open deck; the shared deck; the deck builder; task rows; the list's and the table's frame.
 - **Pictures** lie 4px inside the edge on deck tiles, as they do on cards.
 - **Not by:** what floats (sheets, menus, toasts: a stronger line and a shadow), fields and buttons (a stronger line, since it is their only edge), bars docked to the screen's edge, and dashed empty slots.
+
+### The open deck
+
+Three ways to mark it in the list without a heavier edge, at `/lab/speed-combined?only=deck` or `?deckSel=` on `/decks`. Keyboard focus adds the usual ring outside each.
+
+- **`tick`:** the neutral edge in every state, and one 14px blue corner, 2px thick, at the top right. A rail down the side was left out: this repo doesn't mark cards with a colour edge.
+- **`tint`:** the edge blue at 1px over a faint blue fill, the way a pressed control says “on”. **Recommended.**
+- **`label`:** the neutral edge in every state, and “Selected” in small blue Geist Mono.
+
+A phone opens a deck on its own page, so its list never shows this state.
 
 ## Logo
 

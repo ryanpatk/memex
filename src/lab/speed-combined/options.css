@@ -283,6 +283,66 @@ html:root[data-theme-speed='combined'][data-sc-char~='scan'] {
   }
 }
 
+/* ---------- The open deck in the list: ?deckSel=. The edge rule's weight, plus one ---------- */
+
+html:root[data-theme-speed='combined'][data-theme-speed][data-theme-speed] {
+  /* 1 and 3: the edge is any other card's, in every state */
+  &:is([data-sc-deck-sel='tick'], [data-sc-deck-sel='label']) .mc-deck-item.is-on:not(.is-drop) > .mc-deck-item-link {
+    position: relative;
+    box-shadow: var(--sc-edge);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        box-shadow: var(--sc-edge-hover);
+      }
+    }
+    &:active {
+      box-shadow: var(--sc-edge-press);
+    }
+    &:focus-visible {
+      box-shadow: var(--sc-edge-focus);
+    }
+  }
+  /* 1: one corner, drawn just inside the edge and sharing its curve */
+  &[data-sc-deck-sel='tick'] .mc-deck-item.is-on > .mc-deck-item-link::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 14px;
+    height: 14px;
+    border: solid var(--sc-blue-line);
+    border-width: 2px 2px 0 0;
+    border-top-right-radius: var(--sc-r-out);
+    pointer-events: none;
+  }
+  /* 2: the app's own “on”, as a pressed control wears it */
+  &[data-sc-deck-sel='tint'] .mc-deck-item.is-on:not(.is-drop) > .mc-deck-item-link {
+    background: color-mix(in srgb, var(--sc-blue-tint) 70%, var(--sc-surface));
+    box-shadow: 0 0 0 1px var(--sc-blue-line);
+  }
+  /* 3: a word. aria-current already says it aloud */
+  &[data-sc-deck-sel='label'] .mc-deck-item.is-on > .mc-deck-item-link {
+    &::after {
+      content: 'Selected' / '';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 0 5px;
+      border-radius: var(--sc-r-in);
+      background: var(--sc-blue-tint);
+      color: var(--sc-blue-ink);
+      font: 500 var(--sc-t-micro) / 18px var(--sc-mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+    /* With no pictures the name is on that line */
+    &:not(:has(.mc-deck-fan)) .mc-deck-item-name {
+      padding-right: 72px;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html:root[data-theme-speed='combined'] :is(.mc-ev-input-box, .mc-ev-input-box + .mc-plus, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::before,
   html:root[data-theme-speed='combined'][data-sc-char] :is(.mc-ev-input-box, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::after,

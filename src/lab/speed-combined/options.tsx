@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
+import { DECK_SELECTIONS } from './deckSelections';
 import { LOGO_VERSIONS } from './logo';
 
 /*
@@ -31,13 +32,14 @@ export const CHARACTER = [
   ['scan', 'Scan', 'One pass of light: the field when it wakes or saves, a picture under the pointer.'],
 ] as const;
 
-type Group = 'theme' | 'bg' | 'grain' | 'plus' | 'char' | 'logo';
+type Group = 'theme' | 'bg' | 'grain' | 'plus' | 'char' | 'deckSel' | 'logo';
 const GROUPS: Record<Group, { label: string; choices: { name: string; set: Record<string, string>; toggles?: boolean }[] }> = {
   theme: { label: 'Theme', choices: ['light', 'dark'].map((theme) => ({ name: theme, set: { theme } })) },
   bg: { label: 'Background', choices: [...BLUES, ...EARLIER].map(([bg, name]) => ({ name: `${bg} ${name}`, set: { bg } })) },
   grain: { label: 'Grain', choices: GRAINS.map((grain) => ({ name: grain, set: { grain } })) },
   plus: { label: '+', choices: [{ name: 'separate', set: { plus: 'separate', plusStyle: '' } }, ...PLUSES.map(([plusStyle]) => ({ name: plusStyle, set: { plus: 'inline', plusStyle } }))] },
   char: { label: 'Character', choices: CHARACTER.map(([char]) => ({ name: char, set: { char }, toggles: true })) },
+  deckSel: { label: 'Open deck', choices: DECK_SELECTIONS.map(([deckSel]) => ({ name: deckSel, set: { deckSel } })) },
   logo: { label: 'Logo', choices: LOGO_VERSIONS.map(([logo]) => ({ name: logo, set: { logo } })) },
 };
 
