@@ -28,21 +28,31 @@ const isDirection = (value: unknown): value is LabDirection => (LAB_DIRECTIONS a
 
 const params = new URLSearchParams(window.location.search);
 const named = window.name.startsWith('lab:') ? window.name.slice(4).split('|') : [];
-const fromPath = /^\/lab\/([a-z0-9-]+)/.exec(window.location.pathname)?.[1];
+const rawPath = /^\/lab\/([a-z0-9-]+)/.exec(window.location.pathname)?.[1];
+const fromPath = rawPath === 'speed-combined-r3-neon' ? 'speed-combined' : rawPath;
 
 const direction = [fromPath, params.get('lab'), named[0]].find(isDirection) ?? null;
 const theme = params.get('theme') ?? named.find((part) => part === 'dark' || part === 'light') ?? null;
 const density = params.get('density') ?? named.find((part) => part === 'cozy' || part === 'compact' || part === 'dense') ?? null;
 
 const dial = (params.get('dial') ?? named[3]) === 'calm' ? 'calm' : 'lively';
-// The Combined direction's background: ?bg=a|b|c (B is its default)
-const bg = [params.get('bg'), fromPath ? '' : named[3]].find((v) => v === 'a' || v === 'b' || v === 'c') ?? '';
+// The Combined direction's background: ?bg=a|b|c or round-3 blue-only slugs
+const SC_BGS = new Set(['a', 'b', 'c', 'cobalt-surge', 'horizon-band', 'arc-beam', 'machined-field']);
+const bg = [params.get('bg'), fromPath ? '' : named[3]].find((v) => v != null && SC_BGS.has(v)) ?? '';
+const grain = [params.get('grain'), fromPath ? '' : named[4]].find((v) => v === 'on' || v === 'off') ?? '';
+const rawChar = [params.get('char'), fromPath ? '' : named[5]].find((v) => Boolean(v)) ?? '';
+const charTokens = rawChar
+  .split(/[,\s]+/)
+  .filter((t) => t === 'reticles' || t === 'calibration')
+  .join(' ');
 const root = document.documentElement;
 
 const wear = () => {
   if (!direction) return;
   if (direction === 'round-3') root.dataset.dial = dial;
   if (direction === 'speed-combined' && bg) root.dataset.scBg = bg;
+  if (direction === 'speed-combined' && grain) root.dataset.scGrain = grain;
+  if (direction === 'speed-combined' && charTokens) root.dataset.scChar = charTokens;
   if (root.dataset.lab !== direction) root.dataset.lab = direction;
   // The speed explorations dress today's look through its own tokens, not the lab's `--x-*` skin
   if (direction === 'speed-instrument' || direction === 'speed-combined') root.dataset.themeSpeed = direction.slice('speed-'.length);
@@ -53,7 +63,10 @@ const wear = () => {
 
 if (direction) {
   // Remembered for this window (or frame), so the direction survives a click through the app
-  if (!fromPath) window.name = `lab:${[direction, theme, density, direction === 'round-3' ? dial : direction === 'speed-combined' ? bg : ''].join('|')}`;
+  if (!fromPath) {
+    const extras = direction === 'round-3' ? [dial] : direction === 'speed-combined' ? [bg, grain, charTokens.replace(/\s+/g, ',')] : [''];
+    window.name = `lab:${[direction, theme, density, ...extras].join('|')}`;
+  }
   wear();
   // The app's own dark-mode switch writes the same attribute; in a lab frame the lab's choice holds
   if (theme) new MutationObserver(wear).observe(root, { attributes: true, attributeFilter: ['data-theme'] });

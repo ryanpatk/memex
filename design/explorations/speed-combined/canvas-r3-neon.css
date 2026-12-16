@@ -1,0 +1,271 @@
+/*
+ * Combined · Round 3 (Neon): four bolder, blue-only background concepts +
+ * full-page industrial grain (on/off) + two optional character prototypes.
+ *
+ * Pure blue spectrum only (zero green/mint). Every layer is static CSS
+ * (radial/linear gradients + one tiny inline SVG feTurbulence tile): no blur,
+ * no backdrop-filter, no blend mode, no animation, zero scroll cost.
+ *
+ * Driven by attributes on html[data-theme-speed="combined"] (src/lab/boot.ts):
+ *   data-sc-bg="cobalt-surge | horizon-band | arc-beam | machined-field"
+ *   data-sc-grain="on | off"
+ *   data-sc-char="reticles" / "calibration" (space-separated tokens)
+ */
+
+/* ---------- Full-page fine cool-tinted grain (144px seamless tile) ---------- */
+:is(
+  html:root[data-theme-speed='combined'][data-sc-bg='cobalt-surge'],
+  html:root[data-theme-speed='combined'][data-sc-bg='horizon-band'],
+  html:root[data-theme-speed='combined'][data-sc-bg='arc-beam'],
+  html:root[data-theme-speed='combined'][data-sc-bg='machined-field'],
+  .sc-canvas.is-r3
+) {
+  /* Cool navy-slate tooth on light ground: crisp, tactile, never muddy */
+  --sc-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='144'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.06 0 0 0 0 0.14 0 0 0 0 0.38 0.14 0 0 0 -0.055'/%3E%3C/filter%3E%3Crect width='144' height='144' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sc-grain: var(--sc-grain-tile);
+}
+
+:is(
+  html:root[data-theme-speed='combined'][data-theme='dark'][data-sc-bg='cobalt-surge'],
+  html:root[data-theme-speed='combined'][data-theme='dark'][data-sc-bg='horizon-band'],
+  html:root[data-theme-speed='combined'][data-theme='dark'][data-sc-bg='arc-beam'],
+  html:root[data-theme-speed='combined'][data-theme='dark'][data-sc-bg='machined-field'],
+  .sc-canvas.is-r3.is-dark
+) {
+  /* Cool ice-blue metallic tooth on dark ground */
+  --sc-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='144' height='144'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.72 0 0 0 0 0.82 0 0 0 0 1 0.14 0 0 0 -0.058'/%3E%3C/filter%3E%3Crect width='144' height='144' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sc-grain: var(--sc-grain-tile);
+}
+
+:is(html:root[data-theme-speed='combined'][data-sc-grain='off'], .sc-canvas.is-grain-off) {
+  --sc-grain: linear-gradient(#0000, #0000);
+}
+
+/* ============================================================================
+ * 1. COBALT SURGE (?bg=cobalt-surge)
+ * Bold, richer evolution of A: deep electric #0135E1 core upper-right, vivid
+ * cobalt mid-bloom sweeping down the right flank, wide cerulean atmosphere,
+ * and an opposing lower-left counter-glow so blue carries full-screen.
+ * ============================================================================ */
+:is(html:root[data-theme-speed='combined'][data-sc-bg='cobalt-surge'], .sc-canvas.is-cobalt-surge) {
+  --sc-core: 1 53 225;
+  --sc-core-a: 0.34;
+  --sc-core-at: 48% 210px at 99% -72px;
+  --sc-mid: 28 96 255;
+  --sc-mid-a: 0.25;
+  --sc-mid-at: 74% 460px at 92% 30%;
+  --sc-halo: 82 136 255;
+  --sc-halo-a: 0.20;
+  --sc-halo-at: 88% 480px at 26% 18%;
+  --sc-far: 20 82 245;
+  --sc-far-a: 0.32;
+  --sc-far-at: 82% 440px at 8% 100%;
+  --sc-canvas-size: 144px 144px, 100% 100dvh, 100% 100dvh, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+:is(html:root[data-theme-speed='combined'][data-sc-bg='cobalt-surge'][data-theme='dark'], .sc-canvas.is-cobalt-surge.is-dark) {
+  --sc-core: 26 79 255;
+  --sc-core-a: 0.56;
+  --sc-core-at: 50% 240px at 99% -62px;
+  --sc-mid: 12 54 205;
+  --sc-mid-a: 0.44;
+  --sc-mid-at: 78% 480px at 88% 36%;
+  --sc-halo: 10 34 138;
+  --sc-halo-a: 0.42;
+  --sc-halo-at: 96% 540px at 26% 24%;
+  --sc-far: 18 64 225;
+  --sc-far-a: 0.46;
+  --sc-far-at: 82% 460px at 8% 102%;
+}
+
+/* ============================================================================
+ * 2. HORIZON BAND (?bg=horizon-band)
+ * Precision architectural lighting: a bold, symmetric electric-cobalt band
+ * across the top instrument rail stepping cleanly into the work field,
+ * anchored by a deep cobalt undertow at the lower edge.
+ * ============================================================================ */
+:is(html:root[data-theme-speed='combined'][data-sc-bg='horizon-band'], .sc-canvas.is-horizon-band) {
+  --sc-canvas-image:
+    var(--sc-grain),
+    /* Top electric crest */
+    radial-gradient(ellipse 112% 205px at 50% -76px, rgb(1 53 225 / 0.29), rgb(1 53 225 / 0.22) 24%, rgb(24 88 255 / 0.14) 52%, rgb(68 128 255 / 0.06) 76%, rgb(68 128 255 / 0)),
+    /* Calibrated horizontal instrument shelf + lower dock ramp */
+    linear-gradient(180deg, rgb(32 96 255 / 0.21) 0%, rgb(68 128 255 / 0.14) 17%, rgb(96 148 255 / 0.06) 36%, rgb(96 148 255 / 0) 56%, rgb(38 96 245 / 0.07) 78%, rgb(16 74 235 / 0.24) 100%),
+    /* Mid-field cobalt body sheen behind cards */
+    radial-gradient(ellipse 76% 360px at 86% 42%, rgb(34 100 255 / 0.20), rgb(34 100 255 / 0.09) 50%, rgb(34 100 255 / 0)),
+    /* Grounded bottom dock undertow */
+    radial-gradient(ellipse 104% 260px at 50% 105%, rgb(1 53 225 / 0.28), rgb(26 88 255 / 0.13) 54%, rgb(26 88 255 / 0));
+  --sc-canvas-size: 144px 144px, 100% 100dvh, 100% 100dvh, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+:is(html:root[data-theme-speed='combined'][data-sc-bg='horizon-band'][data-theme='dark'], .sc-canvas.is-horizon-band.is-dark) {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 115% 245px at 50% -62px, rgb(26 79 255 / 0.62), rgb(20 68 232 / 0.46) 26%, rgb(12 46 172 / 0.28) 54%, rgb(8 26 104 / 0.09) 78%, rgb(8 26 104 / 0)),
+    linear-gradient(180deg, rgb(12 48 184 / 0.52) 0%, rgb(10 34 132 / 0.30) 20%, rgb(7 20 82 / 0.08) 42%, rgb(7 20 82 / 0) 60%, rgb(10 32 124 / 0.15) 82%, rgb(18 62 214 / 0.40) 100%),
+    radial-gradient(ellipse 74% 380px at 84% 40%, rgb(24 74 240 / 0.26), rgb(16 52 184 / 0.11) 50%, rgb(16 52 184 / 0)),
+    radial-gradient(ellipse 106% 270px at 50% 107%, rgb(26 79 255 / 0.48), rgb(14 48 176 / 0.22) 54%, rgb(14 48 176 / 0));
+}
+
+/* ============================================================================
+ * 3. ARC BEAM (?bg=arc-beam)
+ * Directional kinetic light: a bold diagonal shaft of electric-to-cobalt light
+ * sweeping from top-right across the canvas toward lower-left, framing the
+ * cards with crisp directional energy and speed.
+ * ============================================================================ */
+:is(html:root[data-theme-speed='combined'][data-sc-bg='arc-beam'], .sc-canvas.is-arc-beam) {
+  --sc-canvas-image:
+    var(--sc-grain),
+    /* Tight electric source at upper-right */
+    radial-gradient(ellipse 40% 180px at 100% -52px, rgb(1 53 225 / 0.34), rgb(1 53 225 / 0.22) 28%, rgb(22 86 255 / 0.11) 56%, rgb(22 86 255 / 0)),
+    /* Primary diagonal light shaft (138deg: upper-right flank -> lower-left) */
+    linear-gradient(138deg, rgb(76 132 255 / 0) 34%, rgb(58 118 255 / 0.12) 48%, rgb(18 80 255 / 0.28) 63%, rgb(1 53 225 / 0.23) 73%, rgb(68 126 255 / 0.12) 84%, rgb(68 126 255 / 0) 96%),
+    /* Secondary wide cobalt sweep down the lower-left */
+    radial-gradient(ellipse 76% 440px at 18% 82%, rgb(22 86 250 / 0.34), rgb(64 122 255 / 0.16) 48%, rgb(64 122 255 / 0)),
+    /* Crisp upper-left quiet counterweight */
+    radial-gradient(ellipse 48% 240px at 6% 4%, rgb(96 148 255 / 0.12), rgb(96 148 255 / 0));
+  --sc-canvas-size: 144px 144px, 100% 100dvh, 100% 100dvh, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+}
+:is(html:root[data-theme-speed='combined'][data-sc-bg='arc-beam'][data-theme='dark'], .sc-canvas.is-arc-beam.is-dark) {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 44% 210px at 100% -42px, rgb(26 79 255 / 0.62), rgb(20 66 230 / 0.42) 28%, rgb(12 44 172 / 0.20) 58%, rgb(12 44 172 / 0)),
+    linear-gradient(138deg, rgb(12 40 156 / 0) 24%, rgb(12 44 172 / 0.24) 42%, rgb(22 72 242 / 0.52) 58%, rgb(16 54 202 / 0.42) 69%, rgb(10 32 128 / 0.18) 82%, rgb(10 32 128 / 0) 95%),
+    radial-gradient(ellipse 76% 460px at 16% 82%, rgb(20 66 232 / 0.56), rgb(10 36 142 / 0.26) 50%, rgb(10 36 142 / 0)),
+    radial-gradient(ellipse 50% 240px at 6% 4%, rgb(12 42 162 / 0.22), rgb(12 42 162 / 0));
+}
+
+/* ============================================================================
+ * 4. MACHINED FIELD (?bg=machined-field)
+ * Industrial precision drafting surface: multi-point studio cobalt lighting
+ * combined with an ultra-fine 24px technical hairline grid + anodized grain.
+ * ============================================================================ */
+:is(html:root[data-theme-speed='combined'][data-sc-bg='machined-field'], .sc-canvas.is-machined-field) {
+  --sc-canvas-image:
+    var(--sc-grain),
+    /* Razor-thin 24px technical coordinate grid in cobalt */
+    linear-gradient(90deg, rgb(1 53 225 / 0.075) 1px, transparent 1px),
+    linear-gradient(0deg, rgb(1 53 225 / 0.075) 1px, transparent 1px),
+    /* Upper-right electric studio key light */
+    radial-gradient(ellipse 56% 260px at 96% -44px, rgb(1 53 225 / 0.36), rgb(18 80 250 / 0.22) 34%, rgb(58 118 255 / 0.10) 64%, rgb(58 118 255 / 0)),
+    /* Mid-left royal cobalt fill */
+    radial-gradient(ellipse 72% 440px at 4% 48%, rgb(26 90 252 / 0.30), rgb(68 128 255 / 0.15) 48%, rgb(68 128 255 / 0)),
+    /* Lower-right deep cobalt anchor */
+    radial-gradient(ellipse 70% 380px at 94% 96%, rgb(1 53 225 / 0.34), rgb(34 98 252 / 0.16) 50%, rgb(34 98 252 / 0));
+  --sc-canvas-size: 144px 144px, 24px 24px, 24px 24px, 100% 100dvh, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, repeat, repeat, no-repeat, no-repeat, no-repeat;
+}
+:is(html:root[data-theme-speed='combined'][data-sc-bg='machined-field'][data-theme='dark'], .sc-canvas.is-machined-field.is-dark) {
+  --sc-canvas-image:
+    var(--sc-grain),
+    linear-gradient(90deg, rgb(112 145 255 / 0.095) 1px, transparent 1px),
+    linear-gradient(0deg, rgb(112 145 255 / 0.095) 1px, transparent 1px),
+    radial-gradient(ellipse 60% 320px at 94% -30px, rgb(26 79 255 / 0.66), rgb(16 56 208 / 0.40) 34%, rgb(10 34 138 / 0.16) 64%, rgb(10 34 138 / 0)),
+    radial-gradient(ellipse 72% 460px at 4% 48%, rgb(18 60 220 / 0.48), rgb(10 34 138 / 0.22) 50%, rgb(10 34 138 / 0)),
+    radial-gradient(ellipse 72% 400px at 94% 96%, rgb(26 79 255 / 0.54), rgb(14 48 178 / 0.24) 52%, rgb(14 48 178 / 0));
+}
+
+/* Swatch overrides on the lab page (fit viewport layers to swatch box) */
+:root .sc-lab .sc-canvas.is-r3 {
+  --sc-canvas-size: 144px 144px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+:root .sc-lab .sc-canvas.is-machined-field {
+  --sc-canvas-size: 144px 144px, 24px 24px, 24px 24px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* ============================================================================
+ * CHARACTER PROTOTYPE 1: Optical Registration Reticles (data-sc-char~="reticles")
+ * Precision 7px corner brackets on focused fields, selected cards, and hovered
+ * cards — zero DOM, zero layout shift, 0ms instant lock-on.
+ * ============================================================================ */
+html:root[data-theme-speed='combined'][data-sc-char~='reticles'] {
+  & .mc-card {
+    position: relative;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .memex-masonry-cell:hover > .mc-card:not(.is-selected) {
+      box-shadow: 0 0 0 var(--sc-hair) color-mix(in srgb, var(--sc-blue-line) 52%, var(--sc-line-3));
+    }
+  }
+  & .mc-card.is-selected::before,
+  & .mc-card:focus-visible::before,
+  & .mc-ev-input-box:focus-within::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    pointer-events: none;
+    z-index: 4;
+    background:
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 0 0 / 7px 1.5px no-repeat,
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 0 0 / 1.5px 7px no-repeat,
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 100% 0 / 7px 1.5px no-repeat,
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 100% 0 / 1.5px 7px no-repeat,
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 0 100% / 7px 1.5px no-repeat,
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 0 100% / 1.5px 7px no-repeat,
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 100% 100% / 7px 1.5px no-repeat,
+      linear-gradient(var(--sc-blue-line), var(--sc-blue-line)) 100% 100% / 1.5px 7px no-repeat;
+  }
+  & .mc-ev-input-box {
+    position: relative;
+  }
+  & .mc-plus:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--sc-bg),
+      0 0 0 3.5px var(--sc-blue-line);
+  }
+}
+
+/* ============================================================================
+ * CHARACTER PROTOTYPE 2: Calibrated Hardware Details (data-sc-char~="calibration")
+ * Subtle machined ruler ticks etched along the top rail hairline, milled keycap
+ * specular edge & tactile press detent on the + key, and precision mono index
+ * framing on the card count & keycaps. Zero layout shift.
+ * ============================================================================ */
+html:root[data-theme-speed='combined'][data-sc-char~='calibration'] {
+  & .mc-top {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 4px;
+      pointer-events: none;
+      background-image:
+        repeating-linear-gradient(90deg, var(--sc-line-2) 0 1px, transparent 1px 40px),
+        repeating-linear-gradient(90deg, var(--sc-line) 0 1px, transparent 1px 8px);
+      background-size: 100% 4px, 100% 2px;
+      background-position: 0 100%, 0 100%;
+      background-repeat: no-repeat;
+    }
+  }
+  & .mc-plus,
+  & .mc-ev-field .mc-plus {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      inset 0 -1px 0 rgb(0 0 0 / 0.22);
+  }
+  & .mc-plus:active:not(:disabled),
+  & .mc-ev-field .mc-plus:active:not(:disabled) {
+    box-shadow: inset 0 1.5px 3px rgb(0 0 0 / 0.36);
+  }
+  & :is(.mc-ev-count, .mc-ev-count-inline)::before {
+    content: '';
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin-right: 6px;
+    vertical-align: 1px;
+    border-radius: var(--sc-r-dot);
+    background: var(--sc-blue-ink);
+  }
+  & :is(.mc-kb, .mc-key),
+  & .mc-ev-input-box .mc-kb {
+    box-shadow:
+      inset 0 0 0 var(--sc-hair) var(--sc-line-2),
+      0 1px 0 var(--sc-line-2);
+  }
+}

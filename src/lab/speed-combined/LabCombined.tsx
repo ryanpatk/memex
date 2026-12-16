@@ -34,23 +34,31 @@ interface FrameProps {
   density?: string;
   look?: Look;
   phone?: boolean;
-  /** The background variant: a, b or c. */
+  /** The background variant: a, b, c or a round-3 slug. */
   bg?: string;
+  /** Full-page grain overlay: on or off. */
+  grain?: 'on' | 'off' | '';
+  /** Optional character prototype tokens (comma-separated). */
+  char?: string;
 }
 
-export const Frame = ({ title, path, theme, density = 'compact', look = 'speed-combined', phone = false, bg = '' }: FrameProps) => {
+export const Frame = ({ title, path, theme, density = 'compact', look = 'speed-combined', phone = false, bg = '', grain = '', char = '' }: FrameProps) => {
   const [w, h, scale] = phone ? [390, 844, 1] : [1440, 900, 0.5];
+  const frameName = `lab:${[look, theme, density, bg, grain, char].join('|')}`;
+  const openHref = `${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}&density=${density}${bg ? `&bg=${bg}` : ''}${grain ? `&grain=${grain}` : ''}${char ? `&char=${char}` : ''}`;
+  // Include grain/char in key so toggling live controls refreshes the embedded iframe cleanly
+  const iframeKey = `${look}|${theme}|${density}|${bg}|${grain}|${char}`;
   return (
     <figure className="sc-frame" style={{ width: w * scale }}>
       <figcaption>
         <span>{title}</span>
-        <a href={`${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}&density=${density}${bg && `&bg=${bg}`}`} target="_blank" rel="noreferrer" aria-label={`Open ${title} in a new tab`}>
+        <a href={openHref} target="_blank" rel="noreferrer" aria-label={`Open ${title} in a new tab`}>
           {w}×{h}
           <ArrowUpRight aria-hidden="true" />
         </a>
       </figcaption>
       <div style={{ width: w * scale, height: h * scale }}>
-        <iframe title={title} name={`lab:${look}|${theme}|${density}|${bg}`} src={path} width={w} height={h} loading="lazy" style={{ transform: `scale(${scale})` }} />
+        <iframe key={iframeKey} title={title} name={frameName} src={path} width={w} height={h} loading="lazy" style={{ transform: `scale(${scale})` }} />
       </div>
     </figure>
   );
