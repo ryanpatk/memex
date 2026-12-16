@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Notch: 2-part interlocking thick-band bookmark ribbon, 8u band on 44u width (18.2%), flat butt cuts -->
+  <path
+    d="M10 6H54V14H18V51.82L10 58V6Z"
+    fill="currentColor"
+  />
+  <path
+    d="M46 21H54V58L32 41L24 47.18V37.07L32 30.89L46 41.71V21Z"
+    fill="currentColor"
+  />
+</svg>

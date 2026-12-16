@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Deck: 2-part forward-sheared card deck (active front card + stacked back L-card), 8u band on 54.5u width (14.7%), flat cuts -->
+  <path
+    d="M23.74 9H59.24L55.21 40H47.21L50.2 17H22.7L23.74 9Z"
+    fill="currentColor"
+  />
+  <path
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M8.79 24H42.79L38.76 55H4.76L8.79 24ZM15.75 32L13.8 47H31.8L33.75 32H15.75Z"
+    fill="currentColor"
+  />
+</svg>

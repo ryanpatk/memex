@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Iris: 3-part optical memory lens, 9u stroke on 52.5u width (17.1%), rounded capsule terminals -->
+  <path
+    d="M10.25 26.36A24 24 0 0 1 49.84 20.44"
+    stroke="currentColor"
+    stroke-width="9"
+    stroke-linecap="round"
+  />
+  <path
+    d="M53.75 37.64A24 24 0 0 1 14.16 43.56"
+    stroke="currentColor"
+    stroke-width="9"
+    stroke-linecap="round"
+  />
+  <circle cx="32" cy="32" r="7.25" fill="currentColor" />
+</svg>
