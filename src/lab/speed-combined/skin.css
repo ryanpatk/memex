@@ -14,19 +14,58 @@
 }
 
 html:root[data-theme-speed='combined'] {
-  /* ---------- Canvas: one soft light, high on the right (Glass and Light) ---------- */
+  /* ---------- Canvas: coloured light in depth (design/explorations/speed-combined/canvas.css) ---------- */
 
-  & :is(body, .mc-shell, .mc-shared, .mc-auth) {
-    background: var(--sc-canvas);
+  & body {
+    background: var(--sc-bg);
+  }
+  & .mc-shell {
+    background-color: var(--sc-bg);
+    background-image: var(--sc-canvas-image);
+    background-size: var(--sc-canvas-size);
+    background-repeat: var(--sc-canvas-repeat);
+  }
+  /* These scroll with the page, so the light is one fixed layer behind them */
+  & :is(.mc-shared, .mc-auth) {
+    position: relative;
+    isolation: isolate;
+    background: none;
+    &::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-color: var(--sc-bg);
+      background-image: var(--sc-canvas-image);
+      background-size: var(--sc-canvas-size);
+      background-repeat: var(--sc-canvas-repeat);
+    }
   }
   & .mc-top {
     background: transparent;
   }
-  /* Cards pass under the head, so it is solid: the same light, drawn from
-     where the canvas draws it. Never frosted, so there is nothing to fall back
-     from where blur is missing or transparency is reduced */
   & .mc-ev-head {
-    background: radial-gradient(var(--sc-glow) 80% calc(-1 * var(--sc-top-h)), var(--sc-ambient), transparent), var(--sc-bg);
+    background: none;
+  }
+  /* On a desktop cards pass under the head, so it is solid: a window onto a
+     copy of the same fixed light, so the two meet wherever the head stands.
+     Never frosted, so there is nothing to fall back from */
+  @media (min-width: 761px) {
+    & .mc-ev-head {
+      clip-path: inset(0 0 -1px);
+      &::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-color: var(--sc-bg);
+        background-image: var(--sc-canvas-image);
+        background-size: var(--sc-canvas-size);
+        background-repeat: var(--sc-canvas-repeat);
+      }
+    }
   }
 
   /* ---------- Corners: 4 holds, 3 stands alone, 2 nests, 1 marks ---------- */
@@ -305,7 +344,7 @@ html:root[data-theme-speed='combined'] {
   & .mc-btn:is(:disabled, [aria-disabled='true']),
   & .mc-ev-facet:disabled {
     opacity: 1;
-    color: var(--sc-n-400);
+    color: var(--sc-ink-off);
     background: transparent;
     box-shadow: 0 0 0 var(--sc-hair) var(--sc-line);
     & svg,

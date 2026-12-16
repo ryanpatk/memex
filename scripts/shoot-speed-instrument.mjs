@@ -128,6 +128,13 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
+if (lab === 'speed-combined') {
+  for (const theme of ['light', 'dark']) {
+    const file = `bg-variants-${theme}`;
+    if (wanted(file)) keep(file, await screen({ ...DESK, scale: 1.5 }, `${base}/lab/${lab}/bg?theme=${theme}`, { full: true, wait: 5000 }));
+  }
+}
+
 /* The look before and the direction, side by side in one picture. */
 const beside = async (size, before, after) => {
   const scale = size.mobile ? 2 : 1;

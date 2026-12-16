@@ -11,9 +11,9 @@ export const NEUTRALS: readonly [step: string, hex: string, light: string, dark:
   ['100', '#eceef1', 'well, pressed', ''],
   ['200', '#dfe2e7', '', ''],
   ['300', '#c8ccd4', '', 'key, pressed'],
-  ['400', '#9aa1ad', 'disabled words', 'disabled words'],
-  ['500', '#7c8390', 'LED grey', 'LED grey'],
-  ['600', '#5b626e', 'second ink', ''],
+  ['400', '#9aa1ad', '', 'disabled words'],
+  ['500', '#7c8390', 'LED grey, disabled words', 'LED grey'],
+  ['600', '#5b626e', '', ''],
   ['700', '#3c424d', 'key, hover', ''],
   ['800', '#242830', '', 'switch thumb'],
   ['850', '#1e2229', '', 'well, pressed'],
@@ -34,8 +34,6 @@ export interface Theme {
   blueInk: string;
   blueTint: string;
   blueLine: string;
-  /** The middle of the canvas gradient. */
-  ambient: string;
   ok: string;
   warn: string;
   err: string;
@@ -46,15 +44,14 @@ export const LIGHT: Theme = {
   bg: '#f4f5f7',
   surface: '#ffffff',
   ink: '#111317',
-  ink2: '#5b626e',
-  ink3: '#616874',
+  ink2: '#464d59',
+  ink3: '#4f5662',
   blue: '#0135e1',
   blueHover: '#002fcc',
   bluePress: '#0027a8',
   blueInk: '#0135e1',
   blueTint: '#e8edfe',
   blueLine: '#0135e1',
-  ambient: '#dde8fc',
   ok: '#0b6b43',
   warn: '#8a5200',
   err: '#c2232d',
@@ -65,15 +62,14 @@ export const DARK: Theme = {
   bg: '#0a0b0e',
   surface: '#111317',
   ink: '#f1f3f6',
-  ink2: '#a3aab6',
-  ink3: '#8b929e',
+  ink2: '#adb4c0',
+  ink3: '#99a0ac',
   blue: '#1a4fff',
   blueHover: '#3362ff',
   bluePress: '#0f44e6',
   blueInk: '#7091ff',
   blueTint: '#101f4a',
   blueLine: '#7091ff',
-  ambient: '#0f1a37',
   ok: '#4fd39a',
   warn: '#f0b45a',
   err: '#ff8a92',

@@ -34,21 +34,23 @@ interface FrameProps {
   density?: string;
   look?: Look;
   phone?: boolean;
+  /** The background variant: a, b or c. */
+  bg?: string;
 }
 
-const Frame = ({ title, path, theme, density = 'compact', look = 'speed-combined', phone = false }: FrameProps) => {
+export const Frame = ({ title, path, theme, density = 'compact', look = 'speed-combined', phone = false, bg = '' }: FrameProps) => {
   const [w, h, scale] = phone ? [390, 844, 1] : [1440, 900, 0.5];
   return (
     <figure className="sc-frame" style={{ width: w * scale }}>
       <figcaption>
         <span>{title}</span>
-        <a href={`${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}&density=${density}`} target="_blank" rel="noreferrer" aria-label={`Open ${title} in a new tab`}>
+        <a href={`${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}&density=${density}${bg && `&bg=${bg}`}`} target="_blank" rel="noreferrer" aria-label={`Open ${title} in a new tab`}>
           {w}×{h}
           <ArrowUpRight aria-hidden="true" />
         </a>
       </figcaption>
       <div style={{ width: w * scale, height: h * scale }}>
-        <iframe title={title} name={`lab:${look}|${theme}|${density}`} src={path} width={w} height={h} loading="lazy" style={{ transform: `scale(${scale})` }} />
+        <iframe title={title} name={`lab:${look}|${theme}|${density}|${bg}`} src={path} width={w} height={h} loading="lazy" style={{ transform: `scale(${scale})` }} />
       </div>
     </figure>
   );
@@ -558,15 +560,12 @@ const NESTS = [
   ['Composer → docked +', 4, 4],
 ] as const;
 
-/** The canvas light in one theme, drawn at a third of a desktop. */
+/** The canvas in one theme, whatever the page is wearing. */
 const Canvas = ({ t }: { t: Theme }) => (
-  <div className="sc-canvas" style={{ background: `radial-gradient(ellipse 85% 173px at 80% 0%, ${t.ambient}, transparent), ${t.bg}`, color: t.ink }}>
+  <div className={`sc-canvas${t.name === 'Dark' ? ' is-dark' : ''}`} style={{ color: t.ink }}>
     <span style={{ background: t.surface }}>
       <b>{t.name}</b>
-      <code>
-        {t.ambient} → {t.bg}
-      </code>
-      <code>third ink on it {ratio(t.ink3, t.ambient)}</code>
+      <code>ground {t.bg}</code>
     </span>
   </div>
 );
@@ -615,7 +614,7 @@ const Tokens = () => (
         ))}
       </ul>
     </Row>
-    <Row label="Canvas" note="From Glass and Light: one ellipse, 85% wide and 520px deep, centred on the top edge at 80%. It stays still while cards scroll over it. Bars are solid, not frosted.">
+    <Row label="Canvas" note="Light in four layers: a dense blue core off the top right corner, a sky blue around it, a wide mint halo to its left, and a faint mint glow in the far corner. Each fades along one long curve. It stays still while cards scroll over it; bars are solid, not frosted.">
       <div className="sc-plates">
         <Canvas t={LIGHT} />
         <Canvas t={DARK} />
@@ -688,7 +687,8 @@ export const LabCombined = () => {
   useEffect(() => {
     document.title = 'Speed, combined · design lab · memex';
   }, []);
-  const frame = { theme };
+  const bg = params.get('bg') ?? '';
+  const frame = { theme, bg };
   return (
     <main className="sc-lab" data-shoot="">
       {!only && (
@@ -707,9 +707,10 @@ export const LabCombined = () => {
                 {name}
               </a>
             ))}
+            <a href={`/lab/speed-combined/bg?theme=${theme}`}>Backgrounds</a>
             <a href="/lab">Design lab</a>
           </nav>
-          <a className="mc-btn is-small" href={`?theme=${theme === 'dark' ? 'light' : 'dark'}`}>
+          <a className="mc-btn is-small" href={`?theme=${theme === 'dark' ? 'light' : 'dark'}${bg && `&bg=${bg}`}`}>
             {theme === 'dark' ? 'Light' : 'Dark'}
           </a>
         </header>
@@ -717,7 +718,7 @@ export const LabCombined = () => {
       {!only && (
         <div className="sc-intro">
           <h1>Combined</h1>
-          <p>Instrument Panel’s cards, type and hairlines, with Terminal-Grade’s tight corners and the soft light from Glass and Light behind them. One new blue marks where you are, what has focus, what is selected and what is pinned.</p>
+          <p>Instrument Panel’s cards, type and hairlines, with Terminal-Grade’s tight corners and blue and green light in depth behind them. One new blue marks where you are, what has focus, what is selected and what is pinned.</p>
         </div>
       )}
       <Section id="screens" only={only} title="Screens" note="The real app on made-up data. Every frame is live.">

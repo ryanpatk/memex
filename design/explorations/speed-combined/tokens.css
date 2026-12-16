@@ -36,11 +36,6 @@ html:root[data-theme-speed='combined'] {
   --sc-blue-line: #0135e1;
   --sc-blue-halo: #0135e12e;
 
-  /* The canvas: Glass and Light's ellipse, in this blue's hue */
-  --sc-ambient: #dde8fc;
-  --sc-glow: ellipse 85% 520px at;
-  --sc-top-h: 48px;
-  --sc-canvas: radial-gradient(var(--sc-glow) 80% 0%, var(--sc-ambient), transparent), var(--sc-bg);
 
   /* Corners: inner = max(2px, outer − gap) */
   --sc-r-out: 4px; /* what holds things: card, field, menu, panel, sheet, toast; and the + key */
@@ -54,8 +49,9 @@ html:root[data-theme-speed='combined'] {
   --sc-surface-2: var(--sc-n-25);
   --sc-well: var(--sc-n-100);
   --sc-ink: var(--sc-n-900);
-  --sc-ink-2: var(--sc-n-600);
-  --sc-ink-3: #616874;
+  --sc-ink-2: #464d59;
+  --sc-ink-3: #4f5662;
+  --sc-ink-off: var(--sc-n-500);
   /* Hairlines. Alpha, so one line reads the same on the ground and on a card */
   --sc-hair: 1px;
   --sc-line: #14171c1f;
@@ -225,15 +221,15 @@ html:root[data-theme-speed='combined'][data-theme='dark'] {
   --sc-blue-tint: #101f4a;
   --sc-blue-line: #7091ff;
   --sc-blue-halo: #1a4fff4d;
-  --sc-ambient: #0f1a37;
 
   --sc-bg: var(--sc-n-950);
   --sc-surface: var(--sc-n-900);
   --sc-surface-2: #15181c;
   --sc-well: var(--sc-n-850);
   --sc-ink: #f1f3f6;
-  --sc-ink-2: #a3aab6;
-  --sc-ink-3: #8b929e;
+  --sc-ink-2: #adb4c0;
+  --sc-ink-3: #99a0ac;
+  --sc-ink-off: var(--sc-n-400);
   --sc-line: #ffffff1c;
   --sc-line-2: #ffffff33;
   --sc-line-3: #ffffff6b;

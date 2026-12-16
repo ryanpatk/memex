@@ -13,7 +13,7 @@ The question they answer: the Memory Cards look is too soft for a utilitarian, h
 
 ## Speed · Combined
 
-The speed explorations merged: Instrument Panel's cards and type, Terminal-Grade's corners, Glass and Light's canvas, one new blue. Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5474 --strictPort` and open `/lab/speed-combined`. See [`speed-combined/README.md`](speed-combined/README.md).
+The speed explorations merged: Instrument Panel's cards and type, Terminal-Grade's corners, a canvas of blue and green light in depth, one new blue. Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5474 --strictPort` and open `/lab/speed-combined`. See [`speed-combined/README.md`](speed-combined/README.md).
 
 ## Round 4 · [Pocket Cards, refined](round-4/RATIONALE.md)
 

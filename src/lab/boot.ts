@@ -11,7 +11,7 @@
  * lab's pages show the real app in frames, one direction each, and keeps the
  * direction while you click around inside one:
  *
- *   window.name = "lab:<direction>|<light or dark>|<cozy, compact or dense>|<optional dial>"
+ *   window.name = "lab:<direction>|<light or dark>|<cozy, compact or dense>|<optional dial, or background>"
  *
  * `?theme=dark` and `?density=dense` in the address do the same as the name.
  */
@@ -35,11 +35,14 @@ const theme = params.get('theme') ?? named.find((part) => part === 'dark' || par
 const density = params.get('density') ?? named.find((part) => part === 'cozy' || part === 'compact' || part === 'dense') ?? null;
 
 const dial = (params.get('dial') ?? named[3]) === 'calm' ? 'calm' : 'lively';
+// The Combined direction's background: ?bg=a|b|c (B is its default)
+const bg = [params.get('bg'), fromPath ? '' : named[3]].find((v) => v === 'a' || v === 'b' || v === 'c') ?? '';
 const root = document.documentElement;
 
 const wear = () => {
   if (!direction) return;
   if (direction === 'round-3') root.dataset.dial = dial;
+  if (direction === 'speed-combined' && bg) root.dataset.scBg = bg;
   if (root.dataset.lab !== direction) root.dataset.lab = direction;
   // The speed explorations dress today's look through its own tokens, not the lab's `--x-*` skin
   if (direction === 'speed-instrument' || direction === 'speed-combined') root.dataset.themeSpeed = direction.slice('speed-'.length);
@@ -50,7 +53,7 @@ const wear = () => {
 
 if (direction) {
   // Remembered for this window (or frame), so the direction survives a click through the app
-  if (!fromPath) window.name = `lab:${[direction, theme, density, direction === 'round-3' ? dial : ''].join('|')}`;
+  if (!fromPath) window.name = `lab:${[direction, theme, density, direction === 'round-3' ? dial : direction === 'speed-combined' ? bg : ''].join('|')}`;
   wear();
   // The app's own dark-mode switch writes the same attribute; in a lab frame the lab's choice holds
   if (theme) new MutationObserver(wear).observe(root, { attributes: true, attributeFilter: ['data-theme'] });

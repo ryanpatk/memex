@@ -11,7 +11,8 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
   --sc-page: clamp(16px, 3vw, 40px);
   min-height: 100dvh;
   padding: 0 var(--sc-page) 96px;
-  background: var(--sc-canvas);
+  position: relative;
+  isolation: isolate;
   color: var(--sc-ink);
   font: 400 14px / 1.45 var(--sc-font);
   & code {
@@ -24,6 +25,21 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
     margin: 0;
   }
 }
+/* The sheet's light stays still, like the app's */
+.sc-lab::before,
+.sc-head,
+.sc-canvas {
+  background-color: var(--sc-bg);
+  background-image: var(--sc-canvas-image);
+  background-size: var(--sc-canvas-size);
+  background-repeat: var(--sc-canvas-repeat);
+}
+.sc-lab::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
 .sc-head {
   position: sticky;
   top: 0;
@@ -34,7 +50,6 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
   min-height: 48px;
   margin-inline: calc(-1 * var(--sc-page));
   padding-inline: var(--sc-page);
-  background: radial-gradient(var(--sc-glow) 80% 0%, var(--sc-ambient), transparent), var(--sc-bg);
   border-bottom: var(--sc-hair) solid var(--sc-line);
   & nav {
     display: flex;
@@ -90,6 +105,28 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
       color: var(--sc-ink-3);
       font-size: 13px;
     }
+  }
+}
+
+/* More specific than canvas.css, so the swatch fits the light to itself */
+:root .sc-lab .sc-canvas {
+  --sc-canvas-size: 128px 128px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* Backgrounds are compared on plain ground */
+.sc-lab.is-flat::before,
+.sc-lab.is-flat .sc-head {
+  background-image: none;
+}
+.sc-variant {
+  width: 390px;
+  max-width: 100%;
+  & > p {
+    min-height: 40px;
+    margin-bottom: 8px;
+    color: var(--sc-ink-2);
+    font-size: 13px;
+    text-wrap: pretty;
   }
 }
 
@@ -412,9 +449,14 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
   }
 }
 .sc-canvas {
+  /* Its own ground, and the light fitted to it */
+  --sc-bg: var(--sc-n-50);
   display: flex;
   align-items: flex-end;
-  height: 260px;
+  height: 420px;
+  &.is-dark {
+    --sc-bg: var(--sc-n-950);
+  }
   padding: 12px;
   border-radius: var(--sc-r-out);
   box-shadow: 0 0 0 var(--sc-hair) var(--sc-line-2);

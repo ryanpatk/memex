@@ -28,7 +28,6 @@ const NAMES: Record<Exclude<keyof Theme, 'name'>, string> = {
   blueInk: '--sc-blue-ink',
   blueTint: '--sc-blue-tint',
   blueLine: '--sc-blue-line',
-  ambient: '--sc-ambient',
   ok: '--mc-ok',
   warn: '--mc-warn',
   err: '--mc-err',
@@ -44,7 +43,7 @@ describe('Combined tokens', () => {
 
   it('keeps every text pair at WCAG AA, and edges that carry meaning at 3:1', () => {
     for (const t of [LIGHT, DARK]) {
-      for (const ground of [t.bg, t.surface, t.ambient]) {
+      for (const ground of [t.bg, t.surface]) {
         for (const ink of [t.ink, t.ink2, t.ink3, t.blueInk, t.ok, t.warn, t.err]) expect([t.name, ink, ground, contrast(ink, ground) >= 4.5]).toEqual([t.name, ink, ground, true]);
         expect(contrast(t.blueLine, ground)).toBeGreaterThanOrEqual(3);
       }
