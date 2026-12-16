@@ -22,6 +22,7 @@ Any page can wear it: add `?lab=speed-combined` (and `&theme=dark`).
 | [`tokens.ts`](../../../src/lab/speed-combined/tokens.ts) | The palette as data; a test fails if it drifts from the CSS, drops under AA, or a corner is written by hand |
 | [`LabCombined.tsx`](../../../src/lab/speed-combined/LabCombined.tsx) | The lab page |
 | [`notch.svg`](../../../src/lab/speed-combined/notch.svg) | The placeholder logo, copied from `design/logo-neon` (`4648256`) |
+| [`notch-closed.svg`](../../../src/lab/speed-combined/notch-closed.svg), [`logo.css`](../../../src/lab/speed-combined/logo.css), [`logo.ts`](../../../src/lab/speed-combined/logo.ts) | The closed mark and its pulse |
 | [`Backgrounds.tsx`](../../../src/lab/speed-combined/Backgrounds.tsx) | `/lab/speed-combined/bg`: the versions side by side |
 
 ### Options
@@ -34,6 +35,7 @@ Each is a query parameter that works on the lab page, on `/lab/speed-combined/bg
 | `grain` | `off`, `low`, `med` | `low` on `a1` … `a6`, off on `a` and `b` |
 | `plus` | `separate`, `inline` | `separate` |
 | `plusStyle` | `filled`, `divider`, `expand` (with `plus=inline`) | `filled` |
+| `logo` | `notch`, `closed`, `pulse-loop`, `pulse-beat`, `pulse-once` | `notch` |
 | `char` | any of `ticks`, `mono`, `focus`, `scan`, with commas, or `all` | none |
 
 ## What came from where
@@ -138,6 +140,29 @@ The placeholder is “Neon Notch”: a bookmark in two bands. The header's card 
 
 The app icon has the 4px corner, a favicon tile 2px. The token sheet shows both, and favicons at 32px and 16px.
 
+### Closed, and the pulse
+
+`?logo=`, and every version side by side at `/lab/speed-combined?only=logo`.
+
+The two parts' slanted edges already lay on the same lines, so closing the bottom left gap only runs them on to the left band: the outer edge to (10, 58), the inner one to (18, 41.71), the mirror of the right side. The result is one 8-unit band, open at the top right, and exactly the outline of a stroke along `M54 10H14V49.85L32 35.945L50 49.85V21`. At 16px the closed mark is the clearer of the two: the old gap is 1.5px there and blurs.
+
+The pulse runs along that centreline, from the open end, anticlockwise. It is a stack of see-through strokes, one dash each, that share a head and differ in length, so the light builds up from a long tail to a hot front; wider strokes make the glow. CSS moves `stroke-dashoffset`. No filter and no library.
+
+| `logo` | Timing |
+| --- | --- |
+| `pulse-loop` | One pass every 1.5s, no rest |
+| `pulse-beat` | 2.7s: a strong pass (0 to 620ms), a shorter one (300 to 860ms), then 1.84s of rest |
+| `pulse-once` | 900ms on load, 850ms on each save |
+
+| | Mark | Tail | Light | Front | Glow |
+| --- | --- | --- | --- | --- | --- |
+| Light | `#0135e1` | `#2f7dff` | `#27c4ff` | `#c4f6ff`: pure white reads as a hole on a pale ground | `#12a5ff` |
+| Dark | `#7091ff` | `#9fc0ff` | `#9befff` | `#ffffff` | `#4fc8ff` |
+
+- **Saving** needs no code: CSS reads the +'s own “saved” state, so it answers saves made from Everything's search field, not the Timeline composer's.
+- **The only script** lays the SVG over the header's mark as it mounts (the app's `Wordmark` is untouched).
+- **Reduced motion:** the closed mark, still.
+
 ## Choices the owner can reverse
 
 1. The + docked inside the Timeline composer follows the nesting rule (4px field, 4px gap, so 2px). A + that stands alone is 4.
@@ -145,3 +170,4 @@ The app icon has the 4px corner, a favicon tile 2px. The token sheet shows both,
 3. The background is version B. A and C are one attribute away (`data-sc-bg`).
 4. On dark, hover goes lighter and pressed goes darker.
 5. Main buttons stay ink; blue is kept for the + key and for state.
+6. The defaults are unchanged until picked: background B, a separate +, no character, the two-part Notch.

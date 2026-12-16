@@ -21,6 +21,7 @@ import { LAB_SHARE_DECK, LAB_SHARE_TOKEN } from './data';
 import './skins';
 import './speed-instrument/index';
 import './speed-combined/index';
+import { LOGO_VERSIONS, lightLogo } from './speed-combined/logo';
 
 export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4', 'speed-instrument', 'speed-combined'] as const;
 export type LabDirection = (typeof LAB_DIRECTIONS)[number];
@@ -38,12 +39,13 @@ const dial = (params.get('dial') ?? named[3]) === 'calm' ? 'calm' : 'lively';
 /*
  * The Combined direction's options (design/explorations/speed-combined/README.md):
  * ?bg=a|b|c|a1…a6, ?grain=off|low|med, ?plus=inline|separate,
- * ?plusStyle=filled|divider|expand, ?char=ticks,mono,focus,scan or all. A
+ * ?plusStyle=filled|divider|expand, ?char=ticks,mono,focus,scan or all,
+ * ?logo=notch|closed|pulse-loop|pulse-beat|pulse-once. A
  * frame gets the same words in its name. On a /lab page, or
  * with ?lab= in the address, only the address counts.
  */
 const options = new URLSearchParams(fromPath || params.has('lab') ? '' : named[3]);
-for (const key of ['bg', 'grain', 'plus', 'plusStyle', 'char']) if (params.has(key)) options.set(key, params.get(key) ?? '');
+for (const key of ['bg', 'grain', 'plus', 'plusStyle', 'char', 'logo']) if (params.has(key)) options.set(key, params.get(key) ?? '');
 const pick = (key: string, allowed: readonly string[]) => allowed.find((one) => one === options.get(key)) ?? '';
 const CHARACTER = ['ticks', 'mono', 'focus', 'scan'];
 const character = (options.get('char') ?? '').split(',');
@@ -52,6 +54,7 @@ const combined: Record<string, string> = {
   scGrain: pick('grain', ['off', 'low', 'med']),
   scPlus: pick('plus', ['inline']) && (pick('plusStyle', ['divider', 'expand']) || 'filled'),
   scChar: CHARACTER.filter((one) => character.includes('all') || character.includes(one)).join(' '),
+  scLogo: pick('logo', LOGO_VERSIONS.slice(1).map(([logo]) => logo)),
 };
 const root = document.documentElement;
 
@@ -89,5 +92,7 @@ window.fetch = (input, init) => {
   }
   return realFetch(input, init);
 };
+
+if (direction === 'speed-combined' && combined.scLogo.startsWith('pulse')) lightLogo();
 
 export const labDirection = direction;

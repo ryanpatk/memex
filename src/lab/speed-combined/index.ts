@@ -4,3 +4,4 @@ import '../../../design/explorations/speed-combined/canvas.css';
 import '../../../design/explorations/speed-combined/canvas-blue.css';
 import './skin.css';
 import './options.css';
+import './logo.css';

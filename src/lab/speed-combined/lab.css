@@ -457,6 +457,60 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
   align-items: flex-end;
   gap: 16px 24px;
 }
+/* Every version of the mark, side by side */
+.sc-logo-plates {
+  display: grid;
+  gap: 12px;
+}
+.sc-live {
+  position: relative;
+  display: block;
+  & .sc-mark {
+    width: 100%;
+    height: 100%;
+  }
+}
+.sc-live-pulse {
+  position: absolute;
+  inset: 0;
+}
+.sc-versions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 24px 12px;
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+  & li {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    justify-items: start;
+  }
+  & b {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  & small {
+    margin-top: -8px;
+    font-size: 12px;
+    line-height: 16px;
+    color: inherit;
+  }
+}
+.sc-live-lockup {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 640;
+  font-size: 18px;
+  letter-spacing: -0.045em;
+}
+.sc-live-small {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+}
 .sc-icon {
   display: grid;
   place-items: center;
@@ -684,6 +738,9 @@ html:root[data-theme-speed='combined'] .sc-lab {
   }
   .sc-plates {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-versions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sc-ramp {
     grid-template-columns: repeat(4, minmax(0, 1fr));

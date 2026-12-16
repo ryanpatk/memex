@@ -1,0 +1,153 @@
+/*
+ * Combined: the logo's closed mark and its pulse (README.md, Logo). Set by
+ * `?logo=` as html[data-sc-logo]; with nothing set the mark is notch.svg.
+ *
+ * The mark itself is always the still drawing under a mask. The pulse is an SVG
+ * over it (logo.ts): strokes along the band's centreline, each one dash long,
+ * so the light can't leave the line. The path is 100 long whatever its size.
+ * Every stroke of one pulse shares its head; the longer ones are its tail.
+ *
+ * One timeline per variant. Reduced motion never shows the pulse.
+ */
+
+html:root[data-theme-speed='combined']:is([data-sc-logo='closed'], [data-sc-logo^='pulse']) .mc-wm-stack::before,
+.sc-mark[data-mark]:not([data-mark='notch']) {
+  mask-image: url('./notch-closed.svg');
+}
+
+.sc-pulse {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  pointer-events: none;
+  display: none;
+  & path {
+    --run: calc(var(--len) * var(--size, 1) * 1px);
+    /* One dash, then a gap longer than the path and the tail */
+    stroke-dasharray: var(--run) 400px;
+    stroke-dashoffset: var(--run);
+    visibility: hidden;
+  }
+  & .is-glow {
+    stroke: var(--sc-pulse-glow);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-opacity: 0.09;
+  }
+  & .is-tail {
+    stroke: var(--sc-pulse-tail);
+    stroke-opacity: 0.24;
+  }
+  & .is-body {
+    stroke: var(--sc-pulse-body);
+    stroke-opacity: 0.34;
+  }
+  & .is-core {
+    stroke: var(--sc-pulse-core);
+    stroke-opacity: var(--sc-pulse-heat);
+  }
+}
+/* On the page's header the drawing is 24px in a 20px box (skin.css): the pulse lies exactly over it */
+.mc-wm-stack > .sc-pulse {
+  inset: -3.25px auto auto -3.75px;
+  width: 24px;
+  height: 24px;
+}
+
+html:root[data-theme-speed='combined'],
+.sc-logo-lit {
+  --sc-pulse-tail: #2f7dff;
+  --sc-pulse-body: #27c4ff;
+  /* Never quite white: on a pale ground that reads as a hole in the mark */
+  --sc-pulse-core: #c4f6ff;
+  --sc-pulse-heat: 0.4;
+  --sc-pulse-glow: #12a5ff;
+}
+html:root[data-theme-speed='combined'][data-theme='dark'],
+.sc-logo-lit.is-dark {
+  --sc-pulse-tail: #9fc0ff;
+  --sc-pulse-body: #9befff;
+  --sc-pulse-core: #ffffff;
+  --sc-pulse-heat: 0.5;
+  --sc-pulse-glow: #4fc8ff;
+}
+
+/* The head runs from the open end (0) until a tail 52 long has left the other end (100) */
+@keyframes sc-pulse-run {
+  from {
+    visibility: visible;
+    stroke-dashoffset: var(--run);
+  }
+  to {
+    visibility: visible;
+    stroke-dashoffset: calc(var(--run) - 152px);
+  }
+}
+/* Two beats in one 2.7s turn: 0 to 620ms, and a smaller one from 300 to 860ms. Then 1.84s of rest */
+@keyframes sc-pulse-lub {
+  0% {
+    visibility: visible;
+    stroke-dashoffset: var(--run);
+  }
+  22.95% {
+    visibility: visible;
+    stroke-dashoffset: calc(var(--run) - 152px);
+  }
+  22.96%,
+  100% {
+    visibility: hidden;
+    stroke-dashoffset: calc(var(--run) - 152px);
+  }
+}
+@keyframes sc-pulse-dub {
+  0%,
+  11.1% {
+    visibility: hidden;
+    stroke-dashoffset: var(--run);
+  }
+  11.11% {
+    visibility: visible;
+    stroke-dashoffset: var(--run);
+  }
+  31.85% {
+    visibility: visible;
+    stroke-dashoffset: calc(var(--run) - 152px);
+  }
+  31.86%,
+  100% {
+    visibility: hidden;
+    stroke-dashoffset: calc(var(--run) - 152px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(html:root[data-sc-logo^='pulse'] .mc-wm-stack, .sc-live[data-logo^='pulse'] > span) > .sc-pulse {
+    display: block;
+  }
+  /* Loop: one after another, no rest */
+  :is(html:root[data-sc-logo='pulse-loop'] .mc-wm-stack, .sc-live[data-logo='pulse-loop'] > span) > .sc-pulse .is-first path {
+    animation: sc-pulse-run 1500ms cubic-bezier(0.42, 0.12, 0.68, 0.9) infinite;
+  }
+  /* Beat: a strong one, a smaller one, a rest */
+  :is(html:root[data-sc-logo='pulse-beat'] .mc-wm-stack, .sc-live[data-logo='pulse-beat'] > span) > .sc-pulse {
+    & .is-first path {
+      animation: sc-pulse-lub 2700ms cubic-bezier(0.3, 0.1, 0.45, 1) infinite;
+    }
+    & .is-second path {
+      animation: sc-pulse-dub 2700ms cubic-bezier(0.3, 0.1, 0.45, 1) infinite;
+    }
+    & .is-second {
+      --size: 0.6;
+    }
+  }
+  /* Once: as the page opens, and again whenever the + says saved (the app's own .is-done, 900ms) */
+  :is(html:root[data-sc-logo='pulse-once'] .mc-wm-stack > .sc-pulse[data-first], .sc-live[data-logo='pulse-once'] .sc-pulse) .is-first path {
+    animation: sc-pulse-run 900ms cubic-bezier(0.3, 0.1, 0.4, 1) 250ms;
+  }
+  html:root[data-sc-logo='pulse-once']:has(.mc-plus.is-done) .mc-wm-stack > .sc-pulse .is-second path {
+    animation: sc-pulse-run 850ms cubic-bezier(0.3, 0.1, 0.4, 1);
+  }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Notch, closed: notch.svg's two parts joined into one 8u band, open at the top right only. Its centreline is M54 10H14V49.85L32 35.945L50 49.85V21 -->
+  <path
+    d="M10 6H54V14H18V41.71L32 30.89L46 41.71V21H54V58L32 41L10 58V6Z"
+    fill="currentColor"
+  />
+</svg>

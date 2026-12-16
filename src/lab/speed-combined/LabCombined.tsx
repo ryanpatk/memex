@@ -12,6 +12,7 @@ import { QuotedPost } from '../../components/cards/PostParts';
 import { SiteIcon } from '../../components/cards/SiteIcons';
 import Wordmark from '../../components/ui/Wordmark';
 import { LAB_SHARE_TOKEN } from '../data';
+import { LOGO_VERSIONS, PULSE_SVG } from './logo';
 import { CHARACTER, OptionLinks, PLUSES } from './options';
 import { DARK, LIGHT, NEUTRALS, contrast, type Theme } from './tokens';
 
@@ -612,6 +613,46 @@ const LogoPlate = ({ t }: { t: Theme }) => (
   </div>
 );
 
+/** A version of the mark at one size. The pulse is an overlay, so the mark under it is always whole. */
+const LiveMark = ({ logo, size }: { logo: string; size: number }) => (
+  <span className="sc-live" data-logo={logo} style={{ width: size, height: size }}>
+    <i className="sc-mark" data-mark={logo === 'notch' ? 'notch' : 'closed'} style={{ maskPosition: NUDGE[size] }} />
+    {logo.startsWith('pulse') && <span className="sc-live-pulse" dangerouslySetInnerHTML={{ __html: PULSE_SVG }} />}
+  </span>
+);
+
+/** Every version of the logo on one theme's ground: big, beside the word at the header's size, and small. */
+const LogoVersions = ({ t }: { t: Theme }) => {
+  const [runs, setRuns] = useState(0);
+  return (
+    <div className={`sc-plate sc-logo sc-logo-lit${t.name === 'Dark' ? ' is-dark' : ''}`} style={{ background: t.bg, color: t.ink, '--sc-blue-ink': t.blueInk, '--sc-blue': t.blue } as CSSProperties}>
+      <p>{t.name}</p>
+      <ul className="sc-versions">
+        {LOGO_VERSIONS.map(([logo, name, note]) => (
+          <li key={logo}>
+            <LiveMark key={logo === 'pulse-once' ? runs : 0} logo={logo} size={128} />
+            <span className="sc-live-lockup">
+              <LiveMark key={logo === 'pulse-once' ? runs : 0} logo={logo} size={24} />
+              memex
+            </span>
+            <span className="sc-live-small">
+              <LiveMark logo={logo} size={32} />
+              <LiveMark logo={logo} size={16} />
+            </span>
+            <b>{name}</b>
+            <small>{note}</small>
+            {logo === 'pulse-once' && (
+              <button type="button" className="mc-btn" onClick={() => setRuns((n) => n + 1)}>
+                Play again
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 const Tokens = () => (
   <div className="sc-sheet">
     <Row label="Logo" note="Placeholder: Neon Notch, a bookmark in two bands. Blue beside the word, white on blue as an icon. The app icon takes the 4px corner. Favicons are drawn at real size.">
@@ -735,7 +776,7 @@ export const LabCombined = () => {
   useEffect(() => {
     document.title = 'Speed, combined · design lab · memex';
   }, []);
-  const worn = new URLSearchParams([...params].filter(([key]) => ['bg', 'grain', 'plus', 'plusStyle', 'char'].includes(key)));
+  const worn = new URLSearchParams([...params].filter(([key]) => ['bg', 'grain', 'plus', 'plusStyle', 'char', 'logo'].includes(key)));
   const frame = { theme, options: worn.toString() };
   /** The same options with some of them set. */
   const wearing = (set: Record<string, string>) => new URLSearchParams({ ...Object.fromEntries(worn), ...set }).toString();
@@ -751,6 +792,7 @@ export const LabCombined = () => {
               ['screens', 'Screens'],
               ['plus', 'The +'],
               ['character', 'Character'],
+              ['logo', 'Logo'],
               ['compare', 'Compare'],
               ['components', 'Components'],
               ['tokens', 'Tokens'],
@@ -770,7 +812,7 @@ export const LabCombined = () => {
           <p>Instrument Panel’s cards, type and hairlines, with Terminal-Grade’s tight corners and blue and green light in depth behind them. One new blue marks where you are, what has focus, what is selected and what is pinned.</p>
         </div>
       )}
-      {!only && <OptionLinks show={['theme', 'bg', 'grain', 'plus', 'char']} />}
+      {!only && <OptionLinks show={['theme', 'bg', 'grain', 'plus', 'char', 'logo']} />}
       <Section id="screens" only={only} title="Screens" note="The real app on made-up data. Every frame is live.">
         <div className="sc-frames">
           <Frame {...frame} phone title="Everything, Cozy" path={GRID} density="cozy" />
@@ -828,6 +870,12 @@ export const LabCombined = () => {
         <div className="sc-frames">
           <Frame {...frame} look="speed-instrument" title="Instrument Panel, deck builder" path={BUILDER} />
           <Frame {...frame} title="Combined, deck builder" path={BUILDER} />
+        </div>
+      </Section>
+      <Section id="logo" only={only} title="Logo" note="The closed mark, and light running along it from the open end, anticlockwise. With reduced motion every version is the closed mark, still.">
+        <div className="sc-logo-plates">
+          <LogoVersions t={LIGHT} />
+          <LogoVersions t={DARK} />
         </div>
       </Section>
       <Section id="components" only={only} title="Components" note="The app's own components and classes.">
