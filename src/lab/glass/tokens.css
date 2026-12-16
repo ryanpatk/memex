@@ -1,0 +1,174 @@
+/* One ramp for each mode. The sheet reads the same
+   properties as Pocket Cards, including the values chosen by the cascade. */
+html:root[data-lab='speed-glass'] {
+  --light-0: #ffffff;
+  --light-1: #f8f9fb;
+  --light-2: #eff1f5;
+  --light-3: #e4e7ed;
+  --light-4: #d5dae2;
+  --light-5: #a9b1be;
+  --light-6: #808a99;
+  --light-7: #596373;
+  --light-8: #414b5a;
+  --light-9: #28303c;
+  --light-10: #141921;
+  --dark-0: #0e1116;
+  --dark-1: #171b21;
+  --dark-2: #1c2027;
+  --dark-3: #292e37;
+  --dark-4: #383f4a;
+  --dark-5: #596371;
+  --dark-6: #808b9b;
+  --dark-7: #abb5c4;
+  --dark-8: #c4ccd8;
+  --dark-9: #dee4ed;
+  --dark-10: #f6f8fc;
+
+  --g-0: var(--light-0);
+  --g-1: var(--light-1);
+  --g-2: var(--light-2);
+  --g-3: var(--light-3);
+  --g-4: var(--light-4);
+  --g-5: var(--light-5);
+  --g-6: var(--light-6);
+  --g-7: var(--light-7);
+  --g-8: var(--light-8);
+  --g-9: var(--light-9);
+  --g-10: var(--light-10);
+  --mc-pri: #005bff;
+  --mc-pri-hover: #004fe0;
+  --mc-pri-press: #003eb9;
+  --mc-pri-ink: #004bce;
+  --mc-ring: #005bff;
+  --mc-sel-bg: #e2edff;
+  --g-on: #ffffff;
+  --mc-ok: #08734f;
+  --mc-warn: #8b5200;
+  --mc-err: #bc2540;
+  --mc-err-bg: #ffebef;
+  --mc-scrim: #0c152633;
+  --g-light: #ffffffed;
+  --g-edge: #1b30431a;
+  --g-shadow: 21 35 55;
+  --g-opacity: 0.11;
+  --g-pane: var(--g-0);
+  --g-bar: var(--g-1);
+  --g-control: #ffffffb8;
+  --g-ambient: #dfe8f5;
+
+  --mc-font-ui: 'Inter Variable', 'Inter Fallback', system-ui, sans-serif;
+  --mc-font-display: var(--mc-font-ui);
+  --mc-font-mark: var(--mc-font-ui);
+  --mc-r-sheet: 26px;
+  --mc-r-card: 18px;
+  --mc-r-pic: max(4px, calc(var(--mc-r-card) - var(--mc-card-pad)));
+  --mc-r-ctl: 12px;
+  --mc-r-chip: 8px;
+  --g-field: 16px;
+
+  --mc-ink: var(--g-10);
+  --mc-mut: var(--g-8);
+  --mc-faint: var(--g-7);
+  --mc-line: var(--g-4);
+  --mc-line-strong: var(--g-6);
+  --mc-bg: var(--g-2);
+  --mc-bg-base: var(--mc-bg);
+  --mc-paper: var(--g-0);
+  --mc-well: var(--g-2);
+  --mc-notep: var(--g-1);
+  --mc-thumb: var(--g-0);
+  --mc-tint-1: color-mix(in srgb, var(--mc-ink) 6%, transparent);
+  --mc-tint-2: color-mix(in srgb, var(--mc-ink) 10%, transparent);
+  --mc-tint-3: color-mix(in srgb, var(--mc-ink) 15%, transparent);
+  --mc-link: var(--mc-pri-ink);
+  --mc-link-visited: var(--g-8);
+  --mc-accent: var(--mc-pri);
+  --mc-accent-hover: var(--mc-pri-hover);
+  --mc-accent-press: var(--mc-pri-press);
+  --mc-gold: var(--mc-sel-bg);
+  --mc-gold-hover: color-mix(in srgb, var(--mc-pri) 9%, var(--mc-sel-bg));
+  --mc-gold-press: color-mix(in srgb, var(--mc-pri) 13%, var(--mc-sel-bg));
+  --mc-gold-soft: var(--mc-sel-bg);
+  --mc-on-gold: var(--mc-pri-ink);
+  --mc-on-gold-soft: var(--mc-pri-ink);
+  --mc-on-c: var(--mc-ink);
+  --mc-agent: var(--mc-pri-ink);
+  --mc-agent-bg: var(--mc-sel-bg);
+  --mc-today-bg: var(--mc-sel-bg);
+  --mc-today-ink: var(--mc-pri-ink);
+  --mc-toast: var(--g-10);
+  --mc-on-toast: var(--g-0);
+  --mc-toast-action: #9cc6ff;
+  --mc-toast-warn: #ffb4be;
+
+  /* A reflected top edge and two soft shadows. No offset solid shadow. */
+  --mc-hi: inset 0 1px 0 var(--g-light);
+  --g-rim: var(--mc-hi), 0 0 0 1px var(--g-edge);
+  --g-contact: 0 2px 4px -2px rgb(var(--g-shadow) / var(--g-opacity));
+  --mc-sh-thumb: var(--g-rim), var(--g-contact);
+  --mc-sh-card: var(--mc-sh-thumb), 0 7px 16px -10px rgb(var(--g-shadow) / var(--g-opacity));
+  --mc-sh-card-hover: var(--g-rim), 0 3px 8px -3px rgb(var(--g-shadow) / var(--g-opacity)), 0 12px 26px -10px rgb(var(--g-shadow) / var(--g-opacity));
+  --mc-sh-float: var(--mc-sh-card-hover);
+  --mc-sh-pop: var(--g-rim), 0 4px 10px -4px rgb(var(--g-shadow) / var(--g-opacity)), 0 18px 44px -14px rgb(var(--g-shadow) / calc(2 * var(--g-opacity)));
+  --mc-sh-sheet: var(--g-rim), 0 8px 24px -10px rgb(var(--g-shadow) / var(--g-opacity)), 0 28px 80px -16px rgb(var(--g-shadow) / calc(2.4 * var(--g-opacity)));
+  --g-key: inset 0 1px 0 #ffffff52, inset 0 0 0 1px #0000000d, 0 4px 12px -4px color-mix(in srgb, var(--mc-pri) 48%, transparent);
+
+  --mc-m-press: 60ms;
+  --mc-m-fast: 100ms;
+  --mc-m-base: 140ms;
+  --mc-m-exit: 100ms;
+  --mc-m-open: 180ms;
+  --mc-m-write: 140ms;
+  --mc-m-sheet: 180ms;
+  --mc-m-sheet-out: 140ms;
+  --mc-ease: cubic-bezier(0.2, 0, 0, 1);
+  --mc-ease-sheet: cubic-bezier(0.16, 1, 0.3, 1);
+  --mc-spring: var(--mc-ease);
+}
+
+html:root[data-lab='speed-glass'][data-theme='dark'] {
+  --g-0: var(--dark-2);
+  --g-1: var(--dark-1);
+  --g-2: var(--dark-0);
+  --g-3: var(--dark-3);
+  --g-4: var(--dark-4);
+  --g-5: var(--dark-5);
+  --g-6: var(--dark-6);
+  --g-7: var(--dark-7);
+  --g-8: var(--dark-8);
+  --g-9: var(--dark-9);
+  --g-10: var(--dark-10);
+  --mc-pri: #62a4ff;
+  --mc-pri-hover: #83b8ff;
+  --mc-pri-press: #478eff;
+  --mc-pri-ink: #89bbff;
+  --mc-ring: #80b8ff;
+  --mc-sel-bg: #172f51;
+  --g-on: #071426;
+  --mc-ok: #67e4af;
+  --mc-warn: #ffc778;
+  --mc-err: #ff96a5;
+  --mc-err-bg: #481d28;
+  --mc-scrim: #00000066;
+  --g-light: #ffffff10;
+  --g-edge: #ffffff19;
+  --g-shadow: 0 0 0;
+  --g-opacity: 0.32;
+  --g-control: #ffffff0f;
+  --g-ambient: #182333;
+  --mc-well: var(--g-3);
+  --mc-thumb: var(--g-4);
+  --mc-toast-action: #004bce;
+  --mc-toast-warn: #bc2540;
+}
+
+/* Opaque fallbacks for older browsers and Reduce Transparency. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media not (prefers-reduced-transparency: reduce) {
+    html:root[data-lab='speed-glass'] {
+      --g-bar: color-mix(in srgb, var(--g-1) 76%, transparent);
+      --g-pane: color-mix(in srgb, var(--mc-paper) 89%, transparent);
+      --g-filter: saturate(145%) blur(18px);
+    }
+  }
+}

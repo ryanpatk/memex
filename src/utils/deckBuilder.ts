@@ -14,6 +14,9 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 const safeStorage = (storage?: StorageLike): StorageLike | null => {
   if (storage) return storage;
+  // The lab mounts the real grid and builder side by side. Neither frame
+  // should change the other one's state or the device's remembered deck.
+  if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES && typeof document !== 'undefined' && document.documentElement.dataset.lab === 'speed-glass') return null;
   try {
     return typeof window !== 'undefined' ? window.localStorage : null;
   } catch {

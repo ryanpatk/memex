@@ -35,7 +35,11 @@ initCardsFont();
 // Dev with made-up data only: the “Demo data / Worst case” switch. Never in a build.
 if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES) void import('./dev/DataSwitch');
 // Dev with made-up data only: the design lab's directions (design/explorations/). Never in a build.
-if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES) void import('./lab/boot');
+if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES) {
+  const lab = import('./lab/boot');
+  // Install the offline fixture policy and share response before mounting any images or fetching a deck.
+  if (new URLSearchParams(location.search).get('lab') === 'speed-glass') await lab;
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

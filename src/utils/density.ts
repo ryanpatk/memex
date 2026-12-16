@@ -26,10 +26,10 @@ let current: Density = typeof window === 'undefined' ? 'cozy' : read();
 
 export const deviceDensity = () => current;
 
-export const setDeviceDensity = (next: Density) => {
+export const setDeviceDensity = (next: Density, persist = true) => {
   current = next;
   try {
-    localStorage.setItem(KEY, next);
+    if (persist) localStorage.setItem(KEY, next);
   } catch {
     // Storage unavailable: this visit only
   }

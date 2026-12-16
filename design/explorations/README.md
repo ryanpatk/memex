@@ -11,6 +11,18 @@ The question they answer: the Memory Cards look is too soft for a utilitarian, h
 | 3 | **Joyful signal** | A neutral base with the palette at full strength in six named places (label strip, Pinned, deck tiles, empty states, share header, +) | [`signal/RATIONALE.md`](signal/RATIONALE.md) |
 | R2 | **Round 2: Swiss Hyperlink** | Ryan's 15 references (incl. Perplexity's muted base & Rex's crisp side-by-side pane craft) synthesized onto Swiss grid: warm alabaster/charcoal ground, 0px Compact 1:1 / Cozy natural images, 2px controls, raw HTML hyperlink Share page, keyboard-first 2-panel deck builder, sharp Card Detail | [`round-2/RATIONALE.md`](round-2/RATIONALE.md) |
 
+## Speed · Glass and Light
+
+Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5472 --strictPort` and open [Glass and Light](http://localhost:5472/lab/speed-glass). Use the theme switch or `?theme=dark`. **Screens** shows the real fixture app at 390 × 844 and 1440 × 900. Each caption opens that screen on its own. **Tokens** shows both neutral ramps and the active theme’s palette, type, corners, elevation and motion. **Components** lets you try the field, menus and button states.
+
+The [skin](../../src/lab/glass/surfaces.css) uses [local overrides](../../src/lab/glass/tokens.css) for Pocket Cards. The fixed search bar, docked composer, builder and transient overlays can blur what passes behind them. Cards stay opaque, including their hover controls. Browsers without backdrop filters and devices requesting reduced transparency get solid surfaces. The app’s normal sheet gestures and controls still apply.
+
+### Choices the owner can reverse
+
+- Use one blue tint for deck membership and pins. Keep the saved deck colours untouched. Judge whether the names alone are enough to distinguish decks in Compact.
+- Use the existing Inter Variable face for the wordmark and headings, with tighter spacing and lighter weights.
+- Use 18 px blur on stationary glass. Check scrolling and battery use on a physical phone before considering this direction for release.
+
 ## Round 4 · [Pocket Cards, refined](round-4/RATIONALE.md)
 
 Open `/lab/round-4` for Lively with flat buttons, or `/lab/round-4/controls` to compare states and try the confirmations.

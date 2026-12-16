@@ -2,6 +2,10 @@
 
 Working checklist to keep memex moving. Updated 2026-12-13 (Milestone B1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
 
+## Design lab
+
+- [x] [Glass and Light](design/explorations/README.md#speed--glass-and-light) at `/lab/speed-glass` with fixture screens and token and component sheets in both themes. Exploration only.
+
 ## 📝 Link content (Milestone B1, built 2026-12-13)
 
 What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → “Milestone B1: link content”.
