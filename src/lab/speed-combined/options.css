@@ -1,0 +1,292 @@
+/*
+ * Combined's lab switches (src/lab/boot.ts), each off until the address asks:
+ * ?plus=inline&plusStyle=filled|divider|expand and ?char=ticks,mono,focus,scan.
+ * Looks only: the markup, the order of focus and what saving does are the app's.
+ */
+
+/* ---------- + in the field. One box: the field keeps its edge and its focus ring, the key sits on its right end ---------- */
+
+html:root[data-theme-speed='combined'][data-sc-plus] {
+  --sc-key-gap: 4px;
+  --sc-key-size: calc(var(--mc-field) - 2 * var(--sc-key-gap)); /* 32 in a 40px field, 36 in the phone's 44 */
+  --sc-key-w: var(--sc-key-size);
+  --sc-dock-x: 0px;
+  --sc-dock-y: 0px;
+
+  @media (min-width: 761px) {
+    & .mc-field.mc-ev-field:has(> .mc-plus) {
+      position: relative;
+    }
+  }
+  @media (max-width: 760px) {
+    /* Docked, the form is the bar, so the key steps in by the bar's own padding */
+    & .mc-ev-page:not(.is-timeline) {
+      --sc-dock-x: var(--mc-phone-bar-x);
+      --sc-dock-y: var(--mc-phone-bar-y);
+    }
+    & .mc-ev-page.is-timeline .mc-field.mc-ev-field {
+      position: relative;
+    }
+  }
+  & .mc-ev-page .mc-ev-input-box:has(+ .mc-plus) {
+    padding-right: calc(var(--sc-key-w) + var(--sc-key-gap) + 6px);
+  }
+  & .mc-ev-page .mc-ev-field .mc-ev-input-box + .mc-plus {
+    position: absolute;
+    top: calc(var(--sc-dock-y) + var(--sc-key-gap));
+    right: calc(var(--sc-dock-x) + var(--sc-key-gap));
+    width: var(--sc-key-w);
+    height: var(--sc-key-size);
+    /* 4 outside, 4 between: 2, the floor */
+    border-radius: var(--sc-r-in);
+    /* Pressed anywhere in the field's end: 44px on a phone */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: calc(-1 * var(--sc-key-gap));
+    }
+  }
+}
+
+/* 2: no fill, a hairline where the key starts */
+html:root[data-theme-speed='combined'][data-sc-plus='divider'] .mc-ev-page .mc-ev-input-box:has(+ .mc-plus) {
+  padding-right: calc(var(--sc-key-w) + 2 * var(--sc-key-gap) + 8px);
+}
+html:root[data-theme-speed='combined'][data-sc-plus='divider'] .mc-ev-page .mc-ev-field .mc-ev-input-box + .mc-plus {
+  background: transparent;
+  color: var(--sc-blue-ink);
+  &::before {
+    content: '';
+    position: absolute;
+    left: calc(-1 * var(--sc-key-gap));
+    top: 4px;
+    bottom: 4px;
+    width: var(--sc-hair);
+    background: var(--sc-line-3);
+  }
+  &:active,
+  &.is-done {
+    background: var(--sc-blue-tint);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--sc-blue-tint);
+    }
+  }
+}
+
+/* 3: tinted at rest; in use it fills and says what it does. The width is set, not animated: it arrives with the focus */
+html:root[data-theme-speed='combined'][data-sc-plus='expand'] {
+  & .mc-ev-page .mc-ev-field .mc-ev-input-box + .mc-plus {
+    background: var(--sc-blue-tint);
+    color: var(--sc-blue-ink);
+  }
+  & .mc-ev-page .mc-field.mc-ev-field:focus-within {
+    --sc-key-w: 72px;
+    & .mc-ev-input-box + .mc-plus {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: var(--sc-blue);
+      color: var(--sc-on-blue);
+      font: 500 13px / 1 var(--sc-font);
+      &::before {
+        content: 'Save' / '';
+        order: 1;
+        animation: sc-in var(--sc-m-move) var(--sc-ease);
+      }
+      &:active {
+        background: var(--sc-blue-press);
+      }
+      & .mc-glyphs > svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
+  }
+}
+
+/* ---------- Character: ticks. A ruler on the lines that frame the page: 8px steps, a long one every 40 ---------- */
+
+html:root[data-theme-speed='combined'][data-sc-char~='ticks'] {
+  --sc-ruler:
+    repeating-linear-gradient(90deg, var(--sc-line-3) 0 1px, #0000 1px 40px) 0 100% / 100% 7px no-repeat,
+    repeating-linear-gradient(90deg, var(--sc-line-3) 0 1px, #0000 1px 8px) 0 100% / 100% 3px no-repeat;
+  & :is(.mc-top, .mc-shared-top) {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: 7px;
+      background: var(--sc-ruler);
+      pointer-events: none;
+    }
+  }
+  @media (max-width: 760px) {
+    /* The dock answers it, hanging from its own line */
+    & .mc-ev-page:not(.is-timeline) .mc-field.mc-ev-field::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 5px;
+      background: var(--sc-ruler);
+      transform: scaleY(-1);
+      pointer-events: none;
+    }
+  }
+}
+
+/* ---------- Character: mono. Places and filters set like a panel's legends; decks numbered ---------- */
+
+html:root[data-theme-speed='combined'][data-sc-char~='mono'] {
+  & .mc-top .mc-seg :is(a, button) {
+    font-family: var(--sc-mono);
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  & .mc-ev-facet:not(.mc-ev-sort) {
+    font-family: var(--sc-mono);
+    font-size: 12px;
+    letter-spacing: -0.01em;
+  }
+  & .mc-deck-items {
+    counter-reset: sc-deck;
+  }
+  & .mc-deck-item {
+    counter-increment: sc-deck;
+  }
+  & .mc-deck-item-name::before {
+    content: counter(sc-deck, decimal-leading-zero) / '';
+    margin-right: 8px;
+    font: 400 12px / 1 var(--sc-mono);
+    letter-spacing: 0;
+    color: var(--sc-ink-3);
+  }
+}
+
+/* ---------- Character: focus. Corner marks close on what is aimed at: grey under the pointer, blue with focus ---------- */
+
+html:root[data-theme-speed='combined'][data-sc-char~='focus'] {
+  & :is(.memex-masonry-cell, .mc-deck-item, .mc-ev-input-box)::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    z-index: 2;
+    opacity: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--sc-aim) 0 0) 0 0 / 9px 1.5px, linear-gradient(var(--sc-aim) 0 0) 0 0 / 1.5px 9px,
+      linear-gradient(var(--sc-aim) 0 0) 100% 0 / 9px 1.5px, linear-gradient(var(--sc-aim) 0 0) 100% 0 / 1.5px 9px,
+      linear-gradient(var(--sc-aim) 0 0) 0 100% / 9px 1.5px, linear-gradient(var(--sc-aim) 0 0) 0 100% / 1.5px 9px,
+      linear-gradient(var(--sc-aim) 0 0) 100% 100% / 9px 1.5px, linear-gradient(var(--sc-aim) 0 0) 100% 100% / 1.5px 9px;
+    background-repeat: no-repeat;
+  }
+  & :is(.mc-deck-item, .mc-ev-input-box) {
+    position: relative;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & :is(.memex-masonry-cell, .mc-deck-item):hover::after {
+      --sc-aim: var(--sc-line-3);
+      opacity: 1;
+    }
+  }
+  & :is(.memex-masonry-cell, .mc-deck-item):has(:focus-visible)::after,
+  & .mc-ev-input-box:focus-within::after {
+    --sc-aim: var(--sc-blue-line);
+    opacity: 1;
+    animation: sc-aim var(--sc-m-move) var(--sc-ease);
+  }
+}
+
+/* ---------- Character: scan. One pass of light: along the field when it wakes or saves, down a picture under the pointer ---------- */
+
+html:root[data-theme-speed='combined'][data-sc-char~='scan'] {
+  & .mc-ev-input-box {
+    position: relative;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      border-radius: var(--sc-r-dot);
+      background: linear-gradient(90deg, #0000, var(--sc-blue-line) 70%, var(--sc-blue-line));
+      transform-origin: 0 50%;
+      opacity: 0;
+      pointer-events: none;
+    }
+    &:focus-within::before {
+      animation: sc-pass 320ms var(--sc-ease);
+    }
+    &:has(+ .mc-plus.is-done)::before {
+      animation: sc-pass-saved 420ms var(--sc-ease);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .mc-card:hover .mc-card-pic-wrap::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(0deg, #ffffffd9 0 1.5px, #ffffff3d 1.5px, #fff0 56px);
+      opacity: 0;
+      pointer-events: none;
+      animation: sc-scan 480ms linear;
+    }
+  }
+}
+
+@keyframes sc-aim {
+  from {
+    opacity: 0;
+    transform: scale(1.02, 1.06);
+  }
+}
+@keyframes sc-pass {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes sc-pass-saved {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes sc-scan {
+  from {
+    opacity: 1;
+    transform: translateY(-100%);
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-theme-speed='combined'] :is(.mc-ev-input-box, .mc-ev-input-box + .mc-plus, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::before,
+  html:root[data-theme-speed='combined'][data-sc-char] :is(.mc-ev-input-box, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::after,
+  html:root[data-theme-speed='combined'][data-sc-char] .mc-card:hover .mc-card-pic-wrap::after {
+    animation: none !important;
+  }
+}

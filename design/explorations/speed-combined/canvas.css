@@ -18,7 +18,9 @@
     radial-gradient(ellipse var(--sc-mid-at), rgb(var(--sc-mid) / var(--sc-mid-a)), rgb(var(--sc-mid) / calc(0.95 * var(--sc-mid-a))) 12%, rgb(var(--sc-mid) / calc(0.82 * var(--sc-mid-a))) 25%, rgb(var(--sc-mid) / calc(0.63 * var(--sc-mid-a))) 38%, rgb(var(--sc-mid) / calc(0.44 * var(--sc-mid-a))) 50%, rgb(var(--sc-mid) / calc(0.26 * var(--sc-mid-a))) 63%, rgb(var(--sc-mid) / calc(0.12 * var(--sc-mid-a))) 76%, rgb(var(--sc-mid) / calc(0.04 * var(--sc-mid-a))) 88%, rgb(var(--sc-mid) / 0)),
     radial-gradient(ellipse var(--sc-halo-at), rgb(var(--sc-halo) / var(--sc-halo-a)), rgb(var(--sc-halo) / calc(0.95 * var(--sc-halo-a))) 12%, rgb(var(--sc-halo) / calc(0.82 * var(--sc-halo-a))) 25%, rgb(var(--sc-halo) / calc(0.63 * var(--sc-halo-a))) 38%, rgb(var(--sc-halo) / calc(0.44 * var(--sc-halo-a))) 50%, rgb(var(--sc-halo) / calc(0.26 * var(--sc-halo-a))) 63%, rgb(var(--sc-halo) / calc(0.12 * var(--sc-halo-a))) 76%, rgb(var(--sc-halo) / calc(0.04 * var(--sc-halo-a))) 88%, rgb(var(--sc-halo) / 0)),
     radial-gradient(ellipse var(--sc-far-at), rgb(var(--sc-far) / var(--sc-far-a)), rgb(var(--sc-far) / calc(0.95 * var(--sc-far-a))) 12%, rgb(var(--sc-far) / calc(0.82 * var(--sc-far-a))) 25%, rgb(var(--sc-far) / calc(0.63 * var(--sc-far-a))) 38%, rgb(var(--sc-far) / calc(0.44 * var(--sc-far-a))) 50%, rgb(var(--sc-far) / calc(0.26 * var(--sc-far-a))) 63%, rgb(var(--sc-far) / calc(0.12 * var(--sc-far-a))) 76%, rgb(var(--sc-far) / calc(0.04 * var(--sc-far-a))) 88%, rgb(var(--sc-far) / 0));
-  --sc-canvas-size: 128px 128px, 100% 100dvh, 100% 100dvh, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-ground: var(--sc-bg);
+  --sc-grain-size: 128px 128px;
+  --sc-canvas-size: var(--sc-grain-size), 100% 100dvh, 100% 100dvh, 100% 100dvh, 100% 100dvh;
   --sc-canvas-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   --sc-grain: linear-gradient(#0000, #0000);
 }

@@ -12,14 +12,15 @@ import { QuotedPost } from '../../components/cards/PostParts';
 import { SiteIcon } from '../../components/cards/SiteIcons';
 import Wordmark from '../../components/ui/Wordmark';
 import { LAB_SHARE_TOKEN } from '../data';
+import { CHARACTER, OptionLinks, PLUSES } from './options';
 import { DARK, LIGHT, NEUTRALS, contrast, type Theme } from './tokens';
 
 /*
  * /lab/speed-combined: the four speed explorations merged into one system
  * (design/explorations/speed-combined/README.md). The screens are the real app
  * on made-up data, in frames; the sheets under them are the real components
- * and the tokens. `?only=screens|components|tokens|compare` shows one part,
- * `?theme=dark` the other theme. Dev with fixtures only.
+ * and the tokens. `?only=screens|plus|character|components|tokens|compare` shows
+ * one part, `?theme=dark` the other theme; options.tsx lists what else it wears. Dev with fixtures only.
  */
 
 const noop = () => {};
@@ -34,23 +35,23 @@ interface FrameProps {
   density?: string;
   look?: Look;
   phone?: boolean;
-  /** The background variant: a, b or c. */
-  bg?: string;
+  /** Lab options as in the address: `bg=a1&plus=inline` (src/lab/boot.ts). */
+  options?: string;
 }
 
-export const Frame = ({ title, path, theme, density = 'compact', look = 'speed-combined', phone = false, bg = '' }: FrameProps) => {
+export const Frame = ({ title, path, theme, density = 'compact', look = 'speed-combined', phone = false, options = '' }: FrameProps) => {
   const [w, h, scale] = phone ? [390, 844, 1] : [1440, 900, 0.5];
   return (
     <figure className="sc-frame" style={{ width: w * scale }}>
       <figcaption>
         <span>{title}</span>
-        <a href={`${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}&density=${density}${bg && `&bg=${bg}`}`} target="_blank" rel="noreferrer" aria-label={`Open ${title} in a new tab`}>
+        <a href={`${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}&density=${density}${options && `&${options}`}`} target="_blank" rel="noreferrer" aria-label={`Open ${title} in a new tab`}>
           {w}×{h}
           <ArrowUpRight aria-hidden="true" />
         </a>
       </figcaption>
       <div style={{ width: w * scale, height: h * scale }}>
-        <iframe title={title} name={`lab:${look}|${theme}|${density}|${bg}`} src={path} width={w} height={h} loading="lazy" style={{ transform: `scale(${scale})` }} />
+        <iframe title={title} name={`lab:${look}|${theme}|${density}|${options}`} src={path} width={w} height={h} loading="lazy" style={{ transform: `scale(${scale})` }} />
       </div>
     </figure>
   );
@@ -661,7 +662,7 @@ const Tokens = () => (
         ))}
       </ul>
     </Row>
-    <Row label="Canvas" note="Light in four layers: a dense blue core off the top right corner, a sky blue around it, a wide mint halo to its left, and a faint mint glow in the far corner. Each fades along one long curve. It stays still while cards scroll over it; bars are solid, not frosted.">
+    <Row label="Canvas" note="Version B, the default. Light in four layers: a dense blue core off the top right corner, a sky blue around it, a wide mint halo to its left, and a faint mint glow in the far corner. Each fades along one long curve. It stays still while cards scroll over it; bars are solid, not frosted.">
       <div className="sc-plates">
         <Canvas t={LIGHT} />
         <Canvas t={DARK} />
@@ -734,8 +735,10 @@ export const LabCombined = () => {
   useEffect(() => {
     document.title = 'Speed, combined · design lab · memex';
   }, []);
-  const bg = params.get('bg') ?? '';
-  const frame = { theme, bg };
+  const worn = new URLSearchParams([...params].filter(([key]) => ['bg', 'grain', 'plus', 'plusStyle', 'char'].includes(key)));
+  const frame = { theme, options: worn.toString() };
+  /** The same options with some of them set. */
+  const wearing = (set: Record<string, string>) => new URLSearchParams({ ...Object.fromEntries(worn), ...set }).toString();
   return (
     <main className="sc-lab" data-shoot="">
       {!only && (
@@ -746,6 +749,8 @@ export const LabCombined = () => {
           <nav aria-label="Design lab">
             {[
               ['screens', 'Screens'],
+              ['plus', 'The +'],
+              ['character', 'Character'],
               ['compare', 'Compare'],
               ['components', 'Components'],
               ['tokens', 'Tokens'],
@@ -757,9 +762,6 @@ export const LabCombined = () => {
             <a href={`/lab/speed-combined/bg?theme=${theme}`}>Backgrounds</a>
             <a href="/lab">Design lab</a>
           </nav>
-          <a className="mc-btn is-small" href={`?theme=${theme === 'dark' ? 'light' : 'dark'}${bg && `&bg=${bg}`}`}>
-            {theme === 'dark' ? 'Light' : 'Dark'}
-          </a>
         </header>
       )}
       {!only && (
@@ -768,6 +770,7 @@ export const LabCombined = () => {
           <p>Instrument Panel’s cards, type and hairlines, with Terminal-Grade’s tight corners and blue and green light in depth behind them. One new blue marks where you are, what has focus, what is selected and what is pinned.</p>
         </div>
       )}
+      {!only && <OptionLinks show={['theme', 'bg', 'grain', 'plus', 'char']} />}
       <Section id="screens" only={only} title="Screens" note="The real app on made-up data. Every frame is live.">
         <div className="sc-frames">
           <Frame {...frame} phone title="Everything, Cozy" path={GRID} density="cozy" />
@@ -785,6 +788,36 @@ export const LabCombined = () => {
           <Frame {...frame} title="Everything, Dense list" path="/everything?view=list" density="dense" />
           <Frame {...frame} title="Timeline" path="/everything?view=timeline" density="cozy" />
           <Frame {...frame} title="Shared deck" path={SHARE} />
+        </div>
+      </Section>
+      <Section id="plus" only={only} title="The + in the field" note="One component instead of two. It saves exactly as before; the Timeline's composer and the floating + on Decks keep theirs.">
+        <div className="sc-frames">
+          {[['', 'Separate', 'As it is now.'] as const, ...PLUSES].map(([style, name, note]) => (
+            <div key={name} className="sc-variant">
+              <p>{note}</p>
+              <Frame theme={theme} options={wearing(style ? { plus: 'inline', plusStyle: style } : { plus: 'separate' })} phone title={name} path={GRID} density="cozy" />
+            </div>
+          ))}
+        </div>
+        <div className="sc-frames">
+          {[['', 'Separate'] as const, ...PLUSES].map(([style, name]) => (
+            <Frame key={name} theme={theme} options={wearing(style ? { plus: 'inline', plusStyle: style } : { plus: 'separate' })} title={name} path={GRID} />
+          ))}
+        </div>
+      </Section>
+      <Section id="character" only={only} title="Character" note="Four switches, off unless asked for. They can be worn together.">
+        <div className="sc-frames">
+          {[['', 'Off', 'As it is now.'] as const, ...CHARACTER].map(([char, name, note]) => (
+            <div key={name} className="sc-variant">
+              <p>{note}</p>
+              <Frame theme={theme} options={wearing({ char })} phone title={name} path={char === 'mono' ? '/decks' : GRID} />
+            </div>
+          ))}
+        </div>
+        <div className="sc-frames">
+          {[['', 'Off'] as const, ...CHARACTER].map(([char, name]) => (
+            <Frame key={name} theme={theme} options={wearing({ char })} title={name} path={char === 'mono' ? '/decks' : GRID} />
+          ))}
         </div>
       </Section>
       <Section id="compare" only={only} title="Compare" note="Instrument Panel, then Combined: the same screen and the same cards.">

@@ -16,11 +16,25 @@ Any page can wear it: add `?lab=speed-combined` (and `&theme=dark`).
 | --- | --- |
 | [`tokens.css`](tokens.css) | `--sc-*` values and how they map onto the app's `--mc-*` tokens |
 | [`canvas.css`](canvas.css) | The background and its three versions |
+| [`canvas-blue.css`](canvas-blue.css) | The six blue backgrounds, the grain, and what words need to stay readable on them |
+| [`options.css`](../../../src/lab/speed-combined/options.css), [`options.tsx`](../../../src/lab/speed-combined/options.tsx) | The + in the field, the character switches, and the switcher |
 | [`skin.css`](../../../src/lab/speed-combined/skin.css) | Component rules a token can't express |
 | [`tokens.ts`](../../../src/lab/speed-combined/tokens.ts) | The palette as data; a test fails if it drifts from the CSS, drops under AA, or a corner is written by hand |
 | [`LabCombined.tsx`](../../../src/lab/speed-combined/LabCombined.tsx) | The lab page |
 | [`notch.svg`](../../../src/lab/speed-combined/notch.svg) | The placeholder logo, copied from `design/logo-neon` (`4648256`) |
 | [`Backgrounds.tsx`](../../../src/lab/speed-combined/Backgrounds.tsx) | `/lab/speed-combined/bg`: the versions side by side |
+
+### Options
+
+Each is a query parameter that works on the lab page, on `/lab/speed-combined/bg` and, with `?lab=speed-combined`, on any screen. The lab page has a switcher for all of them.
+
+| Parameter | Values | Default |
+| --- | --- | --- |
+| `bg` | `a1` … `a6` (blue only), `a`, `b`, `c` (the first round) | `b` |
+| `grain` | `off`, `low`, `med` | `low` on `a1` … `a6`, off on `a` and `b` |
+| `plus` | `separate`, `inline` | `separate` |
+| `plusStyle` | `filled`, `divider`, `expand` (with `plus=inline`) | `filled` |
+| `char` | any of `ticks`, `mono`, `focus`, `scan`, with commas, or `all` | none |
 
 ## What came from where
 
@@ -61,7 +75,46 @@ Colour and strength at the middle of each layer, light then dark:
 - **Cards stay white (or near black)** and the strongest light is in the top corner, behind the bar.
 - **No seam.** Cards pass under Everything's head on a desktop, so the head is solid: it is a clipped window onto a copy of the same fixed light, and the two line up wherever it stands. On a phone the head scrolls away and paints nothing.
 - **Cheap.** One still layer behind the scroller: no blur, `backdrop-filter`, blend mode or animation, so scrolling costs the same as over a flat colour.
-- **Contrast** is measured from pixels, not from a token: the worst background pixel behind every piece of text. The small greys went a step darker in light and lighter in dark for it. In B the lowest is 4.74:1 in light and 5.45:1 in dark; in A 4.64 and 5.45; in C 4.54 and 4.72. Disabled words are not held to 4.5:1.
+- **Contrast** is measured from pixels, not from a token: the worst background pixel behind every piece of text. The small greys went a step darker in light and lighter in dark for it. In B the lowest is 4.76:1 in light and 5.45:1 in dark; in A 4.63 and 5.45; in C 4.53 and 4.72, at any scroll position. Disabled words are not held to 4.5:1.
+
+## Blue backgrounds
+
+Six bolder versions with no green ([`canvas-blue.css`](canvas-blue.css)). Each is at most four gradients and a grain tile in the same single still layer.
+
+| | What | Lowest contrast, light · dark |
+| --- | --- | --- |
+| `a1` Core | One dense electric core off the top right corner, falling fast | 4.58 · 5.45 |
+| `a2` Twin | Two lights in facing corners, so the page has a diagonal | 5.07 · 5.45 |
+| `a3` Navy | A navy middle inside an electric ring: a ramp from deep to bright | 4.75 · 5.45 |
+| `a4` Edge | The top edge lit from end to end, and faintly from below | 4.81 · 5.07 |
+| `a5` Horizon | A blue field closed by one precise line of light, eight degrees off level | 4.64 · 4.67 |
+| `a6` Flood | The whole page in blue, brightest at the corner | 4.64 · 5.34 |
+
+- **Contrast** is the worst single pixel behind any enabled words, grain included, on 20 screens at four scroll positions. With `grain=med` the words on the canvas go to full ink; the lowest is then 4.94 in light and 4.58 in dark.
+- **Grain** is one 180px inline SVG tile, blue and white specks in light, black and pale blue in dark. Black specks in light only turned the blue grey.
+- **Words on the blue** take a stronger ink. What scrolls over it (day labels, section heads) gets a small paper plate, and the top bar carries its own copy of the canvas so its words keep their ground.
+- **Recommended:** `a3` if the aim is bold, `a1` for the same idea a step calmer.
+
+## The + in the field
+
+`?plus=inline` puts the key inside the search field; it saves exactly as before. The field keeps 4px, the key is inset 4px and takes 2px.
+
+| | Phone | Desktop |
+| --- | --- | --- |
+| Field | 44px high | 40px high |
+| Key | 36 × 36 | 32 × 32 |
+| Target | 44 × 44 | 40 × 40 |
+
+`filled` is a blue key. `divider` is the glyph alone past a hairline. `expand` is tinted at rest and becomes a 72px blue “Save” while the field has focus. The Timeline composer's + and the floating + on Decks stay as they are.
+
+## Character
+
+Four switches, off by default:
+
+- **`ticks`:** a ruler on the lines that frame the page.
+- **`mono`:** places and filters in Geist Mono, and decks numbered.
+- **`focus`:** corner marks close on what is under the pointer (grey) or has focus (blue).
+- **`scan`:** one pass of light along the field when it wakes or saves, and down a picture under the pointer. Still under reduced motion.
 
 ## Corners
 

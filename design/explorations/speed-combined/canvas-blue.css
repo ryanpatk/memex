@@ -1,0 +1,220 @@
+/*
+ * Combined: six bolder backgrounds, blue only, and the grain (README.md beside
+ * this file, Canvas). `?bg=a1` to `a6`; `?grain=off|low|med`, low unless told.
+ *
+ * Each is the same one still layer canvas.css paints: at most four gradients,
+ * strongest first, over a ground, with a 180px grain tile on top. The grain is
+ * one inline SVG: blue and white specks in equal parts on light, black and
+ * pale blue on dark, so it adds texture and never greys the blue. The full blue stays in the corner the opaque keys
+ * cover; words that sit on the canvas take a deeper grey here.
+ */
+html:root[data-theme-speed='combined'] {
+  --sc-grain-low: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0.039 1'/%3E%3CfeFuncG type='discrete' tableValues='0.18 1'/%3E%3CfeFuncB type='discrete' tableValues='0.75 1'/%3E%3CfeFuncA type='table' tableValues='.14 0 .14'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sc-grain-med: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0.039 1'/%3E%3CfeFuncG type='discrete' tableValues='0.18 1'/%3E%3CfeFuncB type='discrete' tableValues='0.75 1'/%3E%3CfeFuncA type='table' tableValues='.28 0 .28'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+html:root[data-theme-speed='combined'][data-theme='dark'] {
+  --sc-grain-low: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 0.62'/%3E%3CfeFuncG type='discrete' tableValues='0 0.71'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='.12 0 .12'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sc-grain-med: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 0.62'/%3E%3CfeFuncG type='discrete' tableValues='0 0.71'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='.22 0 .22'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+
+/* Core: one dense electric core off the corner, falling fast */
+html:root[data-theme-speed='combined'][data-sc-bg='a1'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 30% 170px at 102% -10px, rgb(1 53 225 / 0.95), rgb(1 53 225 / 0.855) 18%, rgb(1 53 225 / 0.665) 34%, rgb(1 53 225 / 0.437) 50%, rgb(1 53 225 / 0.228) 66%, rgb(1 53 225 / 0.076) 83%, rgb(1 53 225 / 0)),
+    radial-gradient(ellipse 50% 305px at 98% -60px, rgb(28 85 255 / 0.72), rgb(28 85 255 / 0.648) 18%, rgb(28 85 255 / 0.504) 34%, rgb(28 85 255 / 0.331) 50%, rgb(28 85 255 / 0.173) 66%, rgb(28 85 255 / 0.058) 83%, rgb(28 85 255 / 0)),
+    radial-gradient(ellipse 100% 600px at 76% -90px, rgb(61 120 255 / 0.5), rgb(61 120 255 / 0.45) 18%, rgb(61 120 255 / 0.35) 34%, rgb(61 120 255 / 0.23) 50%, rgb(61 120 255 / 0.12) 66%, rgb(61 120 255 / 0.04) 83%, rgb(61 120 255 / 0)),
+    radial-gradient(ellipse 60% 340px at 0% 104%, rgb(61 120 255 / 0.34), rgb(61 120 255 / 0.306) 18%, rgb(61 120 255 / 0.238) 34%, rgb(61 120 255 / 0.156) 50%, rgb(61 120 255 / 0.082) 66%, rgb(61 120 255 / 0.027) 83%, rgb(61 120 255 / 0));
+}
+html:root[data-theme-speed='combined'][data-sc-bg='a1'][data-theme='dark'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 30% 170px at 102% -10px, rgb(47 102 255 / 0.95), rgb(47 102 255 / 0.855) 18%, rgb(47 102 255 / 0.665) 34%, rgb(47 102 255 / 0.437) 50%, rgb(47 102 255 / 0.228) 66%, rgb(47 102 255 / 0.076) 83%, rgb(47 102 255 / 0)),
+    radial-gradient(ellipse 56% 320px at 98% -60px, rgb(18 67 238 / 0.8), rgb(18 67 238 / 0.72) 18%, rgb(18 67 238 / 0.56) 34%, rgb(18 67 238 / 0.368) 50%, rgb(18 67 238 / 0.192) 66%, rgb(18 67 238 / 0.064) 83%, rgb(18 67 238 / 0)),
+    radial-gradient(ellipse 96% 560px at 72% -110px, rgb(11 52 196 / 0.5), rgb(11 52 196 / 0.45) 18%, rgb(11 52 196 / 0.35) 34%, rgb(11 52 196 / 0.23) 50%, rgb(11 52 196 / 0.12) 66%, rgb(11 52 196 / 0.04) 83%, rgb(11 52 196 / 0)),
+    radial-gradient(ellipse 60% 340px at 0% 104%, rgb(11 52 196 / 0.4), rgb(11 52 196 / 0.36) 18%, rgb(11 52 196 / 0.28) 34%, rgb(11 52 196 / 0.184) 50%, rgb(11 52 196 / 0.096) 66%, rgb(11 52 196 / 0.032) 83%, rgb(11 52 196 / 0));
+}
+
+/* Twin: two lights, facing corners */
+html:root[data-theme-speed='combined'][data-sc-bg='a2'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 42% 270px at 102% -30px, rgb(1 53 225 / 0.88), rgb(1 53 225 / 0.792) 18%, rgb(1 53 225 / 0.616) 34%, rgb(1 53 225 / 0.405) 50%, rgb(1 53 225 / 0.211) 66%, rgb(1 53 225 / 0.07) 83%, rgb(1 53 225 / 0)),
+    radial-gradient(ellipse 46% 400px at -6% 106%, rgb(1 53 225 / 0.8), rgb(1 53 225 / 0.72) 18%, rgb(1 53 225 / 0.56) 34%, rgb(1 53 225 / 0.368) 50%, rgb(1 53 225 / 0.192) 66%, rgb(1 53 225 / 0.064) 83%, rgb(1 53 225 / 0)),
+    radial-gradient(ellipse 90% 520px at 60% -160px, rgb(74 128 255 / 0.46), rgb(74 128 255 / 0.414) 18%, rgb(74 128 255 / 0.322) 34%, rgb(74 128 255 / 0.212) 50%, rgb(74 128 255 / 0.11) 66%, rgb(74 128 255 / 0.037) 83%, rgb(74 128 255 / 0)),
+    radial-gradient(ellipse 80% 560px at 20% 112%, rgb(74 128 255 / 0.44), rgb(74 128 255 / 0.396) 18%, rgb(74 128 255 / 0.308) 34%, rgb(74 128 255 / 0.202) 50%, rgb(74 128 255 / 0.106) 66%, rgb(74 128 255 / 0.035) 83%, rgb(74 128 255 / 0));
+}
+html:root[data-theme-speed='combined'][data-sc-bg='a2'][data-theme='dark'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 42% 270px at 102% -30px, rgb(31 86 255 / 0.95), rgb(31 86 255 / 0.855) 18%, rgb(31 86 255 / 0.665) 34%, rgb(31 86 255 / 0.437) 50%, rgb(31 86 255 / 0.228) 66%, rgb(31 86 255 / 0.076) 83%, rgb(31 86 255 / 0)),
+    radial-gradient(ellipse 46% 400px at -6% 106%, rgb(26 79 255 / 0.85), rgb(26 79 255 / 0.765) 18%, rgb(26 79 255 / 0.595) 34%, rgb(26 79 255 / 0.391) 50%, rgb(26 79 255 / 0.204) 66%, rgb(26 79 255 / 0.068) 83%, rgb(26 79 255 / 0)),
+    radial-gradient(ellipse 90% 520px at 60% -160px, rgb(11 47 174 / 0.5), rgb(11 47 174 / 0.45) 18%, rgb(11 47 174 / 0.35) 34%, rgb(11 47 174 / 0.23) 50%, rgb(11 47 174 / 0.12) 66%, rgb(11 47 174 / 0.04) 83%, rgb(11 47 174 / 0)),
+    radial-gradient(ellipse 80% 560px at 20% 112%, rgb(11 47 174 / 0.5), rgb(11 47 174 / 0.45) 18%, rgb(11 47 174 / 0.35) 34%, rgb(11 47 174 / 0.23) 50%, rgb(11 47 174 / 0.12) 66%, rgb(11 47 174 / 0.04) 83%, rgb(11 47 174 / 0));
+}
+
+/* Navy: a navy middle in an electric ring, a ramp from deep to bright */
+html:root[data-theme-speed='combined'][data-sc-bg='a3'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 24% 150px at 104% -16px, rgb(4 15 74 / 0.97), rgb(4 15 74 / 0.873) 18%, rgb(4 15 74 / 0.679) 34%, rgb(4 15 74 / 0.446) 50%, rgb(4 15 74 / 0.233) 66%, rgb(4 15 74 / 0.078) 83%, rgb(4 15 74 / 0)),
+    radial-gradient(ellipse 44% 260px at 101% -40px, rgb(10 61 245 / 0.86), rgb(10 61 245 / 0.774) 18%, rgb(10 61 245 / 0.602) 34%, rgb(10 61 245 / 0.396) 50%, rgb(10 61 245 / 0.206) 66%, rgb(10 61 245 / 0.069) 83%, rgb(10 61 245 / 0)),
+    radial-gradient(ellipse 96% 560px at 84% -110px, rgb(47 107 255 / 0.52), rgb(47 107 255 / 0.468) 18%, rgb(47 107 255 / 0.364) 34%, rgb(47 107 255 / 0.239) 50%, rgb(47 107 255 / 0.125) 66%, rgb(47 107 255 / 0.042) 83%, rgb(47 107 255 / 0)),
+    radial-gradient(ellipse 70% 300px at 104% 106%, rgb(10 61 245 / 0.3), rgb(10 61 245 / 0.27) 18%, rgb(10 61 245 / 0.21) 34%, rgb(10 61 245 / 0.138) 50%, rgb(10 61 245 / 0.072) 66%, rgb(10 61 245 / 0.024) 83%, rgb(10 61 245 / 0));
+}
+html:root[data-theme-speed='combined'][data-sc-bg='a3'][data-theme='dark'] {
+  --sc-canvas-ground: #050a22;
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 24% 150px at 104% -16px, rgb(75 128 255 / 0.95), rgb(75 128 255 / 0.855) 18%, rgb(75 128 255 / 0.665) 34%, rgb(75 128 255 / 0.437) 50%, rgb(75 128 255 / 0.228) 66%, rgb(75 128 255 / 0.076) 83%, rgb(75 128 255 / 0)),
+    radial-gradient(ellipse 48% 270px at 100% -36px, rgb(17 68 245 / 0.85), rgb(17 68 245 / 0.765) 18%, rgb(17 68 245 / 0.595) 34%, rgb(17 68 245 / 0.391) 50%, rgb(17 68 245 / 0.204) 66%, rgb(17 68 245 / 0.068) 83%, rgb(17 68 245 / 0)),
+    radial-gradient(ellipse 92% 560px at 84% -110px, rgb(12 46 166 / 0.6), rgb(12 46 166 / 0.54) 18%, rgb(12 46 166 / 0.42) 34%, rgb(12 46 166 / 0.276) 50%, rgb(12 46 166 / 0.144) 66%, rgb(12 46 166 / 0.048) 83%, rgb(12 46 166 / 0)),
+    radial-gradient(ellipse 70% 300px at 104% 106%, rgb(17 68 245 / 0.4), rgb(17 68 245 / 0.36) 18%, rgb(17 68 245 / 0.28) 34%, rgb(17 68 245 / 0.184) 50%, rgb(17 68 245 / 0.096) 66%, rgb(17 68 245 / 0.032) 83%, rgb(17 68 245 / 0));
+}
+
+/* Edge: the top edge lit end to end, like a panel */
+html:root[data-theme-speed='combined'][data-sc-bg='a4'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 36% 150px at 100% -20px, rgb(1 53 225 / 0.8), rgb(1 53 225 / 0.72) 18%, rgb(1 53 225 / 0.56) 34%, rgb(1 53 225 / 0.368) 50%, rgb(1 53 225 / 0.192) 66%, rgb(1 53 225 / 0.064) 83%, rgb(1 53 225 / 0)),
+    linear-gradient(to bottom, rgb(20 80 255 / 0.6) 0px, rgb(20 80 255 / 0.444) 24px, rgb(20 80 255 / 0.312) 60px, rgb(20 80 255 / 0.192) 108px, rgb(20 80 255 / 0.096) 168px, rgb(20 80 255 / 0.03) 240px, rgb(20 80 255 / 0) 300px),
+    linear-gradient(to top, rgb(20 80 255 / 0.4) 0px, rgb(20 80 255 / 0.296) 16px, rgb(20 80 255 / 0.208) 40px, rgb(20 80 255 / 0.128) 72px, rgb(20 80 255 / 0.064) 112px, rgb(20 80 255 / 0.02) 160px, rgb(20 80 255 / 0) 200px);
+}
+html:root[data-theme-speed='combined'][data-sc-bg='a4'][data-theme='dark'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 36% 150px at 100% -20px, rgb(47 102 255 / 0.9), rgb(47 102 255 / 0.81) 18%, rgb(47 102 255 / 0.63) 34%, rgb(47 102 255 / 0.414) 50%, rgb(47 102 255 / 0.216) 66%, rgb(47 102 255 / 0.072) 83%, rgb(47 102 255 / 0)),
+    linear-gradient(to bottom, rgb(26 79 255 / 0.7) 0px, rgb(26 79 255 / 0.518) 24px, rgb(26 79 255 / 0.364) 60px, rgb(26 79 255 / 0.224) 108px, rgb(26 79 255 / 0.112) 168px, rgb(26 79 255 / 0.035) 240px, rgb(26 79 255 / 0) 300px),
+    linear-gradient(to top, rgb(26 79 255 / 0.5) 0px, rgb(26 79 255 / 0.37) 16px, rgb(26 79 255 / 0.26) 40px, rgb(26 79 255 / 0.16) 72px, rgb(26 79 255 / 0.08) 112px, rgb(26 79 255 / 0.025) 160px, rgb(26 79 255 / 0) 200px);
+}
+
+/* Horizon: a blue field closed by one precise line of light, eight degrees off level */
+html:root[data-theme-speed='combined'][data-sc-bg='a5'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 34% 155px at 102% -22px, rgb(1 53 225 / 0.8), rgb(1 53 225 / 0.72) 18%, rgb(1 53 225 / 0.56) 34%, rgb(1 53 225 / 0.368) 50%, rgb(1 53 225 / 0.192) 66%, rgb(1 53 225 / 0.064) 83%, rgb(1 53 225 / 0)),
+    linear-gradient(188deg, rgb(255 255 255 / 0) 130px, rgb(255 255 255 / 0.332) 143px, rgb(255 255 255 / 0.95) 150px, rgb(255 255 255 / 0.475) 153px, rgb(255 255 255 / 0.114) 164px, rgb(255 255 255 / 0) 196px),
+    linear-gradient(188deg, rgb(28 88 255 / 0.56) 0, rgb(28 88 255 / 0.515) 60px, rgb(28 88 255 / 0.482) 149px, rgb(28 88 255 / 0.347) 155px, rgb(28 88 255 / 0.224) 230px, rgb(28 88 255 / 0.09) 380px, rgb(28 88 255 / 0) 580px),
+    radial-gradient(ellipse 70% 360px at 0% 106%, rgb(91 140 255 / 0.3), rgb(91 140 255 / 0.27) 18%, rgb(91 140 255 / 0.21) 34%, rgb(91 140 255 / 0.138) 50%, rgb(91 140 255 / 0.072) 66%, rgb(91 140 255 / 0.024) 83%, rgb(91 140 255 / 0));
+}
+html:root[data-theme-speed='combined'][data-sc-bg='a5'][data-theme='dark'] {
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 36% 160px at 102% -20px, rgb(36 88 255 / 0.85), rgb(36 88 255 / 0.765) 18%, rgb(36 88 255 / 0.595) 34%, rgb(36 88 255 / 0.391) 50%, rgb(36 88 255 / 0.204) 66%, rgb(36 88 255 / 0.068) 83%, rgb(36 88 255 / 0)),
+    linear-gradient(188deg, rgb(75 120 255 / 0) 130px, rgb(75 120 255 / 0.231) 143px, rgb(75 120 255 / 0.66) 150px, rgb(75 120 255 / 0.33) 153px, rgb(75 120 255 / 0.079) 164px, rgb(75 120 255 / 0) 196px),
+    linear-gradient(188deg, rgb(17 64 216 / 0.62) 0, rgb(17 64 216 / 0.57) 60px, rgb(17 64 216 / 0.533) 149px, rgb(17 64 216 / 0.384) 155px, rgb(17 64 216 / 0.248) 230px, rgb(17 64 216 / 0.099) 380px, rgb(17 64 216 / 0) 580px),
+    radial-gradient(ellipse 70% 360px at 0% 106%, rgb(11 52 196 / 0.4), rgb(11 52 196 / 0.36) 18%, rgb(11 52 196 / 0.28) 34%, rgb(11 52 196 / 0.184) 50%, rgb(11 52 196 / 0.096) 66%, rgb(11 52 196 / 0.032) 83%, rgb(11 52 196 / 0));
+}
+
+/* Flood: the whole page in blue, brightest at the corner */
+html:root[data-theme-speed='combined'][data-sc-bg='a6'] {
+  --sc-canvas-ground: #d3dfff;
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 47% 280px at 104% -44px, rgb(1 53 225 / 0.9), rgb(1 53 225 / 0.81) 18%, rgb(1 53 225 / 0.63) 34%, rgb(1 53 225 / 0.414) 50%, rgb(1 53 225 / 0.216) 66%, rgb(1 53 225 / 0.072) 83%, rgb(1 53 225 / 0)),
+    radial-gradient(ellipse 120% 620px at 70% -200px, rgb(47 107 255 / 0.5), rgb(47 107 255 / 0.45) 18%, rgb(47 107 255 / 0.35) 34%, rgb(47 107 255 / 0.23) 50%, rgb(47 107 255 / 0.12) 66%, rgb(47 107 255 / 0.04) 83%, rgb(47 107 255 / 0)),
+    radial-gradient(ellipse 90% 460px at 0% 108%, rgb(47 107 255 / 0.5), rgb(47 107 255 / 0.45) 18%, rgb(47 107 255 / 0.35) 34%, rgb(47 107 255 / 0.23) 50%, rgb(47 107 255 / 0.12) 66%, rgb(47 107 255 / 0.04) 83%, rgb(47 107 255 / 0));
+}
+html:root[data-theme-speed='combined'][data-sc-bg='a6'][data-theme='dark'] {
+  --sc-canvas-ground: #070f30;
+  --sc-canvas-image:
+    var(--sc-grain),
+    radial-gradient(ellipse 54% 300px at 104% -40px, rgb(36 89 255 / 0.95), rgb(36 89 255 / 0.855) 18%, rgb(36 89 255 / 0.665) 34%, rgb(36 89 255 / 0.437) 50%, rgb(36 89 255 / 0.228) 66%, rgb(36 89 255 / 0.076) 83%, rgb(36 89 255 / 0)),
+    radial-gradient(ellipse 120% 620px at 70% -200px, rgb(16 64 220 / 0.6), rgb(16 64 220 / 0.54) 18%, rgb(16 64 220 / 0.42) 34%, rgb(16 64 220 / 0.276) 50%, rgb(16 64 220 / 0.144) 66%, rgb(16 64 220 / 0.048) 83%, rgb(16 64 220 / 0)),
+    radial-gradient(ellipse 90% 460px at 0% 108%, rgb(16 64 220 / 0.6), rgb(16 64 220 / 0.54) 18%, rgb(16 64 220 / 0.42) 34%, rgb(16 64 220 / 0.276) 50%, rgb(16 64 220 / 0.144) 66%, rgb(16 64 220 / 0.048) 83%, rgb(16 64 220 / 0));
+}
+
+/* ---------- Grain. Last, so the address outranks a version's own ---------- */
+
+html:root[data-theme-speed='combined']:is([data-sc-bg='a1'], [data-sc-bg='a2'], [data-sc-bg='a3'], [data-sc-bg='a4'], [data-sc-bg='a5'], [data-sc-bg='a6']),
+html:root[data-theme-speed='combined'][data-sc-grain='low'][data-sc-grain] {
+  --sc-grain: var(--sc-grain-low);
+  --sc-grain-size: 180px 180px;
+}
+
+/* Stronger grain has brighter and darker specks: the words go to full strength */
+html:root[data-theme-speed='combined'][data-sc-bg][data-sc-grain='med'] {
+  --sc-on-canvas: #0d1015;
+  & .mc-top .mc-seg a.is-on {
+    color: var(--sc-on-canvas);
+  }
+  &[data-theme='dark'] {
+    --sc-on-canvas: #ffffff;
+    & .mc-hero {
+      color: var(--sc-on-canvas);
+    }
+  }
+}
+html:root[data-theme-speed='combined'][data-sc-grain='med'][data-sc-grain] {
+  --sc-grain: var(--sc-grain-med);
+  --sc-grain-size: 180px 180px;
+}
+html:root[data-theme-speed='combined'][data-sc-grain='off'][data-sc-grain] {
+  --sc-grain: linear-gradient(#0000, #0000);
+}
+
+/* ---------- Words on the canvas itself: a deeper grey than on a card ---------- */
+
+/* The first three versions are paler, so theirs can be lighter */
+html:root[data-theme-speed='combined'] {
+  --sc-on-canvas: #3a414c;
+  &[data-theme='dark'] {
+    --sc-on-canvas: #d6dce6;
+  }
+  & :is(.mc-ev-count, .mc-layout-note, .jr-day span, .sc-head nav a) {
+    color: var(--sc-on-canvas);
+  }
+}
+
+html:root[data-theme-speed='combined']:is([data-sc-bg='a1'], [data-sc-bg='a2'], [data-sc-bg='a3'], [data-sc-bg='a4'], [data-sc-bg='a5'], [data-sc-bg='a6']) {
+  --sc-on-canvas: #262c36;
+  &[data-theme='dark'] {
+    --sc-on-canvas: #d6dce6;
+  }
+  & :is(.mc-top .mc-seg a:not(.is-on), .mc-ev-count, .mc-hero sup, .mc-layout-note),
+  & .mc-shared :is(.mc-shared-kicker, .mc-btn.is-quiet) {
+    color: var(--sc-on-canvas);
+  }
+  /* The top bar scrolls away, so it carries its own copy of the light: its words never meet a stronger part */
+  & .mc-top {
+    background: var(--sc-canvas-image);
+    background-color: var(--sc-canvas-ground);
+    background-size: var(--sc-canvas-size);
+    background-repeat: var(--sc-canvas-repeat);
+  }
+  /* Loose labels scroll over every part of it, so each gets a paper plate */
+  & :is(.jr-day span, .mc-sec, .memex-list-label, .memex-list-count) {
+    width: fit-content;
+    padding: 2px 6px;
+    border-radius: var(--sc-r-in);
+    background: var(--sc-surface);
+  }
+  /* The count sits beside keys, over the brightest part: a readout window of its own */
+  @media (min-width: 761px) {
+    & .mc-ev-meta > .mc-ev-count {
+      min-width: 0;
+      padding: 0 10px;
+      border-radius: var(--sc-r-ctl);
+      background: var(--sc-surface);
+      line-height: 32px;
+    }
+  }
+  & .mc-ev-facet:disabled {
+    background: var(--sc-surface);
+  }
+  & .mc-page > .mc-btn.is-quiet,
+  & .mc-tasks .mc-btn.is-quiet {
+    background: var(--sc-surface);
+  }
+  /* The lab's own sheets are long loose text: plain ground, with the light in the frames */
+  & .sc-lab::before,
+  & .sc-head {
+    background-image: none;
+  }
+  /* A shared deck is long blue words: on a phone it lies on paper, so no scroll puts them on the strong part */
+  @media (max-width: 760px) {
+    & .mc-shared .mc-deck {
+      background: var(--sc-surface);
+    }
+  }
+}

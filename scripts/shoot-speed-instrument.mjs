@@ -9,7 +9,8 @@
  *
  * Each run uses a throwaway Chrome profile. `compare-*` shots put
  * `--before` (today's look unless told otherwise) beside the direction in one
- * picture. The Combined direction: --lab=speed-combined --before=speed-instrument.
+ * picture. The Combined direction: --lab=speed-combined --before=speed-instrument;
+ * add --set=options for its backgrounds, grain, + treatments and character only.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,6 +25,7 @@ if (!out) {
 }
 const base = flags.base ?? 'http://localhost:5471';
 const lab = flags.lab ?? 'speed-instrument';
+const onlyOptions = flags.set === 'options';
 const beforeLab = flags.before ?? 'current';
 const NAMES = { current: 'Current (Pocket Cards)', 'speed-instrument': 'Instrument Panel', 'speed-combined': 'Combined' };
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -81,7 +83,7 @@ await send('Runtime.enable');
 // The dev-only data switch is a tool, not part of the design
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#memex-data-switch{display:none!important}'; document.head.append(s); });` });
 
-const screen = async (size, url, { steps = [], full = false, pick, wait = 1600 } = {}) => {
+const screen = async (size, url, { steps = [], point, full = false, pick, wait = 1600 } = {}) => {
   await send('Emulation.setDeviceMetricsOverride', { width: size.w, height: size.h, deviceScaleFactor: size.scale, mobile: size.mobile });
   await send('Emulation.setTouchEmulationEnabled', { enabled: size.mobile });
   await send('Page.navigate', { url: 'about:blank' });
@@ -94,11 +96,15 @@ const screen = async (size, url, { steps = [], full = false, pick, wait = 1600 }
     await run(step);
     await sleep(900);
   }
+  // The pointer rests out of the way unless a shot is about hover
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point?.x ?? 1, y: point?.y ?? 1 });
+  if (point) await sleep(400);
+  if (point?.then) await run(point.then);
   let clip;
   if (full) {
     const height = await run('Math.ceil(document.querySelector("[data-shoot]")?.getBoundingClientRect().height ?? document.documentElement.scrollHeight)');
     await send('Emulation.setDeviceMetricsOverride', { width: size.w, height, deviceScaleFactor: size.scale, mobile: size.mobile });
-    await sleep(1200);
+    await sleep(flags.set === 'options' ? 12000 : 1200);
     clip = { x: 0, y: 0, width: size.w, height, scale: 1 };
   }
   if (pick) clip = { ...(await run(`(() => { const b = document.querySelector(${JSON.stringify(pick)}).getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; })()`)), scale: 1 };
@@ -110,7 +116,7 @@ const screen = async (size, url, { steps = [], full = false, pick, wait = 1600 }
   }
   return Buffer.from(shot.data, 'base64');
 };
-const wanted = (name) => !flags.only || flags.only.split(',').some((part) => name.includes(part));
+const wanted = (name) => (!onlyOptions || /^(bg|grain|plus|char)-/.test(name)) && (!flags.only || flags.only.split(',').some((part) => name.includes(part)));
 const address = (path, theme, look = lab) => `${base}${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}`;
 const keep = (name, png) => { writeFileSync(join(out, `${name}.png`), png); console.log(`${name}.png`); };
 
@@ -138,13 +144,13 @@ if (lab === 'speed-combined') {
 }
 
 /* The look before and the direction, side by side in one picture. */
-const beside = async (size, before, after) => {
+const beside = async (size, before, after, labels = [NAMES[beforeLab] ?? beforeLab, NAMES[lab] ?? lab]) => {
   const scale = size.mobile ? 2 : 1;
   const [gap, head] = [32, 56];
   const width = size.w * 2 + gap * 3;
   const height = size.h + head + gap;
   const cell = (png, label) => `<figure><figcaption>${label}</figcaption><img src="data:image/png;base64,${png.toString('base64')}" width="${size.w}" height="${size.h}"></figure>`;
-  const html = `<body style="margin:0;background:#e3e5e8;font:500 15px/${head}px Inter,system-ui;color:#14171c"><style>figure{margin:0}img{display:block;outline:1px solid #0002}</style><div style="display:flex;gap:${gap}px;padding:0 ${gap}px">${cell(before, NAMES[beforeLab] ?? beforeLab)}${cell(after, NAMES[lab] ?? lab)}</div></body>`;
+  const html = `<body style="margin:0;background:#e3e5e8;font:500 15px/${head}px Inter,system-ui;color:#14171c"><style>figure{margin:0}img{display:block;outline:1px solid #0002}</style><div style="display:flex;gap:${gap}px;padding:0 ${gap}px">${cell(before, labels[0])}${cell(after, labels[1])}</div></body>`;
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
   await send('Emulation.setTouchEmulationEnabled', { enabled: false });
   await send('Page.navigate', { url: 'about:blank' });
@@ -165,6 +171,50 @@ if (lab !== 'current') {
     const before = await screen(size, address(path, theme, beforeLab));
     const after = await screen(size, address(path, theme));
     keep(name, await beside(size, before, after));
+  }
+}
+
+/* The options of the Combined direction, each alone or beside "off". */
+if (lab === 'speed-combined') {
+  const GRID = '/everything?view=grid&density=compact';
+  const PAGE = { ...DESK, scale: 1.5 };
+  const FOCUS = `document.querySelector('.mc-ev-field input')?.focus()`;
+  /** Stops the sweep part of the way, so a still shows it. */
+  const hold = (ms) => `(async () => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); for (const a of document.getAnimations()) if (/^sc-(scan|pass)/.test(a.animationName ?? '')) { a.pause(); a.currentTime = ${ms}; } })()`;
+  const bgs = { 'a1-core': 'a1', 'a2-twin': 'a2', 'a3-navy': 'a3', 'a4-edge': 'a4', 'a5-horizon': 'a5', 'a6-flood': 'a6' };
+  for (const theme of ['light', 'dark']) {
+    for (const [where, size] of [['phone', PHONE], ['desktop', DESK]]) {
+      const shoot = async (name, path, extra, options) => {
+        const file = `${name}-${where}-${theme}`;
+        if (wanted(file)) keep(file, await screen(size, `${address(path, theme)}${extra}`, options));
+      };
+      for (const [name, bg] of Object.entries(bgs)) await shoot(`bg-${name}`, GRID, `&bg=${bg}`);
+      for (const grain of ['off', 'low', 'med']) await shoot(`grain-a1-${grain}`, GRID, `&bg=a1&grain=${grain}`);
+      await shoot('plus-separate', GRID, '&bg=a1');
+      for (const style of ['filled', 'divider', 'expand']) {
+        const extra = `&bg=a1&plus=inline&plusStyle=${style}`;
+        await shoot(`plus-inline-${style}`, GRID, extra);
+        await shoot(`plus-inline-${style}-focused`, GRID, extra, { steps: [FOCUS] });
+      }
+      const still = where === 'desktop' ? { x: 1300, y: 300 } : undefined;
+      for (const [name, path, options] of [
+        ['ticks', GRID],
+        ['mono', GRID],
+        ['mono-decks', '/decks'],
+        ['focus', GRID, { steps: [FOCUS], point: still }],
+        ['scan-field', GRID, { steps: [`${FOCUS}; ${hold(150)}`] }],
+        ...(still ? [['scan-picture', GRID, { point: { ...still, then: hold(240) } }]] : []),
+        ['all', GRID, { steps: [FOCUS], point: still }],
+      ]) {
+        const file = `char-${name}-off-on-${where}-${theme}`;
+        if (!wanted(file)) continue;
+        const url = `${address(path, theme)}&bg=a1`;
+        keep(file, await beside(size, await screen(size, url, options), await screen(size, `${url}&char=${name.split('-')[0]}`, options), ['Off', `char=${name.split('-')[0]}`]));
+      }
+    }
+    for (const [name, path] of [['plus-lab-page', `?only=plus&bg=a1&theme=${theme}`], ['char-lab-page', `?only=character&bg=a1&theme=${theme}`]]) {
+      if (wanted(`${name}-${theme}`)) keep(`${name}-${theme}`, await screen(PAGE, `${base}/lab/${lab}${path}`, { full: true, wait: 8000 }));
+    }
   }
 }
 

@@ -17,10 +17,10 @@ html:root[data-theme-speed='combined'] {
   /* ---------- Canvas: coloured light in depth (design/explorations/speed-combined/canvas.css) ---------- */
 
   & body {
-    background: var(--sc-bg);
+    background: var(--sc-canvas-ground);
   }
   & .mc-shell {
-    background-color: var(--sc-bg);
+    background-color: var(--sc-canvas-ground);
     background-image: var(--sc-canvas-image);
     background-size: var(--sc-canvas-size);
     background-repeat: var(--sc-canvas-repeat);
@@ -36,7 +36,7 @@ html:root[data-theme-speed='combined'] {
       inset: 0;
       z-index: -1;
       pointer-events: none;
-      background-color: var(--sc-bg);
+      background-color: var(--sc-canvas-ground);
       background-image: var(--sc-canvas-image);
       background-size: var(--sc-canvas-size);
       background-repeat: var(--sc-canvas-repeat);
@@ -60,7 +60,7 @@ html:root[data-theme-speed='combined'] {
         inset: 0;
         z-index: -1;
         pointer-events: none;
-        background-color: var(--sc-bg);
+        background-color: var(--sc-canvas-ground);
         background-image: var(--sc-canvas-image);
         background-size: var(--sc-canvas-size);
         background-repeat: var(--sc-canvas-repeat);
@@ -324,7 +324,7 @@ html:root[data-theme-speed='combined'] {
   & .mc-ev-facet:disabled {
     opacity: 1;
     color: var(--sc-ink-off);
-    background: transparent;
+    background: color-mix(in srgb, var(--sc-surface) 64%, transparent);
     box-shadow: 0 0 0 var(--sc-hair) var(--sc-line);
     & svg,
     & .mc-kb {
@@ -1272,6 +1272,22 @@ html:root[data-theme-speed='combined'] {
     border: 1px dashed var(--sc-line-3);
   }
 
+  /* ---------- Edges that should line up ---------- */
+
+  /* The deck's foot starts where its rows do, and reaches the card's own edge */
+  & .mc-deck .mc-deck-lb {
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+  /* Counts and times are readouts here too */
+  & .mc-deck-meta :is(.mc-deck-summary-counts, .mc-deck-meta-line) {
+    font: 400 var(--sc-t-micro) / 16px var(--sc-mono);
+  }
+  /* The builder's pictures start under its deck square */
+  & .mc-builder-panel .mc-builder-row {
+    padding-left: 12px;
+  }
+
   /* ---------- Phone ---------- */
 
   @media (max-width: 760px) {
@@ -1381,6 +1397,14 @@ html:root[data-theme-speed='combined'] {
     & .mc-plus.mc-phone-plus {
       border-radius: var(--sc-r-out);
       box-shadow: 0 6px 14px -8px #0a0b0e80;
+    }
+    /* The open card: the note is as wide as the picture, and the ✕ sits inside the picture's corner */
+    & .mc-open-body {
+      padding-right: 0;
+    }
+    & dialog.mc-open-card:has(.mc-open-pic) .mc-sheet-x {
+      top: 56px;
+      right: 20px;
     }
     & .mc-builder-tray {
       border-radius: 0;

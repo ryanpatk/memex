@@ -29,7 +29,7 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
 .sc-lab::before,
 .sc-head,
 .sc-canvas {
-  background-color: var(--sc-bg);
+  background-color: var(--sc-canvas-ground);
   background-image: var(--sc-canvas-image);
   background-size: var(--sc-canvas-size);
   background-repeat: var(--sc-canvas-repeat);
@@ -111,6 +111,40 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
 /* More specific than canvas.css, so the swatch fits the light to itself */
 :root .sc-lab .sc-canvas {
   --sc-canvas-size: 128px 128px, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+}
+
+/* The switches: plain links, one row each */
+.sc-options {
+  display: grid;
+  gap: 6px;
+  margin-top: 24px;
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+  & b {
+    width: 96px;
+    color: var(--sc-ink);
+    font: 500 11px / 1 var(--sc-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  & a {
+    padding: 0 10px;
+    border-radius: var(--sc-r-ctl);
+    background: var(--sc-surface);
+    box-shadow: 0 0 0 var(--sc-hair) var(--sc-line-2);
+    color: var(--sc-ink);
+    font: 400 12px / 28px var(--sc-mono);
+    text-decoration: none;
+  }
+  & a[aria-current] {
+    background: var(--sc-blue-tint);
+    box-shadow: 0 0 0 1px var(--sc-blue-line);
+    color: var(--sc-blue-ink);
+  }
 }
 
 /* Backgrounds are compared on plain ground */
