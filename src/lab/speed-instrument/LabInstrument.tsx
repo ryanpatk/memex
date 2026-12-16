@@ -1,0 +1,723 @@
+// Wear the direction before the first frame.
+import '../boot';
+import './lab.css';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowUpRight, Check, Copy, ExternalLink, Inbox, Layers, MoreHorizontal, Pin, Plus, Search, Trash2, X } from 'lucide-react';
+import { DEFAULT_SORT, EMPTY_QUERY, queryChips, type SearchQuery } from '@memex/core';
+import { EmptySlot, KeyCap, Switch, ToggleGroup } from '../../components/cards/Controls';
+import EverythingBar from '../../components/cards/EverythingBar';
+import MemoryCard from '../../components/cards/MemoryCard';
+import { QuotedPost } from '../../components/cards/PostParts';
+import { SiteIcon } from '../../components/cards/SiteIcons';
+import Wordmark from '../../components/ui/Wordmark';
+import { LAB_SHARE_TOKEN } from '../data';
+import { DARK, LIGHT, NEUTRALS, contrast, type Theme } from './tokens';
+
+/*
+ * /lab/speed-instrument: the "Instrument Panel" direction for memex's speed
+ * language (design/explorations/speed-instrument/README.md). The screens are
+ * the real app on made-up data, in frames; the sheets under them are the real
+ * components and the tokens. `?only=screens|components|tokens|compare` shows
+ * one part, `?theme=dark` the other theme. Dev with fixtures only.
+ */
+
+const noop = () => {};
+type Look = 'speed-instrument' | 'current';
+
+/* ---------- Screens: the real app in a frame ---------- */
+
+interface FrameProps {
+  title: string;
+  path: string;
+  theme: string;
+  density?: string;
+  look?: Look;
+  phone?: boolean;
+}
+
+const Frame = ({ title, path, theme, density = 'compact', look = 'speed-instrument', phone = false }: FrameProps) => {
+  const [w, h, scale] = phone ? [390, 844, 1] : [1440, 900, 0.5];
+  return (
+    <figure className="si-frame" style={{ width: w * scale }}>
+      <figcaption>
+        <span>{title}</span>
+        <a href={`${path}${path.includes('?') ? '&' : '?'}lab=${look}&theme=${theme}&density=${density}`} target="_blank" rel="noreferrer" aria-label={`Open ${title} in a new tab`}>
+          {w}×{h}
+          <ArrowUpRight aria-hidden="true" />
+        </a>
+      </figcaption>
+      <div style={{ width: w * scale, height: h * scale }}>
+        <iframe title={title} name={`lab:${look}|${theme}|${density}`} src={path} width={w} height={h} loading="lazy" style={{ transform: `scale(${scale})` }} />
+      </div>
+    </figure>
+  );
+};
+
+const GRID = '/everything?view=grid';
+const BUILDER = `${GRID}&build=dk-pins`;
+const DETAIL = `${GRID}&link=ln-4`;
+const SHARE = `/d/${LAB_SHARE_TOKEN}`;
+
+/* ---------- Page furniture ---------- */
+
+const Section = ({ id, title, note, only, children }: { id: string; title: string; note: string; only: string | null; children: ReactNode }) =>
+  only && only !== id ? null : (
+    <section id={id} className="si-section" aria-labelledby={`${id}-h`}>
+      <header>
+        <h2 id={`${id}-h`}>{title}</h2>
+        <p>{note}</p>
+      </header>
+      {children}
+    </section>
+  );
+
+/** One ruled row of the sheet: a micro-label on the left, the thing itself on the right. */
+const Row = ({ label, note, children }: { label: string; note?: string; children: ReactNode }) => (
+  <div className="si-row">
+    <div className="si-row-label">
+      <h3>{label}</h3>
+      {note && <p>{note}</p>}
+    </div>
+    <div className="si-row-body">{children}</div>
+  </div>
+);
+
+const Cell = ({ name, wide, children }: { name: string; wide?: boolean; children: ReactNode }) => (
+  <div className={`si-cell${wide ? ' is-wide' : ''}`}>
+    {children}
+    <span>{name}</span>
+  </div>
+);
+
+/* ---------- Components ---------- */
+
+const STATES = [
+  ['Rest', ''],
+  ['Hover', 'is-si-hover'],
+  ['Pressed', 'is-si-press'],
+  ['Focus', 'is-si-focus'],
+  ['Busy', ''],
+  ['Disabled', ''],
+] as const;
+const BUTTONS = [
+  ['Key', 'is-primary', 'Open 6 tabs'],
+  ['Default', '', 'Copy links'],
+  ['Quiet', 'is-quiet', 'Copy as Markdown'],
+  ['Danger', 'is-danger', 'Delete'],
+] as const;
+
+const FILTERED: SearchQuery = { ...EMPTY_QUERY, sites: ['pinterest.com'], saved: 'month' };
+const Bar = ({ value = '', query = EMPTY_QUERY, count, lit, saved }: { value?: string; query?: SearchQuery; count?: number; lit?: boolean; saved?: boolean }) => {
+  const field = useRef<HTMLInputElement>(null);
+  const save = useRef<HTMLButtonElement>(null);
+  const chips = queryChips(query);
+  return (
+    <div className={`mc-ev-page si-bar${lit ? ' is-si-lit' : ''}`}>
+      <EverythingBar
+        fieldRef={field}
+        value={value}
+        onChange={noop}
+        onKeyDown={noop}
+        onSubmit={noop}
+        onPasteSave={noop}
+        count={count}
+        noun={['card', 'cards']}
+        sort={DEFAULT_SORT}
+        onSort={noop}
+        chips={chips}
+        onRemoveChip={noop}
+        onClear={noop}
+        query={query}
+        onQuery={noop}
+        sites={[{ site: 'pinterest.com', count: 6 }]}
+        decks={[]}
+        tools={null}
+        saveDeckRef={save}
+        onSaveAsDeck={noop}
+        canSaveDeck={chips.length > 0}
+        justSaved={saved}
+      />
+    </div>
+  );
+};
+
+const CORAL = '#ff5a6f';
+const CYAN = '#00b8f0';
+const GREEN = '#2fbf71';
+const Art = () => (
+  <span className="mc-card-pic-wrap" style={{ aspectRatio: '1.6' }} aria-hidden="true">
+    <span className="si-art" />
+  </span>
+);
+
+/** The status readout, live: how long since the last save. Shown here as a format, not a new control. */
+const SavedAgo = () => {
+  const [seconds, setSeconds] = useState(2);
+  useEffect(() => {
+    const id = window.setInterval(() => setSeconds((s) => (s >= 59 ? 2 : s + 1)), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <span className="si-readout" role="img" aria-label="Saved a few seconds ago">
+      <i className="is-live" />
+      saved <b>{seconds}s</b> ago
+    </span>
+  );
+};
+
+const Components = () => {
+  const [density, setDensity] = useState<'cozy' | 'compact' | 'dense'>('compact');
+  const [on, setOn] = useState(true);
+  const [done, setDone] = useState(true);
+  return (
+    <div className="si-sheet">
+      <Row label="Buttons" note="Ink is the key, paper is everything else. States arrive with no transition and leave in 100 ms.">
+        <div className="si-matrix" style={{ '--cols': STATES.length } as CSSProperties}>
+          {BUTTONS.map(([name, kind, words]) =>
+            STATES.map(([state, cls]) => (
+              <Cell key={`${name}-${state}`} name={`${name} · ${state}`}>
+                <button type="button" className={`mc-btn ${kind} ${cls}`} disabled={state === 'Disabled'} aria-busy={state === 'Busy' || undefined}>
+                  {words}
+                </button>
+              </Cell>
+            )),
+          )}
+          {STATES.map(([state, cls]) => (
+            <Cell key={`plus-${state}`} name={`Save · ${state === 'Busy' ? 'Saved' : state}`}>
+              <button type="button" className={`mc-plus ${cls}${state === 'Busy' ? ' is-done' : ''}`} aria-label="Save something" disabled={state === 'Disabled'}>
+                {state === 'Busy' ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+              </button>
+            </Cell>
+          ))}
+        </div>
+      </Row>
+
+      <Row label="Pin" note="The glyph is live, the key is quiet. A pinned card carries the same glyph on paper; a filled square is always a selection.">
+        <div className="si-flow">
+          {(['Rest', 'Hover', 'Focus', 'Open'] as const).map((state) => (
+            <Cell key={state} name={`Pinned · ${state}`}>
+              <button type="button" className={`mc-rb mc-pins-btn ${state === 'Hover' ? 'is-si-hover' : state === 'Focus' ? 'is-si-focus' : ''}`} aria-expanded={state === 'Open'}>
+                <Pin aria-hidden="true" />
+                <span className="mc-pins-word">Pinned</span>
+              </button>
+            </Cell>
+          ))}
+          <Cell name="Card · off">
+            <button type="button" className="mc-open-pin-btn" aria-pressed="false">
+              <Pin aria-hidden="true" />
+              Pin card
+            </button>
+          </Cell>
+          <Cell name="Card · on">
+            <button type="button" className="mc-open-pin-btn" aria-pressed="true">
+              <Pin aria-hidden="true" />
+              Pinned
+            </button>
+          </Cell>
+          <Cell name="Badge">
+            <span className="mc-pin is-static" role="img" aria-label="Pinned">
+              <Pin aria-hidden="true" />
+            </span>
+          </Cell>
+          <Cell name="Selected">
+            <span className="mc-tick is-static" role="img" aria-label="Selected">
+              <Check aria-hidden="true" />
+            </span>
+          </Cell>
+        </div>
+      </Row>
+
+      <Row label="Search bar" note="At rest, in use with operators as chips, just saved, and before the cards are in.">
+        <div className="si-stack">
+          <Bar count={1284} />
+          <Bar value="kitchen" query={FILTERED} count={6} lit />
+          <Bar count={1285} saved />
+          <Bar />
+        </div>
+      </Row>
+
+      <Row label="Inputs" note="One edge, lit on focus, with a 3px halo so a 1px ring is never missed.">
+        <div className="si-grid-3">
+          <Cell wide name="Rest">
+            <input className="mc-inp" aria-label="Deck name, at rest" placeholder="Deck name…" />
+          </Cell>
+          <Cell wide name="Focus">
+            <input className="mc-inp is-si-lit" aria-label="Deck name, focused" defaultValue="Tile & plaster" />
+          </Cell>
+          <Cell wide name="Error">
+            <input className="mc-inp is-si-err" aria-label="Link, with an error" aria-invalid="true" defaultValue="https://exa mple" />
+          </Cell>
+        </div>
+        <div className="si-flow">
+          <Cell name="Density">
+            <ToggleGroup
+              label="Density"
+              value={density}
+              options={[
+                { value: 'cozy', label: 'Cozy' },
+                { value: 'compact', label: 'Compact' },
+                { value: 'dense', label: 'Dense' },
+              ]}
+              onChange={setDensity}
+            />
+          </Cell>
+          <Cell name="Switch · on/off">
+            <span className="si-inline">
+              <Switch checked={on} onChange={setOn} label="Demo switch" />
+              <Switch checked={!on} onChange={(v) => setOn(!v)} label="Demo switch, opposite" />
+            </span>
+          </Cell>
+          <Cell name="Task">
+            <span className="si-inline">
+              <button type="button" role="checkbox" aria-checked={done} aria-label="Demo task" className="mc-chk" onClick={() => setDone(!done)}>
+                <Check aria-hidden="true" />
+              </button>
+              <button type="button" role="checkbox" aria-checked={!done} aria-label="Demo task, opposite" className="mc-chk" onClick={() => setDone(!done)}>
+                <Check aria-hidden="true" />
+              </button>
+            </span>
+          </Cell>
+          <Cell name="Keys">
+            <span className="si-inline">
+              <KeyCap>/</KeyCap>
+              <KeyCap>S</KeyCap>
+              <KeyCap big>⌘ K</KeyCap>
+            </span>
+          </Cell>
+          <Cell name="Facet · off">
+            <button type="button" className="mc-ev-facet">
+              Loose
+            </button>
+          </Cell>
+          <Cell name="Facet · on">
+            <button type="button" className="mc-ev-facet is-on" aria-pressed="true">
+              Loose
+            </button>
+          </Cell>
+          <Cell name="Deck label">
+            <span className="mc-pill is-xs is-selected" style={{ '--c': CORAL } as CSSProperties}>
+              <span className="mc-pill-dot" />
+              <span className="mc-pill-name">Tile &amp; plaster</span>
+            </span>
+          </Cell>
+        </div>
+      </Row>
+
+      <Row label="Cards" note="8px card, 4px inset, 4px picture. The strip names the deck with a 6px LED and puts the value on the right, in mono.">
+        <div className="si-cards mc-density-cozy">
+          <Cell wide name="Picture, in a deck">
+            <MemoryCard kind="picture" title="Warm oak open shelving over a zellige backsplash" label={{ name: 'Tile & plaster research', color: CORAL, extra: 1 }} metaIcon={<SiteIcon brand="pinterest" />} metaDate="Dec 15" top={<Art />} pinned onActivate={noop} />
+          </Cell>
+          <Cell wide name="Selected">
+            <MemoryCard kind="picture" title="Terrazzo floor with brass inlay strips" label={{ name: 'Kyoto, day one', color: CYAN, extra: 0 }} metaIcon={<SiteIcon brand="pinterest" />} metaDate="Dec 13" top={<Art />} selected selectionMode onActivate={noop} />
+          </Cell>
+          <Cell wide name="Post">
+            <MemoryCard
+              kind="post"
+              title="Interfaces should feel like objects you can pick up"
+              label={{ name: 'Morning reading', color: null, extra: 0 }}
+              metaIcon={<SiteIcon brand="x" />}
+              onActivate={noop}
+              content={
+                <>
+                  <p className="mc-post-by">
+                    <span className="mc-avatar" style={{ width: 20, height: 20, fontSize: 11 }} aria-hidden="true">
+                      S
+                    </span>
+                    <b>Sam Invented</b>
+                    <span className="mc-post-handle">@sam_invented</span>
+                    <time>Dec 14</time>
+                  </p>
+                  <span className="mc-post-main">
+                    <span className="mc-post-text">A good tool disappears while you use it. You only notice the bad ones.</span>
+                  </span>
+                  <QuotedPost quoted={{ text: 'Every option you add is a decision you handed to someone who came to get something done.', author_handle: 'dana_example' }} />
+                </>
+              }
+            />
+          </Cell>
+          <div className="si-stack is-tight">
+            <Cell wide name="Jot, in no deck">
+              <MemoryCard kind="jot" title="Brushed brass pulls, not black." label={{ name: null, color: null, extra: 0 }} meta="3:51 PM" onActivate={noop} />
+            </Cell>
+            <Cell wide name="Note, keyboard focus">
+              <MemoryCard kind="note" className="is-si-focus" title="Kitchen measurements" excerpt="Island 2,400 × 1,000. Leave 1,100 to the sink run." label={{ name: 'Kitchen', color: GREEN, extra: 0 }} meta="note" onActivate={noop} />
+            </Cell>
+          </div>
+        </div>
+      </Row>
+
+      <Row label="Readouts" note="Every number, time and address is set in one face with fixed-width figures, so a value that changes doesn't move its neighbours.">
+        <div className="si-flow is-center">
+          <SavedAgo />
+          <span className="si-readout">
+            <i />
+            synced <b>14:02:51</b>
+          </span>
+          <span className="si-readout is-warn">
+            <i />
+            offline · <b>3</b> waiting
+          </span>
+          <span className="si-readout is-err">
+            <i />
+            didn’t save · retry
+          </span>
+          <p className="mc-ev-count">
+            <strong>1,284</strong> cards
+          </p>
+        </div>
+      </Row>
+
+      <Row label="Menu and toast" note="The only things that float: a hairline and one tight contact shadow.">
+        <div className="si-flow is-top">
+          <div className="mc-menu is-static" role="group" aria-label="Menu, at rest">
+            <p className="mc-mhd">Card</p>
+            <button type="button" className="mc-mi is-active">
+              <span className="mc-mi-icon">
+                <ExternalLink aria-hidden="true" />
+              </span>
+              <span className="mc-mi-label">Open in background</span>
+              <small>⌘↵</small>
+            </button>
+            <button type="button" className="mc-mi">
+              <span className="mc-mi-icon">
+                <Layers aria-hidden="true" />
+              </span>
+              <span className="mc-mi-label">Add to deck…</span>
+              <small>A</small>
+            </button>
+            <button type="button" className="mc-mi">
+              <span className="mc-mi-icon">
+                <Copy aria-hidden="true" />
+              </span>
+              <span className="mc-mi-label">Copy link</span>
+            </button>
+            <div className="mc-msep" />
+            <button type="button" className="mc-mi is-danger">
+              <span className="mc-mi-icon">
+                <Trash2 aria-hidden="true" />
+              </span>
+              <span className="mc-mi-label">Delete</span>
+            </button>
+          </div>
+          <div className="si-stack is-tight">
+            <div className="mc-toast" role="group" aria-label="Toast, after adding to a deck">
+              <span className="mc-toast-mark" aria-hidden="true">
+                <Check />
+              </span>
+              <span>Added to Tile &amp; plaster research</span>
+              <button type="button">Undo</button>
+            </div>
+            <div className="mc-selbar is-static" role="group" aria-label="Selection bar">
+              <span className="mc-selbar-count">12</span>
+              <button type="button" className="mc-btn is-primary">
+                New deck
+              </button>
+              <button type="button" className="mc-btn">
+                Add to deck…
+              </button>
+              <button type="button" className="mc-rb" aria-label="More">
+                <MoreHorizontal aria-hidden="true" />
+              </button>
+              <button type="button" className="mc-rb" aria-label="Done">
+                <X aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </Row>
+
+      <Row label="Loading" note="The real shape in flat tone, with one 900 ms linear sweep. Reduced motion keeps the shape and drops the sweep.">
+        <div className="si-grid-3">
+          {[0.9, 0.7, 0.8].map((w) => (
+            <div key={w} className="mc-card is-loading" aria-hidden="true">
+              <span className="mc-sk" style={{ height: 112 }} />
+              <div className="mc-card-body si-stack is-tight">
+                <span className="mc-sk" style={{ height: 12, width: `${w * 100}%` }} />
+                <span className="mc-sk" style={{ height: 12, width: '45%' }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Row>
+
+      <Row label="Empty" note="One calm line.">
+        <EmptySlot glyph={<Inbox />} title="Nothing saved yet" body="Paste a link or type a thought in the bar above. It lands here as a card." />
+      </Row>
+    </div>
+  );
+};
+
+/* ---------- Tokens ---------- */
+
+const ratio = (a: string, b: string) => `${contrast(a, b).toFixed(1)}:1`;
+
+const Plate = ({ t }: { t: Theme }) => (
+  <div className="si-plate" style={{ background: t.bg, color: t.ink }}>
+    <p>{t.name}</p>
+    <div className="si-plate-grid">
+      {(
+        [
+          ['Blue', t.blue, '#ffffff'],
+          ['Hover', t.blueHover, '#ffffff'],
+          ['Pressed', t.bluePress, '#ffffff'],
+          ['Blue ink', t.surface, t.blueInk],
+          ['On tint', t.blueTint, t.blueInk],
+        ] as const
+      ).map(([name, fill, words]) => (
+        <span key={name} style={{ background: fill, color: words }}>
+          <b>{name}</b>
+          <code>{name === 'Blue ink' ? t.blueInk : fill}</code>
+          <code>{ratio(words, fill)}</code>
+        </span>
+      ))}
+      <span style={{ background: t.surface, color: t.ink, outline: `1px solid ${t.blueLine}`, outlineOffset: 2 }}>
+        <b>Focus ring</b>
+        <code>{t.blueLine}</code>
+        <code>1px, 2px off</code>
+      </span>
+    </div>
+    <div className="si-plate-ink" style={{ background: t.surface }}>
+      {(
+        [
+          ['Ink', t.ink],
+          ['Second ink', t.ink2],
+          ['Third ink', t.ink3],
+          ['Done', t.ok],
+          ['Warning', t.warn],
+          ['Error', t.err],
+        ] as const
+      ).map(([name, hex]) => (
+        <span key={name} style={{ color: hex }}>
+          <b>{name}</b>
+          <code>
+            {hex} {ratio(hex, t.surface)}
+          </code>
+        </span>
+      ))}
+    </div>
+  </div>
+);
+
+const TYPE = [
+  ['Title', 22, 600, '-0.022em', 'Tile & plaster research'],
+  ['Heading', 17, 600, '-0.014em', 'Save as deck'],
+  ['Card', 15, 550, '-0.011em', 'Warm oak open shelving over a zellige backsplash'],
+  ['Body', 14, 400, '0', 'Mist the wall first and keep a wet edge.'],
+  ['Small', 13, 500, '0', 'All types · Site · Saved'],
+  ['Label', 12, 500, '0', 'Kyoto, day one'],
+] as const;
+const MONO = [
+  ['Readout', 14, 500, 'none', '1,284  14:02:51'],
+  ['Value', 11, 400, 'none', 'Dec 15  5:10 PM  pinterest.com'],
+  ['Micro-label', 11, 500, 'uppercase', 'Saved this week'],
+] as const;
+const MOTION = [
+  ['In', '0 ms', 'hover, press, focus', 0],
+  ['Out', '100 ms', 'a state leaving; a popover opening', 100],
+  ['Move', '140 ms', 'sheet, switch, tray', 140],
+  ['Large', '160 ms', 'phone sheet, a card landing', 160],
+] as const;
+
+const Motion = () => {
+  const [away, setAway] = useState(false);
+  return (
+    <div className="si-motion" data-away={away || undefined}>
+      <button type="button" className="mc-btn is-small" onClick={() => setAway((now) => !now)}>
+        Run
+      </button>
+      {MOTION.map(([name, time, what, ms]) => (
+        <div key={name} className="si-motion-row">
+          <b>{name}</b>
+          <code>{time}</code>
+          <span className="si-track">
+            <i style={{ transitionDuration: `${ms}ms` }} />
+          </span>
+          <span>{what}</span>
+        </div>
+      ))}
+      <p>
+        One curve: <code>cubic-bezier(0.16, 1, 0.3, 1)</code>. It covers 80% of the distance in the first quarter of the time. Nothing scales, lifts or overshoots.
+      </p>
+    </div>
+  );
+};
+
+const NESTS = [
+  ['Card → picture', 8, 4],
+  ['Menu → item', 8, 4],
+  ['Segmented → slot', 6, 2],
+  ['Sheet → close', 12, 8],
+] as const;
+
+const Tokens = () => (
+  <div className="si-sheet">
+    <Row label="Neutrals" note="One cool ramp, hue near 258, barely tinted. Light reads from the top, dark from the bottom.">
+      <ol className="si-ramp">
+        {NEUTRALS.map(([step, hex, light, dark]) => (
+          <li key={step}>
+            <i style={{ background: hex }} />
+            <b>{step}</b>
+            <code>{hex}</code>
+            <span>{[light && `L ${light}`, dark && `D ${dark}`].filter(Boolean).join(' / ')}</span>
+          </li>
+        ))}
+      </ol>
+    </Row>
+    <Row label="Electric blue and ink" note="Contrast is measured here, from the same values the app wears.">
+      <div className="si-plates">
+        <Plate t={LIGHT} />
+        <Plate t={DARK} />
+      </div>
+    </Row>
+    <Row label="Type, words" note="Inter, already in the app. Tight tracking above 15px, and weights kept between 400 and 600.">
+      <ul className="si-type">
+        {TYPE.map(([name, size, weight, track, words]) => (
+          <li key={name}>
+            <code>
+              {name} {size}/{weight}
+            </code>
+            <span style={{ fontSize: size, fontWeight: weight, letterSpacing: track }}>{words}</span>
+          </li>
+        ))}
+      </ul>
+    </Row>
+    <Row label="Type, values" note="Geist Mono (OFL, 23 KB, one file): counts, dates, times, hosts, keys and micro-labels.">
+      <ul className="si-type is-mono">
+        {MONO.map(([name, size, weight, transform, words]) => (
+          <li key={name}>
+            <code>
+              {name} {size}/{weight}
+            </code>
+            <span style={{ fontSize: size, fontWeight: weight, textTransform: transform, letterSpacing: transform === 'uppercase' ? '0.04em' : undefined }}>{words}</span>
+          </li>
+        ))}
+      </ul>
+    </Row>
+    <Row label="Radii" note="Inner = outer − gap, never under 2px. Chip 4, control 6, card 8, sheet 12.">
+      <div className="si-flow">
+        {NESTS.map(([name, outer, gap]) => (
+          <Cell key={name} name={`${name}: ${outer} − ${gap} = ${Math.max(2, outer - gap)}`}>
+            {/* Drawn at three times size, so the corner can be judged */}
+            <span className="si-nest" style={{ borderRadius: outer * 3, padding: gap * 3 }}>
+              <i style={{ borderRadius: Math.max(2, outer - gap) * 3 }} />
+            </span>
+          </Cell>
+        ))}
+      </div>
+    </Row>
+    <Row label="Hairlines and elevation" note="Lines separate; shadow is only for what floats. A line is one device pixel: 0.5px on a retina screen.">
+      <div className="si-flow">
+        {(
+          [
+            ['Line: cards, rows', '0 0 0 var(--si-hair) var(--si-line)'],
+            ['Line 2: controls', '0 0 0 var(--si-hair) var(--si-line-2)'],
+            ['Line 3: hover, checkbox', '0 0 0 var(--si-hair) var(--si-line-3)'],
+            ['Signal: on, selected', '0 0 0 1px var(--si-blue-line)'],
+            ['Float: menu, toast', 'var(--mc-sh-pop)'],
+            ['Sheet', 'var(--mc-sh-sheet)'],
+          ] as const
+        ).map(([name, shadow]) => (
+          <Cell key={name} name={name}>
+            <span className="si-slab" style={{ boxShadow: shadow }} />
+          </Cell>
+        ))}
+      </div>
+    </Row>
+    <Row label="Motion" note="A response is instant on the way in. Only leaving and travelling take time.">
+      <Motion />
+    </Row>
+    <Row label="Icons" note="Lucide at 16px, 1.6 stroke (2 on the save key). A filled glyph means pinned, nothing else.">
+      <div className="si-inline is-icons">
+        <Search aria-hidden="true" />
+        <Layers aria-hidden="true" />
+        <ExternalLink aria-hidden="true" />
+        <Copy aria-hidden="true" />
+        <Pin aria-hidden="true" />
+        <Pin aria-hidden="true" className="is-live" />
+        <MoreHorizontal aria-hidden="true" />
+      </div>
+    </Row>
+  </div>
+);
+
+/* ---------- The page ---------- */
+
+export const LabInstrument = () => {
+  const [params] = useSearchParams();
+  const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  const only = params.get('only');
+  useEffect(() => {
+    document.title = 'Instrument Panel · design lab · memex';
+  }, []);
+  const frame = { theme };
+  return (
+    <main className="si-lab" data-shoot="">
+      {!only && (
+        <header className="si-head">
+          <span className="mc-wm">
+            <Wordmark />
+          </span>
+          <nav aria-label="Design lab">
+            {[
+              ['screens', 'Screens'],
+              ['compare', 'Compare'],
+              ['components', 'Components'],
+              ['tokens', 'Tokens'],
+            ].map(([id, name]) => (
+              <a key={id} href={`#${id}`}>
+                {name}
+              </a>
+            ))}
+            <a href="/lab">Design lab</a>
+          </nav>
+          <a className="mc-btn is-small" href={`?theme=${theme === 'dark' ? 'light' : 'dark'}`}>
+            {theme === 'dark' ? 'Light' : 'Dark'}
+          </a>
+        </header>
+      )}
+      {!only && (
+        <div className="si-intro">
+          <h1>Instrument Panel</h1>
+          <p>Cool greys, hairlines and fixed-width figures, with electric blue kept as a signal: where you are, what has focus, what is selected, what is pinned, and the one key that saves.</p>
+        </div>
+      )}
+      <Section id="screens" only={only} title="Screens" note="The real app on made-up data. Every frame is live.">
+        <div className="si-frames">
+          <Frame {...frame} phone title="Everything, Cozy" path={GRID} density="cozy" />
+          <Frame {...frame} phone title="Everything, Compact" path={GRID} />
+          <Frame {...frame} phone title="Timeline" path="/everything?view=timeline" density="cozy" />
+          <Frame {...frame} phone title="Decks" path="/decks" />
+          <Frame {...frame} phone title="Deck builder" path={BUILDER} />
+          <Frame {...frame} phone title="Card detail" path={DETAIL} density="cozy" />
+          <Frame {...frame} phone title="Shared deck" path={SHARE} />
+        </div>
+        <div className="si-frames">
+          <Frame {...frame} title="Everything with the deck builder" path={BUILDER} />
+          <Frame {...frame} title="Card detail" path={DETAIL} />
+          <Frame {...frame} title="Decks" path="/decks" />
+          <Frame {...frame} title="Everything, Dense list" path="/everything?view=list" density="dense" />
+          <Frame {...frame} title="Timeline" path="/everything?view=timeline" density="cozy" />
+          <Frame {...frame} title="Shared deck" path={SHARE} />
+        </div>
+      </Section>
+      <Section id="compare" only={only} title="Compare" note="Today's look on the left, the same screen and the same cards on the right.">
+        <div className="si-frames">
+          <Frame {...frame} phone look="current" title="Current, Cozy" path={GRID} density="cozy" />
+          <Frame {...frame} phone title="Instrument Panel, Cozy" path={GRID} density="cozy" />
+        </div>
+        <div className="si-frames">
+          <Frame {...frame} look="current" title="Current, deck builder" path={BUILDER} />
+          <Frame {...frame} title="Instrument Panel, deck builder" path={BUILDER} />
+        </div>
+      </Section>
+      <Section id="components" only={only} title="Components" note="The app's own components and classes.">
+        <Components />
+      </Section>
+      <Section id="tokens" only={only} title="Tokens" note="design/explorations/speed-instrument/tokens.css">
+        <Tokens />
+      </Section>
+    </main>
+  );
+};

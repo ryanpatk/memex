@@ -1,0 +1,257 @@
+/*
+ * Instrument Panel: the design tokens (README.md beside this file).
+ *
+ * Two layers. `--si-*` is the palette and the rules; below it, every `--mc-*`
+ * token the app already reads is pointed at one of them, so the real
+ * components change without their markup changing. Worn only by
+ * html[data-theme-speed="instrument"] (src/lab/boot.ts, dev with made-up data).
+ *
+ * `:root` is repeated in the selector so these outrank tokens.css's own dark
+ * theme and phone overrides; what those change is restated here.
+ */
+html:root[data-theme-speed='instrument'] {
+  /* Neutrals: one cool ramp, hue ~258, chroma under 0.02 */
+  --si-n-0: #ffffff;
+  --si-n-25: #fafbfc;
+  --si-n-50: #f4f5f7;
+  --si-n-100: #eceef1;
+  --si-n-200: #dfe2e7;
+  --si-n-300: #c8ccd4;
+  --si-n-400: #9aa1ad;
+  --si-n-500: #7c8390;
+  --si-n-600: #5b626e;
+  --si-n-700: #3c424d;
+  --si-n-800: #242830;
+  --si-n-850: #1e2229;
+  --si-n-900: #111317;
+  --si-n-950: #0a0b0e;
+
+  /* Electric blue: the signal */
+  --si-blue: #0f4cff;
+  --si-blue-hover: #003ef0;
+  --si-blue-press: #0032c7;
+  --si-blue-ink: #0f4cff;
+  --si-on-blue: #ffffff;
+  --si-blue-tint: #e9efff;
+  --si-blue-line: #0f4cff;
+  --si-blue-halo: #0f4cff2e;
+
+  /* Surfaces, by role */
+  --si-bg: var(--si-n-50);
+  --si-surface: var(--si-n-0);
+  --si-surface-2: var(--si-n-25);
+  --si-well: var(--si-n-100);
+  --si-ink: var(--si-n-900);
+  --si-ink-2: var(--si-n-600);
+  --si-ink-3: #616874;
+  /* Hairlines. Alpha, so one line reads the same on the ground and on a card */
+  --si-hair: 1px;
+  --si-line: #14171c1f;
+  --si-line-2: #14171c38;
+  --si-line-3: #14171c8f; /* a control's only edge (checkbox, field): 3:1 */
+  --si-tint-1: #14171c0a;
+  --si-tint-2: #14171c12;
+  --si-tint-3: #14171c1f;
+  /* The solid key (Open, Save): ink, so blue stays a signal */
+  --si-key: var(--si-n-900);
+  --si-key-hover: var(--si-n-700);
+  --si-key-press: #000000;
+  --si-on-key: var(--si-n-0);
+
+  /* Type */
+  --si-font: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, sans-serif;
+  --si-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --si-t-micro: 11px;
+
+  /* Motion. In at once, out fast. Nothing overshoots */
+  --si-m-in: 0ms;
+  --si-m-out: 100ms;
+  --si-m-move: 140ms;
+  --si-m-large: 160ms;
+  --si-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --si-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ---------- The app's tokens ---------- */
+
+  --mc-font-ui: var(--si-font);
+  --mc-font-mark: var(--si-font);
+  --mc-font-display: var(--si-font);
+  --mc-t-hero: 24px;
+  --mc-t-hero-m: 22px;
+  --mc-t-h1: 22px;
+  --mc-t-h2: 17px;
+  --mc-t-h3: 15px;
+  --mc-t-lg: 15px;
+  --mc-t-body: 14px;
+  --mc-t-sm: 13px;
+  --mc-t-lab: 12px;
+
+  /* Radii: inner = outer − gap, never under 2px */
+  --mc-r-chip: 4px;
+  --mc-r-pic: 4px;
+  --mc-r-ctl: 6px;
+  --mc-r-card: 8px;
+  --mc-r-sheet: 12px;
+
+  --mc-bw: 1px;
+  --mc-ring-w: 1px;
+  --mc-ring-off: 2px;
+  --mc-ctl: 32px;
+  --mc-ctl-sm: 26px;
+  --mc-field: 40px;
+  --mc-row-dense: 30px;
+  --mc-grid-gap: 8px;
+  --mc-cozy-gap: 12px;
+  --mc-card-pad: 4px;
+  --mc-label-h: 28px;
+  --mc-top-fade-h: 1px;
+
+  --mc-ink: var(--si-ink);
+  --mc-mut: var(--si-ink-2);
+  --mc-faint: var(--si-ink-3);
+  --mc-pic-edge: #14171c1a;
+  --mc-line: var(--si-line);
+  --mc-line-strong: var(--si-line-3);
+  --mc-bg-base: var(--si-bg);
+  --mc-bg: var(--si-bg);
+  --mc-paper: var(--si-surface);
+  --mc-well: var(--si-well);
+  --mc-notep: var(--si-surface);
+
+  --mc-pri: var(--si-blue);
+  --mc-pri-hover: var(--si-blue-hover);
+  --mc-pri-press: var(--si-blue-press);
+  --mc-pri-ink: var(--si-blue-ink);
+  --mc-accent: var(--si-blue);
+  --mc-accent-hover: var(--si-blue-hover);
+  --mc-accent-press: var(--si-blue-press);
+  --mc-ring: var(--si-blue-line);
+  --mc-sel-bg: var(--si-blue-tint);
+
+  /* Pinned: the signal, where it was gold */
+  --mc-gold: var(--si-blue);
+  --mc-gold-hover: var(--si-blue-hover);
+  --mc-gold-press: var(--si-blue-press);
+  --mc-on-gold: var(--si-on-blue);
+  --mc-gold-soft: var(--si-blue-tint);
+  --mc-on-gold-soft: var(--si-blue-ink);
+
+  --mc-tint-1: var(--si-tint-1);
+  --mc-tint-2: var(--si-tint-2);
+  --mc-tint-3: var(--si-tint-3);
+  --mc-thumb: var(--si-surface);
+  --mc-sh-thumb: 0 0 0 var(--si-hair) var(--si-line-2);
+
+  --mc-link: var(--si-blue-ink);
+  --mc-link-visited: #6a31b8;
+  --mc-ok: #0b6b43;
+  --mc-warn: #8a5200;
+  --mc-err: #c2232d;
+  --mc-err-bg: #fdeeee;
+  --mc-toast: var(--si-n-900);
+  --mc-on-toast: #ffffff;
+  --mc-toast-action: #9db8ff;
+  --mc-toast-warn: #ff9da3;
+  --mc-scrim: #0a0b0e66;
+  --mc-agent: var(--si-ink-2);
+  --mc-agent-bg: var(--si-well);
+  --mc-on-c: var(--si-ink);
+  --mc-today-bg: var(--si-well);
+  --mc-today-ink: #8a5200;
+
+  /* Elevation: a hairline, and for what floats one soft contact shadow */
+  --mc-hi: 0 0 #0000;
+  --mc-sh-card: 0 0 0 var(--si-hair) var(--si-line);
+  --mc-sh-card-hover: 0 0 0 var(--si-hair) var(--si-line-3);
+  --mc-sh-float: 0 0 0 var(--si-hair) var(--si-line-2);
+  --mc-sh-pop: 0 0 0 var(--si-hair) var(--si-line-2), 0 8px 20px -10px #0a0b0e33;
+  --mc-sh-sheet: 0 0 0 var(--si-hair) var(--si-line-2), 0 16px 40px -20px #0a0b0e4d;
+
+  --motion-duration: var(--si-m-move);
+  --motion-large-duration: var(--si-m-large);
+  --mc-m-press: 60ms;
+  --mc-m-fast: var(--si-m-out);
+  --mc-m-base: var(--si-m-move);
+  --mc-m-open: var(--si-m-large);
+  --mc-m-write: var(--si-m-large);
+  --mc-m-exit: var(--si-m-out);
+  --mc-m-sheet: var(--si-m-large);
+  --mc-m-sheet-out: 120ms;
+  --mc-ease: var(--si-ease);
+  --mc-spring: var(--si-ease);
+  --mc-ease-sheet: var(--si-ease);
+  --mc-press-scale: 1;
+
+  --mc-builder-gap: 12px;
+  --mc-builder-top: 100px;
+  --mc-builder-tray-h: 52px;
+}
+
+/* A retina hairline is half a pixel: one device pixel, a touch darker */
+@media (min-resolution: 2dppx) {
+  html:root[data-theme-speed='instrument'] {
+    --si-hair: 0.5px;
+    --si-line: #14171c3d;
+    --si-line-2: #14171c5c;
+  }
+}
+
+@media (max-width: 760px) {
+  html:root[data-theme-speed='instrument'] {
+    --mc-t-hero: var(--mc-t-hero-m);
+    --mc-t-h3: 15px;
+    --mc-cozy-gap: 8px;
+    --mc-field: 44px;
+  }
+}
+
+html:root[data-theme-speed='instrument'][data-theme='dark'] {
+  --si-blue: #2e66ff;
+  --si-blue-hover: #1f58f5;
+  --si-blue-press: #1547d6;
+  --si-blue-ink: #7ea4ff;
+  --si-blue-tint: #14213f;
+  --si-blue-line: #5c8aff;
+  --si-blue-halo: #2e66ff4d;
+
+  --si-bg: var(--si-n-950);
+  --si-surface: var(--si-n-900);
+  --si-surface-2: #15181c;
+  --si-well: var(--si-n-850);
+  --si-ink: #f1f3f6;
+  --si-ink-2: #a3aab6;
+  --si-ink-3: #8b929e;
+  --si-line: #ffffff1c;
+  --si-line-2: #ffffff33;
+  --si-line-3: #ffffff6b;
+  --si-tint-1: #ffffff0d;
+  --si-tint-2: #ffffff17;
+  --si-tint-3: #ffffff24;
+  --si-key: #f1f3f6;
+  --si-key-hover: #ffffff;
+  --si-key-press: var(--si-n-300);
+  --si-on-key: var(--si-n-950);
+
+  --mc-pic-edge: #ffffff1f;
+  --mc-link-visited: #c3a1ff;
+  --mc-ok: #4fd39a;
+  --mc-warn: #f0b45a;
+  --mc-err: #ff8a92;
+  --mc-err-bg: #33181b;
+  --mc-toast: #20242b;
+  --mc-on-toast: #f1f3f6;
+  --mc-toast-action: #8fb0ff;
+  --mc-toast-warn: #ff9da3;
+  --mc-scrim: #000000a6;
+  --mc-today-ink: #f0b45a;
+  --mc-thumb: var(--si-n-800);
+  --mc-sh-pop: 0 0 0 var(--si-hair) var(--si-line-2), 0 8px 20px -10px #000000b3;
+  --mc-sh-sheet: 0 0 0 var(--si-hair) var(--si-line-2), 0 16px 40px -20px #000000cc;
+}
+
+@media (min-resolution: 2dppx) {
+  html:root[data-theme-speed='instrument'][data-theme='dark'] {
+    --si-line: #ffffff33;
+    --si-line-2: #ffffff4d;
+  }
+}
