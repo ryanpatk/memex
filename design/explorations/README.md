@@ -15,7 +15,7 @@ The question they answer: the Memory Cards look is too soft for a utilitarian, h
 
 Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5472 --strictPort` and open [Speed](http://localhost:5472/lab/speed). Switch between Phone · Cozy and Desktop · Builder, then select **Show current** to see Pocket Cards alongside each proposal. Select a screenshot for the original PNG, or a direction’s name for its live lab. The comparison images are local fixtures and work even when the other labs are offline.
 
-The live links use separate fixture servers for Velocity (5470), Instrument Panel (5471), Glass and Light (5472) and Terminal-Grade (5473). When replacing screenshots, keep the fixture-only PNGs in `src/lab/speed/` and check the crop measurements in `SpeedIndex.tsx`.
+The live links use separate fixture servers for Velocity (5470), Instrument Panel (5471), Glass and Light (5472), Terminal-Grade (5473) and Combined (5474, branch `design/speed-combined`). When replacing screenshots, keep the fixture-only PNGs in `src/lab/speed/` and check the crop measurements in `SpeedIndex.tsx`.
 
 ## Speed · Glass and Light
 

@@ -335,7 +335,7 @@ export const LabIndex = () => (
       <li>
         <a href="/lab/speed">
           <strong>Speed</strong>
-          <span>Compare the four directions in light and dark.</span>
+          <span>Compare the four directions, and the one that combines them, in light and dark.</span>
           <code>/lab/speed</code>
         </a>
       </li>

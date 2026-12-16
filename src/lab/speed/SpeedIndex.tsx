@@ -11,6 +11,11 @@ const images = import.meta.glob<string>('./*/compare-*.png', { eager: true, quer
 // proposed screens at the same scale without making another set of PNGs.
 const directions = [
   {
+    id: 'combined', name: 'Combined', model: 'Claude Opus 5.5', port: 5474,
+    summary: 'Instrument’s cards and type, Terminal’s corners, Glass’s light and one new blue.',
+    phone: [1752, 64, 64, 2], desktop: [2976, 32, 32, 1],
+  },
+  {
     id: 'velocity', name: 'Velocity', model: 'Grok 4.7', port: 5470,
     summary: 'Cool aluminum, an italic wordmark and quick transitions under 120 ms.',
     phone: [1656, 32, 32, 2], desktop: [2928, 16, 16, 1],

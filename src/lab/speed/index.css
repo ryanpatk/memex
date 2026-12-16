@@ -61,7 +61,7 @@ body:has(.speed-index) #memex-data-switch { display: none !important; }
   :is(a, button):focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
   .speed-directions {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0 clamp(16px, 1.8vw, 32px);
   }
   article {
