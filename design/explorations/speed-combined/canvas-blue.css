@@ -211,10 +211,4 @@ html:root[data-theme-speed='combined']:is([data-sc-bg='a1'], [data-sc-bg='a2'], 
   & .sc-head {
     background-image: none;
   }
-  /* A shared deck is long blue words: on a phone it lies on paper, so no scroll puts them on the strong part */
-  @media (max-width: 760px) {
-    & .mc-shared .mc-deck {
-      background: var(--sc-surface);
-    }
-  }
 }

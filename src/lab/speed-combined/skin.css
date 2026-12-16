@@ -230,7 +230,7 @@ html:root[data-theme-speed='combined'] {
     outline: 1px solid var(--sc-blue-line);
     outline-offset: 2px;
   }
-  & :is(.mc-btn:not(.is-primary, .is-danger, .is-quiet), .mc-rb:not(.is-primary), .mc-ev-facet:not(.is-quiet), .mc-chip, .mc-card, .mc-deck-item-link, .mc-open-pin-btn, .mc-choice, .mc-pill):focus-visible {
+  & :is(.mc-btn:not(.is-primary, .is-danger, .is-quiet), .mc-rb:not(.is-primary), .mc-ev-facet:not(.is-quiet), .mc-chip, .mc-open-pin-btn, .mc-choice, .mc-pill):focus-visible {
     box-shadow: 0 0 0 1px var(--sc-blue-line);
   }
   & :is(.mc-mi, .mc-tg button, .mc-goto-row, .mc-deck-row-link, .mc-launch-site, .mc-setrow, .mc-top .mc-seg a, .mc-deck-pick-btn):focus-visible {
@@ -638,7 +638,7 @@ html:root[data-theme-speed='combined'] {
   & :is(.mc-post-quote, .mc-open-quote) {
     border-color: transparent;
     background-clip: border-box;
-    box-shadow: 0 0 0 var(--sc-hair) var(--sc-line-2);
+    box-shadow: var(--sc-edge);
   }
   & .mc-post-more {
     font-size: 13px;
@@ -654,15 +654,10 @@ html:root[data-theme-speed='combined'] {
   & .mc-density-compact .mc-card.is-post .mc-card-body {
     padding: 8px 6px 9px;
   }
-  & .mc-card:active,
-  & .mc-density-compact .mc-card:not(.is-selected):active {
-    box-shadow: 0 0 0 1px var(--sc-ink);
-  }
   & .mc-card.is-selected,
   & .mc-density-compact .mc-card.is-selected,
   & .memex-masonry-cell:hover > .mc-card.is-selected {
     background: var(--sc-surface);
-    box-shadow: 0 0 0 1.5px var(--sc-blue-line);
   }
   & .mc-card.is-selected .mc-lb {
     background: var(--sc-blue-tint);
@@ -915,14 +910,6 @@ html:root[data-theme-speed='combined'] {
 
   /* ---------- Timeline ---------- */
 
-  & .jr-entry--jot.is-held .mc-card.is-jot.jr-bubble {
-    border-bottom-left-radius: var(--sc-r-in);
-    border-bottom-right-radius: var(--sc-r-in);
-  }
-  & .jr-entry--jot.is-cont .mc-card.is-jot.jr-bubble {
-    border-top-left-radius: var(--sc-r-in);
-    border-top-right-radius: var(--sc-r-in);
-  }
   & .mc-jr-composer .jr-composer-field.mc-field {
     box-shadow: inset 0 0 0 var(--sc-hair) var(--sc-line-2);
   }
@@ -1187,12 +1174,22 @@ html:root[data-theme-speed='combined'] {
 
   & .mc-deck-items {
     gap: var(--mc-cozy-gap);
+    /* A tile cut off by the end of the list is closed by a hairline while there is more to scroll to */
+    @supports (animation-timeline: scroll()) {
+      @media (min-width: 761px) {
+        clip-path: inset(0 3px -1px);
+        animation: sc-cut linear both;
+        animation-timeline: scroll(self);
+      }
+    }
   }
   & .mc-deck-item-body {
     padding: 10px 12px;
   }
   /* The fan becomes a filmstrip: squared up, 1px apart */
   & .mc-deck-fan {
+    /* A picture lies 4px inside its card, here as on Everything */
+    margin: -6px -8px 0;
     justify-content: flex-start;
     gap: 2px;
     height: 60px;
@@ -1214,10 +1211,6 @@ html:root[data-theme-speed='combined'] {
   & .mc-deck-item-link:hover .mc-deck-fan img:nth-child(n):nth-child(n) {
     transform: none;
   }
-  & .mc-deck-item.is-on .mc-deck-item-link,
-  & .mc-deck-item.is-on .mc-deck-item-link:hover {
-    box-shadow: 0 0 0 1px var(--sc-blue-line);
-  }
   & .mc-deck-actions .mc-btn {
     font-variant-numeric: tabular-nums;
   }
@@ -1232,9 +1225,6 @@ html:root[data-theme-speed='combined'] {
 
   /* ---------- Shared deck ---------- */
 
-  & .mc-shared .mc-deck {
-    border-radius: var(--sc-r-out);
-  }
   & .mc-shared-top {
     border-bottom: 0;
     box-shadow: 0 var(--sc-hair) 0 var(--sc-line);
@@ -1410,10 +1400,10 @@ html:root[data-theme-speed='combined'] {
       border-radius: 0;
       box-shadow: 0 calc(-1 * var(--sc-hair)) 0 var(--sc-line-2);
     }
+    /* A card like any other, so it keeps the page's gutter and shows its whole edge */
     & .mc-shared .mc-deck {
-      border-radius: 0;
-      box-shadow: none;
-      background: transparent;
+      margin: 12px 12px 0;
+      padding: 14px 12px 12px;
     }
     & .mc-builder-close {
       width: 44px;
@@ -1455,6 +1445,42 @@ html:root[data-theme-speed='combined'] {
   }
 }
 
+/*
+ * The card edge, once. Everything that holds content on the page wears exactly
+ * what a card in the Everything grid wears, at rest and in every state. The
+ * values are the --sc-edge tokens (tokens.css); nothing else sets them. Doubled
+ * so it outranks the app's own per-view card rules.
+ */
+html:root[data-theme-speed='combined'][data-theme-speed][data-theme-speed] {
+  & :is(.mc-card, .mc-deck-item-link, .mc-deck, .mc-builder-panel, .mc-task-row, .memex-list-rows, .memex-table-wrap) {
+    border-radius: var(--sc-r-out);
+    box-shadow: var(--sc-edge);
+  }
+  /* Jots written together are separate cards: the app's tighter joining corners go */
+  & .jr-entry--jot:is(.is-held, .is-cont) .mc-card.is-jot.jr-bubble {
+    border-radius: var(--sc-r-out);
+  }
+  /* Only what opens or selects answers the pointer */
+  @media (hover: hover) and (pointer: fine) {
+    & :is(.mc-card:not(.mc-proposal), .mc-deck-item-link, .mc-task-row):hover,
+    & .memex-masonry-cell:hover > .mc-card {
+      box-shadow: var(--sc-edge-hover);
+    }
+  }
+  & :is(.mc-card:not(.mc-proposal), .mc-deck-item-link, .mc-task-row):active {
+    box-shadow: var(--sc-edge-press);
+  }
+  & :is(.mc-card, .mc-deck-item-link):focus-visible {
+    box-shadow: var(--sc-edge-focus);
+  }
+  & .mc-card.is-selected,
+  & .memex-masonry-cell:hover > .mc-card.is-selected,
+  & .mc-deck-item:is(.is-on, .is-drop) > .mc-deck-item-link,
+  & :is(.mc-deck, .mc-builder-panel).is-drop {
+    box-shadow: var(--sc-edge-on);
+  }
+}
+
 @keyframes sc-in {
   from {
     opacity: 0;
@@ -1464,6 +1490,15 @@ html:root[data-theme-speed='combined'] {
 @keyframes sc-out {
   to {
     opacity: 0;
+  }
+}
+@keyframes sc-cut {
+  0%,
+  98% {
+    box-shadow: 0 var(--sc-hair) 0 var(--sc-line-2);
+  }
+  100% {
+    box-shadow: none;
   }
 }
 @keyframes sc-sweep {

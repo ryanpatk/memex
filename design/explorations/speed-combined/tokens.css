@@ -169,8 +169,14 @@ html:root[data-theme-speed='combined'] {
 
   /* Elevation: a hairline, and for what floats one soft contact shadow */
   --mc-hi: 0 0 #0000;
-  --mc-sh-card: 0 0 0 var(--sc-hair) var(--sc-line);
-  --mc-sh-card-hover: 0 0 0 var(--sc-hair) var(--sc-line-3);
+  /* The one card edge and its states (skin.css, “The card edge”). The app's own card tokens follow it */
+  --sc-edge: 0 0 0 var(--sc-hair) var(--sc-line);
+  --sc-edge-hover: 0 0 0 var(--sc-hair) var(--sc-line-3);
+  --sc-edge-press: 0 0 0 1px var(--sc-ink);
+  --sc-edge-focus: 0 0 0 1px var(--sc-blue-line);
+  --sc-edge-on: 0 0 0 1.5px var(--sc-blue-line);
+  --mc-sh-card: var(--sc-edge);
+  --mc-sh-card-hover: var(--sc-edge-hover);
   --mc-sh-float: 0 0 0 var(--sc-hair) var(--sc-line-2);
   --mc-sh-pop: 0 0 0 var(--sc-hair) var(--sc-line-2), 0 8px 20px -10px #0a0b0e33;
   --mc-sh-sheet: 0 0 0 var(--sc-hair) var(--sc-line-2), 0 16px 40px -20px #0a0b0e4d;

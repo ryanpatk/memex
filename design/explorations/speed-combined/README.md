@@ -129,6 +129,24 @@ Inner = outer − gap, never under 2px.
 | 2 | What sits inside: picture, quote, menu row, segment, key cap, checkbox, badge |
 | 1 | Marks: the deck square, dots |
 
+## The card edge
+
+One edge for everything that holds content on the page, exactly what a card in the Everything grid wears. Five tokens ([`tokens.css`](tokens.css)), set by one rule (“The card edge” in [`skin.css`](../../../src/lab/speed-combined/skin.css)) and nowhere else. The app's own `--mc-sh-card` and `--mc-sh-card-hover` follow them. The corner is 4px.
+
+| Token | State | Light | Dark |
+| --- | --- | --- | --- |
+| `--sc-edge` | Rest | `#14171c`, 24% | White, 20% |
+| `--sc-edge-hover` | Hover | `#14171c`, 56% | White, 42% |
+| `--sc-edge-press` | Pressed | 1px `#111317` | 1px `#f1f3f6` |
+| `--sc-edge-focus` | Keyboard focus, inside the focus ring | 1px `#0135e1` | 1px `#7091ff` |
+| `--sc-edge-on` | Selected, the open deck, a drop target | 1.5px `#0135e1` | 1.5px `#7091ff` |
+
+Rest and hover are 0.5px on a retina screen; elsewhere they are 1px, at 12% · 11% at rest.
+
+- **Worn by:** cards in the grid, Timeline and Inbox; deck tiles; the open deck; the shared deck; the deck builder; task rows; the list's and the table's frame.
+- **Pictures** lie 4px inside the edge on deck tiles, as they do on cards.
+- **Not by:** what floats (sheets, menus, toasts: a stronger line and a shadow), fields and buttons (a stronger line, since it is their only edge), bars docked to the screen's edge, and dashed empty slots.
+
 ## Logo
 
 The placeholder is “Neon Notch”: a bookmark in two bands. The header's card stack becomes the mark, in a box of the same size, so the word does not move. It is drawn by this skin alone; the live app's wordmark, icons, favicon and manifest are untouched.
