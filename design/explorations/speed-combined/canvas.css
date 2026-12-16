@@ -78,3 +78,46 @@
   --sc-far-a: 0.18;
   --sc-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.12 0 0 0 -0.06'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)'/%3E%3C/svg%3E");
 }
+
+/* Round 3. A single repeating monochrome tile above the full canvas. */
+html:root[data-theme-speed='combined'][data-sc-bg^='blue-'] {
+  --sc-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0' intercept='.14'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)'/%3E%3C/svg%3E");
+  --sc-canvas-size: 128px 128px, 100% 100dvh, 100% 100dvh;
+  --sc-canvas-repeat: repeat, no-repeat, no-repeat;
+  --sc-canvas-image: var(--sc-grain), var(--beam), var(--field);
+  --field: linear-gradient(165deg, #eaf1ff, #c4d6ff 25%, #f3f6ff 65%, #ccddff);
+  --peak: #1851ff;
+  --wash: #88acff;
+  /* Only text directly over the light needs stronger contrast. */
+  & .mc-seg a:not([aria-current='page']) {
+    color: #142037;
+  }
+  & .mc-ev-count {
+    color: #253049;
+  }
+
+  &[data-theme='dark'] {
+    --field: linear-gradient(165deg, #050d24, #102564 25%, #090e1b 65%, #102050);
+    --peak: #174bff;
+    --wash: #1037ab;
+    & .mc-seg a:not([aria-current='page']) {
+      color: #f0f5ff;
+    }
+    & .mc-ev-count {
+      color: #dce6ff;
+    }
+  }
+  &[data-sc-bg$='-smooth'] {
+    --sc-grain: none;
+  }
+  &[data-sc-bg^='blue-apex'] {
+    --beam: radial-gradient(ellipse 88% 290px at 103% -8px, var(--peak), var(--wash) 44%, transparent 95%);
+    --field: radial-gradient(ellipse 100% 58% at -15% 91%, var(--peak), transparent 88%);
+  }
+  &[data-sc-bg^='blue-datum'] {
+    --beam: linear-gradient(180deg, transparent 30px, var(--wash) 126px, var(--peak) 139px, var(--wash) 141px, transparent 310px);
+  }
+  &[data-sc-bg^='blue-slipstream'] {
+    --beam: linear-gradient(136deg, transparent 85px, var(--wash) 175px, transparent 205px, var(--wash) 295px, var(--peak) 345px, transparent 530px);
+  }
+}

@@ -2,6 +2,8 @@
 
 Working checklist to keep memex moving. Updated 2026-12-13 (Milestone B1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
 
+- [x] Compare three blue-only Combined canvases with optional grain in the [round 3 lab](design/explorations/speed-combined/README.md#round-3--blue-backgrounds).
+
 ## 📝 Link content (Milestone B1, built 2026-12-13)
 
 What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → “Milestone B1: link content”.

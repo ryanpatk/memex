@@ -92,3 +92,26 @@ The app icon has the 4px corner, a favicon tile 2px. The token sheet shows both,
 3. The background is version B. A and C are one attribute away (`data-sc-bg`).
 4. On dark, hover goes lighter and pressed goes darker.
 5. Main buttons stay ink; blue is kept for the + key and for state.
+
+### Round 3 · Blue backgrounds
+
+Open `/lab/speed-combined-r3-astra/bg` with fixtures. Filter with `?bg=apex`,
+`?bg=datum` or `?bg=slipstream`. Add `&grain=off` or `&theme=dark` to isolate
+a treatment. Each frame uses the same Cozy grid. The tile repeats behind
+the controls and cards. Only the secondary tab and card count need stronger
+ink against the canvas.
+
+Choices the owner can reverse include showing all three by default and
+starting with grain on. Apex keeps most of the contrast in the upper right.
+Datum lines up with the phone filters at the reference size. Slipstream
+takes its diagonal from the notch.
+
+Minimum text contrast in Chrome at 390 × 844, taking the lower result
+across both grain states and sampling the background under visible glyphs
+with text fill hidden against the computed foreground color.
+
+| Study | Light | Dark |
+| --- | ---: | ---: |
+| Apex | 5.45 | 6.93 |
+| Datum | 5.14 | 6.61 |
+| Slipstream | 6.33 | 7.06 |

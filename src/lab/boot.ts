@@ -30,13 +30,13 @@ const params = new URLSearchParams(window.location.search);
 const named = window.name.startsWith('lab:') ? window.name.slice(4).split('|') : [];
 const fromPath = /^\/lab\/([a-z0-9-]+)/.exec(window.location.pathname)?.[1];
 
-const direction = [fromPath, params.get('lab'), named[0]].find(isDirection) ?? null;
+const direction = [fromPath === 'speed-combined-r3-astra' ? 'speed-combined' : fromPath, params.get('lab'), named[0]].find(isDirection) ?? null;
 const theme = params.get('theme') ?? named.find((part) => part === 'dark' || part === 'light') ?? null;
 const density = params.get('density') ?? named.find((part) => part === 'cozy' || part === 'compact' || part === 'dense') ?? null;
 
 const dial = (params.get('dial') ?? named[3]) === 'calm' ? 'calm' : 'lively';
 // The Combined direction's background: ?bg=a|b|c (B is its default)
-const bg = [params.get('bg'), fromPath ? '' : named[3]].find((v) => v === 'a' || v === 'b' || v === 'c') ?? '';
+const bg = [params.get('bg'), fromPath ? '' : named[3]].find((v) => v === 'a' || v === 'b' || v === 'c' || /^blue-(apex|datum|slipstream)(-smooth)?$/.test(v ?? '')) ?? '';
 const root = document.documentElement;
 
 const wear = () => {
