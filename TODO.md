@@ -2,10 +2,6 @@
 
 Working checklist to keep memex moving. Updated 2026-12-13 (Milestone B1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
 
-## Design lab
-
-- [x] [Glass and Light](design/explorations/README.md#speed--glass-and-light) at `/lab/speed-glass` with fixture screens and token and component sheets in both themes. Exploration only.
-
 ## 📝 Link content (Milestone B1, built 2026-12-13)
 
 What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → “Milestone B1: link content”.
@@ -22,6 +18,10 @@ What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → �
 - [ ] **Known limits until Milestone B2:** links saved before 2026-12-13 have no excerpt (they draw from their description); a failed fetch stays failed (no retry, no Refresh); a page's whole text isn't searched.
 
 ## Design lab
+
+- [x] [Speed comparison](design/explorations/README.md#speed-comparison) at `/lab/speed` for four fixture-only design directions, phone and desktop, light and dark.
+
+- [x] [Glass and Light](design/explorations/README.md#speed--glass-and-light) at `/lab/speed-glass` with fixture screens and token and component sheets in both themes. Exploration only.
 
 - [x] [Round 4 · Pocket Cards](design/explorations/round-4/RATIONALE.md) — refine Lively controls, motion and phone layouts in the fixture lab.
 

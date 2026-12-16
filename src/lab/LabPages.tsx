@@ -332,6 +332,13 @@ export const LabIndex = () => (
       Design directions for memex, each on the real components with made-up data. Exploration only: nothing here ships. The write-up is in <code>design/explorations/README.md</code>.
     </p>
     <ul className="lab-index">
+      <li>
+        <a href="/lab/speed">
+          <strong>Speed</strong>
+          <span>Compare the four directions in light and dark.</span>
+          <code>/lab/speed</code>
+        </a>
+      </li>
       {(Object.keys(LAB) as Direction[]).map((key) => (
         <li key={key}>
           <a href={`/lab/${key}`}>

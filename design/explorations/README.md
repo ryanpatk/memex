@@ -11,6 +11,12 @@ The question they answer: the Memory Cards look is too soft for a utilitarian, h
 | 3 | **Joyful signal** | A neutral base with the palette at full strength in six named places (label strip, Pinned, deck tiles, empty states, share header, +) | [`signal/RATIONALE.md`](signal/RATIONALE.md) |
 | R2 | **Round 2: Swiss Hyperlink** | Ryan's 15 references (incl. Perplexity's muted base & Rex's crisp side-by-side pane craft) synthesized onto Swiss grid: warm alabaster/charcoal ground, 0px Compact 1:1 / Cozy natural images, 2px controls, raw HTML hyperlink Share page, keyboard-first 2-panel deck builder, sharp Card Detail | [`round-2/RATIONALE.md`](round-2/RATIONALE.md) |
 
+## Speed comparison
+
+Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5472 --strictPort` and open [Speed](http://localhost:5472/lab/speed). Switch between Phone · Cozy and Desktop · Builder, then select **Show current** to see Pocket Cards alongside each proposal. Select a screenshot for the original PNG, or a direction’s name for its live lab. The comparison images are local fixtures and work even when the other labs are offline.
+
+The live links use separate fixture servers for Velocity (5470), Instrument Panel (5471), Glass and Light (5472) and Terminal-Grade (5473). When replacing screenshots, keep the fixture-only PNGs in `src/lab/speed/` and check the crop measurements in `SpeedIndex.tsx`.
+
 ## Speed · Glass and Light
 
 Run `VITE_MEMEX_FIXTURES=1 npx vite --port 5472 --strictPort` and open [Glass and Light](http://localhost:5472/lab/speed-glass). Use the theme switch or `?theme=dark`. **Screens** shows the real fixture app at 390 × 844 and 1440 × 900. Each caption opens that screen on its own. **Tokens** shows both neutral ramps and the active theme’s palette, type, corners, elevation and motion. **Components** lets you try the field, menus and button states.
