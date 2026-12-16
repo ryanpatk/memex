@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor">
+  <title>memex: Register</title>
+  <!-- 64 grid. Band 9, gap 4, planes step 13 along and 13 down, lean 1 in 5. Flat cuts. -->
+  <path d="M39 2L63 2L56.2 36L32.2 36Z"/>
+  <path d="M23.4 15L32.4 15L27.4 40L42.4 40L40.6 49L16.6 49Z"/>
+  <path d="M7.8 28L16.8 28L11.8 53L26.8 53L25 62L1 62Z"/>
+</svg>

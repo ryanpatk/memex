@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor">
+  <title>memex: Clasp</title>
+  <!-- 64 grid. Stroke 10, gap 6, legs every 16. The second hook is the first turned 180 degrees. Round caps. -->
+  <g fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round">
+    <path d="M8 48V24A16 16 0 0 1 40 24V40"/>
+    <path d="M56 16V40A16 16 0 0 1 24 40V24"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor">
+  <title>memex: Open Book, favicon</title>
+  <!-- 16 px grid. Legs 3, ribbon 4, gap 1, all on whole pixels. -->
+  <path d="M1 12V5A4 4 0 0 1 5 1V4A1 1 0 0 0 4 5V12Z"/>
+  <path d="M6 1H10V15L8 13L6 15Z"/>
+  <path d="M15 12V5A4 4 0 0 0 11 1V4A1 1 0 0 1 12 5V12Z"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor">
+  <title>memex: Clasp, favicon</title>
+  <!-- 16 px grid. Stroke 3, gap 1, so every leg lands on whole pixels. -->
+  <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+    <path d="M2.5 12V6.5A4 4 0 0 1 10.5 6.5V9.5"/>
+    <path d="M14.5 4V9.5A4 4 0 0 1 6.5 9.5V6.5"/>
+  </g>
+</svg>

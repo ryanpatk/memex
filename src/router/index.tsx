@@ -38,6 +38,7 @@ const labRoutes: RouteObject[] =
         { path: "/lab/speed-instrument", lazy: async () => ({ Component: (await import("../lab/speed-instrument/LabInstrument.tsx")).LabInstrument }) },
         { path: "/lab/speed-combined", lazy: async () => ({ Component: (await import("../lab/speed-combined/LabCombined.tsx")).LabCombined }) },
         { path: "/lab/logo-grok", lazy: async () => ({ Component: (await import("../lab/logo-grok/LabLogoGrok.tsx")).LabLogoGrok }) },
+        { path: "/lab/logo-claude", lazy: async () => ({ Component: (await import("../lab/logo-claude/LabLogoClaude.tsx")).LabLogoClaude }) },
         { path: "/lab/:direction", lazy: async () => ({ Component: (await import("../lab/LabPages.tsx")).LabDirection }) },
       ]
     : [];
