@@ -19,3 +19,5 @@ import './round2.css';
 import './lab.css';
 import './round3.css';
 import './round4.css';
+import '../../../design/explorations/speed-velocity/tokens.css';
+import '../../../design/explorations/speed-velocity/skin.css';

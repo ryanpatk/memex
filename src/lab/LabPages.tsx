@@ -28,6 +28,7 @@ export const LAB = {
   'round-2': { name: 'Round 2 · Swiss Hyperlink', line: "Ryan's references synthesized onto Swiss: sharp 0px cards & square images, 2px controls, raw HTML hyperlink Share page, 2-panel deck builder, sharp Card Detail.", signature: 'plus' },
   'round-3': { name: 'Round 3 · Pocket Cards', line: 'A pressable save key, coloured labels and a deck that fits under your thumb. Try Calm and Lively.', signature: 'plus' },
   'round-4': { name: 'Round 4 · Pocket Cards', line: 'Lively, refined: flat keys with no ledges, soft tints, one spring for a confirmation. Every control in every state.', signature: 'plus' },
+  'speed-velocity': { name: 'Velocity', line: 'Speed, kinetic: cool metal neutrals, one electric blue, italic wordmark, crisp motion under 120ms.', signature: 'plus' },
 } as const;
 type Direction = keyof typeof LAB;
 const isDirection = (value: string | undefined): value is Direction => Boolean(value && value in LAB);

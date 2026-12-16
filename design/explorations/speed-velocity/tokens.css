@@ -1,0 +1,279 @@
+/*
+ * Velocity — a Speed direction. Lab only.
+ *
+ * Worn by html:root[data-theme-speed="velocity"] (src/lab/boot.ts). It
+ * overrides Memory Cards custom properties in place, so the real components
+ * restyle without a second markup tree. It is imported from src/lab/skins,
+ * which the fixture boot loads, and is not part of a production build.
+ *
+ * Neutrals are a cool aluminum ramp (a blue undertone, no periwinkle).
+ * One electric blue does the work of primary, focus, the active tab, links
+ * and Pinned. Joyful accents, the gold pin and Nunito are not used.
+ *
+ * White text on every blue fill below is at least 4.5:1. Body text on paper
+ * and on the canvas is at least 4.5:1 in both themes. Hairlines are quieter
+ * than that on purpose; control edges use --mc-line-strong (above 3:1).
+ */
+
+html:root[data-theme-speed='velocity'] {
+  /* Inter is already on the page, including italic. The wordmark and screen
+     titles set font-style in skin.css. No new typeface. */
+  --mc-font-ui: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mc-font-mark: var(--mc-font-ui);
+  --mc-font-display: var(--mc-font-ui);
+
+  /* Same scale as Pocket Cards, so type size does not move the layout.
+     Nothing under 12px. Numerals are tabular (set on the body). */
+  --mc-t-hero: 36px;
+  --mc-t-hero-m: 26px;
+  --mc-t-h1: 26px;
+  --mc-t-h2: 20px;
+  --mc-t-h3: 18px;
+  --mc-t-lg: 15px;
+  --mc-t-body: 14px;
+  --mc-t-sm: 13px;
+  --mc-t-lab: 12px;
+
+  /* Nested radii: inner = max(2px, outer − gap).
+     Card 10 with 6px padding → picture 4.
+     Menu / toast 10 with 4px padding → rows and actions 6.
+     Sheet 16 with the close control 12px in → the control is 4.
+     Search field is 14 with a 10px inset → the keycap is 4. */
+  --vel-r-min: 2px;
+  --mc-r-chip: 4px;
+  --mc-r-pic: 4px;
+  --mc-r-ctl: 6px;
+  --mc-r-card: 10px;
+  --mc-r-sheet: 16px;
+  --mc-r-pill: 999px;
+
+  /* Light ramp. 0 is white, 950 is ink. Canvas is 150, a step darker than
+     paper, so the page reads as metal rather than a blank sheet. */
+  --vel-n0: #ffffff;
+  --vel-n50: #f4f6f8;
+  --vel-n100: #eceef3;
+  --vel-n150: #e4e7ed;
+  --vel-n200: #b7becb;
+  --vel-n300: #a3abb8;
+  --vel-n400: #7a8496;
+  --vel-n500: #5e6778;
+  --vel-n600: #4c5568;
+  --vel-n700: #3c4454;
+  --vel-n800: #2a3140;
+  --vel-n900: #1c212b;
+  --vel-n950: #12151c;
+
+  --mc-ink: var(--vel-n950);
+  --mc-mut: var(--vel-n700);
+  --mc-faint: var(--vel-n600);
+  --mc-pic-edge: rgba(18, 21, 28, 0.12);
+  --mc-line: var(--vel-n200);
+  --mc-line-strong: var(--vel-n500);
+  --mc-bg-base: var(--vel-n150);
+  --mc-paper: var(--vel-n50);
+  --mc-well: var(--vel-n100);
+  --mc-notep: #f7f8fa;
+  --mc-bg: var(--vel-n150);
+
+  /* Electric blue. Light fill #0D4FE0 holds white at 6.5:1.
+     The bright end of the gradient (#1B5CFF) still holds white at 5.2:1.
+     Ink (#0536B0) is the blue used as text on the aluminum. */
+  --vel-blue: #0d4fe0;
+  --vel-blue-hover: #1a5cf2;
+  --vel-blue-press: #0846cc;
+  --vel-blue-deep: #0846cc;
+  --vel-blue-bright: #1b5cff;
+  --vel-blue-ink: #0536b0;
+  --vel-blue-tint: #e7efff;
+  --vel-blue-soft: #d9e6ff;
+  --vel-on-blue: #ffffff;
+  --vel-on-soft: #08307a;
+
+  --mc-pri: var(--vel-blue);
+  --mc-pri-hover: var(--vel-blue-hover);
+  --mc-pri-press: var(--vel-blue-press);
+  --mc-pri-ink: var(--vel-blue-ink);
+  --mc-accent: var(--vel-blue);
+  --mc-accent-hover: var(--vel-blue-hover);
+  --mc-accent-press: var(--vel-blue-press);
+  --mc-ring: var(--vel-blue);
+  --mc-sel-bg: var(--vel-blue-soft);
+  --mc-link: var(--vel-blue-ink);
+  --mc-link-visited: #3c348f;
+
+  /* Pinned wears the same blue. Gold is not a second accent. */
+  --mc-gold: var(--vel-blue);
+  --mc-gold-hover: var(--vel-blue-hover);
+  --mc-gold-press: var(--vel-blue-press);
+  --mc-on-gold: var(--vel-on-blue);
+  --mc-gold-soft: var(--vel-blue-soft);
+  --mc-on-gold-soft: var(--vel-on-soft);
+
+  --mc-tint-1: #12151c0f;
+  --mc-tint-2: #12151c1a;
+  --mc-tint-3: #12151c26;
+  --mc-thumb: #ffffff;
+  --mc-sh-thumb: 0 0 0 1px #12151c14, 0 1px 2px #12151c1a;
+
+  --mc-ok: #0c6a44;
+  --mc-warn: #7a4e00;
+  --mc-err: #b42330;
+  --mc-err-bg: #fdecee;
+  --mc-toast: var(--vel-n950);
+  --mc-on-toast: #ffffff;
+  --mc-toast-action: #b9d0ff;
+  --mc-toast-warn: #ff8d98;
+  --mc-scrim: #0c0e13ad;
+  --mc-agent: #3c348f;
+  --mc-agent-bg: #e6e4f8;
+  --mc-on-c: #111629;
+  --mc-today-bg: var(--vel-blue-soft);
+  --mc-today-ink: var(--vel-on-soft);
+
+  /* Categorical deck colours: light enough for #111629 ink, cool rather than candy.
+     Saved decks keep the colour stored on the row; these are the system swatches. */
+  --mc-coral: #f0a0a0;
+  --mc-cyan: #a8d4ff;
+  --mc-blue: #8fb4ff;
+  --mc-vio: #c4b6f5;
+  --mc-green: #9ad7c8;
+  --mc-orange: #f0c27a;
+  --mc-pink: #f3a8c4;
+
+  --mc-bevel: 0 0 #0000;
+  --mc-shade: 0 0 #0000;
+  --mc-lit: 0 0 #0000;
+  --mc-hi: inset 0 1px 0 #ffffff2e;
+
+  /* Hairline ring plus a short shadow. Hover borrows a little of the blue.
+     No offset ledge. */
+  --mc-sh-card: 0 0 0 1px #12151c14, 0 1px 2px #12151c0f;
+  --mc-sh-card-hover: 0 0 0 1px #0d4fe038, 0 8px 18px -10px #0d4fe02e;
+  --mc-sh-float: 0 0 0 1px #12151c14, 0 2px 8px #12151c14;
+  --mc-sh-pop: 0 0 0 1px #12151c16, 0 12px 28px -10px #12151c33;
+  --mc-sh-sheet: 0 0 0 1px #12151c16, 0 20px 48px -16px #12151c40;
+  --mc-sh1: var(--mc-sh-card);
+  --mc-sh2: var(--mc-sh-float);
+  --mc-sh3: var(--mc-sh-pop);
+
+  /* Crisp, spring-free. Feedback finishes within 120ms.
+     --mc-spring is what the kit uses for a release; here it is the same
+     ease-out, so a confirmation does not overshoot. */
+  --motion-duration: 120ms;
+  --motion-large-duration: 120ms;
+  --mc-m-press: 80ms;
+  --mc-m-fast: 100ms;
+  --mc-m-base: 120ms;
+  --mc-m-open: 120ms;
+  --mc-m-write: 120ms;
+  --mc-m-exit: 80ms;
+  --mc-m-sheet: 120ms;
+  --mc-m-sheet-out: 90ms;
+  --vel-ease: cubic-bezier(0.2, 0, 0, 1);
+  --mc-ease: var(--vel-ease);
+  --mc-spring: var(--vel-ease);
+  --mc-ease-sheet: var(--vel-ease);
+  --mc-press-scale: 0.975;
+
+  color-scheme: light;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  html:root[data-theme-speed='velocity'] {
+    --mc-spring: cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+html:root[data-theme-speed='velocity'][data-theme='dark'] {
+  /* Dark ramp. 0 is the cockpit, 950 is the ink. */
+  --vel-n0: #0c0e13;
+  --vel-n50: #14171e;
+  --vel-n100: #191d26;
+  --vel-n150: #212633;
+  --vel-n200: #454e60;
+  --vel-n300: #5c6576;
+  --vel-n400: #7a8496;
+  --vel-n500: #8d96a8;
+  --vel-n600: #a9b1be;
+  --vel-n700: #c4cad4;
+  --vel-n800: #d5dae3;
+  --vel-n900: #e6e9ee;
+  --vel-n950: #f3f5f8;
+
+  --mc-ink: var(--vel-n950);
+  --mc-mut: var(--vel-n700);
+  --mc-faint: var(--vel-n600);
+  --mc-pic-edge: rgba(243, 245, 248, 0.12);
+  --mc-line: var(--vel-n200);
+  --mc-line-strong: var(--vel-n500);
+  --mc-bg-base: var(--vel-n0);
+  --mc-paper: var(--vel-n50);
+  --mc-well: var(--vel-n150);
+  --mc-notep: var(--vel-n100);
+  --mc-bg: var(--vel-n0);
+
+  /* Brighter fill on the dark ground. #1B5CFF holds white at 5.2:1.
+     #2463FF, the bright end, holds white at 4.9:1. Text blue is #A9C6FF. */
+  --vel-blue: #1b5cff;
+  --vel-blue-hover: #2463ff;
+  --vel-blue-press: #0d4fe0;
+  --vel-blue-deep: #0d4fe0;
+  --vel-blue-bright: #2463ff;
+  --vel-blue-ink: #a9c6ff;
+  --vel-blue-tint: #1a2744;
+  --vel-blue-soft: #1a2744;
+  --vel-on-blue: #ffffff;
+  --vel-on-soft: #c5d8ff;
+
+  --mc-pri: var(--vel-blue);
+  --mc-pri-hover: var(--vel-blue-hover);
+  --mc-pri-press: var(--vel-blue-press);
+  --mc-pri-ink: var(--vel-blue-ink);
+  --mc-accent: var(--vel-blue);
+  --mc-accent-hover: var(--vel-blue-hover);
+  --mc-accent-press: var(--vel-blue-press);
+  --mc-ring: #7eaeff;
+  --mc-sel-bg: var(--vel-blue-soft);
+  --mc-link: var(--vel-blue-ink);
+  --mc-link-visited: #d0c8ff;
+
+  --mc-gold: var(--vel-blue);
+  --mc-gold-hover: var(--vel-blue-hover);
+  --mc-gold-press: var(--vel-blue-press);
+  --mc-on-gold: var(--vel-on-blue);
+  --mc-gold-soft: var(--vel-blue-soft);
+  --mc-on-gold-soft: var(--vel-on-soft);
+
+  --mc-tint-1: #f3f5f814;
+  --mc-tint-2: #f3f5f821;
+  --mc-tint-3: #f3f5f82e;
+  --mc-thumb: #243044;
+  --mc-sh-thumb: 0 0 0 1px #ffffff18, 0 1px 2px #00000066;
+
+  --mc-ok: #5cdba3;
+  --mc-warn: #f0c14a;
+  --mc-err: #ff8d98;
+  --mc-err-bg: #3a2228;
+  --mc-toast: var(--vel-n950);
+  --mc-on-toast: #12151c;
+  --mc-toast-action: #0d4fe0;
+  --mc-toast-warn: #b42330;
+  --mc-scrim: #05060acc;
+  --mc-agent: #c9c4ff;
+  --mc-agent-bg: #2a2744;
+  --mc-on-c: #111629;
+  --mc-today-bg: var(--vel-blue-soft);
+  --mc-today-ink: var(--vel-on-soft);
+
+  --mc-hi: inset 0 1px 0 #ffffff1f;
+  --mc-sh-card: 0 0 0 1px #ffffff14;
+  --mc-sh-card-hover: 0 0 0 1px #1b5cff66, 0 0 22px -8px #1b5cff59;
+  --mc-sh-float: 0 0 0 1px #ffffff1c, 0 4px 14px #00000073;
+  --mc-sh-pop: 0 0 0 1px #ffffff1f, 0 14px 36px -10px #000000b8;
+  --mc-sh-sheet: 0 0 0 1px #ffffff1f, 0 24px 64px -16px #000000d1;
+  --mc-sh1: var(--mc-sh-card);
+  --mc-sh2: var(--mc-sh-float);
+  --mc-sh3: var(--mc-sh-pop);
+
+  color-scheme: dark;
+}

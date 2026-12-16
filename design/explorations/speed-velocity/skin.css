@@ -1,0 +1,271 @@
+/*
+ * Velocity treatments the tokens cannot express: the italic wordmark,
+ * a directional gradient on the blue fills, focus glow, the loading streak,
+ * and list entry. Scoped to the lab attribute. Transform and opacity only,
+ * except the loading streak, which moves a background position.
+ */
+
+/* ---------- Wordmark: italic, with three motion streaks ---------- */
+
+html:root[data-theme-speed='velocity'] .memex-wordmark {
+  font-family: var(--mc-font-ui);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.045em;
+}
+
+html:root[data-theme-speed='velocity'] :is(.mc-hero, .mc-deck-name) {
+  font-family: var(--mc-font-ui);
+  font-weight: 680;
+  font-style: italic;
+  letter-spacing: -0.034em;
+}
+
+/* Three short blades, slanted like a racing stripe. Horizontal bars read as a menu. */
+html:root[data-theme-speed='velocity'] .mc-wm-stack i {
+  inset: auto;
+  top: 3px;
+  width: 4px;
+  height: 16px;
+  border-radius: 1px;
+  box-shadow: none;
+  transform: skewX(-18deg);
+  transform-origin: center;
+  transition: transform var(--mc-m-press) var(--vel-ease);
+}
+
+html:root[data-theme-speed='velocity'] .mc-wm-stack i:nth-child(1) {
+  left: 2px;
+  background: var(--mc-faint);
+}
+
+html:root[data-theme-speed='velocity'] .mc-wm-stack i:nth-child(2) {
+  left: 8px;
+  background: var(--mc-ink);
+}
+
+html:root[data-theme-speed='velocity'] .mc-wm-stack i:nth-child(3) {
+  left: 14px;
+  background: var(--mc-pri);
+}
+
+html:root[data-theme-speed='velocity'] .memex-wordmark > span:last-child {
+  display: inline-block;
+  transform: skewX(-8deg);
+  transform-origin: left center;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:root[data-theme-speed='velocity'] .mc-wm:hover .mc-wm-stack i {
+    transform: skewX(-18deg) translateX(2px);
+  }
+}
+
+/* ---------- Blue fills: a short directional gradient, plus a glow on Pin ---------- */
+
+html:root[data-theme-speed='velocity'] :is(.mc-btn.is-primary, .mc-rb.is-primary, .mc-plus, .mc-rb.mc-pins-btn) {
+  background-color: var(--mc-pri);
+  background-image: linear-gradient(105deg, var(--vel-blue-deep) 0%, var(--mc-pri) 46%, var(--vel-blue-bright) 100%);
+  color: var(--vel-on-blue);
+  box-shadow: var(--mc-hi);
+}
+
+html:root[data-theme-speed='velocity'] .mc-rb.mc-pins-btn {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--vel-on-blue) 28%, transparent),
+    0 0 18px -6px color-mix(in srgb, var(--mc-pri) 80%, transparent);
+}
+
+html:root[data-theme-speed='velocity'] .mc-rb.mc-pins-btn svg {
+  transform: rotate(12deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html:root[data-theme-speed='velocity'] :is(.mc-btn.is-primary, .mc-rb.is-primary, .mc-plus):hover:not(:disabled, [aria-busy='true']),
+  html:root[data-theme-speed='velocity'] :is(.mc-btn.is-primary, .mc-rb.is-primary).is-vel-hover {
+    background-color: var(--mc-pri-hover);
+    background-image: linear-gradient(105deg, var(--mc-pri) 0%, var(--mc-pri-hover) 55%, var(--vel-blue-bright) 100%);
+  }
+  html:root[data-theme-speed='velocity'] .mc-rb.mc-pins-btn:hover:not(:disabled),
+  html:root[data-theme-speed='velocity'] .mc-rb.mc-pins-btn.is-vel-hover,
+  html:root[data-theme-speed='velocity'] .mc-rb.mc-pins-btn[aria-expanded='true'] {
+    background-color: var(--mc-gold-hover);
+    background-image: linear-gradient(105deg, var(--mc-pri) 0%, var(--mc-gold-hover) 55%, var(--vel-blue-bright) 100%);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--vel-on-blue) 36%, transparent),
+      0 0 22px -4px color-mix(in srgb, var(--mc-pri) 90%, transparent);
+  }
+}
+
+html:root[data-theme-speed='velocity'] :is(.mc-btn.is-primary, .mc-rb.is-primary, .mc-plus):active:not(:disabled),
+html:root[data-theme-speed='velocity'] :is(.mc-btn.is-primary, .mc-plus).is-vel-press {
+  background-color: var(--mc-pri-press);
+  background-image: none;
+}
+
+html:root[data-theme-speed='velocity'] .mc-rb.mc-pins-btn:active:not(:disabled),
+html:root[data-theme-speed='velocity'] .mc-rb.mc-pins-btn.is-vel-press {
+  background-color: var(--mc-gold-press);
+  background-image: none;
+  box-shadow: none;
+}
+
+/* Rest / press stand-ins for the spec sheet (a still has no :hover). */
+html:root[data-theme-speed='velocity'] .mc-btn.is-vel-hover:not(.is-primary) {
+  background: var(--mc-tint-2);
+}
+html:root[data-theme-speed='velocity'] .mc-btn.is-vel-press:not(.is-primary) {
+  transform: scale(var(--mc-press-scale));
+  background: var(--mc-tint-3);
+}
+
+/* ---------- Active tab: a blue fill, not an edge ---------- */
+
+html:root[data-theme-speed='velocity'] .mc-top .mc-seg .is-on {
+  background: color-mix(in srgb, var(--mc-pri) 16%, var(--mc-paper));
+  color: var(--mc-pri-ink);
+  box-shadow: 0 0 16px -8px color-mix(in srgb, var(--mc-pri) 75%, transparent);
+}
+
+html:root[data-theme-speed='velocity'] .mc-shared-count-badge {
+  background: color-mix(in srgb, var(--mc-pri) 18%, var(--mc-paper));
+  color: var(--mc-pri-ink);
+}
+
+html:root[data-theme-speed='velocity'] .mc-ev-facet.is-on,
+html:root[data-theme-speed='velocity'] .mc-tg button[aria-pressed='true'],
+html:root[data-theme-speed='velocity'] .mc-tg button[aria-checked='true'] {
+  background: color-mix(in srgb, var(--mc-pri) 16%, var(--mc-paper));
+  color: var(--mc-pri-ink);
+  box-shadow: 0 0 16px -8px color-mix(in srgb, var(--mc-pri) 75%, transparent);
+}
+
+/* ---------- Focus: 2px ring plus a soft outer glow ---------- */
+
+html:root[data-theme-speed='velocity'] :is(.mc-btn, .mc-rb, .mc-plus, .mc-mi, .mc-ev-facet, .mc-wm).is-vel-focus,
+html:root[data-theme-speed='velocity'] :is(.mc-btn, .mc-rb, .mc-plus, .mc-mi, .mc-ev-facet, .mc-wm):focus-visible {
+  outline: var(--mc-ring-w) solid var(--mc-ring);
+  outline-offset: var(--mc-ring-off);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mc-pri) 28%, transparent);
+}
+
+html:root[data-theme-speed='velocity'] .mc-ev-input-box:focus-within,
+html:root[data-theme-speed='velocity'] .mc-ev-input-box.is-vel-focus,
+html:root[data-theme-speed='velocity'] .mc-ev-page:not(.is-timeline) .mc-ev-input-box:focus-within {
+  box-shadow:
+    inset 0 0 0 var(--mc-ring-w) var(--mc-ring),
+    0 0 0 4px color-mix(in srgb, var(--mc-pri) 22%, transparent);
+}
+
+html:root[data-theme-speed='velocity'] .mc-inp:focus-visible,
+html:root[data-theme-speed='velocity'] .mc-inp.is-vel-focus {
+  outline: var(--mc-ring-w) solid var(--mc-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--mc-pri) 22%, transparent);
+}
+
+/* ---------- Nested radii the components compute locally ---------- */
+
+html:root[data-theme-speed='velocity'] :is(.mc-menu, .mc-popsheet, .mc-view-panel, .mc-launcher) {
+  --mc-menu-r: 10px;
+  --mc-menu-pad: 4px;
+}
+
+html:root[data-theme-speed='velocity'] .mc-toast {
+  --mc-toast-r: 10px;
+  --mc-toast-pad: 4px;
+}
+
+html:root[data-theme-speed='velocity'] .mc-sheet-x,
+html:root[data-theme-speed='velocity'] dialog.mc-sheet .mc-sheet-x {
+  border-radius: max(var(--vel-r-min), calc(var(--mc-r-sheet) - var(--mc-sheet-x-gap)));
+}
+
+html:root[data-theme-speed='velocity'] .mc-ev-input-box {
+  --mc-field-r: 14px;
+  border-radius: var(--mc-field-r);
+}
+
+html:root[data-theme-speed='velocity'] .mc-ev-page:not(.is-timeline) .mc-ev-input-box,
+html:root[data-theme-speed='velocity'] .mc-ev-page:not(.is-timeline) .mc-ev-field .mc-plus {
+  border-radius: 12px;
+}
+
+/* ---------- Icons: a slightly finer Lucide stroke ---------- */
+
+html:root[data-theme-speed='velocity'] :is(.mc-btn, .mc-rb, .mc-plus, .mc-mi, .mc-ev-facet, .mc-ev-input-box, .mc-top, .mc-sheet-x) svg {
+  stroke-width: 1.75px;
+}
+
+/* ---------- Loading: a streak sweeps across, instead of a pulse ---------- */
+
+@keyframes vel-sweep {
+  from {
+    background-position: 130% 0;
+  }
+  to {
+    background-position: -30% 0;
+  }
+}
+
+html:root[data-theme-speed='velocity'] :is(.mc-sk, .mc-card.is-loading .mc-card-pic) {
+  background-color: var(--mc-well);
+  background-image: linear-gradient(
+    100deg,
+    transparent 0%,
+    transparent 38%,
+    color-mix(in srgb, var(--mc-pri) 55%, var(--mc-paper)) 50%,
+    transparent 62%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: vel-sweep 720ms var(--vel-ease) infinite;
+}
+
+/* ---------- List entry: a short slide, staggered, then still ---------- */
+
+@keyframes vel-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:root[data-theme-speed='velocity'] :is(.mc-deck-item, .jr-entry, .mc-builder-row, .vel-stagger > *) {
+    animation: vel-enter 120ms var(--vel-ease) both;
+  }
+  html:root[data-theme-speed='velocity'] :is(.mc-deck-item, .jr-entry, .mc-builder-row, .vel-stagger > *):nth-child(2) {
+    animation-delay: 16ms;
+  }
+  html:root[data-theme-speed='velocity'] :is(.mc-deck-item, .jr-entry, .mc-builder-row, .vel-stagger > *):nth-child(3) {
+    animation-delay: 32ms;
+  }
+  html:root[data-theme-speed='velocity'] :is(.mc-deck-item, .jr-entry, .mc-builder-row, .vel-stagger > *):nth-child(4) {
+    animation-delay: 48ms;
+  }
+  html:root[data-theme-speed='velocity'] :is(.mc-deck-item, .jr-entry, .mc-builder-row, .vel-stagger > *):nth-child(5) {
+    animation-delay: 64ms;
+  }
+  html:root[data-theme-speed='velocity'] :is(.mc-deck-item, .jr-entry, .mc-builder-row, .vel-stagger > *):nth-child(6) {
+    animation-delay: 80ms;
+  }
+  html:root[data-theme-speed='velocity'] :is(.mc-deck-item, .jr-entry, .mc-builder-row, .vel-stagger > *):nth-child(n + 7) {
+    animation-delay: 96ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-theme-speed='velocity'] :is(.mc-sk, .mc-card.is-loading .mc-card-pic, .vel-sweep) {
+    animation: none !important;
+    background-image: none;
+  }
+  html:root[data-theme-speed='velocity'] :is(.mc-btn, .mc-rb, .mc-plus, .mc-card).is-vel-press {
+    transform: none;
+  }
+}

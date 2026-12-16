@@ -6,7 +6,9 @@
  *
  * A direction is worn by the whole document: `html[data-lab="swiss"]` (plus
  * `data-lab-skin` for every direction but `current`, which is today's look
- * untouched). Which one comes from, in order: the address (`/lab/<direction>`
+ * untouched). Velocity is the exception: it sets `data-theme-speed="velocity"`
+ * and does not wear `data-lab-skin`, so it overrides `--mc-*` directly.
+ * Which one comes from, in order: the address (`/lab/<direction>`
  * or `?lab=<direction>`), then the window's name. The name is what lets the
  * lab's pages show the real app in frames, one direction each, and keeps the
  * direction while you click around inside one:
@@ -20,7 +22,7 @@ import { setDeviceDensity } from '../utils/density';
 import { LAB_SHARE_DECK, LAB_SHARE_TOKEN } from './data';
 import './skins';
 
-export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4'] as const;
+export const LAB_DIRECTIONS = ['current', 'swiss', 'index', 'signal', 'round-2', 'round-3', 'round-4', 'speed-velocity'] as const;
 export type LabDirection = (typeof LAB_DIRECTIONS)[number];
 const isDirection = (value: unknown): value is LabDirection => (LAB_DIRECTIONS as readonly unknown[]).includes(value);
 
@@ -39,7 +41,10 @@ const wear = () => {
   if (!direction) return;
   if (direction === 'round-3') root.dataset.dial = dial;
   if (root.dataset.lab !== direction) root.dataset.lab = direction;
-  if (direction !== 'current' && root.dataset.labSkin === undefined) root.dataset.labSkin = '';
+  if (direction === 'speed-velocity') {
+    root.dataset.themeSpeed = 'velocity';
+    delete root.dataset.labSkin;
+  } else if (direction !== 'current' && root.dataset.labSkin === undefined) root.dataset.labSkin = '';
   if (theme === 'dark' && root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
   if (theme === 'light' && root.hasAttribute('data-theme')) root.removeAttribute('data-theme');
 };
