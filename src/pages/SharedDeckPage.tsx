@@ -62,7 +62,7 @@ const SharedDeckPage = () => {
 
   const deck = load.state === 'ready' ? load.deck : null;
   useEffect(() => {
-    document.title = deck ? `${deck.name} · shared deck · memex` : 'Shared deck · memex';
+    document.title = deck ? `${deck.name} · shared deck · Hypergarden` : 'Shared deck · Hypergarden';
   }, [deck]);
 
   const copy = async (text: string, what: string) => {
@@ -80,7 +80,7 @@ const SharedDeckPage = () => {
   return (
     <div className={`mc-shared mc-density-${density}${work ? ' is-work' : ''}`}>
       <header className="mc-shared-top">
-        <a href="/" className="mc-wm" aria-label="memex">
+        <a href="/" className="mc-wm" aria-label="Hypergarden">
           <Wordmark />
         </a>
         <ToggleGroup<Density> label="Density" value={density} options={DENSITIES.map((value) => ({ value, label: DENSITY_LABELS[value] }))} onChange={setDensity} />

@@ -3,6 +3,7 @@ import { createBrowserRouter, type RouteObject } from "react-router-dom";
 import RootRoute from "./RootRoute.tsx";
 import SignInPage from "../pages/auth/SignInPage.tsx";
 import SignUpPage from "../pages/auth/SignUpPage.tsx";
+import ReadingPage from "../pages/ReadingPage.tsx";
 import StreamPage from "../pages/StreamPage.tsx";
 import TasksPage from "../pages/TasksPage.tsx";
 import NotFoundPage from "../pages/404Page.tsx";
@@ -69,7 +70,7 @@ const router = createBrowserRouter([
         path: "/",
         element: <AuthProtectedRoute />,
         children: [
-          // memex shell: the top bar (Everything, Decks, Pinned, Inbox, account) over the page
+          // Hypergarden shell: workspace navigation over the current page
           {
             element: <MemexShell />,
             errorElement: <RouteError />,
@@ -78,6 +79,10 @@ const router = createBrowserRouter([
                 // A page that fails keeps the top bar: the panel fills the main column
                 errorElement: <RouteError variant="panel" />,
                 children: [
+                  {
+                    path: '/to-read',
+                    element: <ReadingPage />,
+                  },
                   {
                     // Everything: every card, searchable, in four layouts (the Timeline is what the Journal became)
                     path: EVERYTHING_PATH,

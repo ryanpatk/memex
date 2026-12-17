@@ -8,8 +8,8 @@
  *   - landing: a desktop and a phone both open on /everything, the desktop
  *     in the grid and the phone in the Timeline the first time; the layout
  *     you choose is remembered on the device
- *   - nav: Everything and Decks, no Journal or Tasks tab; on a phone the
- *     bottom bar (Everything · Decks · +) fits 375px with 44px targets;
+ *   - nav: Everything, Timeline, To-Read and a deck rail; on a phone the
+ *     search bar with an inline + fits 375px with 44px targets;
  *     Tasks and the Timeline are in the account menu and ⌘K
  *   - old addresses (/library, /journal, /home, /notes, /spaces/:id) land on
  *     Everything and keep their filters
@@ -28,7 +28,7 @@
  *   node scripts/check-everything.mjs       (about two minutes)
  *   NO_BUILD=<dir> …   reuse a build
  *   BUDGET=250 …       a slower machine (CI)
- *   ONLY=landing,nav,redirects,search,chips,timeline,select   some of it
+ *   ONLY=landing,nav,reading,writing,redirects,search,chips,timeline,select   some of it
  *
  * Local only: no account, no real data, no network. Exits 1 on any failure.
  * CHROME=<path> overrides the browser; SHOTS=<dir> saves screenshots.
@@ -161,7 +161,7 @@ await section('landing', async () => {
   await open('/home', `location.pathname !== '/home' && ${LOADED}`);
   check('A desktop opens on /everything', (await get('location.pathname')) === '/everything', await get('location.pathname + location.search'));
   check('…in the grid the first time, Compact', (await get('$layout()')) === 'grid' && (await get(`$('.mc-ev-page').classList.contains('mc-density-compact')`)), await get('$layout()'));
-  check('…and the tab is titled Everything', (await get('document.title')) === 'Everything · memex', await get('document.title'));
+  check('…and the tab is titled Everything', (await get('document.title')) === 'Everything · Hypergarden', await get('document.title'));
   await open('/', LOADED);
   check('The root address opens Everything too', (await get('location.pathname')) === '/everything', await get('location.pathname'));
 
@@ -178,7 +178,7 @@ await section('landing', async () => {
   await open('/home', `location.pathname !== '/home' && document.querySelector('.mc-ev-page')`);
   check('A phone opens on /everything', (await get('location.pathname')) === '/everything', await get('location.pathname + location.search'));
   check('…in the Timeline the first time', await ready(`$layout() === 'timeline' && document.querySelector('.jr-composer-input')`, 8000), await get('$layout()'));
-  check('…and the tab is titled Timeline', (await get('document.title')) === 'Timeline · memex', await get('document.title'));
+  check('…and the tab is titled Timeline', (await get('document.title')) === 'Timeline · Hypergarden', await get('document.title'));
   await shot('phone-landing');
   await run(`document.querySelector('[aria-label="View options"]').click()`);
   await ready(`$has('.mc-view-layouts [role="radio"]', 'Grid')`);
@@ -196,10 +196,10 @@ await section('landing', async () => {
 
 await section('nav', async () => {
   await open(GRID);
-  const pill = await get(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())`);
-  check('The top bar’s tabs are Everything and Decks', JSON.stringify(pill) === JSON.stringify(['Everything', 'Decks']), pill.join(' · '));
+  const pill = await get(`[...document.querySelectorAll('.mc-top .mc-seg a')].map((el) => el.textContent.trim())`);
+  check('The workspace offers Everything, Timeline and To-Read', JSON.stringify(pill) === JSON.stringify(['Everything', 'Timeline', 'To-Read']), pill.join(' · '));
   check('…with no Journal or Tasks anywhere in the bar', !/Journal|Tasks/.test(await get(`document.querySelector('.mc-top').textContent`)));
-  check('…and the gold Pinned button, the Inbox and the account', await get(`Boolean($('.mc-top .mc-pins-btn')) && Boolean($('.mc-top .mc-inbox-btn')) && Boolean($('.mc-top .mc-avatar'))`));
+  check('…and the Pinned button, the Inbox and the account', await get(`Boolean($('.mc-top .mc-pins-btn')) && Boolean($('.mc-top .mc-inbox-btn')) && Boolean($('.mc-top .mc-avatar'))`));
 
   await run(`$('.mc-avatar').click()`);
   await ready(`document.querySelector('[role="menu"][aria-label="Account"]')`);
@@ -240,8 +240,8 @@ await section('nav', async () => {
       };
     })()`);
     const names = navAndBar.tabs.map((b) => b.text);
-    check(`${width}px: header nav is Everything · Decks and search/+ sit at the bottom`, JSON.stringify(names) === JSON.stringify(['Everything', 'Decks']) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
-    check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.length === 2 && navAndBar.tabs.every((b) => b.inside && b.w >= 44 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
+    check(`${width}px: header nav is Everything · Timeline · To-Read and search/+ sit at the bottom`, JSON.stringify(names) === JSON.stringify(['Everything', 'Timeline', 'To-Read']) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
+    check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.length === 3 && navAndBar.tabs.every((b) => b.inside && b.w >= 44 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
     check(`${width}px: the page doesn’t scroll sideways`, await get(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.mc-shell-main').scrollWidth <= innerWidth`), await get(`document.querySelector('.mc-shell-main').scrollWidth`));
     if (width === 375) await shot('phone-375');
   }
@@ -249,6 +249,47 @@ await section('nav', async () => {
 });
 
 /* ---------- Old addresses ---------- */
+
+await section('reading', async () => {
+  await open(GRID);
+  await run(`$('.mc-seg button[aria-label="Decks"]').click()`);
+  check('Deck rail reveals management and saved decks', await ready(`$('#hg-decks a') && !$('#hg-decks').hidden`));
+  await run(`$('.mc-seg button[aria-label="Decks"]').click()`);
+  await run(`$('.mc-card button[aria-label^="More actions for"]').click()`);
+  await ready(`$has('.mc-mi', 'Add to To-Read')`);
+  await run(`$has('.mc-mi', 'Add to To-Read').click()`);
+  await synced();
+  await run(`$has('.mc-seg a', 'To-Read').click()`);
+  check('Saved link appears in To-Read', await ready(`$('.hg-reading .mc-deck-row')`));
+  await sleep(200);
+  await shot('reading');
+  await screen(375);
+  await run("document.documentElement.setAttribute('data-theme', 'dark')");
+  await sleep(300);
+  await shot('reading-phone-dark');
+  check('Reading actions fit a phone', await get(`[...document.querySelectorAll('.hg-reading button')].every(button => {
+    const rect = button.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44;
+  })`));
+  await run(`$('.hg-reading [title="Mark read"]').click()`);
+  check('Mark read removes the row', await ready(`!$('.hg-reading .mc-deck-row') && $has('.mc-toast button', 'Undo')`));
+  await run(`$has('.mc-toast button', 'Undo').click()`);
+  check('Undo restores the link', await ready(`$('.hg-reading .mc-deck-row')`));
+  await screen(1440);
+  await synced();
+});
+
+await section('writing', async () => {
+  await screen(390);
+  await open(GRID + '&note=' + rows('notes')[0].id, `$('.mc-note .cm-content')`);
+  await shot('writing');
+  await run(`const title = $('.memex-note-title-input'); title.focus(); $fill(title, 'Seed catalog');`);
+  await chrome.key('s', 83, '', MOD);
+  check('Save shortcut flushes the title', await until(() => rows('notes')[0].title === 'Seed catalog', 4000));
+  await chrome.key('Enter', 13, '', MOD);
+  check('Close shortcut returns to cards', await ready(LOADED));
+  await screen(1440);
+});
 
 await section('redirects', async () => {
   const SPACE = id(5, 2);

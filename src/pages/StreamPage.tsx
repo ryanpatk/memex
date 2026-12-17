@@ -78,7 +78,6 @@ import {
   uniqueViewName,
   viewDiffers,
   type LibraryFilters,
-  type LibraryLayout,
   type LibrarySort,
   type LibraryView,
   type SortField,
@@ -157,7 +156,7 @@ import { urlScraperApi } from '../hooks/useUrlScraper';
 import { useAppStore } from '../store';
 import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 import { cue } from '../utils/sound';
-import { isPhone } from '../utils/phone';
+import { defaultView, isStreamView, readStoredView, storeView, type StreamView } from '../utils/streamView';
 import { setDeviceDensity, useDeviceDensity, useWorkMode } from '../utils/density';
 import { useArriving } from '../hooks/useArriving';
 import { loadStateOf } from '../utils/loadState';
@@ -180,34 +179,7 @@ import {
   X,
 } from 'lucide-react';
 
-const VIEW_STORAGE_KEY = 'memex.stream-view';
 const UNDO_WINDOW_MS = 6000;
-
-type StreamView = LibraryLayout;
-
-const isStreamView = (value: string | null): value is StreamView =>
-  value === 'grid' || value === 'list' || value === 'table' || value === 'timeline';
-
-/** A device with no layout chosen yet: the Timeline on a phone, the grid on anything wider. */
-const defaultView = (): StreamView => (isPhone() ? 'timeline' : 'grid');
-
-const readStoredView = (): StreamView => {
-  try {
-    const stored = window.localStorage.getItem(VIEW_STORAGE_KEY);
-    return isStreamView(stored) ? stored : defaultView();
-  } catch {
-    return defaultView();
-  }
-};
-
-const storeView = (next: StreamView) => {
-  try {
-    window.localStorage.setItem(VIEW_STORAGE_KEY, next);
-  } catch {
-    /* storage unavailable — URL still carries it */
-  }
-};
-
 const numberFormat = new Intl.NumberFormat();
 const NO_SPACES: Profile[] = [];
 /** A card that didn't save carries a row of buttons: part of what its height depends on. */
@@ -1082,7 +1054,7 @@ const StreamPage = () => {
 
   // The tab's name follows the layout on screen (a phone's Timeline has no `?view=` in its address)
   useEffect(() => {
-    document.title = view === 'timeline' ? 'Timeline · memex' : 'Everything · memex';
+    document.title = view === 'timeline' ? 'Timeline · Hypergarden' : 'Everything · Hypergarden';
   }, [view]);
 
   /** A view's link: its filters, plus its sort and layout when it carries them. */
@@ -1822,6 +1794,13 @@ const StreamPage = () => {
   );
   const chips = useMemo(() => queryChips(shownChipQuery, queryNames), [queryNames, shownChipQuery]);
   const facetSites = useMemo(() => topSites(allItems, 10), [allItems]);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const body = streamBodyRef.current;
+    const settle = body?.animate?.([{ opacity: 0.78 }, { opacity: 1 }], { duration: 145, easing: 'ease-out' });
+    return () => settle?.cancel();
+  }, [view, builderOpen, openNoteId, liveQuery]);
+
   const facetDecks = useMemo(
     () => decksByRecent(decks).map((deck) => ({ id: deck.id, name: deck.name, color: deckColor(deck) })),
     [deckColor, decks],

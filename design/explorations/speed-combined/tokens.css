@@ -44,8 +44,8 @@ html:root[data-theme-speed='combined'] {
   --sc-r-dot: 1px; /* marks: the deck square, dots */
 
   /* Surfaces, by role */
-  --sc-bg: var(--sc-n-50);
-  --sc-surface: var(--sc-n-0);
+  --sc-bg: #f2f3f5;
+  --sc-surface: #fafbfd;
   --sc-surface-2: var(--sc-n-25);
   --sc-well: var(--sc-n-100);
   --sc-ink: var(--sc-n-900);
@@ -223,13 +223,13 @@ html:root[data-theme-speed='combined'][data-theme='dark'] {
   --sc-blue: #1a4fff;
   --sc-blue-hover: #3362ff;
   --sc-blue-press: #0f44e6;
-  --sc-blue-ink: #7091ff;
+  --sc-blue-ink: #87a5ff;
   --sc-blue-tint: #101f4a;
-  --sc-blue-line: #7091ff;
+  --sc-blue-line: #87a5ff;
   --sc-blue-halo: #1a4fff4d;
 
-  --sc-bg: var(--sc-n-950);
-  --sc-surface: var(--sc-n-900);
+  --sc-bg: #111318;
+  --sc-surface: #181b21;
   --sc-surface-2: #15181c;
   --sc-well: var(--sc-n-850);
   --sc-ink: #f1f3f6;

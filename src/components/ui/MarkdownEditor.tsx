@@ -408,8 +408,8 @@ const formattingKeymap: KeyBinding[] = [
   { key: 'Mod-b', run: wrapWith('**') },
   { key: 'Mod-i', run: wrapWith('*') },
   { key: 'Mod-k', run: insertLink },
-  { key: 'Tab', run: indentMore },
-  { key: 'Shift-Tab', run: indentLess },
+  { key: 'Tab', run: (view) => view.state.selection.main.empty ? false : indentMore(view) },
+  { key: 'Shift-Tab', run: (view) => view.state.selection.main.empty ? false : indentLess(view) },
   {
     key: 'Escape',
     run: (view) => {

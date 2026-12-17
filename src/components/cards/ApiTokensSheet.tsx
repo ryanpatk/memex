@@ -43,7 +43,7 @@ const ApiTokensSheet = ({ open, onClose }: { open: boolean; onClose: () => void 
   return (
     <>
       <Sheet titleSize="h2" open={open} onClose={onClose} title="Access tokens" width={760}>
-        <p className="mc-body mc-sheet-lede">Let the memex browser extension and the iOS Shortcut save to your cards. Treat each token like a password.</p>
+        <p className="mc-body mc-sheet-lede">Let the browser extension and the iOS Shortcut save to your cards. Treat each token like a password.</p>
         <div aria-live="polite" className="mc-token-live">
           {notice && <p className="mc-lab">{notice}</p>}
         </div>

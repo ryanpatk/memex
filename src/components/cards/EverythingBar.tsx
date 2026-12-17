@@ -151,7 +151,7 @@ const EverythingBar = (props: EverythingBarProps) => {
               autoComplete="off"
               autoCapitalize="off"
               spellCheck={false}
-              placeholder="Search or save a link, a thought…"
+              placeholder={props.fixedOrder ? "Search" : "Search or save…"}
               value={props.value}
               onChange={(event) => props.onChange(event.target.value)}
               onKeyDown={props.onKeyDown}

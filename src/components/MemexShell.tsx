@@ -45,9 +45,9 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
 
   useEffect(() => {
     // The Decks page names itself (the deck that's open); Everything names itself too (Everything or Timeline)
-    if (onDecks || pathname === EVERYTHING_PATH) return;
+    if (pathname === '/to-read' || onDecks || pathname === EVERYTHING_PATH) return;
     const name = pathname === TASKS_PATH ? 'Tasks' : pathname === INBOX_PATH ? 'Inbox' : null;
-    document.title = name ? `${name} · memex` : 'memex';
+    document.title = name ? `${name} · Hypergarden` : 'Hypergarden';
   }, [onDecks, pathname]);
 
   // Memory Cards (x01): a top bar over one scrolling column, no sidebar

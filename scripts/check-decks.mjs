@@ -15,7 +15,7 @@
  *     added by hand, Freeze (Hand-picked · N cards) and its Undo
  *   - each write shows within 50ms on a slow network, reaches the server
  *     once, and fetches no list again
- *   - a desktop and a phone both land on Everything; the phone's Decks tab
+ *   - a desktop and a phone both land on Everything; the phone's deck rail
  *     and deck page (with Back); the Decks filter; ⌘K finds a deck
  *   - a share link: made in the app, the public page works with no session,
  *     then Revoke makes it “This link isn't available.”
@@ -182,8 +182,9 @@ await section('landing', async () => {
   await phone(true);
   await open('/home', `location.pathname !== '/home'`);
   check('A phone opens on Everything too', (await chrome.evaluate('location.pathname')) === '/everything', await chrome.evaluate('location.pathname'));
-  await press(`$has('.mc-seg a', 'Decks').click()`, `location.pathname === '/decks' && $deck(${JSON.stringify(DECK.name)})`);
-  check('The phone’s Decks tab lists decks', await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length >= 3`));
+  await press(`document.querySelector('.mc-seg button[aria-label="Decks"]').click()`, `document.querySelector('#hg-decks a')`);
+  await press(`$has('#hg-decks a', 'Manage decks').click()`, `location.pathname === '/decks' && $deck(${JSON.stringify(DECK.name)})`);
+  check('The phone’s deck rail lists decks', await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length >= 3`));
   await press(`$deck(${JSON.stringify(DECK.name)}).querySelector('a').click()`, `document.querySelector('.mc-deck .mc-deck-title')`);
   check('…and a deck opens as a page of its own, with a way back', await chrome.evaluate(`!document.querySelector('.mc-deck-list') && Boolean($has('.mc-deck-back', 'Back')) && $titles().length === 5`));
   await shot('phone-deck');

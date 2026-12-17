@@ -1,0 +1,161 @@
+/* Hypergarden uses the Combined kit on a flat reading surface. */
+html:root[data-theme-speed='combined'] {
+  --sc-canvas-ground: var(--sc-bg);
+  --sc-canvas-image: none;
+  background: var(--sc-bg);
+
+  & .memex-wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: 650 17px/1 var(--sc-font);
+    letter-spacing: -.045em;
+    color: var(--sc-ink);
+  }
+  & .mc-top .mc-seg :is(a, button) {
+    min-width: 44px;
+    font-size: 14px;
+    color: var(--sc-ink-2);
+  }
+  & .mc-top .mc-seg :is(.is-on, [aria-expanded='true']) {
+    color: var(--sc-blue-ink);
+    box-shadow: inset 0 -2px var(--sc-blue-line);
+  }
+  & .mc-note {
+    background: var(--sc-surface);
+    border-radius: var(--sc-r-out);
+    box-shadow: var(--sc-edge);
+  }
+  & .hg-reading {
+    width: min(960px, calc(100% - 32px));
+    margin: clamp(16px, 4vw, 56px) auto 96px;
+    padding: clamp(16px, 3vw, 36px);
+    box-sizing: border-box;
+  }
+  & .hg-reading .mc-deck-name {
+    font: 600 clamp(24px, 3vw, 32px)/1.2 var(--sc-font);
+    letter-spacing: -.04em;
+  }
+  & .hg-reading small,
+  & .mc-note :is(.memex-note-meta, .mc-note-status:not(.is-error), .mc-note-space) {
+    font: 450 12px/1.5 var(--sc-mono);
+    letter-spacing: 0;
+    color: var(--sc-ink-3);
+  }
+  & .hg-reading .mc-deck-actions { flex-wrap: wrap; gap: 6px; }
+  & .hg-reading .mc-deck-row { display: flex; align-items: center; }
+  & .hg-reading .mc-deck-row-link { flex: 1; min-width: 0; }
+  & .hg-reading .mc-deck-host { font: 400 12px/1.6 var(--sc-mono); color: var(--sc-ink-3); }
+  & .hg-reading .mc-rb { min-width: 44px; min-height: 44px; color: var(--sc-ink-2); }
+  & .hg-reading .mc-rb:hover { color: var(--sc-blue-ink); background: var(--sc-blue-tint); }
+  & .mc-note { margin: 16px auto; }
+  & .mc-note .mc-note-band {
+    min-height: 48px;
+    padding: 0 12px 0 20px;
+    background: transparent;
+    color: var(--sc-ink);
+    box-shadow: inset 0 -1px var(--sc-line);
+  }
+  & .mc-note .mc-note-status { margin-left: auto; opacity: 1; }
+  & .mc-note .mc-note-band .mc-rb {
+    width: 44px;
+    height: 44px;
+    color: var(--sc-ink-2);
+    background: transparent;
+    box-shadow: none;
+  }
+  & .mc-note .mc-note-band .mc-rb:is(:hover, :focus-visible) {
+    background: var(--sc-blue-tint);
+    color: var(--sc-blue-ink);
+  }
+  & .mc-note .memex-md-editor .cm-md-h1 { font-size: clamp(23px, 3vw, 28px); }
+  & .mc-note .memex-md-editor .cm-md-h2 { font-size: 21px; }
+  & .mc-note .mc-note-doc {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 744px;
+    margin-inline: auto;
+    padding: clamp(28px, 6vw, 72px) 20px 20vh;
+  }
+  & .mc-note .memex-note-title-input {
+    font: 600 clamp(27px, 4vw, 38px)/1.18 var(--sc-font);
+    letter-spacing: -.04em;
+    caret-color: var(--sc-blue-ink);
+  }
+  & .mc-note .memex-note-title-input:focus-visible { box-shadow: inset 0 -1px var(--sc-blue-line); }
+  & .mc-note .memex-note-meta { margin: 12px 0 28px; }
+  & .mc-note :is(.memex-md-editor, .memex-markdown) { font: 400 17px/1.72 var(--sc-font); }
+  & .mc-note .memex-md-editor .cm-md-h { font-family: var(--sc-font); font-weight: 620; letter-spacing: -.025em; }
+  & .mc-note .memex-md-editor .cm-content { caret-color: var(--sc-blue-ink); }
+  & .mc-note .memex-md-editor .cm-cursor { border-left: 2px solid var(--sc-blue-ink); }
+  & .mc-note :is(code, .cm-md-code) { font-family: var(--sc-mono); }
+  @media (max-width: 760px) {
+    & .mc-top .mc-seg :is(a, button) { padding: 0 4px; font-size: 13px; }
+    & .mc-top .memex-wordmark { font-size: 15px; }
+    & .hg-reading :is(.mc-btn, .mc-deck-row-link), & .mc-note .mc-rb { min-height: 44px; }
+    & .hg-reading .mc-deck-text { display: flex; flex-direction: column; align-items: start; }
+    & .hg-reading .mc-deck-text > * { max-width: 100%; }
+    & .hg-reading .mc-deck-host { white-space: normal; overflow-wrap: anywhere; }
+    & .hg-reading .mc-deck-host time { white-space: nowrap; }
+    & .hg-reading .mc-deck-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    & .hg-reading .mc-deck-actions > * { width: 100%; justify-content: center; padding-inline: 6px; }
+    & .hg-reading .mc-deck-actions .mc-density-btn { display: inline-flex; align-items: center; }
+    & .hg-reading .mc-deck-actions .mc-density-btn::after {
+      content: 'Density';
+      position: static;
+      font: 500 13px var(--sc-font);
+      margin-left: 6px;
+    }
+    & .mc-top .mc-seg { grid-template-columns: repeat(3, minmax(0, 1fr)) 52px; }
+    & .mc-top .mc-seg button { width: 100%; }
+    & .mc-grid .mc-card .mc-lb i { min-width: 0; max-width: 100%; }
+    & .mc-grid .mc-card .mc-lb-meta-text { overflow: hidden; text-overflow: ellipsis; }
+    & .mc-grid .mc-card .mc-lb-date { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & :is(.hg-reading, .mc-note, .mc-builder-panel, .mc-menu, .mc-card-pic.is-loaded, .mc-decks) {
+      animation: hg-settle 145ms ease-out;
+    }
+  }
+}
+@keyframes hg-settle {
+  from { opacity: .76; }
+  to { opacity: 1; }
+}
+
+html:root[data-theme-speed='combined'] {
+  & #hg-decks:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--sc-line);
+  }
+  & #hg-decks a {
+    font: 500 13px/44px var(--sc-font);
+    white-space: nowrap;
+    color: var(--sc-ink-2);
+    text-decoration: none;
+    padding: 0 12px;
+    border-radius: var(--sc-r-ctl);
+  }
+  & #hg-decks a:is(:hover, :focus-visible, .active) {
+    background: var(--sc-blue-tint);
+    color: var(--sc-blue-ink);
+  }
+  & .mc-deck.hg-reading .mc-deck-row .mc-deck-row-link { padding-right: 8px; }
+  @media (prefers-reduced-motion: no-preference) {
+    & #hg-decks:not([hidden]), & #hg-decks[hidden] + .mc-page { animation: hg-settle 145ms ease-out; }
+  }
+}
+@media (max-width: 760px) {
+  html:root[data-theme-speed='combined'][data-sc-plus] .mc-ev-page .mc-ev-field .mc-ev-input-box + .mc-plus {
+    --sc-key-gap: 0px;
+    width: 44px;
+    height: 44px;
+  }
+}

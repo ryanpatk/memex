@@ -23,7 +23,7 @@ const RouteError = ({ variant = 'page' }: { variant?: 'page' | 'panel' }) => {
       color="var(--mc-err)"
       glyph={<span aria-hidden="true">!</span>}
       title="Something went wrong"
-      body="memex hit a problem showing this page. Reloading usually sorts it out."
+      body="Hypergarden hit a problem showing this page. Reloading usually sorts it out."
       action={
         <div className="mc-error-actions" role="group" aria-label="Recover">
           <button type="button" className="mc-btn is-primary" onClick={() => window.location.reload()}>

@@ -6,13 +6,12 @@ import {
   buildCanvasGradient,
   buildThemeSurfaceColors,
   getCanvasColorOption,
-  getCanvasGradientStops,
   isCanvasColorId,
   oklchToHex,
   type CanvasColorId,
   type ThemeSurfaceColors,
 } from '@memex/core';
-import { updateThemeColorMeta, updateThemedFavicon } from './favicon';
+import { updateThemeColorMeta } from './favicon';
 
 /* Applies the canvas swatch to the page; the colour maths lives in @memex/core (tokens/color.ts). */
 
@@ -74,8 +73,6 @@ export function applyCanvasColor(colorId: CanvasColorId): void {
   }
   applyThemeSurfaceColors(surfaces);
 
-  const stops = getCanvasGradientStops(baseColor, dark);
-  updateThemedFavicon(stops.top, stops.base, dark);
   updateThemeColorMeta(pocketBg);
 }
 

@@ -8,6 +8,12 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-17 · Hypergarden web exploration
+
+**Branch exploration.** One workspace puts Everything, Timeline and To-Read together. The layers button reveals recent decks in place. Manage decks keeps the existing addresses, sharing and editing tools available. The builder still replaces the deck filter when open.
+
+**Choices the owner can reverse.** To-Read uses a `to-read` marker in `links.lists`, exported by the vault with the other labels. It sorts by original save date, newest first. Mark read removes only that marker. Density follows the device. The web editor uses a 704px writing column, with ⌘/Ctrl S to save immediately and ⌘/Ctrl Enter to save and close. The web brand changes independently of integration identifiers, the signed Shortcut and installed extension.
+
 ## 2026-12-13 · Milestone B1: link content
 
 A card says what was saved. A post's words (X) or the start of a page's readable text is fetched once, in the background after the save, kept on the link (`excerpt`, `content_meta`, `content_status`, `content_fetched_at`), shown on the card and searched. Saves stay instant. The whole model: [`link-content.md`](link-content.md).

@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { readingAction } from './readingAction';
 import { Check, Copy, ExternalLink, Layers, MoreHorizontal, Plus } from 'lucide-react';
 import {
   type LinkWithTag,
@@ -236,6 +237,7 @@ const LinkMemoryCardBase = ({
           label="Card actions"
           align="end"
           entries={[
+            readingAction(link),
             {
               id: 'open-bg',
               label: 'Open in background',

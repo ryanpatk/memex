@@ -223,7 +223,17 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
   // then a document column on paper
   const label = labelFor(itemKey('note', note.id));
   return (
-    <article className="mc-note" aria-label={title.trim() || 'Untitled note'}>
+    <article className="mc-note" onKeyDownCapture={(event) => {
+      if (event.nativeEvent.isComposing || !(event.metaKey || event.ctrlKey)) return;
+      if (event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        flush();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        handleBack();
+      }
+    }} aria-label={title.trim() || 'Untitled note'}>
       <header
         className={`mc-note-band${label.name ? '' : ' is-unfiled'}`}
         style={label.color ? ({ '--c': label.color } as React.CSSProperties) : undefined}
@@ -244,7 +254,7 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
             </button>
           )}
         />
-        <button type="button" className="mc-rb is-small" onClick={handleBack} aria-label={`Close note, back to ${backLabel}`}>
+        <button type="button" className="mc-rb is-small" onClick={handleBack} aria-keyshortcuts="Meta+Enter Control+Enter" title="Close note (⌘/Ctrl Enter)" aria-label={`Close note, back to ${backLabel}`}>
           <X aria-hidden="true" />
         </button>
       </header>

@@ -1,3 +1,4 @@
+import { readingAction } from './readingAction';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowUpRight,
@@ -283,6 +284,7 @@ const OpenCardSheet = ({
                 align="start"
                 entries={[
                   { id: 'bg', label: 'Open in background', icon: <ExternalLink />, onSelect: openInBackground },
+                  readingAction(link),
                   { id: 'copy', label: 'Copy link', icon: <Copy />, onSelect: () => void copy() },
                   {
                     id: 'pin',

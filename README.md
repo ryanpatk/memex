@@ -1,4 +1,6 @@
-# memex
+# Hypergarden
+
+This branch explores the Hypergarden web app. Use the layers button to browse decks, or choose **Add to To-Read** from a link’s menu. Existing integrations and package names retain their memex identifiers.
 
 **The bookmark manager you wish you had, and a portable web context.** Save anything in about two seconds and find it in about ten; open a project's links together as tabs from any browser, even one you aren't signed in to (**decks**, with private read-only share links). **Everything** is one searchable view of every card and is home on every device; **decks** are the only way to organise, and making one takes a key (a deck follows a search, or holds what you picked by hand). Jots, notes and tasks are kinds of card, and Everything's Timeline layout shows them in time order with a composer. Captures arrive from the web app (installed on a phone, it's the main client), the iPhone app and its share sheet, a Chrome extension (including X bookmarks, Pinterest saves and YouTube likes), and AI agents over MCP, all in the Memory Cards design (big cards, few options). Everything can be exported as a plain Markdown vault you own.
 

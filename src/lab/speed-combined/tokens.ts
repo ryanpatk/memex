@@ -41,8 +41,8 @@ export interface Theme {
 
 export const LIGHT: Theme = {
   name: 'Light',
-  bg: '#f4f5f7',
-  surface: '#ffffff',
+  bg: '#f2f3f5',
+  surface: '#fafbfd',
   ink: '#111317',
   ink2: '#464d59',
   ink3: '#4f5662',
@@ -59,17 +59,17 @@ export const LIGHT: Theme = {
 
 export const DARK: Theme = {
   name: 'Dark',
-  bg: '#0a0b0e',
-  surface: '#111317',
+  bg: '#111318',
+  surface: '#181b21',
   ink: '#f1f3f6',
   ink2: '#adb4c0',
   ink3: '#99a0ac',
   blue: '#1a4fff',
   blueHover: '#3362ff',
   bluePress: '#0f44e6',
-  blueInk: '#7091ff',
+  blueInk: '#87a5ff',
   blueTint: '#101f4a',
-  blueLine: '#7091ff',
+  blueLine: '#87a5ff',
   ok: '#4fd39a',
   warn: '#f0b45a',
   err: '#ff8a92',

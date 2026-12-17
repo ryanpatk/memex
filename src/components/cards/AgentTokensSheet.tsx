@@ -63,7 +63,7 @@ const AgentTokensSheet = ({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <>
       <Sheet titleSize="h2" open={open} onClose={onClose} title="Agent tokens" width={760}>
-        <p className="mc-body mc-sheet-lede">Let an agent read or write your memex over MCP.</p>
+        <p className="mc-body mc-sheet-lede">Let an agent read or write your Hypergarden over MCP.</p>
         <CopyRow value={MCP_ENDPOINT} label="MCP server URL" copyLabel="Copy URL" />
         <div aria-live="polite" className="mc-token-live">
           {notice && <p className="mc-lab">{notice}</p>}
@@ -194,7 +194,7 @@ export const NewAgentTokenSheet = ({ open, onClose, create }: NewAgentTokenSheet
         }
       >
         <p className="mc-body mc-sheet-lede">
-          Copy the token for “{fresh.name}” now. It won’t be shown again; memex keeps only a hash of it.
+          Copy the token for “{fresh.name}” now. It won’t be shown again; Hypergarden keeps only a hash of it.
         </p>
         <CopyRow value={fresh.token} label={`Token for ${fresh.name}`} />
         <p className="mc-lab mc-token-foot">

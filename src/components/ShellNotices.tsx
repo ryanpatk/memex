@@ -9,7 +9,7 @@ import { notices } from '../utils/notices';
 import { FeedbackToast } from './ui';
 
 /**
- * Changes that haven't reached the server: waiting (memex tries again by
+ * Changes that haven't reached the server: waiting (Hypergarden tries again by
  * itself; nothing is lost) or refused, which need you. Says nothing while
  * saving goes as usual, or while the offline line already says it.
  */
@@ -64,7 +64,7 @@ const SyncLine = ({ online }: { online: boolean }) => {
 };
 
 /**
- * What the signed-in shell says on every page: “memex has been updated ·
+ * What the signed-in shell says on every page: “Hypergarden has been updated ·
  * Reload” when a newer build is live than the one this tab runs
  * (hooks/useNewerDeploy), a toast for a change the server refused
  * (data/changes.ts → `notices`), a small, non-blocking line while the browser
@@ -93,7 +93,7 @@ const ShellNotices = () => {
         <SyncLine online={online} />
         {newerDeploy && (
           <div className="mc-update" role="status">
-            <span>memex has been updated.</span>
+            <span>Hypergarden has been updated.</span>
             <button type="button" className="mc-btn is-small is-primary" onClick={() => window.location.reload()}>
               Reload
             </button>

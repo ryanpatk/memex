@@ -12,6 +12,8 @@ import router from './router';
 // Memory Cards (design/memory-cards): after the base styles and the pages'
 // own, so its rules win the cascade
 import './styles/cards';
+import './lab/speed-combined';
+import './styles/hypergarden.css';
 import { repositoryConfigError } from './data/repository';
 import MissingEnv from './components/MissingEnv';
 import { RouterProvider } from 'react-router-dom';

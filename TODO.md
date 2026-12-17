@@ -2,6 +2,10 @@
 
 Working checklist to keep memex moving. Updated 2026-12-13 (Milestone B1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
 
+## Hypergarden web exploration
+
+- [x] Add a collapsible deck rail, To-Read with Undo, a focused Markdown editor and the cool e-ink theme. See [decisions](docs/DECISIONS.md#2026-12-17--hypergarden-web-exploration). Local verification only.
+
 ## 📝 Link content (Milestone B1, built 2026-12-13)
 
 What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → “Milestone B1: link content”.
