@@ -21,6 +21,7 @@ export interface SendOptions {
 const LINK_COLUMNS = [
   'url', 'title', 'description', 'favicon_url', 'preview_image_url', 'source', 'source_id', 'lists', 'captured_by', 'captured_client', 'url_key', 'order_index', 'created_at',
   'excerpt', 'content_meta', 'content_status', 'content_fetched_at',
+  'to_read_at', 'read_at',
 ] as const;
 
 const only = (fields: Record<string, unknown>, columns: readonly string[]) =>

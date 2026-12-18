@@ -68,6 +68,30 @@ const detailsOf = (page: PageDetails): UpdateLinkData => ({
 const contentOf = (page: PageDetails | null, row: LinkWithTag | undefined): UpdateLinkData =>
   contentFromScrape(page as ScrapedContent | null, { now: new Date().toISOString(), fetchedBy: 'app', previous: row });
 
+const sameValue = (a: unknown, b: unknown) => {
+  if (a === b) return true;
+  if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+};
+
+/**
+ * Preview fields the row still doesn't show. A create that was confirmed
+ * from the placeholder (the page answered while that request was in flight,
+ * or the saved row came back without the picture) leaves these empty; the
+ * fill writes them. A field the row already has is left out, so a title you
+ * typed and a preview already stored are not sent again.
+ */
+export const previewGap = (row: LinkWithTag, patch: UpdateLinkData): UpdateLinkData => {
+  const gap: UpdateLinkData = {};
+  (Object.keys(patch) as (keyof UpdateLinkData)[]).forEach((key) => {
+    const next = patch[key];
+    if (next == null || next === '') return;
+    if (sameValue(row[key as keyof LinkWithTag], next)) return;
+    (gap as Record<string, unknown>)[key] = next;
+  });
+  return gap;
+};
+
 export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = (run) => void setTimeout(run, 0) }: LinkSavePorts) => {
   let owner: string | null = null;
   /** Links saved since the page opened → when, while their details may still be on the way. */
@@ -77,6 +101,8 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
   const reading = new Map<string, Promise<void>>();
   /** Links whose page has answered. */
   const answered = new Set<string>();
+  /** What the page said, so a confirmed row that came back without it can be filled. */
+  const scraped = new Map<string, UpdateLinkData>();
 
   /** Read the page and show what it says. */
   const read = (id: string, url: string): Promise<void> => {
@@ -96,8 +122,11 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
             return;
           }
           answered.add(id);
-          // One quiet change: the details and what the page says, no “updated” bump, no list read again
-          if (!links() || row) changes.update('links', id, { ...found, ...contentOf(page, row) }, { quiet: true, hold: true });
+          const patch = { ...found, ...contentOf(page, row) };
+          scraped.set(id, patch);
+          // One quiet change: the details and what the page says, no “updated” bump, no list read again.
+          // Held until the link itself is on the server, and shown all the same.
+          if (!links() || row) changes.update('links', id, patch, { quiet: true, hold: true });
         });
       reading.set(id, work);
     }
@@ -110,15 +139,20 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
       await read(id, url);
       const waiting = changes.view('links').some((change) => change.key === id && change.kind === 'update');
       if (waiting) changes.release('links', id);
-      // Nothing to store (the page said nothing, or said it before the link was
-      // sent): still written, the same URL, so it keeps its place among the others
+      // Nothing still held (the page said it before the link was sent, and
+      // that create may have been stored without it): write whatever the row
+      // doesn't show yet. The URL goes too, so the link keeps its place.
       else {
         const row = links()?.find((link) => link.id === id);
+        const patch = scraped.get(id);
+        const gap = row && patch ? previewGap(row, patch) : null;
+        if (row && gap && Object.keys(gap).length) changes.update('links', id, { url, ...gap }, { quiet: true });
         // Asked twice and no answer: marked failed (it stays so until a later retry; docs/link-content.md)
-        if (row) changes.update('links', id, { url, ...(answered.has(id) ? {} : contentOf(null, row)) }, { quiet: true });
+        else if (row) changes.update('links', id, { url, ...(answered.has(id) ? {} : contentOf(null, row)) }, { quiet: true });
       }
       answered.delete(id);
       reading.delete(id);
+      scraped.delete(id);
       toFill.delete(id);
       fills?.remove(id);
     });
@@ -198,5 +232,8 @@ export const createLinkSaves = ({ changes, scrape, links, fills, newId, defer = 
 
     /** Resolves when every page read so far is dealt with (tests). */
     settled: () => order,
+
+    /** This visit is still reading the page. An external pending row is not. */
+    filling: (id: string) => toFill.has(id),
   };
 };

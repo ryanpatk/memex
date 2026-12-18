@@ -9,11 +9,13 @@ import {
   linksAsMarkdown,
   linksAsText,
   openableUrl,
-  readingList,
+  readItems,
+  toReadItems,
+  toReadSnapshot,
   type Density,
   type LinkWithTag,
 } from '@memex/core';
-import { setRead, setToRead } from '../../data/writes';
+import { markLinkRead, markLinkUnread, removeFromRead, restoreToRead } from '../../data/toRead';
 import { openAll, openOne } from '../../utils/openAll';
 import { dragAttrs } from '../../utils/itemDrag';
 import { setDeviceDensity } from '../../utils/density';
@@ -24,7 +26,7 @@ import { ToggleGroup } from '../cards/Controls';
 interface ToReadViewProps {
   /** The links the search and chips show: the reading list is the ones on it. */
   links: readonly LinkWithTag[];
-  /** Every link, to tell “nothing on the list” from “nothing matches the search”. */
+  /** How many links are on the list before the search (useToRead), to tell “nothing on the list” from “nothing matches”. */
   allCount: number;
   searching: boolean;
   density: Density;
@@ -40,12 +42,14 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * To-Read (design/hypergarden/README.md → To-Read): the signed-in reading
  * list, drawn as a shared deck is (SharedDeckPage: `mc-deck-head`, numbered
  * `mc-deck-rows`, Open tabs, Copy links, density), in Everything's canvas
- * when `?show=read`. A link is on it when its `lists` holds `to-read` (core
- * toRead.ts); marking it read keeps it below, under Read, until it is taken
- * off. Every change is instant (data/writes.ts) and taking one off has Undo.
+ * when `?show=read`. A link is on it while `to_read_at` is set and `read_at`
+ * isn't (core toRead.ts, docs/to-read.md), oldest addition first; marking it
+ * read keeps it below, under Read, until it is taken off. Every change is
+ * instant (data/toRead.ts), and each puts both fields back on Undo.
  */
 const ToReadView = ({ links, allCount, searching, density, onDetails, flash, dismiss }: ToReadViewProps) => {
-  const { unread, read } = useMemo(() => readingList(links), [links]);
+  const unread = useMemo(() => toReadItems(links), [links]);
+  const read = useMemo(() => readItems(links), [links]);
   const n = unread.length;
   const work = density !== 'cozy';
 
@@ -58,30 +62,30 @@ const ToReadView = ({ links, allCount, searching, density, onDetails, flash, dis
     }
   };
 
-  const markRead = (link: LinkWithTag, next: boolean) => {
-    setRead(link.id, next);
-    cue(next ? 'confirm' : 'move');
-    flash(next ? 'Marked read.' : 'Back on the list.', {
+  const undo = (link: LinkWithTag) => {
+    const before = toReadSnapshot(link);
+    return {
       label: 'Undo',
       onClick: () => {
-        setRead(link.id, !next);
+        restoreToRead(link.id, before);
         dismiss();
       },
-    });
+    };
+  };
+
+  const markRead = (link: LinkWithTag, next: boolean) => {
+    const action = undo(link);
+    if (next) markLinkRead(link.id);
+    else markLinkUnread(link.id);
+    cue(next ? 'confirm' : 'move');
+    flash(next ? 'Marked read.' : 'Back on the list.', action);
   };
 
   const takeOff = (link: LinkWithTag) => {
-    const wasRead = read.includes(link);
-    setToRead([link.id], false);
+    const action = undo(link);
+    removeFromRead(link.id);
     cue('dismiss');
-    flash('Taken off To-Read. It stays in Everything.', {
-      label: 'Undo',
-      onClick: () => {
-        if (wasRead) setRead(link.id, true);
-        else setToRead([link.id], true);
-        dismiss();
-      },
-    });
+    flash('Taken off To-Read. It stays in Everything.', action);
   };
 
   const open = (event: MouseEvent<HTMLAnchorElement>, link: LinkWithTag) => {
@@ -178,7 +182,7 @@ const ToReadView = ({ links, allCount, searching, density, onDetails, flash, dis
           {n === 0 ? (
             <p className="mc-body mc-deck-empty">All read. What you’ve read stays below until you take it off.</p>
           ) : (
-            <ol className="mc-deck-rows" aria-label="To read, newest first">
+            <ol className="mc-deck-rows" aria-label="To read, oldest addition first">
               {unread.map((link, index) => row(link, index, false))}
             </ol>
           )}

@@ -283,17 +283,30 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
 
     update: async (id: string, updates: UpdateLinkData): Promise<Link> => {
       const run = (values: UpdateLinkData) => client.from('links').update(values).eq('id', id).select().single()
-      const { data, error } = await run(updates)
-      if (error && 'pin_position' in updates && getErrorMessage(error).includes('pin_position')) {
-        // The pin-order migration (20261118120000) isn't applied: pin without a place
-        const rest: UpdateLinkData = { ...updates }
-        delete rest.pin_position
-        const retry = await run(rest)
-        if (retry.error) throw retry.error
-        return retry.data
+      // Columns a database may not have yet. Writing the rest keeps every
+      // other save working before that migration is applied.
+      const OPTIONAL = ['pin_position', 'to_read_at', 'read_at'] as const
+      let values = updates
+      for (let attempt = 0; attempt < OPTIONAL.length; attempt++) {
+        const { data, error } = await run(values)
+        if (!error) return data
+        const message = getErrorMessage(error)
+        const missing = OPTIONAL.filter((column) => column in values && message.includes(column))
+        if (!missing.length) throw error
+        const rest: UpdateLinkData = { ...values }
+        missing.forEach((column) => delete rest[column])
+        // The write was only those columns, and this database doesn't have
+        // them yet. Nothing else to send; the optimistic row keeps the fields.
+        if (Object.keys(rest).length === 0) {
+          const current = await client.from('links').select('*').eq('id', id).single()
+          if (current.error) throw current.error
+          return current.data
+        }
+        values = rest
       }
-      if (error) throw error
-      return data
+      const last = await run(values)
+      if (last.error) throw last.error
+      return last.data
     },
 
     delete: async (id: string): Promise<void> => {

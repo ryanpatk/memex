@@ -205,6 +205,25 @@
   -webkit-line-clamp: 2;
   min-height: 62.4px;
 }
+/*
+ * The preview arrived after the card was drawn (data-preview-arrived).
+ * Opacity and contrast only: the layout has already snapped, and this
+ * settles it. No width, height or transform. Reduced motion plays nothing.
+ */
+@keyframes mc-eink-settle {
+  0% { opacity: 0.62; filter: contrast(0.86) grayscale(0.4); }
+  40% { opacity: 0.84; filter: contrast(1.08) grayscale(0.12); }
+  70% { opacity: 0.96; filter: contrast(0.96) grayscale(0); }
+  100% { opacity: 1; filter: none; }
+}
+.mc-card[data-preview-arrived='true'] {
+  animation: mc-eink-settle 160ms steps(4, end) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-card[data-preview-arrived='true'] {
+    animation: none;
+  }
+}
 .mc-card-fav img.is-picture {
   width: 100%;
   height: 100%;

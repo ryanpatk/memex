@@ -1,55 +1,50 @@
 /**
- * To-Read: the signed-in reading list (design/hypergarden/README.md → To-Read).
+ * To-Read, the owner's reading list (docs/to-read.md).
  *
- * No new table: a link is on the list when its `lists` (the column capture
- * already keeps, migration 20261101120000) holds `to-read`, and it has been
- * read when it also holds `read`. Every other entry in `lists` (a source's
- * 'bookmarked', 'saved', 'liked') is left as it was. Pure, so the web app,
- * memex-api and the fixtures agree.
+ * Two nullable timestamps on a link, not `lists` (that column is which of
+ * the source's lists held it: bookmarked, saved, liked). A missing value —
+ * a row from before the migration, or a database that doesn't have the
+ * columns yet — is the same as NULL.
  */
-import type { LinkWithTag } from './types';
 
-export const TO_READ_LIST = 'to-read';
-export const READ_LIST = 'read';
-
-type Listed = { lists?: string[] | null };
-
-/** On the reading list, read or not. */
-export const isToRead = (link: Listed): boolean => Boolean(link.lists?.includes(TO_READ_LIST));
-
-/** On the reading list and marked read. */
-export const isRead = (link: Listed): boolean => isToRead(link) && Boolean(link.lists?.includes(READ_LIST));
-
-const without = (lists: readonly string[], ...names: string[]) => lists.filter((name) => !names.includes(name));
-
-/** `lists` with the link put on (unread) or taken off the reading list. Taking it off forgets that it was read. */
-export const withToRead = (lists: readonly string[] | null | undefined, on: boolean): string[] => {
-  const rest = without(lists ?? [], TO_READ_LIST, READ_LIST);
-  return on ? [...rest, TO_READ_LIST] : rest;
-};
-
-/** `lists` with the link marked read or unread. Marking it read puts it on the list if it wasn't. */
-export const withRead = (lists: readonly string[] | null | undefined, read: boolean): string[] => {
-  const rest = without(lists ?? [], TO_READ_LIST, READ_LIST);
-  return read ? [...rest, TO_READ_LIST, READ_LIST] : [...rest, TO_READ_LIST];
-};
-
-export interface ReadingList {
-  /** Still to read: newest saved first. */
-  unread: LinkWithTag[];
-  /** Read, kept below until taken off: newest saved first. */
-  read: LinkWithTag[];
+export interface ToReadFields {
+  to_read_at?: string | null;
+  read_at?: string | null;
 }
 
-const newestFirst = (a: LinkWithTag, b: LinkWithTag) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id);
+/** On the open list: added, and not marked read since. */
+export const isOnToRead = (link: ToReadFields): boolean => Boolean(link.to_read_at) && !link.read_at;
 
-/** The reading list from any links (the ones a search shows, or all of them). */
-export const readingList = (links: readonly LinkWithTag[]): ReadingList => {
-  const unread: LinkWithTag[] = [];
-  const read: LinkWithTag[] = [];
-  for (const link of links) {
-    if (!isToRead(link)) continue;
-    (isRead(link) ? read : unread).push(link);
-  }
-  return { unread: unread.sort(newestFirst), read: read.sort(newestFirst) };
+/** The fields a To-Read action writes. `at` is an ISO time. */
+export const toReadChange = (action: 'add' | 'remove' | 'read', at: string): ToReadFields => {
+  if (action === 'add') return { to_read_at: at, read_at: null };
+  if (action === 'remove') return { to_read_at: null };
+  return { read_at: at };
 };
+
+/**
+ * The open list, oldest addition first: the first thing you added is #1.
+ * Links with no `to_read_at`, and ones already marked read, are left out.
+ */
+export const toReadItems = <T extends ToReadFields>(links: readonly T[]): T[] =>
+  links
+    .filter(isOnToRead)
+    .sort((a, b) => (a.to_read_at! < b.to_read_at! ? -1 : a.to_read_at! > b.to_read_at! ? 1 : 0));
+
+/** Was on To-Read and has been marked read, and not taken off since. */
+export const isReadFromList = (link: ToReadFields): boolean => Boolean(link.to_read_at) && Boolean(link.read_at);
+
+/**
+ * What a list has read, kept below the open list until taken off: newest
+ * read first. A read time on a link no longer on the list is history only.
+ */
+export const readItems = <T extends ToReadFields>(links: readonly T[]): T[] =>
+  links
+    .filter(isReadFromList)
+    .sort((a, b) => (a.read_at! < b.read_at! ? 1 : a.read_at! > b.read_at! ? -1 : 0));
+
+/** The two fields as they stand, so an Undo can put them back exactly. */
+export const toReadSnapshot = (link: ToReadFields): Required<ToReadFields> => ({
+  to_read_at: link.to_read_at ?? null,
+  read_at: link.read_at ?? null,
+});

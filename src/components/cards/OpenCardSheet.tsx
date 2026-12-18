@@ -23,14 +23,14 @@ import {
   contentSourceLabel,
   getLinkTitle,
   hostOf,
-  isToRead,
+  isOnToRead,
   isXPost,
   linkCardTitle,
   linkContentMeta,
   relativeTime,
 } from '@memex/core';
 import { Avatar, Linkified } from './PostParts';
-import { setToRead } from '../../data/writes';
+import { toggleToRead } from '../../data/toRead';
 import { postDate, shortDate } from '../../utils/postDates';
 import { useProfiles } from '../../hooks/useProfiles';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
@@ -109,7 +109,7 @@ const OpenCardSheet = ({
   if (current && current !== last) setLast(current);
   const link = current ?? last;
   // On the To-Read reading list (core toRead.ts); the row updates the moment it's pressed
-  const onReadingList = Boolean(link && isToRead(link));
+  const onReadingList = Boolean(link && isOnToRead(link));
   const [editing, setEditing] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const openRef = useRef<HTMLAnchorElement>(null);
@@ -289,7 +289,7 @@ const OpenCardSheet = ({
                 aria-pressed={onReadingList}
                 aria-label={onReadingList ? 'On To-Read' : 'Add to To-Read'}
                 onClick={() => {
-                  setToRead([link.id], !onReadingList);
+                  toggleToRead(link.id);
                   cue(onReadingList ? 'dismiss' : 'confirm');
                   onFeedback(onReadingList ? 'Taken off To-Read.' : 'Added to To-Read.');
                 }}

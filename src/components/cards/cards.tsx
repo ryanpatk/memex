@@ -105,9 +105,10 @@ const HOLD_MS = 120_000;
  * Cards lead with what was saved (docs/link-content.md). A post on X is its
  * author line, its words, its own picture and the post it quotes; an
  * author's avatar is never the picture. A page shows the first of its
- * readable text under the title. A card whose words arrive while it is on
- * screen keeps the size it had (its words clamp to the lines it reserved),
- * so nothing moves; it takes its full size the next time it is drawn.
+ * readable text under the title. A card drawn while its words were on the
+ * way keeps that text box (so the words filling in don't move the grid).
+ * The picture, title and favicon show the moment they arrive: the layout
+ * snaps, then the card settles (data-preview-arrived).
  */
 const LinkMemoryCardBase = ({
   link,
@@ -129,15 +130,15 @@ const LinkMemoryCardBase = ({
   const text = cardText(link);
   // Just saved, its words on their way (a row left pending long ago isn't waiting for anything)
   const waiting = link.content_status === 'pending' && Date.now() - Date.parse(link.created_at) < HOLD_MS;
-  // Drawn while its words were on their way: it keeps that size (see above)
+  // Drawn while its words were on their way: the text box keeps that size (see above)
   const [held] = useState(waiting);
   const post = isXPost(link) && Boolean(text || waiting);
   const title = (post && postTitle(link)) || getLinkTitle(link);
   const isNew = useJustSaved(link.save_state);
-  // A held card keeps the shape it was drawn with: a picture that arrives shows small, in the favicon block
-  const imageUrl = withPicture && !held ? (cardPicture(link) ?? '') : '';
-  const heldPicture = withPicture && held && !post ? cardPicture(link) : null;
-  const [heldPictureFailed, setHeldPictureFailed] = useState(false);
+  // The picture shows as soon as it exists, including on a card that was drawn waiting
+  const imageUrl = withPicture ? (cardPicture(link) ?? '') : '';
+  // Preview content landed after the card was drawn waiting: the e-ink settle
+  const previewArrived = held && !waiting;
   const [more, setMore] = useState(false);
   const meta = useMemo(() => linkLabelMeta(link), [link]);
   const siteBrand = useMemo(() => siteBrandOf(link), [link]);
@@ -148,7 +149,8 @@ const LinkMemoryCardBase = ({
     imageUrl && loadedImageUrls.has(imageUrl) ? imageUrl : null,
   );
   const loaded = Boolean(imageUrl && (loadedUrl === imageUrl || loadedImageUrls.has(imageUrl)));
-  const [faviconFailed, setFaviconFailed] = useState(false);
+  const [failedFavicon, setFailedFavicon] = useState<string | null>(null);
+  const faviconFailed = failedFavicon != null && failedFavicon === link.favicon_url;
 
   const reveal = useCallback(
     (img: HTMLImageElement) => {
@@ -301,7 +303,7 @@ const LinkMemoryCardBase = ({
   };
 
   if (post) {
-    const quoted = held ? undefined : linkContentMeta(link)?.quoted;
+    const quoted = linkContentMeta(link)?.quoted;
     const long = variant === 'timeline' && !held && roughLines(text) > TIMELINE_LINES;
     const postTextNode = text ? (
       <span className="mc-post-text" dir="auto">
@@ -314,6 +316,7 @@ const LinkMemoryCardBase = ({
       <MemoryCard
         {...shared}
         kind="post"
+        previewArrived={previewArrived}
         className={`${held ? 'is-held' : ''}${imageUrl ? ' has-pic' : ''}${more ? ' is-open' : ''}`}
         rootRef={imageUrl ? holdRef : undefined}
         title={title}
@@ -349,10 +352,8 @@ const LinkMemoryCardBase = ({
   const description = rawDescription && rawDescription !== says ? rawDescription : '';
   const top = picture ?? (
     <span className="mc-card-fav" aria-hidden="true">
-      {heldPicture && !heldPictureFailed ? (
-        <img className="is-picture" src={heldPicture} alt="" decoding="async" onError={() => setHeldPictureFailed(true)} />
-      ) : link.favicon_url && !faviconFailed ? (
-        <img src={link.favicon_url} alt="" width={28} height={28} decoding="async" onError={() => setFaviconFailed(true)} />
+      {link.favicon_url && !faviconFailed ? (
+        <img src={link.favicon_url} alt="" width={28} height={28} decoding="async" onError={() => setFailedFavicon(link.favicon_url ?? null)} />
       ) : (
         host.slice(0, 1).toUpperCase()
       )}
@@ -364,6 +365,7 @@ const LinkMemoryCardBase = ({
       {...shared}
       metaDate={shortDate(link.created_at)}
       kind={imageUrl ? 'picture' : 'link'}
+      previewArrived={previewArrived}
       className={`${says || (held && !isXPost(link)) ? 'has-says' : ''}${held ? ' is-held' : ''}`}
       rootRef={imageUrl ? holdRef : undefined}
       title={title}

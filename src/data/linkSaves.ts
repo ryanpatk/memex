@@ -29,6 +29,9 @@ onLinkSaved.run = saves.onSaved;
 /** Save a link: on screen at once, sent behind it. */
 export const saveLink = saves.save;
 
+/** True while this visit is still reading that link's page. */
+export const isLinkFill = (id: string) => saves.filling(id);
+
 export const fetchLinks = saves.fetch;
 
 /** Whose changes are shown and sent (SessionContext). */

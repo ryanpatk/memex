@@ -27,12 +27,29 @@ html:root[data-hg] {
     opacity: 1;
   }
 }
+/* A saved link's preview arriving: the panel refreshes, faint and grey to full ink */
+@keyframes hg-eink-arrive {
+  from {
+    opacity: 0.38;
+    filter: contrast(0.8) grayscale(0.5);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
 @keyframes hg-eink-clear {
   from {
     opacity: 0.16;
   }
   to {
     opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-hg] .mc-card[data-preview-arrived='true'] {
+    animation: none;
   }
 }
 
@@ -53,6 +70,13 @@ html:root[data-hg] {
       opacity: 0;
       animation: hg-eink-clear var(--hg-settle) var(--hg-settle-steps) both;
     }
+  }
+  /* A saved link's preview arriving live (cards.tsx sets data-preview-arrived
+     on a card drawn while waiting, once its title, picture or words land; it
+     replaces content.css's mc-eink-settle). The layout has already snapped:
+     four steps of opacity and contrast, the same beat as every other settle */
+  html:root[data-hg] .mc-card[data-preview-arrived='true'] {
+    animation: hg-eink-arrive var(--hg-settle) var(--hg-settle-steps) both;
   }
   /* A card's picture arriving (cards.tsx adds is-loaded once decoded): the same few steps, not a fade */
   html:root[data-hg] .mc-card-pic {

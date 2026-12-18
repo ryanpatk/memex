@@ -578,6 +578,8 @@ function renderLink(item, model, assets) {
     contentMeta: contentMetaOf(link.content_meta),
     contentStatus: link.content_status ?? undefined,
     contentFetched: link.content_fetched_at ?? undefined,
+    toReadAt: link.to_read_at ?? undefined,
+    readAt: link.read_at ?? undefined,
     image: preview?.status === 'ok' ? preview.file : undefined,
     imageUrl: link.preview_image_url ?? undefined,
     favicon: favicon?.status === 'ok' ? favicon.file : undefined,

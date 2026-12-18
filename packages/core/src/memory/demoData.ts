@@ -65,15 +65,14 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
   const X = favicon('X', 260);
   const P = favicon('P', 20);
   const Y = favicon('▶', 25);
-  const TO_READ_IDS = ['ln-2', 'ln-6', 'ln-10', 'ln-14', 'ln-19'];
   const GLOBAL_PINS = ['ln-6', 'ln-10', 'ln-4', 'ln-11', 'ln-15', 'ln-19', 'ln-21'];
   const seeds: Seed[] = [
     { id: 'ln-1', at: 2 * HOUR, url: 'https://www.pinterest.com/pin/880453', source: 'pinterest:save', title: 'Warm oak open shelving over a zellige backsplash', favicon_url: P, preview_image_url: picture(70, 40, 'grid', 1.4) },
     { id: 'ln-2', at: 3 * HOUR, url: 'https://x.com/softhardware/status/1852', source: 'x:bookmark', title: 'Interfaces should feel like objects you can pick up, not paper you squint at', description: 'A thread on tactile UI, with examples from late-2000s console menus.', favicon_url: X },
     { id: 'ln-3', at: 5 * HOUR, url: 'https://www.youtube.com/watch?v=joinery01', title: 'How Japanese joinery holds a house together without nails', favicon_url: Y, preview_image_url: picture(55, 30, 'arch', 0.5625) },
-    { id: 'ln-4', at: 9 * HOUR, url: 'https://kyoto.travel/en/autumn-walks', title: 'Kyoto in autumn: a two-day walking route through Higashiyama', description: 'From Kiyomizu-dera down to Gion, with tea stops.', preview_image_url: picture(30, 15, 'hills', 0.66) },
+    { id: 'ln-4', at: 9 * HOUR, url: 'https://kyoto.travel/en/autumn-walks', title: 'Kyoto in autumn: a two-day walking route through Higashiyama', description: 'From Kiyomizu-dera down to Gion, with tea stops.', preview_image_url: picture(30, 15, 'hills', 0.66), to_read_at: ago(2 * HOUR) },
     { id: 'ln-5', at: 1 * DAY + 2 * HOUR, url: 'https://www.pinterest.com/pin/771022', source: 'pinterest:save', title: 'Terrazzo floor with brass inlay strips', favicon_url: P, preview_image_url: picture(85, 50, 'grid', 1.2) },
-    { id: 'ln-6', at: 1 * DAY + 6 * HOUR, url: 'https://calmtech.com/', title: 'Calm Technology: principles for tools that respect attention', description: 'Technology should require the smallest possible amount of attention.' },
+    { id: 'ln-6', at: 1 * DAY + 6 * HOUR, url: 'https://calmtech.com/', title: 'Calm Technology: principles for tools that respect attention', description: 'Technology should require the smallest possible amount of attention.', to_read_at: ago(1 * HOUR) },
     { id: 'ln-7', at: 2 * DAY, url: 'https://x.com/typecrit/status/1849', source: 'x:bookmark', title: 'The only three typeface pairings you need for product UI', favicon_url: X, preview_image_url: picture(260, 290, 'leaf', 0.75) },
     { id: 'ln-8', at: 2 * DAY + 5 * HOUR, url: 'https://www.youtube.com/watch?v=limeplaster', title: 'Plastering a lime wall, start to finish (no music)', favicon_url: Y, preview_image_url: picture(90, 70, 'sun', 0.5625) },
     { id: 'ln-9', at: 3 * DAY, url: 'https://www.pinterest.com/pin/662290', source: 'pinterest:save', title: 'Moss garden at Gio-ji, early morning', favicon_url: P, preview_image_url: picture(140, 160, 'leaf', 1.5) },
@@ -82,13 +81,13 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
     { id: 'ln-12', at: 5 * DAY, url: 'https://www.pinterest.com/pin/559108', source: 'pinterest:save', title: 'Paper lanterns over a long dining table', favicon_url: P, preview_image_url: picture(60, 25, 'sun', 1.3) },
     { id: 'ln-13', at: 6 * DAY, url: 'https://x.com/ceramicsdaily/status/1840', source: 'x:bookmark', title: 'Five celadon glaze recipes that actually work at cone 6', favicon_url: X, preview_image_url: picture(170, 190, 'arch', 1) },
     { id: 'ln-14', at: 8 * DAY, url: 'https://www.youtube.com/watch?v=wiimenu', title: 'Why the Wii menu still feels good: a design retrospective', favicon_url: Y, preview_image_url: picture(230, 250, 'grid', 0.5625) },
-    { id: 'ln-15', at: 10 * DAY, url: 'https://www.thisoldhouse.com/walls/lime-plaster-vs-drywall', title: 'Lime plaster vs. drywall: cost, feel and repair', preview_image_url: picture(75, 55, 'hills', 0.66) },
+    { id: 'ln-15', at: 10 * DAY, url: 'https://www.thisoldhouse.com/walls/lime-plaster-vs-drywall', title: 'Lime plaster vs. drywall: cost, feel and repair', preview_image_url: picture(75, 55, 'hills', 0.66), to_read_at: ago(5 * DAY), read_at: ago(1 * DAY) },
     { id: 'ln-16', at: 12 * DAY, url: 'https://www.pinterest.com/pin/448812', source: 'pinterest:save', title: 'Ryokan entry with a stone step and noren curtain', favicon_url: P, preview_image_url: picture(35, 20, 'arch', 1.45) },
     { id: 'ln-17', at: 15 * DAY, url: 'https://x.com/pmcraft/status/1830', source: 'x:bookmark', title: 'How I structure a portfolio case study in five slides', favicon_url: X },
     { id: 'ln-18', at: 20 * DAY, url: 'https://www.youtube.com/watch?v=brewratios', title: 'Pour-over: four brew ratios tasted side by side', favicon_url: Y, preview_image_url: picture(45, 30, 'sun', 0.5625) },
     { id: 'ln-19', at: 26 * DAY, url: 'https://www.japan-guide.com/e/e3900.html', title: 'Arashiyama bamboo grove: when to go to beat the crowds' },
     { id: 'ln-20', at: 34 * DAY, url: 'https://www.pinterest.com/pin/330017', source: 'pinterest:save', title: 'Fluted kitchen island in sage green against a lime plaster wall', favicon_url: P, preview_image_url: picture(150, 130, 'grid', 1.25) },
-    { id: 'ln-21', at: 45 * DAY, url: 'https://read.example.org/essays/the-desk', title: 'The desk as an instrument: notes on working memory', description: 'An essay on keeping thinking visible.' },
+    { id: 'ln-21', at: 45 * DAY, url: 'https://read.example.org/essays/the-desk', title: 'The desk as an instrument: notes on working memory', description: 'An essay on keeping thinking visible.', to_read_at: ago(20 * MINUTE) },
   ];
   // Posts and pages that say what was saved (Milestone B1, linkContent.ts).
   // Invented people and words; the avatar addresses are made up and load nothing.
@@ -135,8 +134,6 @@ export const createDemoData = (nowMs: number = Date.now()): MemoryData => {
     // Seven global pins, so the top bar shows five and “+2” (two placed by hand, the rest by name)
     is_super_favorite: GLOBAL_PINS.includes(rest.id),
     pin_position: rest.id === 'ln-10' ? 1 : rest.id === 'ln-6' ? 2 : null,
-    // A short reading list (To-Read): four to read, one already read
-    lists: rest.lists ?? (TO_READ_IDS.includes(rest.id) ? ['to-read'] : rest.id === 'ln-17' ? ['to-read', 'read'] : []),
   }));
 
   const notes: Note[] = [

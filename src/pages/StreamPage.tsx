@@ -6,7 +6,7 @@ import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
 import { saveLink } from '../data/linkSaves';
-import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, setToRead, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
+import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import { openAll } from '../utils/openAll';
 import SaveAsDeck from '../components/decks/SaveAsDeck';
 import DeckPicker from '../components/decks/DeckPicker';
@@ -44,8 +44,9 @@ import { postDate, shortDate } from '../utils/postDates';
 import NoteEditor from '../components/NoteEditor';
 import { FeedbackToast } from '../components/ui';
 import {
-  isToRead,
-  readingList,
+  isOnToRead,
+  toReadItems,
+  toReadSnapshot,
   LinkWithTag,
   NoteWithTags,
   type Profile,
@@ -154,6 +155,8 @@ import { useDeckData } from '../hooks/useDecks';
 import { useDeckColor } from '../hooks/useDeckColor';
 import { useItemCounts } from '../hooks/useItemCounts';
 import { useAllLinks } from '../hooks/useLinks';
+import { useToRead } from '../hooks/useToRead';
+import { addToRead, restoreToRead } from '../data/toRead';
 import { useAllNotes } from '../hooks/useNotes';
 import { useProfileLinkMembership } from '../hooks/useProfileLinks';
 import { usePins } from '../hooks/usePins';
@@ -569,7 +572,8 @@ const StreamPage = () => {
   const filteredItems = useStableList(rawFilteredItems);
   /** The links the search shows, for the To-Read reading list. */
   const filteredLinks = useMemo(() => filteredItems.flatMap((item) => (item.type === 'link' ? [item.link] : [])), [filteredItems]);
-  const readCount = useMemo(() => readingList(filteredLinks).unread.length, [filteredLinks]);
+  const readCount = useMemo(() => toReadItems(filteredLinks).length, [filteredLinks]);
+  const toRead = useToRead();
 
   /* ---------- The search in the URL: chips, and the words once typing pauses ---------- */
 
@@ -2457,7 +2461,7 @@ const StreamPage = () => {
                   ) : (
                     <ToReadView
                       links={filteredLinks}
-                      allCount={allLinks?.length ?? 0}
+                      allCount={toRead.count}
                       searching={searching}
                       density={density}
                       onDetails={handleOpenLinkDetails}
@@ -2562,18 +2566,18 @@ const StreamPage = () => {
             onOpenAll={() => openLinks(selectedLinks, `${selectedLinks.length} selected`)}
             onToRead={() => {
               // Only the ones not on it yet, so Undo takes off just what this added
-              const ids = selectedLinks.filter((link) => !isToRead(link)).map((link) => link.id);
+              const added = selectedLinks.filter((link) => !isOnToRead(link)).map((link) => ({ id: link.id, before: toReadSnapshot(link) }));
               exitSelection();
-              if (!ids.length) {
+              if (!added.length) {
                 flash('Already on To-Read.');
                 return;
               }
-              setToRead(ids, true);
+              added.forEach(({ id }) => addToRead(id));
               cue('confirm');
-              flash(`Added ${ids.length} to To-Read.`, {
+              flash(`Added ${added.length} to To-Read.`, {
                 label: 'Undo',
                 onClick: () => {
-                  setToRead(ids, false);
+                  added.forEach(({ id, before }) => restoreToRead(id, before));
                   dismissToast();
                 },
               });

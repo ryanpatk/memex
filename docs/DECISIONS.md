@@ -10,14 +10,28 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ## 2026-12-17 · Hypergarden: the rebrand, one layout and To-Read
 
-memex becomes **Hypergarden** (a hyperlink, hypertext garden), in one look grown from the speed-combined lab: royal blue on cool e-ink paper, Inter and Geist Mono, 4/3/2/1 corners, one card edge. The whole design: [`design/hypergarden/README.md`](../design/hypergarden/README.md). Status: *default* (built on `hypergarden/opus-lead`, not deployed).
+memex becomes **Hypergarden** (a hyperlink, hypertext garden), in one look grown from the speed-combined lab: royal blue on cool e-ink paper, Inter and Geist Mono, 4/3/2/1 corners, one card edge. The whole design: [`design/hypergarden/README.md`](../design/hypergarden/README.md). Status: *default* (built on `hypergarden/opus-lead`, combined on `design/hypergarden`; not deployed).
 
 1. **The name changes where people read it, nowhere else.** Package names, storage keys, API paths, the domain and `wrangler.jsonc` keep `memex`. The iOS Shortcut keeps its installed name, “Save to memex”.
 2. **One layout.** The Decks page is retired: the top bar is Everything · Decks · To-Read, where Decks and To-Read are toggles that show part of Everything (`?show=decks,read`). `/decks` redirects to `/everything?show=decks`; `/decks/:id` stays a deck's page with the strip above it.
-3. **To-Read without a migration.** A link is on the reading list when `links.lists` holds `to-read` (and `read` once read), core `toRead.ts`. No count of what's waiting outside the list (Humane by default).
-4. **The e-ink transition.** A hard layout snap, then a ~140ms stepped settle; never an animated size or position.
+3. **To-Read is a part of Everything.** Its storage is the two timestamps in the entry below (`to_read_at`, `read_at`); a first cut that kept it in `links.lists` was replaced before it shipped. No count of what's waiting outside the list (Humane by default).
+4. **The e-ink transition.** A hard layout snap, then a ~140ms stepped settle; never an animated size or position. A preview arriving after a save (`data-preview-arrived`, below) uses the same settle.
 
 **Supersedes** “Keep the Memory Cards look” in `AGENTS.md` §2 for this branch: Hypergarden is the look; the label strip, pills and dots still carry a space's or deck's colour, and the no-colour-edge rule stands.
+
+---
+
+## 2026-12-17 · Live preview on save, and To-Read columns
+
+A saved link's preview shows on the card as the page answers, without a reload. To-Read is two timestamps, not a value in `lists`.
+
+**Why.** The card drawn while a save was still `pending` kept its first shape for good: the picture was parked in the favicon slot until the card was created again, which a refresh did. A row left `pending` by the Shortcut or the extension never updated until that same refresh. `links.lists` already means which of the source's lists held the link, and capture merges into it, so it can't also be the reading list or carry an order.
+
+### Default (an agent chose it; the owner can reverse it)
+
+1. **The text box still holds its size** when the words arrive, so that fill doesn't move the grid. **The picture shows the moment it exists**, and the card's height changes in one step. `data-preview-arrived="true"` then runs Hypergarden's e-ink settle (`src/styles/hypergarden/eink.css`: four steps of opacity and contrast, ~140ms), and nothing when `prefers-reduced-motion: reduce`.
+2. **Another client's pending row** is re-read every 4 seconds from 3 seconds of age until 2 minutes. A link this visit is filling is not re-read.
+3. **To-Read is `to_read_at` and `read_at`**, both nullable. The open list is oldest-first. Marking read keeps `to_read_at`. The migration is additive and was not applied to production. Detail and the hook contract: [`to-read.md`](to-read.md).
 
 ---
 

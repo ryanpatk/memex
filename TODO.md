@@ -1,6 +1,14 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-13 (Milestone B1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+Working checklist to keep memex moving. Updated 2026-12-17 (live preview, To-Read data) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+
+## Live preview and To-Read data (2026-12-17)
+
+- [x] **A saved link's preview shows without a reload.** The card drawn while the save was `pending` was keeping its first shape, so the picture stayed in the favicon slot until a refresh. It now shows as it arrives (`data-preview-arrived`), and a row left `pending` by another client is re-read for at most two minutes. `docs/link-content.md`.
+- [x] **To-Read data layer.** `to_read_at` / `read_at`, migration `20261217120000_add_to_read.sql` (additive, not applied). `useToRead`, `addToRead`, `removeFromRead`, `markLinkRead`, `toggleToRead`. `docs/to-read.md`.
+- [ ] **The owner:** apply the migration when you want To-Read to persist (backup first; it is not applied from this branch). The list UI is Hypergarden's To-Read view (below).
+
+## 📝 Link content (Milestone B1, built 2026-12-13)
 
 ## 📝 Link content (Milestone B1, built 2026-12-13)
 
@@ -24,7 +32,8 @@ What it is and every default: [`design/hypergarden/README.md`](design/hypergarde
 - [x] Look: royal blue on cool e-ink paper (`src/styles/hypergarden/`), WCAG AA checked by `tokens.test.ts`; the e-ink transition (`eink.css`, `utils/eink.ts`).
 - [x] Brand: the mark (a pixel sprout on a hyperlink's underline), wordmark, favicon, PNG icons, OG image, manifest, titles and user-facing words.
 - [x] One layout: Everything · Decks · To-Read; the deck strip; `/decks` and `/read` redirect; the builder's either/or rule kept.
-- [x] To-Read: `links.lists` holds `to-read` / `read` (core `toRead.ts`); from a card's sheet or a selection; mark read and take off with Undo.
+- [x] To-Read view on the `to_read_at` / `read_at` contract (`docs/to-read.md`); from a card's sheet or a selection; mark read, unread and take off with Undo; Copy links and Copy as Markdown.
+- [x] A saved link's preview arriving live settles in Hypergarden's e-ink steps (`data-preview-arrived`, `eink.css`).
 - [x] Notes editor: one column of paper, a quiet bar, mono save state, one blue focus line.
 - [ ] Owner: review on a phone, then decide whether to merge and deploy.
 - [ ] Later: To-Read in the iPhone app and memex-api's MCP tools; `is:toread` in the search; the extension's “Read later”.

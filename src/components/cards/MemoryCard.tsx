@@ -49,6 +49,11 @@ export interface MemoryCardProps {
   hideLabelStrip?: boolean;
   /** Ref for the root (picture cards hold their size while on screen). */
   rootRef?: (node: HTMLElement | null) => void;
+  /**
+   * The preview (title, picture, words) arrived after this card was drawn
+   * waiting. A hook for the e-ink settle; it does not change layout.
+   */
+  previewArrived?: boolean;
 }
 
 /**
@@ -84,6 +89,7 @@ const MemoryCard = ({
   onDoubleClick,
   hideLabelStrip = false,
   rootRef,
+  previewArrived = false,
 }: MemoryCardProps) => {
   const interactive = typeof onActivate === 'function';
 
@@ -132,6 +138,7 @@ const MemoryCard = ({
       aria-pressed={interactive && selectionMode ? selected : undefined}
       aria-label={ariaLabel}
       data-item-key={itemKey}
+      {...(previewArrived ? { 'data-preview-arrived': 'true' } : {})}
       {...(itemKey ? dragAttrs(itemKey, title) : {})}
       onClick={handleClick}
       onDoubleClick={onDoubleClick}
