@@ -10,6 +10,7 @@ import {
   pinterestUserPinsUrl,
   pinterestViewer,
 } from './pinterest';
+import { FIRST_PAGE_MS, firstPageMessage, wherePart } from './firstPage';
 import { BATCH_SIZE, createSyncRun } from './run';
 import { nextXBookmarksUrl, parseXBookmarks, X_BOOKMARKS_RE } from './x';
 import { continuationToken, parseYouTubeLikes } from './youtube';
@@ -222,6 +223,24 @@ describe('Pinterest saved pins walker', () => {
     expect(JSON.parse(next.searchParams.get('data')!).options).toEqual({ username: 'sample_saver', page_size: 25, bookmarks: ['bm-3'] });
   });
 
+  it('ignores a failed or empty answer instead of ending, reads the cursor from the request, ends on -end-', () => {
+    const opts = { username: 'sample_saver', now: NOW };
+    const quiet = { items: [], cursor: null, end: false };
+    expect(parsePinterestResponse({ resource_response: { status: 'failure', message: 'Invented failure' } }, opts)).toEqual(quiet);
+    expect(parsePinterestResponse({ resource_response: { status: 'success', data: [] } }, opts)).toEqual(quiet);
+    expect(parsePinterestResponse({ resource_response: { data: null } }, opts)).toEqual(quiet);
+    expect(parsePinterestResponse({}, opts)).toEqual(quiet);
+    expect(parsePinterestResponse(null, opts)).toEqual(quiet);
+    const fromRequest = parsePinterestResponse({ resource: { options: { bookmarks: ['bm-from-request'] } }, resource_response: { data: [pin('31', 'Mon, 01 Jan 2024 00:00:00 +0000')] } }, opts);
+    expect(fromRequest).toMatchObject({ cursor: 'bm-from-request', end: false, items: [{ sourceId: '31' }] });
+    expect(parsePinterestResponse({ resource_response: { data: [], bookmark: '-end-' } }, opts)).toEqual({ items: [], cursor: null, end: true });
+    // A last page with pins and no cursor is the end; so is one holding only ads.
+    expect(parsePinterestResponse({ resource_response: { data: [pin('32', 'Mon, 01 Jan 2024 00:00:00 +0000')] } }, opts).end).toBe(true);
+    expect(parsePinterestResponse({ resource_response: { data: [pin('33', 'Mon, 01 Jan 2024 00:00:00 +0000', { is_promoted: true })] } }, opts)).toEqual({ items: [], cursor: null, end: true });
+    // A real cursor wins over the request's.
+    expect(parsePinterestResponse({ resource: { options: { bookmarks: ['old'] } }, resource_response: { data: [], bookmark: 'new' } }, opts).cursor).toBe('new');
+  });
+
   it('never calls an empty or modern first-page script the end', () => {
     for (const json of [null, {}, { props: {} }, { props: { initialReduxState: {} } }, { initialReduxState: { pins: {} } }, { props: { initialReduxState: { pins: {}, resources: { UserPinsResource: {} } } } }, { context: { user: { username: 'sample_saver' } }, experiments: {} }]) {
       expect(parsePinterestInitial(json, { username: 'sample_saver', now: NOW })).toEqual({ items: [], cursor: null, end: false });
@@ -348,6 +367,18 @@ describe('YouTube liked videos walker', () => {
     expect(all[100]).toBe(id(100));
   });
 
+  it('ignores browse answers that aren’t the liked list, but ends on a real last continuation', () => {
+    const guide = { items: [{ guideSectionRenderer: { items: [{ guideEntryRenderer: { title: 'Home' } }] } }] };
+    const menu = { actions: [{ openPopupAction: { popup: { multiPageMenuRenderer: { sections: [] } } } }] };
+    const shelf = { contents: { twoColumnBrowseResultsRenderer: { tabs: [{ tabRenderer: { content: { richGridRenderer: { contents: [] } } } }] } } };
+    for (const json of [guide, menu, shelf, {}, { responseContext: { visitorData: 'invented' } }]) {
+      expect(parseYouTubeLikes(json)).toEqual({ items: [], cursor: null, end: false });
+    }
+    expect(parseYouTubeLikes({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [] } }] })).toEqual({ items: [], cursor: null, end: true });
+    expect(parseYouTubeLikes({ onResponseReceivedActions: [{ appendContinuationItemsAction: {} }] }).end).toBe(true);
+    expect(parseYouTubeLikes({ contents: { playlistVideoListRenderer: { contents: [] } } }).end).toBe(true);
+  });
+
   it('reads the older nextContinuationData beside the list', () => {
     const page = parseYouTubeLikes({ contents: { playlistVideoListRenderer: { contents: [video('aaaaaaaaaa4', 'Fourth')], continuations: [{ nextContinuationData: { continuation: 'ct-old' } }] } } });
     expect(page).toMatchObject({ items: [{ sourceId: 'aaaaaaaaaa4' }], cursor: 'ct-old', end: false });
@@ -382,5 +413,21 @@ describe('sync run', () => {
   it('never stops a full backfill at the watermark', () => {
     const run = createSyncRun('youtube', 'full');
     expect(run.applyResults(Array.from({ length: 200 }, (_, index) => ({ index, status: 'skipped' as const })))).toBe(false);
+  });
+});
+
+describe('a run with no first page', () => {
+  it('says whether the tab ever connected, and where it is (host and path only)', () => {
+    expect(wherePart('https://x.com/i/bookmarks?invented=1#top')).toBe('x.com/i/bookmarks');
+    expect(wherePart(undefined)).toBeNull();
+    expect(wherePart('not a url')).toBeNull();
+    expect(firstPageMessage('x', false, 'x.com/i/bookmarks')).toBe('The X tab never connected (on x.com/i/bookmarks). Reload the extension in chrome://extensions and try again.');
+    expect(firstPageMessage('pinterest', false, null)).toBe('The Pinterest tab never connected. Reload the extension in chrome://extensions and try again.');
+    expect(firstPageMessage('x', true, 'x.com/i/bookmarks')).toBe(`No bookmarks received from x.com/i/bookmarks in ${FIRST_PAGE_MS / 1000} s. Open x.com/i/bookmarks in a tab and click Sync again.`);
+    expect(firstPageMessage('youtube', true, null)).toMatch(/^No liked videos received in 25 s\. Open youtube\.com\/playlist\?list=LL/);
+    for (const source of ['x', 'pinterest', 'youtube'] as const) {
+      expect(firstPageMessage(source, true, 'example.com/a/b').length).toBeLessThanOrEqual(300);
+      expect(firstPageMessage(source, false, 'example.com/a/b').length).toBeLessThanOrEqual(300);
+    }
   });
 });

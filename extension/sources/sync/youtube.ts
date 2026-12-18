@@ -118,9 +118,23 @@ function walk(node: unknown, page: { items: SyncItem[]; cursor: string | null },
   }
 }
 
-/** One page of liked videos, newest like first. No dates: YouTube doesn't give them. */
+/** Does this answer hold the liked list (or a continuation of it), however empty? */
+function hasPlaylistContext(node: unknown, depth = 0): boolean {
+  if (depth > 40 || !node || typeof node !== 'object') return false;
+  if (Array.isArray(node)) return node.some((child) => hasPlaylistContext(child, depth + 1));
+  const record = node as Record<string, unknown>;
+  if ('appendContinuationItemsAction' in record || 'playlistVideoListRenderer' in record || 'continuationItems' in record) return true;
+  return Object.entries(record).some(([key, value]) => key !== 'sidebar' && key !== 'header' && key !== 'topbar' && key !== 'frameworkUpdates' && hasPlaylistContext(value, depth + 1));
+}
+
+/**
+ * One page of liked videos, newest like first. No dates: YouTube doesn't give
+ * them. An answer that isn't the list (the guide, the account menu, another
+ * shelf) says nothing about it, so it is never "the end".
+ */
 export function parseYouTubeLikes(json: unknown): SyncPage {
   const page = { items: [] as SyncItem[], cursor: null as string | null };
   walk(json, page);
+  if (!page.items.length && !page.cursor && !hasPlaylistContext(json)) return { items: [], cursor: null, end: false };
   return { items: page.items, cursor: page.cursor, end: !page.cursor };
 }

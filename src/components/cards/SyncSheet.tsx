@@ -4,7 +4,7 @@ import type { SyncSource } from '@memex/core';
 import { cancelExtensionSync, startExtensionSync } from '../../data/extensionSync';
 import { useExtensionSync } from '../../hooks/useExtensionSync';
 import { usePhone } from '../../hooks/usePhone';
-import { countsLine, isRunning, phaseLine, reasonLine, rowStatus, type SyncState } from '../../utils/extensionSync';
+import { countsLine, isRunning, phaseLine, rowStatus, stoppedLine, type SyncState } from '../../utils/extensionSync';
 import Sheet from './Sheet';
 import { Switch } from './Controls';
 
@@ -56,9 +56,8 @@ function presenceNote(state: SyncState, phone: boolean): string {
 function statusLine(state: SyncState, source: SyncSource): string {
   const run = state.runs[source];
   if (run && isRunning(run)) return `${phaseLine(run)} ${countsLine(run)}`;
-  if (run && run.stoppedReason && run.stoppedReason !== 'watermark' && run.stoppedReason !== 'end') {
-    return `${reasonLine(run.stoppedReason, run.error)}${run.scanned ? ` ${countsLine(run)}` : ''}`;
-  }
+  const stopped = run ? stoppedLine(run) : null;
+  if (stopped) return stopped;
   const last = state.last[source];
   if (!last) return 'Not synced yet.';
   const at = Date.parse(last.at);

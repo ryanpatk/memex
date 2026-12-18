@@ -88,6 +88,25 @@ export const reasonLine = (reason: StoppedReason | null, error?: string) => {
   return reason === 'error' ? `${REASON.error} ${error}` : error;
 };
 
+const EMPTY_LIST: Record<SyncProgress['source'], string> = {
+  x: 'X sent no bookmarks. If you have some, open x.com/i/bookmarks in a tab and sync again.',
+  pinterest: 'Pinterest sent no saved pins. If you have some, open pinterest.com in a tab and sync again.',
+  youtube: 'YouTube sent no liked videos. If you have some, open youtube.com/playlist?list=LL in a tab and sync again.',
+};
+
+/**
+ * The line for a run that stopped, or null to show the last sync's summary
+ * instead. A message from the extension is always shown, even on `end`; an
+ * `end` that read nothing says so rather than “Added 0”.
+ */
+export function stoppedLine(run: SyncProgress): string | null {
+  const reason = run.stoppedReason;
+  if (!reason) return null;
+  if (reason === 'end' && run.scanned === 0) return run.error ? `${run.error} ${EMPTY_LIST[run.source]}` : EMPTY_LIST[run.source];
+  if (reason === 'watermark' || reason === 'end') return run.error ? `${run.error} ${countsLine(run)}` : null;
+  return `${reasonLine(reason, run.error)}${run.scanned ? ` ${countsLine(run)}` : ''}`;
+}
+
 const PHASE_LINE: Record<SyncProgress['phase'], string> = {
   starting: 'Starting…',
   opening: 'Opening the list in a background tab…',

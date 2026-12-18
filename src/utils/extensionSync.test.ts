@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SYNC_PROTOCOL, type SyncExtensionMessage, type SyncProgress } from '@memex/core';
-import { countsLine, INITIAL_SYNC_STATE, reasonLine, reduceSync, rowStatus, type SyncState } from './extensionSync';
+import { countsLine, INITIAL_SYNC_STATE, reasonLine, reduceSync, rowStatus, stoppedLine, type SyncState } from './extensionSync';
 
 const pong = (configured: boolean, running: SyncProgress | null = null): SyncExtensionMessage => ({
   protocol: SYNC_PROTOCOL,
@@ -76,5 +76,17 @@ describe('Sync sheet states', () => {
   it('a sync refused for want of a token flips to asking for one', () => {
     const state = run([{ type: 'message', message: pong(true) }, { type: 'message', message: progress({ phase: 'stopped', stoppedReason: 'not-configured' }) }]);
     expect(state.presence).toBe('unconfigured');
+  });
+
+  it('a stopped run shows the extension’s message, even on end, and an empty end says so', () => {
+    const base = { mode: 'full', scanned: 0, inserted: 0, skipped: 0 } as const;
+    expect(stoppedLine({ ...base, source: 'x', phase: 'scanning', stoppedReason: null })).toBeNull();
+    expect(stoppedLine({ ...base, source: 'x', phase: 'done', stoppedReason: 'end' })).toMatch(/^X sent no bookmarks\./);
+    expect(stoppedLine({ ...base, source: 'pinterest', phase: 'done', stoppedReason: 'end', error: 'Invented note.' })).toMatch(/^Invented note\. Pinterest sent no saved pins/);
+    expect(stoppedLine({ ...base, source: 'youtube', phase: 'done', stoppedReason: 'end', scanned: 300, inserted: 300 })).toBeNull();
+    expect(stoppedLine({ ...base, source: 'youtube', phase: 'done', stoppedReason: 'watermark', scanned: 40, skipped: 40 })).toBeNull();
+    expect(stoppedLine({ ...base, source: 'youtube', phase: 'done', stoppedReason: 'end', scanned: 3, inserted: 3, error: 'Invented note.' })).toBe(`Invented note. ${countsLine({ scanned: 3, inserted: 3, skipped: 0 })}`);
+    expect(stoppedLine({ ...base, source: 'x', phase: 'stopped', stoppedReason: 'no-progress', error: 'The X tab never connected.' })).toBe('The X tab never connected.');
+    expect(stoppedLine({ ...base, source: 'x', phase: 'stopped', stoppedReason: 'login' })).toMatch(/Sign in/);
   });
 });

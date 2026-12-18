@@ -31,6 +31,9 @@ const FIRST_PAGE_HELP: Record<SyncSite, string> = {
 const pace = () => 2500 + Math.random() * 2000;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Breadcrumbs for DevTools on the sync tab (no item data, no URLs beyond the page's path). */
+const log = (...args: unknown[]) => console.debug('[HyperGarden sync]', ...args);
+
 const send = (message: SyncTabMessage) => browser.runtime.sendMessage(message) as Promise<SyncTabReply | undefined>;
 const control = (event: SyncControlEvent) => window.postMessage(event, location.origin);
 
@@ -81,6 +84,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
   } catch {
     return; // extension reloaded under the page
   }
+  log('hello', site, location.hostname + location.pathname, hello?.go ? 'go' : 'not this run’s tab');
   if (!hello?.go) return;
 
   let username: string | null = null;
@@ -100,6 +104,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
       return;
     }
     if (!isPinterestPinsPath(location.pathname, username)) {
+      log('going to your saved pins');
       location.assign(`/${username}/_pins/`);
       return;
     }
@@ -116,11 +121,16 @@ export async function driveSync(site: SyncSite): Promise<void> {
   let stopped = false;
   let pages = 0;
   let ops: string[] = [];
+  let lastDiag: string | null = null;
+  /** What we saw, appended to a stop's message: X's operations, the last HTTP note. */
+  const seenLine = () =>
+    [site === 'x' && ops.length ? `It asked for: ${ops.join(', ')}.` : '', lastDiag ? `${lastDiag}.` : ''].filter(Boolean).join(' ');
 
   const block = (reason: 'login' | 'rate-limited' | 'no-progress', error?: string) => {
     if (stopped) return;
     stopped = true;
     clearTimeout(watchdog);
+    log('blocked', reason, error ?? '');
     void send({ type: 'sync-blocked', site, reason, ...(error ? { error: error.slice(0, 300) } : {}) });
   };
 
@@ -140,8 +150,8 @@ export async function driveSync(site: SyncSite): Promise<void> {
     }
     if (waited >= FIRST_GIVE_UP_MS) {
       clearInterval(firstPage);
-      const seen = site === 'x' && ops.length ? ` (it asked for: ${ops.join(', ')})` : '';
-      block('no-progress', FIRST_PAGE_HELP[site] + seen);
+      const seen = seenLine();
+      block('no-progress', seen ? `${FIRST_PAGE_HELP[site]} ${seen}` : FIRST_PAGE_HELP[site]);
     }
   }, LOGIN_POLL_MS);
 
@@ -150,7 +160,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
     watchdog = setTimeout(() => {
       if (stopped) return;
       stalls += 1;
-      if (stalls >= MAX_STALLS) return block('no-progress');
+      if (stalls >= MAX_STALLS) return block('no-progress', seenLine() || undefined);
       // Nudge: scroll as a person would, and ask again.
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
       if (lastCursor) control({ type: SYNC_CONTROL_EVENT, action: 'next', cursor: lastCursor });
@@ -171,6 +181,11 @@ export async function driveSync(site: SyncSite): Promise<void> {
       }
       return;
     }
+    if (data.kind === 'diag') {
+      lastDiag = data.body.slice(0, 200);
+      log('note', lastDiag);
+      return;
+    }
     if (data.status === 429) return block('rate-limited');
     if (data.status === 401 || data.status === 403) return block('login');
     if (data.status < 200 || data.status >= 300) return;
@@ -183,6 +198,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
     if (!page.items.length && !page.end && !page.cursor) return;
     pages += 1;
     stalls = 0;
+    log('page', pages, `${page.items.length} items`, page.end ? 'end' : page.cursor ? 'more' : 'no cursor');
     clearTimeout(watchdog);
     const reply = await send({ type: 'sync-page', site, page }).catch(() => undefined);
     if (!reply?.go) {
@@ -193,10 +209,12 @@ export async function driveSync(site: SyncSite): Promise<void> {
     lastCursor = page.cursor;
     await wait(pace());
     if (stopped) return;
+    log('next page');
     control({ type: SYNC_CONTROL_EVENT, action: 'next', cursor: page.cursor });
     arm();
   });
 
+  log('enable', site);
   control({ type: SYNC_CONTROL_EVENT, action: 'enable', ...(username ? { username } : {}) });
   arm();
 }

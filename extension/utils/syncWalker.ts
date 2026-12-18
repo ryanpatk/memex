@@ -8,6 +8,7 @@
  */
 import { browser, type Browser } from 'wxt/browser';
 import type { LastSync, StoppedReason, SyncMode, SyncProgress, SyncSource } from '../../packages/core/src/sync/protocol';
+import { FIRST_PAGE_MS, firstPageMessage, wherePart } from '@/sources/sync/firstPage';
 import { createSyncRun, type QueuedItem, type SyncRun } from '@/sources/sync/run';
 import type { SyncPage } from '@/sources/sync/types';
 import { postBatch } from './api';
@@ -38,6 +39,8 @@ const LAST_KEY = 'syncLast';
 const RUN_LIMIT_MS = 60 * 60_000;
 /** Nothing from the tab for this long: the page stopped giving items. */
 const IDLE_MS = 90_000;
+/** An extension call this often keeps the service worker awake during a run (Chrome ends an idle one after 30 s). */
+const KEEP_ALIVE_MS = 20_000;
 
 interface Active {
   run: SyncRun;
@@ -48,6 +51,10 @@ interface Active {
   finished: boolean;
   idle?: ReturnType<typeof setTimeout>;
   limit?: ReturnType<typeof setTimeout>;
+  firstPage?: ReturnType<typeof setTimeout>;
+  keepAlive?: ReturnType<typeof setInterval>;
+  saidHello: boolean;
+  pages: number;
 }
 
 let active: Active | null = null;
@@ -96,11 +103,23 @@ async function finish(a: Active, reason: StoppedReason, error?: string): Promise
   a.finished = true;
   clearTimeout(a.idle);
   clearTimeout(a.limit);
+  clearTimeout(a.firstPage);
+  clearInterval(a.keepAlive);
   if (a.openedTab && a.tabId != null) await browser.tabs.remove(a.tabId).catch(() => {});
   const progress = a.run.progress(PHASE[reason], error);
   broadcast(progress);
   await rememberLast(progress).catch(() => {});
   if (active === a) active = null;
+}
+
+/** (Re)start the wait for a first page. */
+function armFirstPage(a: Active): void {
+  clearTimeout(a.firstPage);
+  a.firstPage = setTimeout(async () => {
+    if (a.finished || a.pages > 0) return;
+    const tab = a.tabId != null ? await browser.tabs.get(a.tabId).catch(() => null) : null;
+    await finish(a, 'no-progress', firstPageMessage(a.run.source, a.saidHello, wherePart(tab?.url)));
+  }, FIRST_PAGE_MS);
 }
 
 const touch = (a: Active) => {
@@ -156,7 +175,7 @@ export async function startSync(source: SyncSource, mode: SyncMode): Promise<voi
     broadcast({ ...createSyncRun(source, mode).progress('stopped'), stoppedReason: 'busy' });
     return;
   }
-  const a: Active = { run: createSyncRun(source, mode), tabId: null, openedTab: false, anchor: undefined, sending: Promise.resolve(), finished: false };
+  const a: Active = { run: createSyncRun(source, mode), tabId: null, openedTab: false, anchor: undefined, sending: Promise.resolve(), finished: false, saidHello: false, pages: 0 };
   active = a;
   if (!isConfigured(await getSettings())) {
     await finish(a, 'not-configured');
@@ -172,6 +191,8 @@ export async function startSync(source: SyncSource, mode: SyncMode): Promise<voi
     return;
   }
   touch(a);
+  armFirstPage(a);
+  a.keepAlive = setInterval(() => void browser.runtime.getPlatformInfo().catch(() => {}), KEEP_ALIVE_MS);
   a.limit = setTimeout(() => void finish(a, 'no-progress', 'Stopped after an hour; sync again to carry on.'), RUN_LIMIT_MS);
 }
 
@@ -205,6 +226,9 @@ export async function handleSyncTabMessage(message: SyncTabMessage, sender: Brow
   if (!a || !mine) return { go: false };
   touch(a);
   if (message.type === 'sync-hello') {
+    a.saidHello = true;
+    // A new page load (Pinterest goes on to your pins) gets the full wait again.
+    if (a.pages === 0) armFirstPage(a);
     broadcast(a.run.progress('scanning'));
     return { go: true };
   }
@@ -212,6 +236,8 @@ export async function handleSyncTabMessage(message: SyncTabMessage, sender: Brow
     await finish(a, message.reason, typeof message.error === 'string' && message.error ? message.error.slice(0, 300) : undefined);
     return { go: false };
   }
+  a.pages += 1;
+  clearTimeout(a.firstPage);
   a.run.addPage(message.page);
   broadcast(a.run.progress('scanning'));
   if (a.run.listEnded || message.page.end) {

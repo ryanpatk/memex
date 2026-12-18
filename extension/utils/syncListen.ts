@@ -20,12 +20,14 @@ export type SyncSite = 'x' | 'pinterest' | 'youtube';
  * MAIN → isolated. `body` is the answer's text; `status` its HTTP status.
  * Kind `ops` carries no page: its body is a JSON array of the X GraphQL
  * operation names the page has asked for (names only, at most 6), so a run
- * that sees no Bookmarks answer can say what it did see.
+ * that sees no Bookmarks answer can say what it did see. Kind `diag` is a
+ * short note (an HTTP status the walker's own request got), shown if the run
+ * then stalls.
  */
 export interface SyncPageEvent {
   type: typeof SYNC_PAGE_EVENT;
   site: SyncSite;
-  kind: 'answer' | 'initial' | 'ops';
+  kind: 'answer' | 'initial' | 'ops' | 'diag';
   status: number;
   body: string;
 }
@@ -45,6 +47,7 @@ interface Template {
 const MAX_BUFFER = 6;
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_OPS = 6;
+const SITE_NAME: Record<SyncSite, string> = { x: 'X', pinterest: 'Pinterest', youtube: 'YouTube browse' };
 /** How long Pinterest gets to ask for your pins itself before we ask directly. */
 const PINTEREST_DIRECT_MS = 2000;
 const X_OP_RE = /\/graphql\/[^/]+\/([A-Za-z0-9_]{1,60})(?:\?|$)/;
@@ -57,7 +60,11 @@ function siteOf(): SyncSite | null {
   return null;
 }
 
-/** Is this one of the list answers we read? */
+/**
+ * Could this be one of the list requests we read? For YouTube the body
+ * decides too (`isYouTubeContinuation`): the playlist page makes other browse
+ * calls (guide, menus, shelves) that aren't the list.
+ */
 function isListRequest(site: SyncSite, url: string): boolean {
   let path: string;
   try {
@@ -70,7 +77,18 @@ function isListRequest(site: SyncSite, url: string): boolean {
   return YT_BROWSE_RE.test(path) && new URLSearchParams(location.search).get('list') === 'LL';
 }
 
-const isPinterestList = (path: string) => PINTEREST_RESOURCE_RE.test(path) && /(?:UserPins|BoardFeed|BoardSectionPins)Resource/.test(path);
+/** Only your saved pins: board previews and other feeds on the page aren't the list. */
+const isPinterestList = (path: string) => PINTEREST_RESOURCE_RE.test(path) && /UserPinsResource/.test(path);
+
+/** A YouTube browse call that continues a list (never a `browseId` page load). */
+const isYouTubeContinuation = (body: unknown): body is string => {
+  if (typeof body !== 'string' || !body.includes('"continuation"')) return false;
+  try {
+    return typeof (JSON.parse(body) as { continuation?: unknown }).continuation === 'string';
+  } catch {
+    return false;
+  }
+};
 
 const pathOf = (url: string): string => {
   try {
@@ -112,6 +130,7 @@ export function listenForSync(): void {
   const answer = (status: number, body: string) => {
     if (body.length <= MAX_BODY) emit({ type: SYNC_PAGE_EVENT, site, kind: 'answer', status, body });
   };
+  const diag = (note: string) => emit({ type: SYNC_PAGE_EVENT, site, kind: 'diag', status: 0, body: note.slice(0, 200) });
 
   /** X: note which GraphQL operations the page asks for (names only). */
   const noteOp = (url: string) => {
@@ -138,8 +157,16 @@ export function listenForSync(): void {
     noteOp(url);
     if (isListRequest(site, url)) {
       const method = String(init?.method ?? request?.method ?? 'GET').toUpperCase();
-      remember({ url: new URL(url, location.href).toString(), method, headers: headersOf(init, request), body: typeof init?.body === 'string' ? init.body : undefined });
-      promise.then((res) => res.clone().text().then((text) => answer(res.status, text))).catch(() => {});
+      const full = new URL(url, location.href).toString();
+      const headers = headersOf(init, request);
+      const take = (body: string | undefined) => {
+        if (site === 'youtube' && !isYouTubeContinuation(body)) return;
+        remember({ url: full, method, headers, body });
+        promise.then((res) => res.clone().text().then((text) => answer(res.status, text))).catch(() => {});
+      };
+      // YouTube may pass a Request that carries its body: read a copy to see if it's a continuation.
+      if (site === 'youtube' && request && init?.body == null) request.clone().text().then(take, () => {});
+      else take(typeof init?.body === 'string' ? init.body : undefined);
     }
     return promise;
   };
@@ -162,7 +189,8 @@ export function listenForSync(): void {
   };
   proto.send = function hgSend(this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
     const m = meta.get(this);
-    if (m) {
+    if (m && site === 'youtube' && !isYouTubeContinuation(body)) meta.delete(this);
+    else if (m) {
       remember({ ...m, body: typeof body === 'string' ? body : undefined });
       this.addEventListener('load', () => {
         if (this.responseType === '' || this.responseType === 'text') answer(this.status, this.responseText);
@@ -195,6 +223,7 @@ export function listenForSync(): void {
       if (!res.ok && res.status !== 429) {
         replayFailed = true;
         asked.delete(cursor);
+        diag(`${SITE_NAME[site]} next page request returned HTTP ${res.status}`);
         return false;
       }
       answer(res.status, await res.text());
@@ -210,14 +239,28 @@ export function listenForSync(): void {
     window.setTimeout(() => {
       if (sawUserPins) return;
       const url = pinterestUserPinsUrl(location.origin, username);
-      const headers: Record<string, string> = { accept: 'application/json, text/javascript, */*; q=0.01', 'x-requested-with': 'XMLHttpRequest' };
-      const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1];
+      const headers: Record<string, string> = {
+        accept: 'application/json, text/javascript, */*, q=0.01',
+        'x-requested-with': 'XMLHttpRequest',
+        'x-pinterest-appstate': 'active',
+        'x-pinterest-source-url': `/${username}/_pins/`,
+        'x-pinterest-pws-handler': 'www/[username]/_pins.js',
+      };
+      const csrf = cookie('csrftoken');
       if (csrf) headers['x-csrftoken'] = csrf;
       sawUserPins = true;
-      template = { url, method: 'GET', headers };
+      const direct: Template = { url, method: 'GET', headers };
       origFetch(url, { method: 'GET', headers, credentials: 'include' })
-        .then((res) => res.text().then((text) => answer(res.status, text)))
-        .catch(() => {});
+        .then(async (res) => {
+          if (!res.ok && res.status !== 429) {
+            // Not a sign-in verdict: let the page's own requests (and scrolling) carry on.
+            diag(`Pinterest UserPinsResource returned HTTP ${res.status}`);
+            return;
+          }
+          if (res.ok && !template) template = direct;
+          answer(res.status, await res.text());
+        })
+        .catch(() => diag('Pinterest UserPinsResource request failed'));
     }, PINTEREST_DIRECT_MS);
   };
 

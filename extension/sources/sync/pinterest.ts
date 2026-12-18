@@ -57,11 +57,16 @@ export function pinItem(pin: unknown, { username, now }: PinterestOptions = {}):
 
 /** One resource answer: `{ resource_response: { data: [pins] | { data: [pins] }, bookmark } }`. */
 export function parsePinterestResponse(json: unknown, options: PinterestOptions = {}): SyncPage {
-  const response = (json as { resource_response?: { data?: unknown; bookmark?: unknown } } | null)?.resource_response;
-  const data = Array.isArray(response?.data) ? response.data : isRecord(response?.data) && Array.isArray(response.data.data) ? response.data.data : [];
+  const response = (json as { resource_response?: { data?: unknown; bookmark?: unknown; status?: unknown } } | null)?.resource_response;
+  // A failed or unfamiliar answer says nothing about the list: never "the end".
+  if (!isRecord(response) || response.status === 'failure') return { items: [], cursor: null, end: false };
+  const data = Array.isArray(response.data) ? response.data : isRecord(response.data) && Array.isArray(response.data.data) ? response.data.data : [];
   const items = data.map((pin) => pinItem(pin, options)).filter((i): i is SyncItem => !!i);
-  const bookmark = str(response?.bookmark);
-  return { items, cursor: bookmark && bookmark !== '-end-' ? bookmark : null, end: !bookmark || bookmark === '-end-' };
+  const bookmark = str(response.bookmark) ?? str((json as { resource?: { options?: { bookmarks?: unknown[] } } }).resource?.options?.bookmarks?.[0]);
+  if (bookmark === '-end-') return { items, cursor: null, end: true };
+  if (bookmark) return { items, cursor: bookmark, end: false };
+  // No cursor: the last page if it held anything (even only ads); an empty answer without one is ignored.
+  return { items, cursor: null, end: data.length > 0 };
 }
 
 /**
