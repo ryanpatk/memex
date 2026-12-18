@@ -55,6 +55,33 @@ function fromLockup(r: Record<string, unknown>): SyncItem | null {
   };
 }
 
+/**
+ * The continuation token in a continuationItemRenderer (or anything else):
+ * `continuationEndpoint.continuationCommand.token`, the same wrapped in
+ * `commandExecutorCommand.commands[]`, any nested `continuationCommand.token`,
+ * or the older `nextContinuationData.continuation`. First one found wins.
+ */
+export function continuationToken(node: unknown, depth = 0): string | null {
+  if (depth > 12 || !node || typeof node !== 'object') return null;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const token = continuationToken(child, depth + 1);
+      if (token) return token;
+    }
+    return null;
+  }
+  const record = node as Record<string, unknown>;
+  const direct = str((record.continuationCommand as { token?: unknown } | undefined)?.token);
+  if (direct) return direct;
+  const legacy = str((record.nextContinuationData as { continuation?: unknown } | undefined)?.continuation);
+  if (legacy) return legacy;
+  for (const value of Object.values(record)) {
+    const token = continuationToken(value, depth + 1);
+    if (token) return token;
+  }
+  return null;
+}
+
 /** Walk a ytInitialData or browse answer, collecting playlist entries in order and the last continuation token. */
 function walk(node: unknown, page: { items: SyncItem[]; cursor: string | null }, depth = 0): void {
   if (depth > 40 || !node || typeof node !== 'object') return;
@@ -74,7 +101,13 @@ function walk(node: unknown, page: { items: SyncItem[]; cursor: string | null },
     return;
   }
   if (isRecord(record.continuationItemRenderer)) {
-    const token = str((record.continuationItemRenderer as { continuationEndpoint?: { continuationCommand?: { token?: unknown } } }).continuationEndpoint?.continuationCommand?.token);
+    const token = continuationToken(record.continuationItemRenderer);
+    if (token) page.cursor = token;
+    return;
+  }
+  // Older layouts: `continuations: [{ nextContinuationData: { continuation } }]` beside the list.
+  if (isRecord(record.nextContinuationData)) {
+    const token = str(record.nextContinuationData.continuation);
     if (token) page.cursor = token;
     return;
   }

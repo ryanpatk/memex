@@ -4,10 +4,11 @@
  * other tab this does nothing), it turns on the MAIN-world listener
  * (utils/syncListen.ts), parses each page of the list, hands it to the
  * background (utils/syncWalker.ts), and asks for the next page at a human
- * pace: 2.5 to 4.5 seconds apart, with jitter.
+ * pace: 2.5 to 4.5 seconds apart, with jitter. If no first page comes in
+ * 18 seconds (a nudge at 8), it stops with a reason you can act on.
  */
 import { browser } from 'wxt/browser';
-import { parsePinterestInitial, parsePinterestResponse, pinterestViewer } from '@/sources/sync/pinterest';
+import { isPinterestPinsPath, isPinterestUsername, parsePinterestInitial, parsePinterestResponse, pinterestSettingsUser, pinterestViewer } from '@/sources/sync/pinterest';
 import type { SyncPage } from '@/sources/sync/types';
 import { parseXBookmarks } from '@/sources/sync/x';
 import { parseYouTubeLikes } from '@/sources/sync/youtube';
@@ -16,6 +17,17 @@ import type { SyncTabMessage, SyncTabReply } from './syncWalker';
 
 const STALL_MS = 20_000;
 const MAX_STALLS = 3;
+/** Before the first page: scroll at 8 s, give up at 18 s. */
+const FIRST_NUDGE_MS = 8_000;
+const FIRST_GIVE_UP_MS = 18_000;
+const LOGIN_POLL_MS = 1_000;
+const SETTINGS_URL = '/resource/UserSettingsResource/get/?source_url=/&data=%7B%22options%22%3A%7B%7D%2C%22context%22%3A%7B%7D%7D';
+
+const FIRST_PAGE_HELP: Record<SyncSite, string> = {
+  x: 'X didn’t load your bookmarks. Open x.com/i/bookmarks in a tab, check it shows your bookmarks, then click Sync again (Chrome may hold back a tab in the background).',
+  pinterest: 'Pinterest didn’t load your saved pins. Open pinterest.com, check you’re signed in, then click Sync again.',
+  youtube: 'YouTube didn’t load your liked videos. Open youtube.com/playlist?list=LL, check it shows them, then click Sync again.',
+};
 const pace = () => 2500 + Math.random() * 2000;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -29,8 +41,8 @@ function parse(site: SyncSite, event: SyncPageEvent, username: string | null): S
   return event.kind === 'initial' ? parsePinterestInitial(json, { username }) : parsePinterestResponse(json, { username });
 }
 
-/** Your Pinterest username: the page's own JSON first, then the header's profile link. */
-function pinterestUser(): string | null {
+/** Your Pinterest username from the page: its own JSON first, then the header's profile link. */
+function pinterestUserOnPage(): string | null {
   try {
     const script = document.querySelector('script#__PWS_INITIAL_PROPS__, script#__PWS_DATA__');
     const fromJson = script?.textContent ? pinterestViewer(JSON.parse(script.textContent)) : null;
@@ -38,10 +50,29 @@ function pinterestUser(): string | null {
   } catch {
     // fall through to the header
   }
-  const href = document.querySelector<HTMLAnchorElement>('[data-test-id="header-profile"] a[href], a[data-test-id="header-profile"]')?.getAttribute('href');
-  const name = href?.match(/^\/([A-Za-z0-9_.-]{1,60})\/?$/)?.[1];
-  return name ?? null;
+  const links = document.querySelectorAll<HTMLAnchorElement>(
+    '[data-test-id="header-profile"] a[href], a[data-test-id="header-profile"], [data-test-id="header-avatar"] a[href], a[data-test-id="profile-link"], a[aria-label*="profile" i][href^="/"]',
+  );
+  for (const link of links) {
+    const name = link.getAttribute('href')?.match(/^\/([A-Za-z0-9_.-]{1,60})\/?(?:_saved\/?|_created\/?)?$/)?.[1];
+    if (isPinterestUsername(name)) return name;
+  }
+  return null;
 }
+
+/** Last resort: ask Pinterest who you are (your own settings, same origin, your cookies). */
+async function pinterestUserFromSettings(): Promise<string | null> {
+  try {
+    const res = await fetch(SETTINGS_URL, { credentials: 'include', headers: { accept: 'application/json', 'x-requested-with': 'XMLHttpRequest' } });
+    return res.ok ? pinterestSettingsUser(await res.json()) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** X shows a sign-in wall instead of your bookmarks. */
+const xLoginWall = () =>
+  location.pathname.startsWith('/i/flow/login') || !!document.querySelector('a[href*="/i/flow/login"], input[autocomplete="username"]');
 
 export async function driveSync(site: SyncSite): Promise<void> {
   let hello: SyncTabReply | undefined;
@@ -54,37 +85,72 @@ export async function driveSync(site: SyncSite): Promise<void> {
 
   let username: string | null = null;
   if (site === 'pinterest') {
-    // Find who you are (the page may still be drawing), then go to your saved pins.
-    for (let i = 0; i < 20 && !username; i++) {
-      username = pinterestUser();
-      if (!username) await wait(500);
-    }
-    if (!username || /^\/(login|signup)/.test(location.pathname)) {
+    if (/^\/(login|signup)/.test(location.pathname)) {
       void send({ type: 'sync-blocked', site, reason: 'login' });
       return;
     }
-    const target = `/${username}/pins/`;
-    if (location.pathname !== target) {
-      location.assign(target);
+    // Find who you are (the page may still be drawing), then go to your saved pins.
+    for (let i = 0; i < 10 && !username; i++) {
+      username = pinterestUserOnPage();
+      if (!username) await wait(500);
+    }
+    username ??= await pinterestUserFromSettings();
+    if (!username) {
+      void send({ type: 'sync-blocked', site, reason: 'login', error: 'Couldn’t tell which Pinterest account is signed in. Open pinterest.com, sign in, then click Sync again.' });
       return;
     }
+    if (!isPinterestPinsPath(location.pathname, username)) {
+      location.assign(`/${username}/_pins/`);
+      return;
+    }
+  }
+
+  if (site === 'x' && xLoginWall()) {
+    void send({ type: 'sync-blocked', site, reason: 'login' });
+    return;
   }
 
   let stalls = 0;
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let lastCursor: string | null = null;
   let stopped = false;
+  let pages = 0;
+  let ops: string[] = [];
+
+  const block = (reason: 'login' | 'rate-limited' | 'no-progress', error?: string) => {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(watchdog);
+    void send({ type: 'sync-blocked', site, reason, ...(error ? { error: error.slice(0, 300) } : {}) });
+  };
+
+  // Before the first page: watch for X's sign-in wall, scroll once at 8 s, give up at 18 s.
+  const started = Date.now();
+  let nudged = false;
+  const firstPage = setInterval(() => {
+    if (stopped || pages > 0) return clearInterval(firstPage);
+    if (site === 'x' && xLoginWall()) {
+      clearInterval(firstPage);
+      return block('login');
+    }
+    const waited = Date.now() - started;
+    if (!nudged && waited >= FIRST_NUDGE_MS) {
+      nudged = true;
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+    }
+    if (waited >= FIRST_GIVE_UP_MS) {
+      clearInterval(firstPage);
+      const seen = site === 'x' && ops.length ? ` (it asked for: ${ops.join(', ')})` : '';
+      block('no-progress', FIRST_PAGE_HELP[site] + seen);
+    }
+  }, LOGIN_POLL_MS);
 
   const arm = () => {
     clearTimeout(watchdog);
     watchdog = setTimeout(() => {
       if (stopped) return;
       stalls += 1;
-      if (stalls >= MAX_STALLS) {
-        stopped = true;
-        void send({ type: 'sync-blocked', site, reason: 'no-progress' });
-        return;
-      }
+      if (stalls >= MAX_STALLS) return block('no-progress');
       // Nudge: scroll as a person would, and ask again.
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
       if (lastCursor) control({ type: SYNC_CONTROL_EVENT, action: 'next', cursor: lastCursor });
@@ -96,16 +162,17 @@ export async function driveSync(site: SyncSite): Promise<void> {
     if (stopped || event.source !== window || event.origin !== location.origin) return;
     const data = event.data;
     if (data?.type !== SYNC_PAGE_EVENT || data.site !== site || typeof data.body !== 'string') return;
-    if (data.status === 429) {
-      stopped = true;
-      void send({ type: 'sync-blocked', site, reason: 'rate-limited' });
+    if (data.kind === 'ops') {
+      try {
+        const names = JSON.parse(data.body) as unknown;
+        if (Array.isArray(names)) ops = names.filter((n): n is string => typeof n === 'string').slice(0, 6);
+      } catch {
+        // ignore
+      }
       return;
     }
-    if (data.status === 401 || data.status === 403) {
-      stopped = true;
-      void send({ type: 'sync-blocked', site, reason: 'login' });
-      return;
-    }
+    if (data.status === 429) return block('rate-limited');
+    if (data.status === 401 || data.status === 403) return block('login');
     if (data.status < 200 || data.status >= 300) return;
     let page: SyncPage;
     try {
@@ -114,6 +181,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
       return; // not JSON, or not the list
     }
     if (!page.items.length && !page.end && !page.cursor) return;
+    pages += 1;
     stalls = 0;
     clearTimeout(watchdog);
     const reply = await send({ type: 'sync-page', site, page }).catch(() => undefined);
@@ -129,6 +197,6 @@ export async function driveSync(site: SyncSite): Promise<void> {
     arm();
   });
 
-  control({ type: SYNC_CONTROL_EVENT, action: 'enable' });
+  control({ type: SYNC_CONTROL_EVENT, action: 'enable', ...(username ? { username } : {}) });
   arm();
 }

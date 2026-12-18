@@ -6,8 +6,12 @@ import { xBookmarkTime } from '../../../packages/core/src/sync/snowflake';
 import { xCapture } from '../x';
 import { isRecord, str, type SyncItem, type SyncPage } from './types';
 
-/** The query id before the operation name rotates; match the name only. */
-export const X_BOOKMARKS_RE = /\/i\/api\/graphql\/[^/]+\/Bookmarks(?:\?|$)/;
+/**
+ * The page's own list request: `x.com/i/api/graphql/<id>/Bookmarks` or
+ * `api.x.com/graphql/<id>/Bookmarks` (and `BookmarksTimeline`). The query id
+ * rotates; the name is matched, never CreateBookmark or DeleteBookmark.
+ */
+export const X_BOOKMARKS_RE = /\/(?:i\/api\/)?graphql\/[^/]+\/Bookmarks(?:Timeline)?(?:\?|$)/;
 
 /** A tweet result, unwrapped from TweetWithVisibilityResults. */
 function tweetOf(result: unknown): Record<string, unknown> | null {
@@ -41,11 +45,19 @@ function imageOf(tweet: Record<string, unknown>): string | undefined {
   return url && /^https:\/\/pbs\.twimg\.com\//.test(url) ? url : undefined;
 }
 
+type Timeline = { instructions?: unknown[] };
+
+/** The bookmarks timeline in an answer (`bookmark_timeline_v2`, or the older `bookmark_timeline`), or null if this isn't one. */
+function timelineOf(json: unknown): Timeline | null {
+  const data = (json as { data?: { bookmark_timeline_v2?: { timeline?: Timeline }; bookmark_timeline?: { timeline?: Timeline } } } | null)?.data;
+  const timeline = data?.bookmark_timeline_v2?.timeline ?? data?.bookmark_timeline?.timeline;
+  return isRecord(timeline) ? timeline : null;
+}
+
 /** Every entry in a Bookmarks answer, in the order X lists them (newest bookmark first). */
-function entriesOf(json: unknown): unknown[] {
-  const timeline = (json as { data?: { bookmark_timeline_v2?: { timeline?: { instructions?: unknown[] } } } })?.data?.bookmark_timeline_v2?.timeline;
+function entriesOf(timeline: Timeline): unknown[] {
   const out: unknown[] = [];
-  for (const instruction of timeline?.instructions ?? []) {
+  for (const instruction of Array.isArray(timeline.instructions) ? timeline.instructions : []) {
     if (!isRecord(instruction)) continue;
     if (Array.isArray(instruction.entries)) out.push(...instruction.entries);
     if (isRecord(instruction.entry)) out.push(instruction.entry);
@@ -55,9 +67,12 @@ function entriesOf(json: unknown): unknown[] {
 
 /** One page of X's Bookmarks GraphQL answer. `now` bounds the decoded dates. */
 export function parseXBookmarks(json: unknown, now: number = Date.now()): SyncPage {
+  const timeline = timelineOf(json);
+  // Not a timeline (an error, another query): says nothing about the list, so never "the end".
+  if (!timeline) return { items: [], cursor: null, end: false };
   const items: SyncItem[] = [];
   let cursor: string | null = null;
-  for (const entry of entriesOf(json)) {
+  for (const entry of entriesOf(timeline)) {
     if (!isRecord(entry) || !isRecord(entry.content)) continue;
     const content = entry.content;
     if (content.cursorType === 'Bottom' || String(entry.entryId ?? '').startsWith('cursor-bottom')) {

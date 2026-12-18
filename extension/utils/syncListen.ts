@@ -7,7 +7,7 @@
  * keeps at most a few answers in memory, so the first page isn't missed.
  * No browser.* APIs here.
  */
-import { nextPinterestUrl, PINTEREST_RESOURCE_RE } from '@/sources/sync/pinterest';
+import { nextPinterestUrl, PINTEREST_RESOURCE_RE, pinterestUserPinsUrl, isPinterestUsername } from '@/sources/sync/pinterest';
 import { nextXBookmarksUrl, X_BOOKMARKS_RE } from '@/sources/sync/x';
 import { YT_BROWSE_RE } from '@/sources/sync/youtube';
 
@@ -16,18 +16,23 @@ export const SYNC_CONTROL_EVENT = 'hypergarden:sync-control';
 
 export type SyncSite = 'x' | 'pinterest' | 'youtube';
 
-/** MAIN → isolated. `body` is the answer's text; `status` its HTTP status. */
+/**
+ * MAIN → isolated. `body` is the answer's text; `status` its HTTP status.
+ * Kind `ops` carries no page: its body is a JSON array of the X GraphQL
+ * operation names the page has asked for (names only, at most 6), so a run
+ * that sees no Bookmarks answer can say what it did see.
+ */
 export interface SyncPageEvent {
   type: typeof SYNC_PAGE_EVENT;
   site: SyncSite;
-  kind: 'answer' | 'initial';
+  kind: 'answer' | 'initial' | 'ops';
   status: number;
   body: string;
 }
 
 /** isolated → MAIN. */
 export type SyncControlEvent =
-  | { type: typeof SYNC_CONTROL_EVENT; action: 'enable' }
+  | { type: typeof SYNC_CONTROL_EVENT; action: 'enable'; username?: string }
   | { type: typeof SYNC_CONTROL_EVENT; action: 'next'; cursor: string };
 
 interface Template {
@@ -39,6 +44,10 @@ interface Template {
 
 const MAX_BUFFER = 6;
 const MAX_BODY = 8 * 1024 * 1024;
+const MAX_OPS = 6;
+/** How long Pinterest gets to ask for your pins itself before we ask directly. */
+const PINTEREST_DIRECT_MS = 2000;
+const X_OP_RE = /\/graphql\/[^/]+\/([A-Za-z0-9_]{1,60})(?:\?|$)/;
 
 function siteOf(): SyncSite | null {
   const host = location.hostname;
@@ -57,9 +66,19 @@ function isListRequest(site: SyncSite, url: string): boolean {
     return false;
   }
   if (site === 'x') return X_BOOKMARKS_RE.test(path);
-  if (site === 'pinterest') return PINTEREST_RESOURCE_RE.test(path) && /(?:UserPins|BoardFeed|BoardSectionPins)Resource/.test(path);
+  if (site === 'pinterest') return isPinterestList(path);
   return YT_BROWSE_RE.test(path) && new URLSearchParams(location.search).get('list') === 'LL';
 }
+
+const isPinterestList = (path: string) => PINTEREST_RESOURCE_RE.test(path) && /(?:UserPins|BoardFeed|BoardSectionPins)Resource/.test(path);
+
+const pathOf = (url: string): string => {
+  try {
+    return new URL(url, location.href).pathname;
+  } catch {
+    return '';
+  }
+};
 
 const headersOf = (init?: RequestInit, request?: Request | null): Record<string, string> => {
   const out: Record<string, string> = {};
@@ -75,8 +94,12 @@ export function listenForSync(): void {
 
   let enabled = false;
   let template: Template | null = null;
+  /** A replayed request failed (not a 429): from then on, scroll and let the page ask. */
+  let replayFailed = false;
+  let sawUserPins = false;
   const buffer: SyncPageEvent[] = [];
   const asked = new Set<string>();
+  const ops: string[] = [];
 
   const emit = (event: SyncPageEvent) => {
     if (!enabled) {
@@ -90,8 +113,18 @@ export function listenForSync(): void {
     if (body.length <= MAX_BODY) emit({ type: SYNC_PAGE_EVENT, site, kind: 'answer', status, body });
   };
 
+  /** X: note which GraphQL operations the page asks for (names only). */
+  const noteOp = (url: string) => {
+    if (site !== 'x' || ops.length >= MAX_OPS) return;
+    const name = X_OP_RE.exec(pathOf(url))?.[1];
+    if (!name || ops.includes(name)) return;
+    ops.push(name);
+    if (enabled) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'ops', status: 200, body: JSON.stringify(ops) } satisfies SyncPageEvent, location.origin);
+  };
+
   /** The page asked for a page of the list: remember how, and which cursor. */
   const remember = (t: Template) => {
+    if (site === 'pinterest' && /UserPinsResource/.test(pathOf(t.url))) sawUserPins = true;
     template = t;
     const cursor = cursorOf(site, t);
     if (cursor) asked.add(cursor);
@@ -102,6 +135,7 @@ export function listenForSync(): void {
     const request = input instanceof Request ? input : null;
     const url = request ? request.url : String(input);
     const promise = origFetch.call(this, input, init);
+    noteOp(url);
     if (isListRequest(site, url)) {
       const method = String(init?.method ?? request?.method ?? 'GET').toUpperCase();
       remember({ url: new URL(url, location.href).toString(), method, headers: headersOf(init, request), body: typeof init?.body === 'string' ? init.body : undefined });
@@ -117,6 +151,7 @@ export function listenForSync(): void {
   const meta = new WeakMap<XMLHttpRequest, Template>();
   proto.open = function hgOpen(this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
     const full = new URL(String(url), location.href).toString();
+    noteOp(full);
     if (isListRequest(site, full)) meta.set(this, { url: full, method: String(method).toUpperCase(), headers: {} });
     return (origOpen as (...args: unknown[]) => void).call(this, method, url, ...rest);
   } as typeof proto.open;
@@ -137,9 +172,15 @@ export function listenForSync(): void {
     return origSend.call(this, body);
   };
 
-  /** Ask for the page after `cursor` the way the page itself did, unless it already has. */
+  /**
+   * Ask for the page after `cursor` the way the page itself did, unless it
+   * already has. False means "scroll instead": no template, or the replay was
+   * refused. A refusal (other than 429) is never reported as a sign-in
+   * problem; the page's own requests, made as you scroll, are the judge.
+   */
   const next = async (cursor: string): Promise<boolean> => {
     if (asked.has(cursor)) return true;
+    if (replayFailed) return false;
     const t = template ?? (site === 'youtube' ? youtubeTemplate() : null);
     if (!t) return false;
     const request = nextRequest(site, t, cursor);
@@ -147,14 +188,37 @@ export function listenForSync(): void {
     asked.add(cursor);
     try {
       const headers = { ...request.headers };
+      // X signs each request; a replayed transaction id is refused.
+      if (site === 'x') delete headers['x-client-transaction-id'];
       if (site === 'youtube' && !headers.authorization) Object.assign(headers, await youtubeAuth());
       const res = await origFetch(request.url, { method: request.method, headers, body: request.body, credentials: 'include' });
+      if (!res.ok && res.status !== 429) {
+        replayFailed = true;
+        asked.delete(cursor);
+        return false;
+      }
       answer(res.status, await res.text());
     } catch {
       asked.delete(cursor);
       return false;
     }
     return true;
+  };
+
+  /** Pinterest: if the page hasn't asked for your pins within ~2 s, ask directly (and keep it as the template). */
+  const askPinterestDirectly = (username: string) => {
+    window.setTimeout(() => {
+      if (sawUserPins) return;
+      const url = pinterestUserPinsUrl(location.origin, username);
+      const headers: Record<string, string> = { accept: 'application/json, text/javascript, */*; q=0.01', 'x-requested-with': 'XMLHttpRequest' };
+      const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1];
+      if (csrf) headers['x-csrftoken'] = csrf;
+      sawUserPins = true;
+      template = { url, method: 'GET', headers };
+      origFetch(url, { method: 'GET', headers, credentials: 'include' })
+        .then((res) => res.text().then((text) => answer(res.status, text)))
+        .catch(() => {});
+    }, PINTEREST_DIRECT_MS);
   };
 
   window.addEventListener('message', (event: MessageEvent<SyncControlEvent>) => {
@@ -166,6 +230,8 @@ export function listenForSync(): void {
       const initial = initialData(site);
       if (initial) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'initial', status: 200, body: initial } satisfies SyncPageEvent, location.origin);
       for (const held of buffer.splice(0)) window.postMessage(held, location.origin);
+      if (ops.length) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'ops', status: 200, body: JSON.stringify(ops) } satisfies SyncPageEvent, location.origin);
+      if (site === 'pinterest' && isPinterestUsername(data.username)) askPinterestDirectly(data.username);
     }
     if (data.action === 'next' && enabled && typeof data.cursor === 'string' && data.cursor.length < 4096) {
       void next(data.cursor).then((ok) => {
@@ -221,31 +287,51 @@ function initialData(site: SyncSite): string | null {
   return null;
 }
 
-/** YouTube's own continuation request, when the page hasn't made one yet. */
+/** YouTube's own continuation request, when the page hasn't made one yet, built from its `ytcfg`. */
 function youtubeTemplate(): Template | null {
   const cfg = (window as { ytcfg?: { get?: (key: string) => unknown } }).ytcfg;
-  const context = cfg?.get?.('INNERTUBE_CONTEXT');
+  const get = (key: string) => cfg?.get?.(key);
+  const context = get('INNERTUBE_CONTEXT');
   if (!context) return null;
-  const client = cfg?.get?.('INNERTUBE_CONTEXT_CLIENT_NAME');
-  const version = cfg?.get?.('INNERTUBE_CLIENT_VERSION');
-  return {
-    url: `${location.origin}/youtubei/v1/browse?prettyPrint=false`,
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      ...(client != null ? { 'x-youtube-client-name': String(client) } : {}),
-      ...(version != null ? { 'x-youtube-client-version': String(version) } : {}),
-    },
-    body: JSON.stringify({ context }),
+  const client = get('INNERTUBE_CONTEXT_CLIENT_NAME');
+  const version = get('INNERTUBE_CLIENT_VERSION');
+  const key = get('INNERTUBE_API_KEY');
+  const visitor = get('VISITOR_DATA');
+  const pageId = get('DELEGATED_SESSION_ID');
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    'x-goog-authuser': String(get('SESSION_INDEX') ?? '0'),
   };
+  if (client != null) headers['x-youtube-client-name'] = String(client);
+  if (version != null) headers['x-youtube-client-version'] = String(version);
+  if (typeof visitor === 'string' && visitor) headers['x-goog-visitor-id'] = visitor;
+  if (typeof pageId === 'string' && pageId) headers['x-goog-pageid'] = pageId;
+  const query = new URLSearchParams({ prettyPrint: 'false' });
+  if (typeof key === 'string' && key) query.set('key', key);
+  return { url: `${location.origin}/youtubei/v1/browse?${query}`, method: 'POST', headers, body: JSON.stringify({ context }) };
 }
 
-/** The signed-in header YouTube's own requests carry (SAPISIDHASH of the SAPISID cookie). */
+const cookie = (name: string) => document.cookie.match(new RegExp(`(?:^|;\\s*)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}=([^;]+)`))?.[1] ?? null;
+
+async function sapisidHash(time: number, value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${time} ${value} ${location.origin}`));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The signed-in header YouTube's own requests carry: SAPISIDHASH (SAPISID, or
+ * __Secure-3PAPISID when that's all there is), plus SAPISID1PHASH and
+ * SAPISID3PHASH from the first- and third-party cookies when present.
+ */
 async function youtubeAuth(): Promise<Record<string, string>> {
-  const sapisid = document.cookie.match(/(?:^|;\s*)(?:__Secure-3PAPISID|SAPISID)=([^;]+)/)?.[1];
-  if (!sapisid) return {};
+  const sapisid = cookie('SAPISID');
+  const p1 = cookie('__Secure-1PAPISID');
+  const p3 = cookie('__Secure-3PAPISID');
+  const main = sapisid ?? p3 ?? p1;
+  if (!main) return {};
   const time = Math.floor(Date.now() / 1000);
-  const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${time} ${sapisid} ${location.origin}`));
-  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return { authorization: `SAPISIDHASH ${time}_${hex}`, 'x-origin': location.origin, 'x-goog-authuser': '0' };
+  const parts = [`SAPISIDHASH ${time}_${await sapisidHash(time, main)}`];
+  if (p1) parts.push(`SAPISID1PHASH ${time}_${await sapisidHash(time, p1)}`);
+  if (p3) parts.push(`SAPISID3PHASH ${time}_${await sapisidHash(time, p3)}`);
+  return { authorization: parts.join(' '), 'x-origin': location.origin };
 }

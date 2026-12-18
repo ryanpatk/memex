@@ -61,6 +61,13 @@ describe('Sync sheet states', () => {
     expect(reasonLine('watermark')).toMatch(/Caught up/);
   });
 
+  it('a specific message from the extension replaces the generic reason; an error follows it', () => {
+    expect(reasonLine('no-progress', 'Open x.com/i/bookmarks in a tab, then click Sync again.')).toBe('Open x.com/i/bookmarks in a tab, then click Sync again.');
+    expect(reasonLine('no-progress')).toMatch(/stopped loading/);
+    expect(reasonLine('error', 'HTTP 500')).toBe('Something went wrong. HTTP 500');
+    expect(reasonLine(null, 'x')).toBe('');
+  });
+
   it('a run the extension forgot (it restarted) no longer blocks', () => {
     const state = run([{ type: 'message', message: pong(true) }, { type: 'message', message: progress({}) }, { type: 'message', message: pong(true, null) }]);
     expect(rowStatus(state, 'pinterest')).toBe('ready');

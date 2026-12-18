@@ -17,7 +17,7 @@ import { getSettings, isConfigured } from './settings';
 export type SyncTabMessage =
   | { type: 'sync-hello'; site: SyncSource; url: string }
   | { type: 'sync-page'; site: SyncSource; page: SyncPage }
-  | { type: 'sync-blocked'; site: SyncSource; reason: Extract<StoppedReason, 'login' | 'rate-limited' | 'no-progress'> };
+  | { type: 'sync-blocked'; site: SyncSource; reason: Extract<StoppedReason, 'login' | 'rate-limited' | 'no-progress'>; error?: string };
 export interface SyncTabReply {
   go: boolean;
 }
@@ -209,7 +209,7 @@ export async function handleSyncTabMessage(message: SyncTabMessage, sender: Brow
     return { go: true };
   }
   if (message.type === 'sync-blocked') {
-    await finish(a, message.reason);
+    await finish(a, message.reason, typeof message.error === 'string' && message.error ? message.error.slice(0, 300) : undefined);
     return { go: false };
   }
   a.run.addPage(message.page);

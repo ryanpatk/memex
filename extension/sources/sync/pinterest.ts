@@ -66,25 +66,32 @@ export function parsePinterestResponse(json: unknown, options: PinterestOptions 
 
 /**
  * The first page, from the JSON the server put in the HTML
- * (`<script id="__PWS_INITIAL_PROPS__">` or `__PWS_DATA__`): the pins in
- * `initialReduxState.pins`, newest saved first, and the user-pins resource's
- * next bookmark.
+ * (`<script id="__PWS_INITIAL_PROPS__">` or `__PWS_DATA__`), when it holds
+ * the legacy `initialReduxState.pins`. Modern Pinterest fills the grid on the
+ * client instead, so an empty or unfamiliar script is never "the end": only a
+ * user-pins resource that says `-end-` is.
  */
 export function parsePinterestInitial(json: unknown, options: PinterestOptions = {}): SyncPage {
-  const state = (json as { initialReduxState?: { pins?: unknown; resources?: unknown } } | null)?.initialReduxState;
-  const pins = isRecord(state?.pins) ? Object.values(state.pins) : [];
+  const root = isRecord(json) ? json : {};
+  const props = isRecord(root.props) ? root.props : {};
+  const state = (isRecord(root.initialReduxState) ? root.initialReduxState : isRecord(props.initialReduxState) ? props.initialReduxState : {}) as { pins?: unknown; resources?: unknown };
+  const pins = isRecord(state.pins) ? Object.values(state.pins) : [];
   const items = pins
     .map((pin) => pinItem(pin, options))
     .filter((i): i is SyncItem => !!i)
     .sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''));
   let cursor: string | null = null;
-  const resources = isRecord(state?.resources) ? state.resources : {};
+  let ended = false;
+  const resources = isRecord(state.resources) ? state.resources : {};
   const userPins = isRecord(resources.UserPinsResource) ? Object.values(resources.UserPinsResource) : [];
   for (const entry of userPins) {
-    const next = isRecord(entry) ? str(entry.nextBookmark) : undefined;
-    if (next && next !== '-end-') cursor = next;
+    if (!isRecord(entry)) continue;
+    const next = str(entry.nextBookmark);
+    const bookmarks = Array.isArray(entry.bookmarks) ? entry.bookmarks : [];
+    if (next === '-end-' || bookmarks.includes('-end-')) ended = true;
+    else if (next) cursor = next;
   }
-  return { items, cursor, end: !cursor };
+  return { items, cursor, end: ended && !cursor };
 }
 
 /** The next page: the page's own resource request with `options.bookmarks` set. */
@@ -101,9 +108,39 @@ export function nextPinterestUrl(template: string, bookmark: string): string | n
   }
 }
 
-/** Your username, from the first-page JSON (the signed-in viewer). */
+const USERNAME_RE = /^[A-Za-z0-9_.-]{1,60}$/;
+export const isPinterestUsername = (value: unknown): value is string => typeof value === 'string' && USERNAME_RE.test(value);
+
+/**
+ * Your username, from the page's JSON (the signed-in viewer):
+ * `context.user`, `props.context.user`, or `initialReduxState.viewer`.
+ */
 export function pinterestViewer(json: unknown): string | null {
-  const context = (json as { context?: { user?: { username?: unknown; is_auth?: unknown } }; initialReduxState?: unknown } | null)?.context;
-  const name = str(context?.user?.username);
-  return name && /^[A-Za-z0-9_.-]{1,60}$/.test(name) ? name : null;
+  const j = json as {
+    context?: { user?: { username?: unknown } };
+    props?: { context?: { user?: { username?: unknown } }; initialReduxState?: { viewer?: { username?: unknown } } };
+    initialReduxState?: { viewer?: { username?: unknown } };
+  } | null;
+  for (const name of [j?.context?.user?.username, j?.props?.context?.user?.username, j?.initialReduxState?.viewer?.username, j?.props?.initialReduxState?.viewer?.username]) {
+    if (isPinterestUsername(name)) return name;
+  }
+  return null;
+}
+
+/** Your username from `UserSettingsResource`'s answer (`resource_response.data.username`). */
+export function pinterestSettingsUser(json: unknown): string | null {
+  const name = (json as { resource_response?: { data?: { username?: unknown } } } | null)?.resource_response?.data?.username;
+  return isPinterestUsername(name) ? name : null;
+}
+
+/** Is this path your saved-pins page: `/<you>/_pins/`, `/<you>/pins/` or `/<you>/_saved/` (any case, slash optional)? */
+export function isPinterestPinsPath(path: string, username: string): boolean {
+  const escaped = username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^/${escaped}/(?:_pins|pins|_saved)/?$`, 'i').test(path);
+}
+
+/** The first page of your pins, asked for directly when the page doesn't ask itself. */
+export function pinterestUserPinsUrl(origin: string, username: string): string {
+  const data = { options: { username, field_set_key: 'grid_item', pin_filter: null, page_size: 25 }, context: {} };
+  return `${origin}/resource/UserPinsResource/get/?source_url=${encodeURIComponent(`/${username}/_pins/`)}&data=${encodeURIComponent(JSON.stringify(data))}`;
 }

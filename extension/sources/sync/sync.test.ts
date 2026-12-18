@@ -1,10 +1,18 @@
 // Walker payload parsers and run state, on invented answers shaped like each
 // platform's (no real accounts, posts, pins or videos).
 import { describe, expect, it } from 'vitest';
-import { nextPinterestUrl, parsePinterestInitial, parsePinterestResponse, pinterestViewer } from './pinterest';
+import {
+  isPinterestPinsPath,
+  nextPinterestUrl,
+  parsePinterestInitial,
+  parsePinterestResponse,
+  pinterestSettingsUser,
+  pinterestUserPinsUrl,
+  pinterestViewer,
+} from './pinterest';
 import { BATCH_SIZE, createSyncRun } from './run';
-import { nextXBookmarksUrl, parseXBookmarks } from './x';
-import { parseYouTubeLikes } from './youtube';
+import { nextXBookmarksUrl, parseXBookmarks, X_BOOKMARKS_RE } from './x';
+import { continuationToken, parseYouTubeLikes } from './youtube';
 
 const NOW = Date.UTC(2026, 11, 18);
 // (ms − X epoch) << 22: invented Snowflakes for known instants.
@@ -103,12 +111,47 @@ describe('X Bookmarks walker', () => {
 
   it('ends on a page with no posts, and builds the next request from the page’s own', () => {
     expect(parseXBookmarks(xAnswer([], 'cursor-x'), NOW).end).toBe(true);
-    expect(parseXBookmarks({ errors: [{ message: 'Rate limit exceeded' }] }, NOW)).toEqual({ items: [], cursor: null, end: true });
+    expect(parseXBookmarks({ errors: [{ message: 'Rate limit exceeded' }] }, NOW)).toEqual({ items: [], cursor: null, end: false });
     const template = `https://x.com/i/api/graphql/InventedQueryId/Bookmarks?variables=${encodeURIComponent(JSON.stringify({ count: 20, includePromotedContent: true }))}&features=%7B%7D`;
     const next = new URL(nextXBookmarksUrl(template, 'cursor-invented-2')!);
     expect(JSON.parse(next.searchParams.get('variables')!)).toEqual({ count: 20, includePromotedContent: true, cursor: 'cursor-invented-2' });
     expect(next.searchParams.get('features')).toBe('{}');
     expect(nextXBookmarksUrl('https://x.com/i/api/graphql/abc/Likes?variables=%7B%7D', 'c')).toBeNull();
+  });
+
+  it('matches the Bookmarks request on x.com and api.x.com, and BookmarksTimeline, but never the bookmark writes', () => {
+    for (const path of ['/i/api/graphql/Inv3nted-Id_1/Bookmarks', '/graphql/Inv3nted-Id_1/Bookmarks', '/i/api/graphql/abc/BookmarksTimeline', '/graphql/abc/BookmarksTimeline']) {
+      expect(X_BOOKMARKS_RE.test(path)).toBe(true);
+    }
+    expect(X_BOOKMARKS_RE.test('https://x.com/i/api/graphql/abc/Bookmarks?variables=%7B%7D')).toBe(true);
+    for (const path of ['/i/api/graphql/abc/CreateBookmark', '/i/api/graphql/abc/DeleteBookmark', '/i/api/graphql/abc/BookmarkFolders', '/i/api/graphql/abc/BookmarksAll', '/i/api/graphql/abc/HomeTimeline', '/i/bookmarks']) {
+      expect(X_BOOKMARKS_RE.test(path)).toBe(false);
+    }
+  });
+
+  it('builds the next request on api.x.com and for BookmarksTimeline too', () => {
+    const variables = encodeURIComponent(JSON.stringify({ count: 20 }));
+    for (const template of [`https://api.x.com/graphql/InventedQueryId/Bookmarks?variables=${variables}`, `https://x.com/i/api/graphql/InventedQueryId/BookmarksTimeline?variables=${variables}`]) {
+      const next = new URL(nextXBookmarksUrl(template, 'cursor-z')!);
+      expect(next.origin + next.pathname).toBe(template.split('?')[0]);
+      expect(JSON.parse(next.searchParams.get('variables')!)).toEqual({ count: 20, cursor: 'cursor-z' });
+    }
+  });
+
+  it('reads the older bookmark_timeline shape', () => {
+    const v2 = xAnswer([tweetEntry('1860000000000000001', '2025-06-01T12:00:00.000Z')]);
+    const older = { data: { bookmark_timeline: v2.data.bookmark_timeline_v2 } };
+    const page = parseXBookmarks(older, NOW);
+    expect(page.items.map((i) => i.sourceId)).toEqual(['1860000000000000001']);
+    expect(page.items[0]?.savedAt).toBe('2025-06-01T12:00:00.000Z');
+    expect(page.cursor).toBe('cursor-invented-2');
+    expect(page.end).toBe(false);
+  });
+
+  it('never calls an answer that isn’t a bookmarks timeline the end', () => {
+    for (const json of [null, {}, 'text', { data: {} }, { data: { home: { home_timeline_urt: { instructions: [] } } } }, { data: { bookmark_timeline_v2: {} } }]) {
+      expect(parseXBookmarks(json, NOW)).toEqual({ items: [], cursor: null, end: false });
+    }
   });
 });
 
@@ -178,6 +221,48 @@ describe('Pinterest saved pins walker', () => {
     const next = new URL(nextPinterestUrl(template, 'bm-3')!);
     expect(JSON.parse(next.searchParams.get('data')!).options).toEqual({ username: 'sample_saver', page_size: 25, bookmarks: ['bm-3'] });
   });
+
+  it('never calls an empty or modern first-page script the end', () => {
+    for (const json of [null, {}, { props: {} }, { props: { initialReduxState: {} } }, { initialReduxState: { pins: {} } }, { props: { initialReduxState: { pins: {}, resources: { UserPinsResource: {} } } } }, { context: { user: { username: 'sample_saver' } }, experiments: {} }]) {
+      expect(parsePinterestInitial(json, { username: 'sample_saver', now: NOW })).toEqual({ items: [], cursor: null, end: false });
+    }
+  });
+
+  it('calls the first page the end only on an explicit -end-', () => {
+    const ended = (entry: Record<string, unknown>) => parsePinterestInitial({ props: { initialReduxState: { pins: { a: pin('21', 'Mon, 01 Jan 2024 00:00:00 +0000') }, resources: { UserPinsResource: { k: entry } } } } }, { username: 'sample_saver', now: NOW });
+    expect(ended({ nextBookmark: '-end-' })).toMatchObject({ end: true, cursor: null, items: [{ sourceId: '21' }] });
+    expect(ended({ bookmarks: ['-end-'] }).end).toBe(true);
+    expect(ended({ nextBookmark: 'bm-9' })).toMatchObject({ end: false, cursor: 'bm-9' });
+    expect(ended({}).end).toBe(false);
+  });
+
+  it('finds the viewer in every shape the page uses, and in the settings answer', () => {
+    expect(pinterestViewer({ context: { user: { username: 'sample_saver' } } })).toBe('sample_saver');
+    expect(pinterestViewer({ props: { context: { user: { username: 'sample.saver_2' } } } })).toBe('sample.saver_2');
+    expect(pinterestViewer({ initialReduxState: { viewer: { username: 'viewer_a' } } })).toBe('viewer_a');
+    expect(pinterestViewer({ props: { initialReduxState: { viewer: { username: 'viewer_b' } } } })).toBe('viewer_b');
+    expect(pinterestViewer({ context: { user: { username: 'bad name/../' } } })).toBeNull();
+    expect(pinterestViewer({ context: { user: {} } })).toBeNull();
+    expect(pinterestViewer(null)).toBeNull();
+    expect(pinterestSettingsUser({ resource_response: { data: { username: 'sample_saver' } } })).toBe('sample_saver');
+    expect(pinterestSettingsUser({ resource_response: { data: null } })).toBeNull();
+    expect(pinterestSettingsUser({ resource_response: { data: { username: '<script>' } } })).toBeNull();
+  });
+
+  it('accepts your pins page in each spelling, and asks for it directly', () => {
+    for (const path of ['/sample.saver/_pins/', '/sample.saver/_pins', '/sample.saver/pins/', '/Sample.Saver/PINS', '/sample.saver/_saved/', '/sample.saver/_saved']) {
+      expect(isPinterestPinsPath(path, 'sample.saver')).toBe(true);
+    }
+    for (const path of ['/sample.saver/', '/sampleXsaver/_pins/', '/someone_else/_pins/', '/sample.saver/board-name/', '/sample.saver/_pins/extra']) {
+      expect(isPinterestPinsPath(path, 'sample.saver')).toBe(false);
+    }
+    const url = new URL(pinterestUserPinsUrl('https://www.pinterest.com', 'sample_saver'));
+    expect(url.pathname).toBe('/resource/UserPinsResource/get/');
+    expect(url.searchParams.get('source_url')).toBe('/sample_saver/_pins/');
+    expect(JSON.parse(url.searchParams.get('data')!)).toEqual({ options: { username: 'sample_saver', field_set_key: 'grid_item', pin_filter: null, page_size: 25 }, context: {} });
+    const next = new URL(nextPinterestUrl(url.toString(), 'bm-2')!);
+    expect(JSON.parse(next.searchParams.get('data')!).options.bookmarks).toEqual(['bm-2']);
+  });
 });
 
 const video = (id: string, title: string) => ({
@@ -221,6 +306,51 @@ describe('YouTube liked videos walker', () => {
     const more = { onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [video('aaaaaaaaaa3', 'Third'), { notAVideo: true }] } }] };
     expect(parseYouTubeLikes(more)).toMatchObject({ items: [{ sourceId: 'aaaaaaaaaa3' }], cursor: null, end: true });
     expect(parseYouTubeLikes({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [{ playlistVideoRenderer: { videoId: 'bad' } }] } }] }).items).toEqual([]);
+  });
+
+  it('finds the continuation token however YouTube wraps it', () => {
+    expect(continuationToken({ continuationEndpoint: { continuationCommand: { token: 'direct' } } })).toBe('direct');
+    expect(
+      continuationToken({
+        continuationEndpoint: {
+          commandExecutorCommand: { commands: [{ signalServiceEndpoint: { signal: 'CLIENT_SIGNAL' } }, { continuationCommand: { token: 'wrapped', request: 'CONTINUATION_REQUEST_TYPE_BROWSE' } }] },
+        },
+      }),
+    ).toBe('wrapped');
+    expect(continuationToken({ button: { buttonRenderer: { command: { continuationCommand: { token: 'nested' } } } } })).toBe('nested');
+    expect(continuationToken({ nextContinuationData: { continuation: 'legacy' } })).toBe('legacy');
+    expect(continuationToken({ trigger: 'CONTINUATION_TRIGGER_ON_ITEM_SHOWN' })).toBeNull();
+    let deep: Record<string, unknown> = { continuationCommand: { token: 'too-deep' } };
+    for (let i = 0; i < 20; i++) deep = { a: deep };
+    expect(continuationToken(deep)).toBeNull();
+  });
+
+  it('walks past 100 likes: each page’s wrapped token leads to the next, and the last has none', () => {
+    const wrapped = (token: string) => ({
+      continuationItemRenderer: {
+        trigger: 'CONTINUATION_TRIGGER_ON_ITEM_SHOWN',
+        continuationEndpoint: { commandExecutorCommand: { commands: [{ continuationCommand: { token, request: 'CONTINUATION_REQUEST_TYPE_BROWSE' } }] } },
+      },
+    });
+    const id = (n: number) => `vid${String(n).padStart(8, '0')}`;
+    const pageOf = (from: number, token: string | null) => ({
+      onResponseReceivedActions: [
+        { appendContinuationItemsAction: { continuationItems: [...Array.from({ length: 100 }, (_, i) => video(id(from + i), `Like ${from + i}`)), ...(token ? [wrapped(token)] : [])] } },
+      ],
+    });
+    const first = parseYouTubeLikes(pageOf(0, 'ct-2'));
+    const second = parseYouTubeLikes(pageOf(100, 'ct-3'));
+    const last = parseYouTubeLikes(pageOf(200, null));
+    expect([first.cursor, first.end, second.cursor, second.end, last.cursor, last.end]).toEqual(['ct-2', false, 'ct-3', false, null, true]);
+    const all = [...first.items, ...second.items, ...last.items].map((i) => i.sourceId);
+    expect(all).toHaveLength(300);
+    expect(new Set(all).size).toBe(300);
+    expect(all[100]).toBe(id(100));
+  });
+
+  it('reads the older nextContinuationData beside the list', () => {
+    const page = parseYouTubeLikes({ contents: { playlistVideoListRenderer: { contents: [video('aaaaaaaaaa4', 'Fourth')], continuations: [{ nextContinuationData: { continuation: 'ct-old' } }] } } });
+    expect(page).toMatchObject({ items: [{ sourceId: 'aaaaaaaaaa4' }], cursor: 'ct-old', end: false });
   });
 });
 

@@ -78,7 +78,15 @@ const REASON: Record<StoppedReason, string> = {
   'no-progress': 'The page stopped loading more. Sync again to carry on.',
   error: 'Something went wrong.',
 };
-export const reasonLine = (reason: StoppedReason | null, error?: string) => (reason ? `${REASON[reason]}${reason === 'error' && error ? ` ${error}` : ''}` : '');
+/**
+ * Why a run stopped. A specific message from the extension (what the page
+ * did, what to do next) replaces the generic line; an error follows it.
+ */
+export const reasonLine = (reason: StoppedReason | null, error?: string) => {
+  if (!reason) return '';
+  if (!error) return REASON[reason];
+  return reason === 'error' ? `${REASON.error} ${error}` : error;
+};
 
 const PHASE_LINE: Record<SyncProgress['phase'], string> = {
   starting: 'Starting…',
