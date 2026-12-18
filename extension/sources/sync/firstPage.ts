@@ -9,7 +9,7 @@ import type { SyncSource } from '../../../packages/core/src/sync/protocol';
  */
 export const FIRST_PAGE_MS = 25_000;
 const LIST_NAME: Record<SyncSource, string> = { x: 'bookmarks', pinterest: 'saved pins', youtube: 'liked videos' };
-const LIST_URL: Record<SyncSource, string> = { x: 'x.com/i/bookmarks', pinterest: 'pinterest.com', youtube: 'youtube.com/playlist?list=LL' };
+const LIST_URL: Record<SyncSource, string> = { x: 'x.com/i/history', pinterest: 'pinterest.com', youtube: 'youtube.com/playlist?list=LL' };
 
 /** Why a run got no first page, in words, from where its tab is (host and path only). */
 export function firstPageMessage(source: SyncSource, saidHello: boolean, where: string | null): string {

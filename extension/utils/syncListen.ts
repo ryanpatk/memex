@@ -8,7 +8,7 @@
  * No browser.* APIs here.
  */
 import { nextPinterestUrl, PINTEREST_RESOURCE_RE, pinterestUserPinsUrl, isPinterestUsername } from '@/sources/sync/pinterest';
-import { nextXBookmarksUrl, X_BOOKMARKS_RE } from '@/sources/sync/x';
+import { isXBookmarksOp, isXBookmarksRequest, nextXBookmarksRequest, parseXBookmarks, xGraphqlOperation, xRequestCursor } from '@/sources/sync/x';
 import { parseYouTubeLikes, YT_BROWSE_RE } from '@/sources/sync/youtube';
 
 export const SYNC_PAGE_EVENT = 'hypergarden:sync-page';
@@ -19,7 +19,8 @@ export type SyncSite = 'x' | 'pinterest' | 'youtube';
 /**
  * MAIN → isolated. `body` is the answer's text; `status` its HTTP status.
  * Kind `ops` carries no page: its body is a JSON array of the X GraphQL
- * operation names the page has asked for (names only, at most 8), so a run
+ * requests the page has made (GraphQL operation names from the path or a
+ * POST body, other `/i/api/` paths as `api:/…` with ids stripped; at most 12), so a run
  * that sees no Bookmarks answer can say what it did see. Kind `diag` is a
  * short note (an HTTP status the walker's own request got), shown if the run
  * then stalls.
@@ -46,11 +47,29 @@ interface Template {
 
 const MAX_BUFFER = 6;
 const MAX_BODY = 8 * 1024 * 1024;
-const MAX_OPS = 8;
+const MAX_OPS = 12;
 const SITE_NAME: Record<SyncSite, string> = { x: 'X', pinterest: 'Pinterest', youtube: 'YouTube browse' };
 /** How long Pinterest gets to ask for your pins itself before we ask directly. */
 const PINTEREST_DIRECT_MS = 2000;
-const X_OP_RE = /\/graphql\/[^/]+\/([A-Za-z0-9_]{1,60})(?:\?|$)/;
+const X_OP_RE = /\/graphql\/[^/]+\/([A-Za-z0-9_]{1,80})(?:\?|$)/;
+
+/**
+ * X: what a request was, for diagnostics, with nothing personal in it: the
+ * GraphQL operation (path or POST body), or an `/i/api/` path with any
+ * segment holding 4+ digits (ids) replaced by `:id`.
+ */
+export function xRequestLabel(path: string, body?: unknown): string | null {
+  const fromPath = X_OP_RE.exec(path)?.[1];
+  if (fromPath) return fromPath;
+  if (/\/graphql\/?$/.test(path)) return xGraphqlOperation(body);
+  if (!path.startsWith('/i/api/')) return null;
+  const rest = path
+    .slice('/i/api'.length)
+    .split('/')
+    .map((segment) => (/\d{4,}/.test(segment) ? ':id' : segment.replace(/[^A-Za-z0-9_.:-]/g, '')))
+    .join('/');
+  return `api:${rest}`.slice(0, 48);
+}
 
 function siteOf(): SyncSite | null {
   const host = location.hostname;
@@ -72,9 +91,36 @@ function isListRequest(site: SyncSite, url: string): boolean {
   } catch {
     return false;
   }
-  if (site === 'x') return X_BOOKMARKS_RE.test(path);
+  if (site === 'x') return isXCandidate(path);
   if (site === 'pinterest') return isPinterestList(path);
   return YT_BROWSE_RE.test(path) && new URLSearchParams(location.search).get('list') === 'LL';
+}
+
+/** X: a request that might be the list (any GraphQL call, or an `/i/api/` path about bookmarks); its body decides (`isXList`). */
+const isXCandidate = (path: string) => /\/graphql(?:\/|$)/.test(path) || (path.startsWith('/i/api/') && /bookmark/i.test(path));
+
+/** X: the list, by its GraphQL operation (path or POST body), or a REST-style `/i/api/…bookmark…` read on the bookmarks/history page. */
+function isXList(url: string, body: unknown): boolean {
+  if (isXBookmarksRequest(url, body)) return true;
+  const path = pathOf(url);
+  return path.startsWith('/i/api/') && !/\/graphql/.test(path) && isXBookmarksOp(path) && /^\/i\/(?:history|bookmarks)/.test(location.pathname);
+}
+
+/** X: did this answer turn out to be the bookmarks list (a timeline or connection)? */
+function isXAnswer(text: string): boolean {
+  try {
+    const page = parseXBookmarks(JSON.parse(text));
+    return page.items.length > 0 || !!page.cursor || page.end;
+  } catch {
+    return false;
+  }
+}
+
+/** Is this request, with its body, one of the list requests we read? */
+function isList(site: SyncSite, url: string, body: unknown): boolean {
+  if (site === 'x') return isXList(url, body);
+  if (site === 'youtube') return isYouTubeContinuation(body);
+  return true; // Pinterest: the path already decided
 }
 
 /** Only your saved pins: board previews and other feeds on the page aren't the list. */
@@ -132,10 +178,10 @@ export function listenForSync(): void {
   };
   const diag = (note: string) => emit({ type: SYNC_PAGE_EVENT, site, kind: 'diag', status: 0, body: note.slice(0, 200) });
 
-  /** X: note which GraphQL operations the page asks for (names only). */
-  const noteOp = (url: string) => {
+  /** X: note which requests the page makes (labels only, no ids or content). */
+  const noteOp = (url: string, body?: unknown) => {
     if (site !== 'x' || ops.length >= MAX_OPS) return;
-    const name = X_OP_RE.exec(pathOf(url))?.[1];
+    const name = xRequestLabel(pathOf(url), body);
     if (!name || ops.includes(name)) return;
     ops.push(name);
     if (enabled) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'ops', status: 200, body: JSON.stringify(ops) } satisfies SyncPageEvent, location.origin);
@@ -154,19 +200,34 @@ export function listenForSync(): void {
     const request = input instanceof Request ? input : null;
     const url = request ? request.url : String(input);
     const promise = origFetch.call(this, input, init);
-    noteOp(url);
+    const method = String(init?.method ?? request?.method ?? 'GET').toUpperCase();
+    if (site === 'x' && !(request && init?.body == null && method === 'POST')) noteOp(url, init?.body);
     if (isListRequest(site, url)) {
-      const method = String(init?.method ?? request?.method ?? 'GET').toUpperCase();
       const full = new URL(url, location.href).toString();
       const headers = headersOf(init, request);
       const take = (body: string | undefined) => {
-        if (site === 'youtube' && !isYouTubeContinuation(body)) return;
-        remember({ url: full, method, headers, body });
-        promise.then((res) => res.clone().text().then((text) => answer(res.status, text))).catch(() => {});
+        if (site === 'x') noteOp(full, body);
+        if (!isList(site, full, body)) return;
+        const t: Template = { url: full, method, headers, body };
+        // X: keep the request only once its answer proves to be the list (other queries share /graphql).
+        if (site !== 'x') remember(t);
+        promise
+          .then((res) =>
+            res
+              .clone()
+              .text()
+              .then((text) => {
+                if (site === 'x' && res.ok && isXAnswer(text)) remember(t);
+                answer(res.status, text);
+              }),
+          )
+          .catch(() => {});
       };
-      // YouTube may pass a Request that carries its body: read a copy to see if it's a continuation.
-      if (site === 'youtube' && request && init?.body == null) request.clone().text().then(take, () => {});
+      // A Request carries its own body: read a copy (YouTube's continuation, X's operationName).
+      if (site !== 'pinterest' && request && init?.body == null && method === 'POST') request.clone().text().then(take, () => {});
       else take(typeof init?.body === 'string' ? init.body : undefined);
+    } else if (site === 'x' && request && init?.body == null && method === 'POST') {
+      noteOp(url);
     }
     return promise;
   };
@@ -178,7 +239,7 @@ export function listenForSync(): void {
   const meta = new WeakMap<XMLHttpRequest, Template>();
   proto.open = function hgOpen(this: XMLHttpRequest, method: string, url: string | URL, ...rest: unknown[]) {
     const full = new URL(String(url), location.href).toString();
-    noteOp(full);
+    if (site === 'x' && String(method).toUpperCase() !== 'POST') noteOp(full);
     if (isListRequest(site, full)) meta.set(this, { url: full, method: String(method).toUpperCase(), headers: {} });
     return (origOpen as (...args: unknown[]) => void).call(this, method, url, ...rest);
   } as typeof proto.open;
@@ -189,12 +250,19 @@ export function listenForSync(): void {
   };
   proto.send = function hgSend(this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
     const m = meta.get(this);
-    if (m && site === 'youtube' && !isYouTubeContinuation(body)) meta.delete(this);
+    const text = typeof body === 'string' ? body : undefined;
+    if (m && site === 'x' && m.method === 'POST') noteOp(m.url, text);
+    if (m && !isList(site, m.url, text)) meta.delete(this);
     else if (m) {
-      remember({ ...m, body: typeof body === 'string' ? body : undefined });
+      const t: Template = { ...m, body: text };
+      if (site !== 'x') remember(t);
       this.addEventListener('load', () => {
-        if (this.responseType === '' || this.responseType === 'text') answer(this.status, this.responseText);
-        else if (this.responseType === 'json') answer(this.status, JSON.stringify(this.response));
+        let out: string | null = null;
+        if (this.responseType === '' || this.responseType === 'text') out = this.responseText;
+        else if (this.responseType === 'json') out = JSON.stringify(this.response);
+        if (out == null) return;
+        if (site === 'x' && this.status >= 200 && this.status < 300 && isXAnswer(out)) remember(t);
+        answer(this.status, out);
       }, { once: true });
     }
     return origSend.call(this, body);
@@ -304,7 +372,7 @@ function isEmptyYouTubePage(text: string): boolean {
 
 function cursorOf(site: SyncSite, t: Template): string | null {
   try {
-    if (site === 'x') return (JSON.parse(new URL(t.url).searchParams.get('variables') ?? '{}') as { cursor?: string }).cursor ?? null;
+    if (site === 'x') return xRequestCursor(t);
     if (site === 'pinterest') return (JSON.parse(new URL(t.url).searchParams.get('data') ?? '{}') as { options?: { bookmarks?: string[] } }).options?.bookmarks?.[0] ?? null;
     return t.body ? ((JSON.parse(t.body) as { continuation?: string }).continuation ?? null) : null;
   } catch {
@@ -314,8 +382,8 @@ function cursorOf(site: SyncSite, t: Template): string | null {
 
 function nextRequest(site: SyncSite, t: Template, cursor: string): Template | null {
   if (site === 'x') {
-    const url = nextXBookmarksUrl(t.url, cursor);
-    return url ? { ...t, url, body: undefined } : null;
+    const next = nextXBookmarksRequest(t, cursor);
+    return next ? { ...t, url: next.url, body: next.body } : null;
   }
   if (site === 'pinterest') {
     const url = nextPinterestUrl(t.url, cursor);

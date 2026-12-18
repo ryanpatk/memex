@@ -21,12 +21,12 @@ const MAX_STALLS = 3;
 const FIRST_NUDGE_MS = 8_000;
 const FIRST_GIVE_UP_MS = 18_000;
 /** On X's History page, look for its Bookmarks tab after this long without a page. */
-const X_TAB_MS = 3_000;
+const X_TAB_MS = 2_000;
 const LOGIN_POLL_MS = 1_000;
 const SETTINGS_URL = '/resource/UserSettingsResource/get/?source_url=/&data=%7B%22options%22%3A%7B%7D%2C%22context%22%3A%7B%7D%7D';
 
 const FIRST_PAGE_HELP: Record<SyncSite, string> = {
-  x: 'X didn’t load your bookmarks. Open x.com/i/bookmarks in a tab, check it shows your bookmarks, then click Sync again (Chrome may hold back a tab in the background).',
+  x: 'X didn’t load your bookmarks. Open x.com/i/history in a tab, check it shows your bookmarks, then click Sync again.',
   pinterest: 'Pinterest didn’t load your saved pins. Open pinterest.com, check you’re signed in, then click Sync again.',
   youtube: 'YouTube didn’t load your liked videos. Open youtube.com/playlist?list=LL, check it shows them, then click Sync again.',
 };
@@ -97,14 +97,27 @@ async function pinterestUserFromSettings(): Promise<string | null> {
  * selected.
  */
 function openXBookmarksTab(): 'clicked' | 'selected' | 'absent' {
-  for (const el of document.querySelectorAll<HTMLElement>('[role="tab"], a[href*="/bookmarks"]')) {
-    if (!/^Bookmarks$/i.test(el.textContent?.trim() ?? '')) continue;
+  // Tabs first, then any link or button (the side menu's Bookmarks comes last).
+  const candidates = [...document.querySelectorAll<HTMLElement>('[role="tab"]'), ...document.querySelectorAll<HTMLElement>('a, button')];
+  for (const el of candidates) {
+    if (!/^Bookmarks\b/i.test(el.textContent?.trim() ?? '')) continue;
     const tab = el.closest<HTMLElement>('[role="tab"]') ?? el;
-    if (tab.getAttribute('aria-selected') === 'true') return 'selected';
+    if (tab.getAttribute('aria-selected') === 'true' || tab.getAttribute('aria-current') === 'page') return 'selected';
     tab.click();
     return 'clicked';
   }
   return 'absent';
+}
+
+/** The page's visible tab labels (at most 6, each cut to 24 characters), for a stop message. */
+function tabLabels(): string[] {
+  const labels: string[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>('[role="tab"]')) {
+    const label = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (label && !labels.includes(label)) labels.push(label);
+    if (labels.length >= 6) break;
+  }
+  return labels;
 }
 
 /** X shows a sign-in wall instead of your bookmarks. */
@@ -157,8 +170,12 @@ export async function driveSync(site: SyncSite): Promise<void> {
   let ops: string[] = [];
   let lastDiag: string | null = null;
   /** What we saw, appended to a stop's message: X's operations, the last HTTP note. */
-  const seenLine = () =>
-    [site === 'x' && ops.length ? `It asked for: ${ops.join(', ')}.` : '', lastDiag ? `${lastDiag}.` : ''].filter(Boolean).join(' ');
+  const seenLine = () => {
+    const tabs = site === 'x' ? tabLabels() : [];
+    return [tabs.length ? `Tabs: ${tabs.join(', ')}.` : '', lastDiag ? `${lastDiag}.` : '', site === 'x' && ops.length ? `It asked for: ${ops.join(', ')}.` : '']
+      .filter(Boolean)
+      .join(' ');
+  };
 
   const block = (reason: 'login' | 'rate-limited' | 'no-progress', error?: string) => {
     if (stopped) return;
@@ -218,7 +235,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
     if (data.kind === 'ops') {
       try {
         const names = JSON.parse(data.body) as unknown;
-        if (Array.isArray(names)) ops = names.filter((n): n is string => typeof n === 'string').slice(0, 8);
+        if (Array.isArray(names)) ops = names.filter((n): n is string => typeof n === 'string').slice(0, 12);
       } catch {
         // ignore
       }

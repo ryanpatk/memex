@@ -12,7 +12,8 @@ import {
 } from './pinterest';
 import { FIRST_PAGE_MS, firstPageMessage, wherePart } from './firstPage';
 import { BATCH_SIZE, createSyncRun } from './run';
-import { nextXBookmarksUrl, parseXBookmarks, X_BOOKMARKS_RE } from './x';
+import { isXBookmarksOp, isXBookmarksRequest, nextXBookmarksRequest, nextXBookmarksUrl, parseXBookmarks, X_BOOKMARKS_RE, xGraphqlOperation, xRequestCursor } from './x';
+import { xRequestLabel } from '../../utils/syncListen';
 import { continuationToken, parseYouTubeLikes, youtubeShape } from './youtube';
 import { SYNC_LIST_MATCHES, syncSiteOf } from '../../utils/syncMatches';
 
@@ -140,6 +141,97 @@ describe('X Bookmarks walker', () => {
       expect(next.origin + next.pathname).toBe(template.split('?')[0]);
       expect(JSON.parse(next.searchParams.get('variables')!)).toEqual({ count: 20, cursor: 'cursor-z' });
     }
+  });
+
+  it('knows the bookmarks list by name in any case, and never a write, count or folder', () => {
+    for (const name of ['Bookmarks', 'BookmarksTimeline', 'UserBookmarks', 'bookmarksQuery', 'userBookmarksQuery', 'bookmarkTimelineQuery', 'historyBookmarksQuery', 'savedBookmarksQuery']) {
+      expect(isXBookmarksOp(name)).toBe(true);
+      expect(X_BOOKMARKS_RE.test(`/i/api/graphql/Inv3nted/${name}`)).toBe(true);
+      expect(X_BOOKMARKS_RE.test(`/graphql/Inv3nted/${name}?variables=%7B%7D`)).toBe(true);
+    }
+    for (const name of ['CreateBookmark', 'DeleteBookmark', 'createBookmarkMutation', 'deleteBookmarkMutation', 'bookmarkCountQuery', 'removeBookmarkQuery', 'addBookmarkToFolderMutation', 'editBookmarkFolder', 'BookmarkFolders', 'grokTabEducationQuery', 'whoToFollowListQuery', '']) {
+      expect(isXBookmarksOp(name)).toBe(false);
+      expect(X_BOOKMARKS_RE.test(`/i/api/graphql/Inv3nted/${name}`)).toBe(false);
+    }
+    expect(isXBookmarksOp(undefined)).toBe(false);
+    expect(isXBookmarksOp(`${'x'.repeat(90)}bookmark`)).toBe(false);
+  });
+
+  it('recognises a POST to /graphql by the operation named in its body', () => {
+    const body = JSON.stringify({ operationName: 'historyBookmarksQuery', variables: { count: 20 } });
+    expect(xGraphqlOperation(body)).toBe('historyBookmarksQuery');
+    expect(isXBookmarksRequest('https://x.com/i/api/graphql', body)).toBe(true);
+    expect(isXBookmarksRequest('https://api.x.com/graphql', body)).toBe(true);
+    expect(isXBookmarksRequest('https://x.com/i/api/graphql', JSON.stringify({ operationName: 'createBookmarkMutation' }))).toBe(false);
+    expect(isXBookmarksRequest('https://x.com/i/api/graphql', 'not json')).toBe(false);
+    expect(isXBookmarksRequest('https://x.com/i/api/graphql/abc/bookmarksQuery')).toBe(true);
+    expect(isXBookmarksRequest('https://x.com/i/api/graphql/abc/whoToFollowListQuery')).toBe(false);
+  });
+
+  it('pages on by GET query or POST body, and reads the cursor a request asked for', () => {
+    const variables = encodeURIComponent(JSON.stringify({ count: 20 }));
+    const get = { url: `https://x.com/i/api/graphql/abc/bookmarksQuery?variables=${variables}`, method: 'GET' };
+    const nextGet = nextXBookmarksRequest(get, 'cursor-g')!;
+    expect(nextGet.body).toBeUndefined();
+    expect(JSON.parse(new URL(nextGet.url).searchParams.get('variables')!)).toEqual({ count: 20, cursor: 'cursor-g' });
+    expect(xRequestCursor({ url: nextGet.url })).toBe('cursor-g');
+    const post = { url: 'https://x.com/i/api/graphql', method: 'POST', body: JSON.stringify({ operationName: 'bookmarksQuery', variables: { count: 20 }, extensions: { invented: 1 } }) };
+    const nextPost = nextXBookmarksRequest(post, 'cursor-p')!;
+    expect(nextPost.url).toBe('https://x.com/i/api/graphql');
+    expect(JSON.parse(nextPost.body!)).toEqual({ operationName: 'bookmarksQuery', variables: { count: 20, cursor: 'cursor-p' }, extensions: { invented: 1 } });
+    expect(xRequestCursor({ url: post.url, body: nextPost.body })).toBe('cursor-p');
+    expect(xRequestCursor({ url: post.url, body: post.body })).toBeNull();
+    expect(nextXBookmarksRequest({ ...post, body: JSON.stringify({ operationName: 'whoToFollowListQuery' }) }, 'c')).toBeNull();
+    expect(nextXBookmarksRequest({ url: 'https://x.com/i/api/graphql/abc/whoToFollowListQuery', method: 'GET' }, 'c')).toBeNull();
+    expect(nextXBookmarksUrl(`https://x.com/i/api/graphql/abc/userBookmarksQuery?variables=${variables}`, 'c')).not.toBeNull();
+  });
+
+  it('reads a camelCase bookmarkTimelineV2 answer', () => {
+    const camelEntry = {
+      entryId: 'tweet-1860000000000000007',
+      sortIndex: flake('2025-07-01T08:00:00.000Z'),
+      content: {
+        entryType: 'TimelineTimelineItem',
+        itemContent: {
+          tweetResults: {
+            result: {
+              __typename: 'Tweet',
+              restId: '1860000000000000007',
+              core: { userResults: { result: { core: { screenName: 'lee_sample', name: 'Lee Sample' } } } },
+              legacy: { fullText: 'An invented camelCase post.', extendedEntities: { media: [{ mediaUrlHttps: 'https://pbs.twimg.com/media/InventedCamel.jpg' }] } },
+            },
+          },
+        },
+      },
+    };
+    const json = { data: { bookmarkTimelineV2: { timeline: { instructions: [{ entries: [camelEntry, { entry_id: 'cursor-bottom-9', content: { cursor_type: 'Bottom', value: 'cursor-camel' } }] }] } } } };
+    const page = parseXBookmarks(json, NOW);
+    expect(page).toMatchObject({ cursor: 'cursor-camel', end: false });
+    expect(page.items[0]).toMatchObject({ sourceId: '1860000000000000007', authorHandle: 'lee_sample', image: 'https://pbs.twimg.com/media/InventedCamel.jpg', savedAt: '2025-07-01T08:00:00.000Z' });
+    expect(page.items[0]?.excerpt ?? page.items[0]?.title).toMatch(/invented camelCase post/);
+    const viewer = { data: { viewer: { bookmarkTimeline: { timeline: { instructions: [{ entries: [camelEntry] }] } } } } };
+    expect(parseXBookmarks(viewer, NOW).items.map((i) => i.sourceId)).toEqual(['1860000000000000007']);
+  });
+
+  it('reads a Relay connection of bookmarks (edges, pageInfo)', () => {
+    const node = (id: string) => ({ __typename: 'Tweet', rest_id: id, core: { user_results: { result: { core: { screen_name: 'lee_sample', name: 'Lee Sample' } } } }, legacy: { full_text: `Invented relay post ${id}.` } });
+    const json = (hasNextPage: boolean) => ({
+      data: { viewer: { bookmarks: { edges: [{ node: node('1860000000000000011'), cursor: 'e1', sortIndex: flake('2025-08-01T00:00:00.000Z') }, { node: { tweet_results: { result: node('1860000000000000010') } }, cursor: 'e2' }], pageInfo: { endCursor: 'relay-next', hasNextPage } } } },
+    });
+    const page = parseXBookmarks(json(true), NOW);
+    expect(page.items.map((i) => i.sourceId)).toEqual(['1860000000000000011', '1860000000000000010']);
+    expect(page.items[0]?.savedAt).toBe('2025-08-01T00:00:00.000Z');
+    expect(page).toMatchObject({ cursor: 'relay-next', end: false });
+    expect(parseXBookmarks(json(false), NOW)).toMatchObject({ cursor: null, end: true });
+    expect(parseXBookmarks({ data: { bookmarks: { edges: [], pageInfo: { hasNextPage: true, endCursor: 'x' } } } }, NOW)).toEqual({ items: [], cursor: null, end: true });
+  });
+
+  it('labels the requests it saw with nothing personal in them', () => {
+    expect(xRequestLabel('/i/api/graphql/Inv3nted/grokTabEducationQuery')).toBe('grokTabEducationQuery');
+    expect(xRequestLabel('/i/api/graphql', JSON.stringify({ operationName: 'historyBookmarksQuery' }))).toBe('historyBookmarksQuery');
+    expect(xRequestLabel('/i/api/2/timeline/bookmark/1860000000000000001.json')).toBe('api:/2/timeline/bookmark/:id');
+    expect(xRequestLabel('/i/api/1.1/users/12345678/x')).toBe('api:/1.1/users/:id/x');
+    expect(xRequestLabel('/home')).toBeNull();
   });
 
   it('reads the older bookmark_timeline shape', () => {
@@ -477,7 +569,7 @@ describe('a run with no first page', () => {
     expect(wherePart('not a url')).toBeNull();
     expect(firstPageMessage('x', false, 'x.com/i/bookmarks')).toBe('The X tab never connected (on x.com/i/bookmarks). Reload the extension in chrome://extensions and try again.');
     expect(firstPageMessage('pinterest', false, null)).toBe('The Pinterest tab never connected. Reload the extension in chrome://extensions and try again.');
-    expect(firstPageMessage('x', true, 'x.com/i/bookmarks')).toBe(`No bookmarks received from x.com/i/bookmarks in ${FIRST_PAGE_MS / 1000} s. Open x.com/i/bookmarks in a tab and click Sync again.`);
+    expect(firstPageMessage('x', true, 'x.com/i/bookmarks')).toBe(`No bookmarks received from x.com/i/bookmarks in ${FIRST_PAGE_MS / 1000} s. Open x.com/i/history in a tab and click Sync again.`);
     expect(firstPageMessage('youtube', true, null)).toMatch(/^No liked videos received in 25 s\. Open youtube\.com\/playlist\?list=LL/);
     for (const source of ['x', 'pinterest', 'youtube'] as const) {
       expect(firstPageMessage(source, true, 'example.com/a/b').length).toBeLessThanOrEqual(300);

@@ -24,7 +24,7 @@ export interface SyncTabReply {
 }
 
 const START_URL: Record<SyncSource, string> = {
-  x: 'https://x.com/i/bookmarks',
+  x: 'https://x.com/i/history', // where X keeps Bookmarks now (x.com/i/bookmarks leads here)
   pinterest: 'https://www.pinterest.com/',
   youtube: 'https://www.youtube.com/playlist?list=LL',
 };
