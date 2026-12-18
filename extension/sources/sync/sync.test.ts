@@ -10,9 +10,22 @@ import {
   pinterestUserPinsUrl,
   pinterestViewer,
 } from './pinterest';
-import { FIRST_PAGE_MS, firstPageMessage, wherePart } from './firstPage';
+import { FIRST_PAGE_MS, firstPageMessage, fitMessage, tabLabel, wherePart } from './firstPage';
 import { BATCH_SIZE, createSyncRun } from './run';
-import { isXBookmarksOp, isXBookmarksRequest, nextXBookmarksRequest, nextXBookmarksUrl, parseXBookmarks, X_BOOKMARKS_RE, xGraphqlOperation, xRequestCursor } from './x';
+import {
+  isXBookmarksOp,
+  isXBookmarksRequest,
+  isXSniffableOp,
+  nextXBookmarksRequest,
+  nextXBookmarksUrl,
+  parseXBookmarks,
+  withXCursor,
+  X_BOOKMARKS_QUERY_ID,
+  X_BOOKMARKS_RE,
+  xBookmarksDirectUrl,
+  xGraphqlOperation,
+  xRequestCursor,
+} from './x';
 import { xRequestLabel } from '../../utils/syncListen';
 import { continuationToken, parseYouTubeLikes, youtubeShape } from './youtube';
 import { SYNC_LIST_MATCHES, syncSiteOf } from '../../utils/syncMatches';
@@ -232,6 +245,45 @@ describe('X Bookmarks walker', () => {
     expect(xRequestLabel('/i/api/2/timeline/bookmark/1860000000000000001.json')).toBe('api:/2/timeline/bookmark/:id');
     expect(xRequestLabel('/i/api/1.1/users/12345678/x')).toBe('api:/1.1/users/:id/x');
     expect(xRequestLabel('/home')).toBeNull();
+  });
+
+  it('asks for bookmarks directly with X’s own Bookmarks query, and pages on from it', () => {
+    const first = new URL(xBookmarksDirectUrl('https://x.com'));
+    expect(first.origin + first.pathname).toBe(`https://x.com/i/api/graphql/${X_BOOKMARKS_QUERY_ID}/Bookmarks`);
+    expect(X_BOOKMARKS_RE.test(first.pathname)).toBe(true);
+    expect(JSON.parse(first.searchParams.get('variables')!)).toEqual({ count: 20 });
+    const features = JSON.parse(first.searchParams.get('features')!) as Record<string, boolean>;
+    expect(features.graphql_timeline_v2_bookmark_timeline).toBe(true);
+    expect(Object.values(features).every((v) => typeof v === 'boolean')).toBe(true);
+    const second = new URL(xBookmarksDirectUrl('https://x.com', 'cursor-2', 50));
+    expect(JSON.parse(second.searchParams.get('variables')!)).toEqual({ count: 50, cursor: 'cursor-2' });
+    // Paging from the direct request keeps its features and sets the cursor.
+    const next = new URL(nextXBookmarksUrl(first.toString(), 'cursor-3')!);
+    expect(JSON.parse(next.searchParams.get('variables')!)).toEqual({ count: 20, cursor: 'cursor-3' });
+    expect(next.searchParams.get('features')).toBe(first.searchParams.get('features'));
+    // No sign-in header or token is part of it.
+    expect(first.toString()).not.toMatch(/bearer|authorization|AAAA/i);
+  });
+
+  it('pages a request known to be the list by cursor or after, whatever its name', () => {
+    const get = { url: `https://x.com/i/api/graphql/abc/historyTimelineQuery?variables=${encodeURIComponent(JSON.stringify({ first: 20, after: 'a1' }))}`, method: 'GET' };
+    expect(nextXBookmarksRequest(get, 'a2')).toBeNull(); // not named for bookmarks
+    const paged = withXCursor(get, 'a2')!;
+    expect(JSON.parse(new URL(paged.url).searchParams.get('variables')!)).toEqual({ first: 20, after: 'a2' });
+    expect(xRequestCursor({ url: paged.url })).toBe('a2');
+    const post = { url: 'https://x.com/i/api/graphql', method: 'POST', body: JSON.stringify({ operationName: 'historyQuery', variables: { after: null, first: 20 } }) };
+    const pagedPost = withXCursor(post, 'a3')!;
+    expect(JSON.parse(pagedPost.body!).variables).toEqual({ after: 'a3', first: 20 });
+    expect(xRequestCursor({ url: post.url, body: pagedPost.body })).toBe('a3');
+    expect(withXCursor({ url: 'https://x.com/i/api/graphql', method: 'POST', body: '{not json' }, 'c')).toBeNull();
+  });
+
+  it('reads another history query only if it isn’t sidebar noise or a write', () => {
+    for (const name of ['historyTimelineQuery', 'userHistoryQuery', 'Bookmarks']) expect(isXSniffableOp(name)).toBe(true);
+    for (const name of ['grokTabEducationQuery', 'whoToFollowListQuery', 'exploreSidebarQuery', 'threadSidebarUsersQuery', 'videoPreferencesQuery', 'earlyActiveUserRequest', 'createBookmarkMutation', 'removeHistoryItem']) {
+      expect(isXSniffableOp(name)).toBe(false);
+    }
+    expect(isXSniffableOp(null)).toBe(false);
   });
 
   it('reads the older bookmark_timeline shape', () => {
@@ -563,6 +615,21 @@ describe('sync run', () => {
 });
 
 describe('a run with no first page', () => {
+  it('reads a tab label X draws twice once, and fits a message at a word', () => {
+    expect(tabLabel('BookmarksBookmarks')).toBe('Bookmarks');
+    expect(tabLabel(' Likes  Likes ')).toBe('Likes Likes');
+    expect(tabLabel('LikesLikes')).toBe('Likes');
+    expect(tabLabel('History')).toBe('History');
+    expect(tabLabel('A long tab label that keeps going')).toBe('A long tab label that ke');
+    expect(tabLabel('')).toBe('');
+    expect(fitMessage('short')).toBe('short');
+    const long = `X sent no bookmarks. ${'alphaQuery, '.repeat(40)}end`;
+    const fitted = fitMessage(long);
+    expect(fitted.length).toBeLessThanOrEqual(300);
+    expect(fitted.endsWith('…')).toBe(true);
+    expect(fitted).toMatch(/alphaQuery…$/);
+  });
+
   it('says whether the tab ever connected, and where it is (host and path only)', () => {
     expect(wherePart('https://x.com/i/bookmarks?invented=1#top')).toBe('x.com/i/bookmarks');
     expect(wherePart(undefined)).toBeNull();

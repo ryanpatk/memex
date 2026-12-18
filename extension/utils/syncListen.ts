@@ -8,7 +8,7 @@
  * No browser.* APIs here.
  */
 import { nextPinterestUrl, PINTEREST_RESOURCE_RE, pinterestUserPinsUrl, isPinterestUsername } from '@/sources/sync/pinterest';
-import { isXBookmarksOp, isXBookmarksRequest, nextXBookmarksRequest, parseXBookmarks, xGraphqlOperation, xRequestCursor } from '@/sources/sync/x';
+import { isXBookmarksOp, isXBookmarksRequest, isXSniffableOp, parseXBookmarks, withXCursor, X_NOISE_OPS, xBookmarksDirectUrl, xGraphqlOperation, xRequestCursor } from '@/sources/sync/x';
 import { parseYouTubeLikes, YT_BROWSE_RE } from '@/sources/sync/youtube';
 
 export const SYNC_PAGE_EVENT = 'hypergarden:sync-page';
@@ -49,6 +49,9 @@ const MAX_BUFFER = 6;
 const MAX_BODY = 8 * 1024 * 1024;
 const MAX_OPS = 12;
 const SITE_NAME: Record<SyncSite, string> = { x: 'X', pinterest: 'Pinterest', youtube: 'YouTube browse' };
+/** How long X gets to ask for your bookmarks itself before we ask directly, and the one retry while its sign-in header is still unseen. */
+const X_DIRECT_MS = 2500;
+const X_DIRECT_RETRY_MS = 5000;
 /** How long Pinterest gets to ask for your pins itself before we ask directly. */
 const PINTEREST_DIRECT_MS = 2000;
 const X_OP_RE = /\/graphql\/[^/]+\/([A-Za-z0-9_]{1,80})(?:\?|$)/;
@@ -106,15 +109,23 @@ function isXList(url: string, body: unknown): boolean {
   return path.startsWith('/i/api/') && !/\/graphql/.test(path) && isXBookmarksOp(path) && /^\/i\/(?:history|bookmarks)/.test(location.pathname);
 }
 
-/** X: did this answer turn out to be the bookmarks list (a timeline or connection)? */
-function isXAnswer(text: string): boolean {
+/**
+ * X: did this answer turn out to be the bookmarks list (a timeline or
+ * connection)? `strict`: only if it holds posts (for an answer to a query
+ * not named for bookmarks, read only to see).
+ */
+function isXAnswer(text: string, strict = false): boolean {
   try {
     const page = parseXBookmarks(JSON.parse(text));
-    return page.items.length > 0 || !!page.cursor || page.end;
+    return strict ? page.items.length > 0 : page.items.length > 0 || !!page.cursor || page.end;
   } catch {
     return false;
   }
 }
+
+/** X on /i/history: another GraphQL call (not noise, not a write) whose answer is read just to see if it holds bookmarks. */
+const isXSniff = (url: string, body: unknown) =>
+  location.pathname.startsWith('/i/history') && /\/graphql(?:\/|$)/.test(pathOf(url)) && isXSniffableOp(xRequestLabel(pathOf(url), body));
 
 /** Is this request, with its body, one of the list requests we read? */
 function isList(site: SyncSite, url: string, body: unknown): boolean {
@@ -164,6 +175,8 @@ export function listenForSync(): void {
   const buffer: SyncPageEvent[] = [];
   const asked = new Set<string>();
   const ops: string[] = [];
+  /** X: the sign-in header the page's own GraphQL calls carry, kept in memory for the direct ask (never logged or stored). */
+  let xAuth: string | null = null;
 
   const emit = (event: SyncPageEvent) => {
     if (!enabled) {
@@ -182,7 +195,7 @@ export function listenForSync(): void {
   const noteOp = (url: string, body?: unknown) => {
     if (site !== 'x' || ops.length >= MAX_OPS) return;
     const name = xRequestLabel(pathOf(url), body);
-    if (!name || ops.includes(name)) return;
+    if (!name || ops.includes(name) || X_NOISE_OPS.has(name)) return;
     ops.push(name);
     if (enabled) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'ops', status: 200, body: JSON.stringify(ops) } satisfies SyncPageEvent, location.origin);
   };
@@ -205,9 +218,12 @@ export function listenForSync(): void {
     if (isListRequest(site, url)) {
       const full = new URL(url, location.href).toString();
       const headers = headersOf(init, request);
+      if (site === 'x' && headers.authorization && /\/graphql/.test(pathOf(full))) xAuth = headers.authorization;
       const take = (body: string | undefined) => {
         if (site === 'x') noteOp(full, body);
-        if (!isList(site, full, body)) return;
+        const listed = isList(site, full, body);
+        const sniff = site === 'x' && !listed && isXSniff(full, body);
+        if (!listed && !sniff) return;
         const t: Template = { url: full, method, headers, body };
         // X: keep the request only once its answer proves to be the list (other queries share /graphql).
         if (site !== 'x') remember(t);
@@ -217,7 +233,9 @@ export function listenForSync(): void {
               .clone()
               .text()
               .then((text) => {
-                if (site === 'x' && res.ok && isXAnswer(text)) remember(t);
+                const proven = site === 'x' && res.ok && isXAnswer(text, sniff);
+                if (proven) remember(t);
+                if (sniff && !proven) return;
                 answer(res.status, text);
               }),
           )
@@ -246,13 +264,16 @@ export function listenForSync(): void {
   proto.setRequestHeader = function hgHeader(this: XMLHttpRequest, name: string, value: string) {
     const m = meta.get(this);
     if (m) m.headers[name.toLowerCase()] = value;
+    if (m && site === 'x' && name.toLowerCase() === 'authorization' && /\/graphql/.test(pathOf(m.url))) xAuth = value;
     return origSetHeader.call(this, name, value);
   };
   proto.send = function hgSend(this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
     const m = meta.get(this);
     const text = typeof body === 'string' ? body : undefined;
     if (m && site === 'x' && m.method === 'POST') noteOp(m.url, text);
-    if (m && !isList(site, m.url, text)) meta.delete(this);
+    const listed = !!m && isList(site, m.url, text);
+    const sniff = !!m && site === 'x' && !listed && isXSniff(m.url, text);
+    if (m && !listed && !sniff) meta.delete(this);
     else if (m) {
       const t: Template = { ...m, body: text };
       if (site !== 'x') remember(t);
@@ -261,7 +282,9 @@ export function listenForSync(): void {
         if (this.responseType === '' || this.responseType === 'text') out = this.responseText;
         else if (this.responseType === 'json') out = JSON.stringify(this.response);
         if (out == null) return;
-        if (site === 'x' && this.status >= 200 && this.status < 300 && isXAnswer(out)) remember(t);
+        const proven = site === 'x' && this.status >= 200 && this.status < 300 && isXAnswer(out, sniff);
+        if (proven) remember(t);
+        if (sniff && !proven) return;
         answer(this.status, out);
       }, { once: true });
     }
@@ -340,6 +363,44 @@ export function listenForSync(): void {
     }, PINTEREST_DIRECT_MS);
   };
 
+  /**
+   * X: if the page hasn't asked for your bookmarks within ~2.5 s, ask
+   * directly (X's own Bookmarks query, with the sign-in header the page's
+   * other calls carry and the ct0 CSRF cookie), and page on from it. A
+   * refusal is a note, never a sign-in stop.
+   */
+  const askXDirectly = (attempt = 1) => {
+    if (template) return; // the page asked itself
+    const ct0 = cookie('ct0');
+    if (!xAuth || !ct0) {
+      if (attempt === 1) {
+        window.setTimeout(() => askXDirectly(2), X_DIRECT_RETRY_MS - X_DIRECT_MS);
+        return;
+      }
+      diag(`X direct Bookmarks skipped: ${!xAuth ? 'no sign-in header seen' : 'no ct0 cookie'}`);
+      return;
+    }
+    const url = xBookmarksDirectUrl(location.origin);
+    const headers: Record<string, string> = {
+      authorization: xAuth,
+      'x-csrf-token': ct0,
+      'x-twitter-auth-type': 'OAuth2Session',
+      'x-twitter-active-user': 'yes',
+      'content-type': 'application/json',
+    };
+    origFetch(url, { method: 'GET', credentials: 'include', headers })
+      .then(async (res) => {
+        if (!res.ok && res.status !== 429) {
+          diag(`X direct Bookmarks returned HTTP ${res.status}`);
+          return;
+        }
+        const text = await res.text();
+        if (res.ok && !template) template = { url, method: 'GET', headers };
+        answer(res.status, text);
+      })
+      .catch(() => diag('X direct Bookmarks request failed'));
+  };
+
   window.addEventListener('message', (event: MessageEvent<SyncControlEvent>) => {
     if (event.source !== window || event.origin !== location.origin) return;
     const data = event.data;
@@ -351,6 +412,7 @@ export function listenForSync(): void {
       for (const held of buffer.splice(0)) window.postMessage(held, location.origin);
       if (ops.length) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'ops', status: 200, body: JSON.stringify(ops) } satisfies SyncPageEvent, location.origin);
       if (site === 'pinterest' && isPinterestUsername(data.username)) askPinterestDirectly(data.username);
+      if (site === 'x') window.setTimeout(() => askXDirectly(), X_DIRECT_MS);
     }
     if (data.action === 'next' && enabled && typeof data.cursor === 'string' && data.cursor.length < 4096) {
       void next(data.cursor).then((ok) => {
@@ -382,7 +444,8 @@ function cursorOf(site: SyncSite, t: Template): string | null {
 
 function nextRequest(site: SyncSite, t: Template, cursor: string): Template | null {
   if (site === 'x') {
-    const next = nextXBookmarksRequest(t, cursor);
+    // Only a request whose answer was read as the list is ever kept, so any name pages.
+    const next = withXCursor(t, cursor);
     return next ? { ...t, url: next.url, body: next.body } : null;
   }
   if (site === 'pinterest') {

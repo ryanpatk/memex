@@ -1,4 +1,4 @@
-// Words for a sync run that got no first page (utils/syncWalker.ts). Pure, so it is tested.
+// Words for a sync run that got no first page (utils/syncWalker.ts, utils/syncDriver.ts). Pure, so it is tested.
 import type { SyncSource } from '../../../packages/core/src/sync/protocol';
 
 /**
@@ -27,4 +27,20 @@ export function wherePart(url: string | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/** A tab's label, once: X draws some twice ("BookmarksBookmarks"), cut to 24 characters. */
+export function tabLabel(text: string): string {
+  let label = text.replace(/\s+/g, ' ').trim();
+  const half = label.length / 2;
+  if (Number.isInteger(half) && half > 0 && label.slice(0, half) === label.slice(half)) label = label.slice(0, half);
+  return label.slice(0, 24);
+}
+
+/** Cut a message to `max` characters at a word boundary, with an ellipsis if cut. */
+export function fitMessage(text: string, max = 300): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
 }

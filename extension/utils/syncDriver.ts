@@ -9,6 +9,7 @@
  */
 import { browser } from 'wxt/browser';
 import { isPinterestPinsPath, isPinterestUsername, parsePinterestInitial, parsePinterestResponse, pinterestSettingsUser, pinterestViewer } from '@/sources/sync/pinterest';
+import { fitMessage, tabLabel } from '@/sources/sync/firstPage';
 import type { SyncPage } from '@/sources/sync/types';
 import { parseXBookmarks } from '@/sources/sync/x';
 import { parseYouTubeLikes, youtubeShape } from '@/sources/sync/youtube';
@@ -26,7 +27,7 @@ const LOGIN_POLL_MS = 1_000;
 const SETTINGS_URL = '/resource/UserSettingsResource/get/?source_url=/&data=%7B%22options%22%3A%7B%7D%2C%22context%22%3A%7B%7D%7D';
 
 const FIRST_PAGE_HELP: Record<SyncSite, string> = {
-  x: 'X didn’t load your bookmarks. Open x.com/i/history in a tab, check it shows your bookmarks, then click Sync again.',
+  x: 'X sent no bookmarks. Open x.com/i/history, check they show, then Sync again.',
   pinterest: 'Pinterest didn’t load your saved pins. Open pinterest.com, check you’re signed in, then click Sync again.',
   youtube: 'YouTube didn’t load your liked videos. Open youtube.com/playlist?list=LL, check it shows them, then click Sync again.',
 };
@@ -100,7 +101,8 @@ function openXBookmarksTab(): 'clicked' | 'selected' | 'absent' {
   // Tabs first, then any link or button (the side menu's Bookmarks comes last).
   const candidates = [...document.querySelectorAll<HTMLElement>('[role="tab"]'), ...document.querySelectorAll<HTMLElement>('a, button')];
   for (const el of candidates) {
-    if (!/^Bookmarks\b/i.test(el.textContent?.trim() ?? '')) continue;
+    // Not \b: X draws a tab's label twice ("BookmarksBookmarks").
+    if (!/^Bookmarks/i.test(el.textContent?.trim() ?? '')) continue;
     const tab = el.closest<HTMLElement>('[role="tab"]') ?? el;
     if (tab.getAttribute('aria-selected') === 'true' || tab.getAttribute('aria-current') === 'page') return 'selected';
     tab.click();
@@ -109,16 +111,18 @@ function openXBookmarksTab(): 'clicked' | 'selected' | 'absent' {
   return 'absent';
 }
 
-/** The page's visible tab labels (at most 6, each cut to 24 characters), for a stop message. */
+/** The page's tab labels (at most 6), the selected one marked with `*`, for a stop message. */
 function tabLabels(): string[] {
   const labels: string[] = [];
   for (const el of document.querySelectorAll<HTMLElement>('[role="tab"]')) {
-    const label = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
-    if (label && !labels.includes(label)) labels.push(label);
+    const label = tabLabel(el.textContent ?? '');
+    const shown = el.getAttribute('aria-selected') === 'true' ? `${label}*` : label;
+    if (label && !labels.includes(shown)) labels.push(shown);
     if (labels.length >= 6) break;
   }
   return labels;
 }
+
 
 /** X shows a sign-in wall instead of your bookmarks. */
 const xLoginWall = () =>
@@ -169,10 +173,16 @@ export async function driveSync(site: SyncSite): Promise<void> {
   let pages = 0;
   let ops: string[] = [];
   let lastDiag: string | null = null;
-  /** What we saw, appended to a stop's message: X's operations, the last HTTP note. */
+  /** What we saw, appended to a stop's message: X's tabs (selected marked *), posts drawn, the last note, the requests made (sidebar noise left out). */
   const seenLine = () => {
     const tabs = site === 'x' ? tabLabels() : [];
-    return [tabs.length ? `Tabs: ${tabs.join(', ')}.` : '', lastDiag ? `${lastDiag}.` : '', site === 'x' && ops.length ? `It asked for: ${ops.join(', ')}.` : '']
+    const tweets = site === 'x' ? document.querySelectorAll('article[data-testid="tweet"]').length : null;
+    return [
+      tabs.length ? `Tabs: ${tabs.join(', ')}.` : '',
+      tweets != null ? `domTweets=${tweets}.` : '',
+      lastDiag ? `${lastDiag}.` : '',
+      site === 'x' && ops.length ? `Asked: ${ops.join(', ')}.` : '',
+    ]
       .filter(Boolean)
       .join(' ');
   };
@@ -182,7 +192,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
     stopped = true;
     clearTimeout(watchdog);
     log('blocked', reason, error ?? '');
-    void send({ type: 'sync-blocked', site, reason, ...(error ? { error: error.slice(0, 300) } : {}) });
+    void send({ type: 'sync-blocked', site, reason, ...(error ? { error: fitMessage(error) } : {}) });
   };
 
   // Before the first page: watch for X's sign-in wall, scroll once at 8 s, give up at 18 s.

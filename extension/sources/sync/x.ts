@@ -184,46 +184,120 @@ export function isXBookmarksRequest(url: string, body?: unknown): boolean {
   return /\/graphql(?:\/|$)/.test(path) && isXBookmarksOp(xGraphqlOperation(body));
 }
 
+/** The cursor variable a request pages by: `after` if it already uses that name, else `cursor`. */
+const cursorKey = (variables: Record<string, unknown>) => ('after' in variables && !('cursor' in variables) ? 'after' : 'cursor');
+
 /**
- * The next page's request: the page's own with `variables.cursor` set, in
- * the query (GET) or the JSON body (POST). Null if it can't be built.
+ * A request already known to be the list (its answer was read as bookmarks),
+ * with the cursor set: in the query's `variables` (GET) or the JSON body's
+ * (POST), as `cursor`, or `after` when the request uses that. No name check.
+ */
+export function withXCursor(template: { url: string; method: string; body?: string }, cursor: string): { url: string; body?: string } | null {
+  try {
+    if (template.method.toUpperCase() !== 'POST') {
+      const url = new URL(template.url);
+      const variables = JSON.parse(url.searchParams.get('variables') ?? '{}') as Record<string, unknown>;
+      url.searchParams.set('variables', JSON.stringify({ ...variables, [cursorKey(variables)]: cursor }));
+      return { url: url.toString() };
+    }
+    const body = JSON.parse(template.body ?? '{}') as Record<string, unknown>;
+    const variables = isRecord(body.variables) ? body.variables : {};
+    return { url: template.url, body: JSON.stringify({ ...body, variables: { ...variables, [cursorKey(variables)]: cursor } }) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The next page's request: the page's own bookmarks request with the cursor
+ * set (`withXCursor`). Null if it isn't a bookmarks request or can't be built.
  */
 export function nextXBookmarksRequest(template: { url: string; method: string; body?: string }, cursor: string): { url: string; body?: string } | null {
   if (template.method.toUpperCase() !== 'POST') {
     const url = nextXBookmarksUrl(template.url, cursor);
     return url ? { url } : null;
   }
-  if (!isXBookmarksRequest(template.url, template.body)) return null;
-  try {
-    const body = JSON.parse(template.body ?? '{}') as Record<string, unknown>;
-    const variables = isRecord(body.variables) ? body.variables : {};
-    return { url: template.url, body: JSON.stringify({ ...body, variables: { ...variables, cursor } }) };
-  } catch {
-    return null;
-  }
+  return isXBookmarksRequest(template.url, template.body) ? withXCursor(template, cursor) : null;
 }
 
-/** The cursor a request asked for (GET `variables`, or a POST body's `variables`). */
+/** The cursor a request asked for (`cursor` or `after`, in GET `variables` or a POST body's). */
 export function xRequestCursor(template: { url: string; body?: string }): string | null {
+  const read = (variables: unknown) => {
+    const value = pick(variables, 'cursor', 'after');
+    return typeof value === 'string' ? value : null;
+  };
   try {
-    const fromQuery = (JSON.parse(new URL(template.url).searchParams.get('variables') ?? '{}') as { cursor?: unknown }).cursor;
-    if (typeof fromQuery === 'string') return fromQuery;
-    const fromBody = template.body ? (JSON.parse(template.body) as { variables?: { cursor?: unknown } }).variables?.cursor : undefined;
-    return typeof fromBody === 'string' ? fromBody : null;
+    const fromQuery = read(JSON.parse(new URL(template.url).searchParams.get('variables') ?? '{}'));
+    if (fromQuery) return fromQuery;
+    return template.body ? read((JSON.parse(template.body) as { variables?: unknown }).variables) : null;
   } catch {
     return null;
   }
 }
 
-/** The next page's URL: the page's own GET request with `variables.cursor` set. Null if it can't be built. */
+/** The next page's URL: the page's own GET bookmarks request with the cursor set. Null if it can't be built. */
 export function nextXBookmarksUrl(template: string, cursor: string): string | null {
   try {
-    const url = new URL(template);
-    if (!X_BOOKMARKS_RE.test(url.pathname)) return null;
-    const variables = JSON.parse(url.searchParams.get('variables') ?? '{}') as Record<string, unknown>;
-    url.searchParams.set('variables', JSON.stringify({ ...variables, cursor }));
-    return url.toString();
+    if (!X_BOOKMARKS_RE.test(new URL(template).pathname)) return null;
   } catch {
     return null;
   }
+  return withXCursor({ url: template, method: 'GET' }, cursor)?.url ?? null;
+}
+
+/**
+ * X's web app asks for these on every page (sidebars, education, settings).
+ * Never the list; left out of a stop message so it has room for what matters.
+ */
+export const X_NOISE_OPS = new Set([
+  'grokTabEducationQuery',
+  'whoToFollowListQuery',
+  'exploreSidebarQuery',
+  'threadSidebarUsersQuery',
+  'videoPreferencesQuery',
+  'earlyActiveUserRequest',
+]);
+
+/** Writes, never read as a page of the list. */
+const X_WRITE_RE = /create|delete|remove|destroy|add|edit|rename|update|mutation/i;
+
+/** X on /i/history: may this other GraphQL answer be read to see if it is the list? Not noise, not a write. */
+export const isXSniffableOp = (name: string | null): boolean => !!name && !X_NOISE_OPS.has(name) && !X_WRITE_RE.test(name);
+
+/**
+ * Bookmarks asked for directly (`Bookmarks`, the query id and features X's
+ * web app uses, as fieldtheory-cli's src/graphql-bookmarks.ts does, MIT),
+ * when the page doesn't ask itself. The signed-in headers come from the
+ * page's own requests at run time; none is written here.
+ */
+export const X_BOOKMARKS_QUERY_ID = 'Z9GWmP0kP2dajyckAaDUBw';
+const X_BOOKMARKS_FEATURES = {
+  graphql_timeline_v2_bookmark_timeline: true,
+  rweb_tipjar_consumption_enabled: true,
+  responsive_web_graphql_exclude_directive_enabled: true,
+  verified_phone_label_enabled: false,
+  creator_subscriptions_tweet_preview_api_enabled: true,
+  responsive_web_graphql_timeline_navigation_enabled: true,
+  responsive_web_graphql_skip_user_profile_image_extensions_enabled: false,
+  communities_web_enable_tweet_community_results_fetch: true,
+  c9s_tweet_anatomy_moderator_badge_enabled: true,
+  articles_preview_enabled: true,
+  responsive_web_edit_tweet_api_enabled: true,
+  tweetypie_unmention_optimization_enabled: true,
+  responsive_web_uc_gql_enabled: true,
+  vibe_api_enabled: true,
+  responsive_web_text_conversations_enabled: false,
+  freedom_of_speech_not_reach_fetch_enabled: true,
+  longform_notetweets_consumption_enabled: true,
+  longform_notetweets_rich_text_read_enabled: true,
+  longform_notetweets_inline_media_enabled: true,
+  responsive_web_enhance_cards_enabled: false,
+  tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: true,
+  responsive_web_media_download_video_enabled: false,
+};
+
+export function xBookmarksDirectUrl(origin: string, cursor?: string, count = 20): string {
+  const variables = { count, ...(cursor ? { cursor } : {}) };
+  const query = new URLSearchParams({ variables: JSON.stringify(variables), features: JSON.stringify(X_BOOKMARKS_FEATURES) });
+  return `${origin}/i/api/graphql/${X_BOOKMARKS_QUERY_ID}/Bookmarks?${query}`;
 }
