@@ -1,9 +1,15 @@
 import type { SyncSite } from './syncListen';
 
-/** Pages a sync tab can be on: X's bookmarks, any Pinterest page (your username isn't known in advance), YouTube playlists. */
+/**
+ * Pages a sync tab can be on: any X page (X sends /i/bookmarks on to
+ * /i/history, and may move it again), any Pinterest page (your username isn't
+ * known in advance), YouTube playlists. Safe on every page: the driver stops
+ * at once unless the background says the tab is a run's own, and the
+ * listener does nothing until the driver enables it.
+ */
 export const SYNC_LIST_MATCHES = [
-  'https://x.com/i/bookmarks*',
-  'https://twitter.com/i/bookmarks*',
+  'https://x.com/*',
+  'https://twitter.com/*',
   'https://*.pinterest.com/*',
   'https://www.youtube.com/playlist*',
 ];

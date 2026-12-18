@@ -11,7 +11,7 @@ import { browser } from 'wxt/browser';
 import { isPinterestPinsPath, isPinterestUsername, parsePinterestInitial, parsePinterestResponse, pinterestSettingsUser, pinterestViewer } from '@/sources/sync/pinterest';
 import type { SyncPage } from '@/sources/sync/types';
 import { parseXBookmarks } from '@/sources/sync/x';
-import { parseYouTubeLikes } from '@/sources/sync/youtube';
+import { parseYouTubeLikes, youtubeShape } from '@/sources/sync/youtube';
 import { SYNC_CONTROL_EVENT, SYNC_PAGE_EVENT, type SyncControlEvent, type SyncPageEvent, type SyncSite } from './syncListen';
 import type { SyncTabMessage, SyncTabReply } from './syncWalker';
 
@@ -20,6 +20,8 @@ const MAX_STALLS = 3;
 /** Before the first page: scroll at 8 s, give up at 18 s. */
 const FIRST_NUDGE_MS = 8_000;
 const FIRST_GIVE_UP_MS = 18_000;
+/** On X's History page, look for its Bookmarks tab after this long without a page. */
+const X_TAB_MS = 3_000;
 const LOGIN_POLL_MS = 1_000;
 const SETTINGS_URL = '/resource/UserSettingsResource/get/?source_url=/&data=%7B%22options%22%3A%7B%7D%2C%22context%22%3A%7B%7D%7D';
 
@@ -42,6 +44,23 @@ function parse(site: SyncSite, event: SyncPageEvent, username: string | null): S
   if (site === 'x') return parseXBookmarks(json);
   if (site === 'youtube') return parseYouTubeLikes(json);
   return event.kind === 'initial' ? parsePinterestInitial(json, { username }) : parsePinterestResponse(json, { username });
+}
+
+/**
+ * YouTube: when a run is about to end suspiciously (page 1 with videos but no
+ * token, or a later page with none), a short note on the answer's shape
+ * (keys only, never titles, ids or tokens) for the Sync sheet.
+ */
+function youtubeEndNote(event: SyncPageEvent, page: SyncPage, before: number): string | undefined {
+  let shape = '';
+  try {
+    shape = youtubeShape(JSON.parse(event.body));
+  } catch {
+    shape = 'not JSON';
+  }
+  if (before === 0 && page.items.length > 0) return `YouTube page 1 had ${page.items.length} videos and no continuation token (${shape}).`.slice(0, 200);
+  if (before > 0 && page.items.length === 0) return `YouTube page ${before + 1} (HTTP ${event.status}) had 0 videos and no continuation token (${shape}).`.slice(0, 200);
+  return undefined;
 }
 
 /** Your Pinterest username from the page: its own JSON first, then the header's profile link. */
@@ -71,6 +90,21 @@ async function pinterestUserFromSettings(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * X's History page hosts Bookmarks as a tab: click it once if it isn't
+ * selected.
+ */
+function openXBookmarksTab(): 'clicked' | 'selected' | 'absent' {
+  for (const el of document.querySelectorAll<HTMLElement>('[role="tab"], a[href*="/bookmarks"]')) {
+    if (!/^Bookmarks$/i.test(el.textContent?.trim() ?? '')) continue;
+    const tab = el.closest<HTMLElement>('[role="tab"]') ?? el;
+    if (tab.getAttribute('aria-selected') === 'true') return 'selected';
+    tab.click();
+    return 'clicked';
+  }
+  return 'absent';
 }
 
 /** X shows a sign-in wall instead of your bookmarks. */
@@ -137,6 +171,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
   // Before the first page: watch for X's sign-in wall, scroll once at 8 s, give up at 18 s.
   const started = Date.now();
   let nudged = false;
+  let clickedTab = false;
   const firstPage = setInterval(() => {
     if (stopped || pages > 0) return clearInterval(firstPage);
     if (site === 'x' && xLoginWall()) {
@@ -144,6 +179,14 @@ export async function driveSync(site: SyncSite): Promise<void> {
       return block('login');
     }
     const waited = Date.now() - started;
+    // Until 10 s (the page may still be drawing), then leave it to the nudge and the give-up.
+    if (site === 'x' && !clickedTab && waited >= X_TAB_MS && waited < 10_000 && location.pathname.startsWith('/i/history')) {
+      const result = openXBookmarksTab();
+      if (result !== 'absent') {
+        clickedTab = true;
+        log('history page: Bookmarks tab', result);
+      }
+    }
     if (!nudged && waited >= FIRST_NUDGE_MS) {
       nudged = true;
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
@@ -175,7 +218,7 @@ export async function driveSync(site: SyncSite): Promise<void> {
     if (data.kind === 'ops') {
       try {
         const names = JSON.parse(data.body) as unknown;
-        if (Array.isArray(names)) ops = names.filter((n): n is string => typeof n === 'string').slice(0, 6);
+        if (Array.isArray(names)) ops = names.filter((n): n is string => typeof n === 'string').slice(0, 8);
       } catch {
         // ignore
       }
@@ -196,11 +239,13 @@ export async function driveSync(site: SyncSite): Promise<void> {
       return; // not JSON, or not the list
     }
     if (!page.items.length && !page.end && !page.cursor) return;
+    const note = site === 'youtube' && (page.end || !page.cursor) ? youtubeEndNote(data, page, pages) : undefined;
     pages += 1;
     stalls = 0;
     log('page', pages, `${page.items.length} items`, page.end ? 'end' : page.cursor ? 'more' : 'no cursor');
     clearTimeout(watchdog);
-    const reply = await send({ type: 'sync-page', site, page }).catch(() => undefined);
+    if (note) log('note', note);
+    const reply = await send({ type: 'sync-page', site, page, ...(note ? { note } : {}) }).catch(() => undefined);
     if (!reply?.go) {
       stopped = true;
       return;

@@ -73,7 +73,7 @@ export function continuationToken(node: unknown, depth = 0): string | null {
   const record = node as Record<string, unknown>;
   const direct = str((record.continuationCommand as { token?: unknown } | undefined)?.token);
   if (direct) return direct;
-  const legacy = str((record.nextContinuationData as { continuation?: unknown } | undefined)?.continuation);
+  const legacy = str((record.nextContinuationData as { continuation?: unknown } | undefined)?.continuation) ?? str((record.reloadContinuationData as { continuation?: unknown } | undefined)?.continuation);
   if (legacy) return legacy;
   for (const value of Object.values(record)) {
     const token = continuationToken(value, depth + 1);
@@ -127,6 +127,40 @@ function hasPlaylistContext(node: unknown, depth = 0): boolean {
   return Object.entries(record).some(([key, value]) => key !== 'sidebar' && key !== 'header' && key !== 'topbar' && key !== 'frameworkUpdates' && hasPlaylistContext(value, depth + 1));
 }
 
+const SKIP_KEYS = new Set(['sidebar', 'header', 'topbar', 'microformat', 'frameworkUpdates']);
+
+/** Every value under `key` in the answer, in document order (skipping the sidebar and header). */
+function findAll(node: unknown, key: string, out: unknown[] = [], depth = 0): unknown[] {
+  if (depth > 40 || !node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, key, out, depth + 1);
+    return out;
+  }
+  for (const [k, value] of Object.entries(node as Record<string, unknown>)) {
+    if (SKIP_KEYS.has(k)) continue;
+    if (k === key) out.push(value);
+    else findAll(value, key, out, depth + 1);
+  }
+  return out;
+}
+
+/**
+ * The part of an answer that is the liked list: the playlist's own
+ * `playlistVideoListRenderer` (its `contents` and `continuations`), else a
+ * continuation's `continuationItems` (`appendContinuationItemsAction` or
+ * `reloadContinuationItemsCommand`), else null (an unfamiliar layout: the
+ * whole answer is walked). Anything outside it, such as chips, shelves or
+ * another section's continuation, is never read, so its token can't stand in
+ * for the list's.
+ */
+function listScope(json: unknown): unknown[] | null {
+  const lists = findAll(json, 'playlistVideoListRenderer').filter(isRecord);
+  if (lists.length) return lists.flatMap((l) => [l.contents, l.continuations]);
+  const actions = [...findAll(json, 'appendContinuationItemsAction'), ...findAll(json, 'reloadContinuationItemsCommand')].filter(isRecord);
+  if (actions.length) return actions.map((a) => a.continuationItems);
+  return null;
+}
+
 /**
  * One page of liked videos, newest like first. No dates: YouTube doesn't give
  * them. An answer that isn't the list (the guide, the account menu, another
@@ -134,7 +168,23 @@ function hasPlaylistContext(node: unknown, depth = 0): boolean {
  */
 export function parseYouTubeLikes(json: unknown): SyncPage {
   const page = { items: [] as SyncItem[], cursor: null as string | null };
-  walk(json, page);
+  walk(listScope(json) ?? json, page);
   if (!page.items.length && !page.cursor && !hasPlaylistContext(json)) return { items: [], cursor: null, end: false };
   return { items: page.items, cursor: page.cursor, end: !page.cursor };
+}
+
+/**
+ * A short, content-free description of an answer for a stop message: the
+ * keys of the list's last entry (where a continuation should be) and the
+ * answer's top-level keys. Never titles, ids or tokens.
+ */
+export function youtubeShape(json: unknown): string {
+  const keys = (v: unknown) => (isRecord(v) ? Object.keys(v).slice(0, 6).join(',') : Array.isArray(v) ? 'array' : typeof v);
+  const lists = findAll(json, 'playlistVideoListRenderer').filter(isRecord);
+  const contents = lists.flatMap((l) => (Array.isArray(l.contents) ? l.contents : []));
+  const actions = [...findAll(json, 'appendContinuationItemsAction'), ...findAll(json, 'reloadContinuationItemsCommand')].filter(isRecord);
+  const items = actions.flatMap((a) => (Array.isArray(a.continuationItems) ? a.continuationItems : []));
+  const entries = contents.length ? contents : items;
+  const last = entries.length ? `last entry keys: ${keys(entries[entries.length - 1]) || 'none'}` : 'no list entries';
+  return `${last}; top-level keys: ${keys(json) || 'none'}`.slice(0, 160);
 }

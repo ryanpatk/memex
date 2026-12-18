@@ -8,10 +8,12 @@ import { isRecord, str, type SyncItem, type SyncPage } from './types';
 
 /**
  * The page's own list request: `x.com/i/api/graphql/<id>/Bookmarks` or
- * `api.x.com/graphql/<id>/Bookmarks` (and `BookmarksTimeline`). The query id
- * rotates; the name is matched, never CreateBookmark or DeleteBookmark.
+ * `api.x.com/graphql/<id>/Bookmarks`, and the other names X uses for it
+ * (`BookmarksTimeline`, `BookmarksAll`, `BookmarksSearchTimeline`,
+ * `UserBookmarks`). The query id rotates;
+ * the name is matched, never CreateBookmark or DeleteBookmark.
  */
-export const X_BOOKMARKS_RE = /\/(?:i\/api\/)?graphql\/[^/]+\/Bookmarks(?:Timeline)?(?:\?|$)/;
+export const X_BOOKMARKS_RE = /\/(?:i\/api\/)?graphql\/[^/]+\/(?:User)?Bookmarks(?:Timeline|All|SearchTimeline)?(?:\?|$)/;
 
 /** A tweet result, unwrapped from TweetWithVisibilityResults. */
 function tweetOf(result: unknown): Record<string, unknown> | null {

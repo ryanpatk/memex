@@ -48,7 +48,7 @@ Roadmap and decisions: `docs/browser-extension-plan.md`.
 
 HyperGarden → Settings → Sync asks the extension (over `hypergarden-sync-v1`,
 `entrypoints/hypergarden.content.ts`, `utils/appBridge.ts`) to walk one of
-your lists in a background tab: X bookmarks (`x.com/i/bookmarks`), your saved
+your lists in a background tab: X bookmarks (`x.com/i/bookmarks`, which X sends on to `x.com/i/history`), your saved
 Pinterest pins (`pinterest.com/<you>/_pins/`) or YouTube likes
 (`youtube.com/playlist?list=LL`). `utils/syncListen.ts` (MAIN world) sees the
 page's own list answers, `utils/syncDriver.ts` pages through them at a human

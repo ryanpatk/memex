@@ -13,7 +13,8 @@ import {
 import { FIRST_PAGE_MS, firstPageMessage, wherePart } from './firstPage';
 import { BATCH_SIZE, createSyncRun } from './run';
 import { nextXBookmarksUrl, parseXBookmarks, X_BOOKMARKS_RE } from './x';
-import { continuationToken, parseYouTubeLikes } from './youtube';
+import { continuationToken, parseYouTubeLikes, youtubeShape } from './youtube';
+import { SYNC_LIST_MATCHES, syncSiteOf } from '../../utils/syncMatches';
 
 const NOW = Date.UTC(2026, 11, 18);
 // (ms − X epoch) << 22: invented Snowflakes for known instants.
@@ -121,11 +122,13 @@ describe('X Bookmarks walker', () => {
   });
 
   it('matches the Bookmarks request on x.com and api.x.com, and BookmarksTimeline, but never the bookmark writes', () => {
-    for (const path of ['/i/api/graphql/Inv3nted-Id_1/Bookmarks', '/graphql/Inv3nted-Id_1/Bookmarks', '/i/api/graphql/abc/BookmarksTimeline', '/graphql/abc/BookmarksTimeline']) {
-      expect(X_BOOKMARKS_RE.test(path)).toBe(true);
+    for (const name of ['Bookmarks', 'BookmarksTimeline', 'UserBookmarks', 'BookmarksAll', 'BookmarksSearchTimeline']) {
+      expect(X_BOOKMARKS_RE.test(`/i/api/graphql/Inv3nted-Id_1/${name}`)).toBe(true);
+      expect(X_BOOKMARKS_RE.test(`/graphql/Inv3nted-Id_1/${name}`)).toBe(true);
+      expect(X_BOOKMARKS_RE.test(`https://api.x.com/graphql/abc/${name}?variables=%7B%7D`)).toBe(true);
     }
     expect(X_BOOKMARKS_RE.test('https://x.com/i/api/graphql/abc/Bookmarks?variables=%7B%7D')).toBe(true);
-    for (const path of ['/i/api/graphql/abc/CreateBookmark', '/i/api/graphql/abc/DeleteBookmark', '/i/api/graphql/abc/BookmarkFolders', '/i/api/graphql/abc/BookmarksAll', '/i/api/graphql/abc/HomeTimeline', '/i/bookmarks']) {
+    for (const path of ['/i/api/graphql/abc/CreateBookmark', '/graphql/abc/DeleteBookmark', '/i/api/graphql/abc/BookmarkFolders', '/i/api/graphql/abc/BookmarkFolderTimeline', '/i/api/graphql/abc/UserTweets', '/i/api/graphql/abc/HomeTimeline', '/i/bookmarks', '/i/history']) {
       expect(X_BOOKMARKS_RE.test(path)).toBe(false);
     }
   });
@@ -379,6 +382,57 @@ describe('YouTube liked videos walker', () => {
     expect(parseYouTubeLikes({ contents: { playlistVideoListRenderer: { contents: [] } } }).end).toBe(true);
   });
 
+  it('keeps the playlist’s own token when another section’s continuation comes after it', () => {
+    const stray = { continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'ct-WRONG-chips' } } } };
+    const initial = {
+      contents: {
+        twoColumnBrowseResultsRenderer: {
+          tabs: [
+            {
+              tabRenderer: {
+                content: {
+                  sectionListRenderer: {
+                    contents: [
+                      { itemSectionRenderer: { contents: [{ playlistVideoListRenderer: { contents: [video('aaaaaaaaaa1', 'One'), video('aaaaaaaaaa2', 'Two'), continuation('ct-playlist')] } }] } },
+                      { itemSectionRenderer: { contents: [stray, video('zzzzzzzzzz1', 'A shelf, not a like')] } },
+                    ],
+                  },
+                },
+              },
+            },
+          ],
+        },
+      },
+      onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [stray] } }],
+      secondaryContents: stray,
+    };
+    const page = parseYouTubeLikes(initial);
+    expect(page.cursor).toBe('ct-playlist');
+    expect(page.end).toBe(false);
+    expect(page.items.map((i) => i.sourceId)).toEqual(['aaaaaaaaaa1', 'aaaaaaaaaa2']);
+  });
+
+  it('reads only a continuation’s continuationItems', () => {
+    const answer = {
+      responseContext: { serviceTrackingParams: [{ params: [{ key: 'invented', value: 'x' }] }] },
+      onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [video('aaaaaaaaab1', 'Next'), continuation('ct-next')] } }],
+      engagementPanels: [{ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'ct-WRONG-panel' } } } }, video('zzzzzzzzzz2', 'Panel video')],
+    };
+    expect(parseYouTubeLikes(answer)).toEqual({ items: [expect.objectContaining({ sourceId: 'aaaaaaaaab1' })], cursor: 'ct-next', end: false });
+    const reload = { onResponseReceivedEndpoints: [{ reloadContinuationItemsCommand: { continuationItems: [video('aaaaaaaaab2', 'Reloaded'), continuation('ct-r')] } }] };
+    expect(parseYouTubeLikes(reload)).toMatchObject({ items: [{ sourceId: 'aaaaaaaaab2' }], cursor: 'ct-r', end: false });
+    expect(continuationToken({ reloadContinuationData: { continuation: 'ct-reload' } })).toBe('ct-reload');
+  });
+
+  it('describes an answer’s shape for a stop note with keys only, never titles or tokens', () => {
+    const initial = { contents: { playlistVideoListRenderer: { contents: [video('aaaaaaaaaa1', 'A private title'), { somethingNewRenderer: { token: 'secret-ish' } }] } }, responseContext: {} };
+    const shape = youtubeShape(initial);
+    expect(shape).toBe('last entry keys: somethingNewRenderer; top-level keys: contents,responseContext');
+    expect(shape).not.toMatch(/private|secret|aaaa/);
+    expect(youtubeShape({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [] } }] })).toBe('no list entries; top-level keys: onResponseReceivedActions');
+    expect(youtubeShape(null).length).toBeLessThanOrEqual(160);
+  });
+
   it('reads the older nextContinuationData beside the list', () => {
     const page = parseYouTubeLikes({ contents: { playlistVideoListRenderer: { contents: [video('aaaaaaaaaa4', 'Fourth')], continuations: [{ nextContinuationData: { continuation: 'ct-old' } }] } } });
     expect(page).toMatchObject({ items: [{ sourceId: 'aaaaaaaaaa4' }], cursor: 'ct-old', end: false });
@@ -429,5 +483,16 @@ describe('a run with no first page', () => {
       expect(firstPageMessage(source, true, 'example.com/a/b').length).toBeLessThanOrEqual(300);
       expect(firstPageMessage(source, false, 'example.com/a/b').length).toBeLessThanOrEqual(300);
     }
+  });
+});
+
+describe('sync tabs', () => {
+  it('match every X page (X moved Bookmarks to /i/history), any Pinterest page and YouTube playlists', () => {
+    expect(SYNC_LIST_MATCHES).toEqual(expect.arrayContaining(['https://x.com/*', 'https://twitter.com/*', 'https://*.pinterest.com/*', 'https://www.youtube.com/playlist*']));
+    expect(SYNC_LIST_MATCHES).not.toContain('https://x.com/i/bookmarks*');
+    expect(syncSiteOf('x.com')).toBe('x');
+    expect(syncSiteOf('www.pinterest.com')).toBe('pinterest');
+    expect(syncSiteOf('www.youtube.com')).toBe('youtube');
+    expect(syncSiteOf('example.com')).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ import { getSettings, isConfigured } from './settings';
 /** Messages from a sync tab's driver. */
 export type SyncTabMessage =
   | { type: 'sync-hello'; site: SyncSource; url: string }
-  | { type: 'sync-page'; site: SyncSource; page: SyncPage }
+  | { type: 'sync-page'; site: SyncSource; page: SyncPage; note?: string }
   | { type: 'sync-blocked'; site: SyncSource; reason: Extract<StoppedReason, 'login' | 'rate-limited' | 'no-progress'>; error?: string };
 export interface SyncTabReply {
   go: boolean;
@@ -30,7 +30,7 @@ const START_URL: Record<SyncSource, string> = {
 };
 /** Tabs already on the list, reused instead of opening another (reloaded, never closed). */
 const REUSE: Record<SyncSource, string[]> = {
-  x: ['https://x.com/i/bookmarks*', 'https://twitter.com/i/bookmarks*'],
+  x: ['https://x.com/i/bookmarks*', 'https://twitter.com/i/bookmarks*', 'https://x.com/i/history*', 'https://twitter.com/i/history*'],
   pinterest: [],
   youtube: ['https://www.youtube.com/playlist?list=LL*'],
 };
@@ -241,7 +241,9 @@ export async function handleSyncTabMessage(message: SyncTabMessage, sender: Brow
   a.run.addPage(message.page);
   broadcast(a.run.progress('scanning'));
   if (a.run.listEnded || message.page.end) {
-    void flush(a).then(() => finish(a, 'end'));
+    // A note on why the list looked finished (YouTube's shape) goes to the Sync sheet.
+    const note = typeof message.note === 'string' && message.note ? message.note.slice(0, 200) : undefined;
+    void flush(a).then(() => finish(a, 'end', note));
     return { go: false };
   }
   void flush(a);

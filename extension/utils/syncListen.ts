@@ -9,7 +9,7 @@
  */
 import { nextPinterestUrl, PINTEREST_RESOURCE_RE, pinterestUserPinsUrl, isPinterestUsername } from '@/sources/sync/pinterest';
 import { nextXBookmarksUrl, X_BOOKMARKS_RE } from '@/sources/sync/x';
-import { YT_BROWSE_RE } from '@/sources/sync/youtube';
+import { parseYouTubeLikes, YT_BROWSE_RE } from '@/sources/sync/youtube';
 
 export const SYNC_PAGE_EVENT = 'hypergarden:sync-page';
 export const SYNC_CONTROL_EVENT = 'hypergarden:sync-control';
@@ -19,7 +19,7 @@ export type SyncSite = 'x' | 'pinterest' | 'youtube';
 /**
  * MAIN → isolated. `body` is the answer's text; `status` its HTTP status.
  * Kind `ops` carries no page: its body is a JSON array of the X GraphQL
- * operation names the page has asked for (names only, at most 6), so a run
+ * operation names the page has asked for (names only, at most 8), so a run
  * that sees no Bookmarks answer can say what it did see. Kind `diag` is a
  * short note (an HTTP status the walker's own request got), shown if the run
  * then stalls.
@@ -46,7 +46,7 @@ interface Template {
 
 const MAX_BUFFER = 6;
 const MAX_BODY = 8 * 1024 * 1024;
-const MAX_OPS = 6;
+const MAX_OPS = 8;
 const SITE_NAME: Record<SyncSite, string> = { x: 'X', pinterest: 'Pinterest', youtube: 'YouTube browse' };
 /** How long Pinterest gets to ask for your pins itself before we ask directly. */
 const PINTEREST_DIRECT_MS = 2000;
@@ -226,7 +226,15 @@ export function listenForSync(): void {
         diag(`${SITE_NAME[site]} next page request returned HTTP ${res.status}`);
         return false;
       }
-      answer(res.status, await res.text());
+      const text = await res.text();
+      if (site === 'youtube' && res.ok && isEmptyYouTubePage(text)) {
+        // A 200 with no videos and no token after page 1 is more likely a bad replay than the end: scroll instead.
+        replayFailed = true;
+        asked.delete(cursor);
+        diag(`YouTube next page browse returned 200 with 0 videos and no continuation`);
+        return false;
+      }
+      answer(res.status, text);
     } catch {
       asked.delete(cursor);
       return false;
@@ -285,6 +293,15 @@ export function listenForSync(): void {
   });
 }
 
+function isEmptyYouTubePage(text: string): boolean {
+  try {
+    const page = parseYouTubeLikes(JSON.parse(text));
+    return page.items.length === 0 && !page.cursor;
+  } catch {
+    return false;
+  }
+}
+
 function cursorOf(site: SyncSite, t: Template): string | null {
   try {
     if (site === 'x') return (JSON.parse(new URL(t.url).searchParams.get('variables') ?? '{}') as { cursor?: string }).cursor ?? null;
@@ -334,8 +351,14 @@ function initialData(site: SyncSite): string | null {
 function youtubeTemplate(): Template | null {
   const cfg = (window as { ytcfg?: { get?: (key: string) => unknown } }).ytcfg;
   const get = (key: string) => cfg?.get?.(key);
-  const context = get('INNERTUBE_CONTEXT');
-  if (!context) return null;
+  const raw = get('INNERTUBE_CONTEXT');
+  if (!raw || typeof raw !== 'object') return null;
+  let context: unknown;
+  try {
+    context = JSON.parse(JSON.stringify(raw)); // a clean copy, never the page's live object
+  } catch {
+    return null;
+  }
   const client = get('INNERTUBE_CONTEXT_CLIENT_NAME');
   const version = get('INNERTUBE_CLIENT_VERSION');
   const key = get('INNERTUBE_API_KEY');
@@ -349,6 +372,7 @@ function youtubeTemplate(): Template | null {
   if (version != null) headers['x-youtube-client-version'] = String(version);
   if (typeof visitor === 'string' && visitor) headers['x-goog-visitor-id'] = visitor;
   if (typeof pageId === 'string' && pageId) headers['x-goog-pageid'] = pageId;
+  if (get('LOGGED_IN')) headers['x-youtube-bootstrap-logged-in'] = 'true';
   const query = new URLSearchParams({ prettyPrint: 'false' });
   if (typeof key === 'string' && key) query.set('key', key);
   return { url: `${location.origin}/youtubei/v1/browse?${query}`, method: 'POST', headers, body: JSON.stringify({ context }) };
