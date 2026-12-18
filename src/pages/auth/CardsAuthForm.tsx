@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import Wordmark from '../../components/ui/Wordmark';
+import Breath from '../../components/ui/Breath';
 
 interface CardsAuthFormProps {
   title: string;
@@ -48,6 +49,7 @@ const CardsAuthForm = ({
 
   return (
     <main className="mc-auth">
+      <Breath />
       <div className="mc-auth-card">
         <Wordmark className="mc-auth-wm" />
         <h1 className="mc-h2 mc-auth-title">{title}</h1>

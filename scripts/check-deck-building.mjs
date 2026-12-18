@@ -8,9 +8,10 @@
  *      opens the searchable picker.
  *   2. Everything's "In a deck" filter lists all 29 decks, shows type-to-filter
  *      when >8 decks, and pins selected decks at the top.
- *   3. /decks list is an independent scroll container (overscroll-behavior:
- *      contain); scrolling it never moves the page, and picking a deck lands
- *      at the top of that deck's content.
+ *   3. No Decks tab or strip (HyperGarden): /decks and an old ?show=decks
+ *      land on Everything; the top bar is Everything · To-Read. From the
+ *      Deck Builder (desktop panel, phone tray) Details opens the deck's
+ *      page at its top, and “← Everything” returns with the builder open.
  *   4. Building-deck mode: desktop optional sticky right-hand panel (click +,
  *      drag, reorder, remove, remembers state across reload) + phone compact
  *      expandable bottom tray at 375 and 390 px.
@@ -262,37 +263,33 @@ try {
   await evaluate(`[...document.querySelectorAll('.mc-ev-facet.is-quiet')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
   await sleep(300);
 
-  // ── 3. The deck strip scrolls on its own, sideways (Hypergarden) ─────────
+  // ── 3. No Decks tab or strip: a deck is context on the grid (HyperGarden) ──
   await go('/decks');
-  const deckScroll = await evaluate(`(() => {
-    const main = document.querySelector('.mc-shell-main');
-    const list = document.querySelector('.hg-deck-strip .mc-deck-items');
-    if (!main || !list) return null;
-    main.scrollTop = 0;
-    list.scrollLeft = list.scrollWidth;
-    const mainAfterScroll = main.scrollTop;
-    const items = [...list.querySelectorAll('.mc-deck-item-link')];
-    const last = items[items.length - 1];
-    return {
-      total: items.length,
-      ownScroll: list.scrollWidth > list.clientWidth + 20,
-      overscroll: getComputedStyle(list).overscrollBehaviorX,
-      listScrollTop: list.scrollLeft,
-      mainAfterScroll,
-      lastHref: last?.getAttribute('href'),
-    };
-  })()`);
-  check('3. Desktop /decks: the deck strip is its own (sideways) scroll container, the page stays at 0', deckScroll?.total === 29 && deckScroll.ownScroll && deckScroll.overscroll === 'contain' && deckScroll.listScrollTop > 100 && deckScroll.mainAfterScroll === 0, JSON.stringify(deckScroll));
+  const decksLanding = await evaluate(`({ path: location.pathname + location.search, strip: Boolean(document.querySelector('.hg-deck-strip')), nav: [...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim()) })`);
+  check('3. /decks lands on Everything with no deck strip, and the bar is Everything · To-Read', decksLanding.path.startsWith('/everything') && !decksLanding.path.includes('show=decks') && !decksLanding.strip && JSON.stringify(decksLanding.nav) === JSON.stringify(['Everything', 'To-Read']), JSON.stringify(decksLanding));
+  await go('/everything?view=grid&show=decks');
+  const oldShow = await evaluate(`({ path: location.pathname + location.search, strip: Boolean(document.querySelector('.hg-deck-strip')) })`);
+  check('3. An old ?show=decks is dropped from the address and shows nothing extra', !oldShow.path.includes('show=') && !oldShow.strip, JSON.stringify(oldShow));
 
-  // Click deck #29 and verify page stays at top of the deck view
-  await evaluate(`(() => { const items = [...document.querySelectorAll('.mc-deck-item-link')]; items[items.length - 1].click(); })()`);
-  await sleep(500);
-  const afterPick = await evaluate(`(() => {
-    const main = document.querySelector('.mc-shell-main');
-    const head = document.querySelector('.mc-deck-head');
-    return { mainTop: main?.scrollTop ?? -1, headTop: head ? Math.round(head.getBoundingClientRect().top) : -1 };
-  })()`);
-  check('3. Picking a deep deck leaves the user at the top of its content', afterPick.mainTop === 0 && afterPick.headTop > 0 && afterPick.headTop < 300, JSON.stringify(afterPick));
+  /** From an open builder: Details opens the deck at its top; ← Everything returns with the builder still open. */
+  const detailsRoundTrip = async (label, scope) => {
+    const target = await evaluate(`document.querySelector('${scope} .mc-builder-details')?.getAttribute('href') ?? null`);
+    await evaluate(`document.querySelector('${scope} .mc-builder-details')?.click()`);
+    await sleep(700);
+    const onDeck = await evaluate(`(() => {
+      const main = document.querySelector('.mc-shell-main');
+      const back = document.querySelector('.mc-deck-back');
+      const head = document.querySelector('.mc-deck-head');
+      const r = back?.getBoundingClientRect();
+      return { path: location.pathname, back: back?.textContent.trim() ?? null, backH: r ? Math.round(r.height) : 0, backInside: r ? r.left >= 0 && r.top >= 0 : false, icon: Boolean(back?.querySelector('svg')), mainTop: main?.scrollTop ?? -1, headTop: head ? Math.round(head.getBoundingClientRect().top) : -1 };
+    })()`);
+    check(`3. ${label}: Details in the builder opens the deck's page at its top, with “← Everything”`, Boolean(target) && onDeck.path === target && onDeck.back === 'Everything' && onDeck.icon && onDeck.backInside && onDeck.mainTop === 0 && onDeck.headTop > 0 && onDeck.headTop < 360, JSON.stringify({ target, ...onDeck }));
+    await evaluate(`document.querySelector('.mc-deck-back')?.click()`);
+    await sleep(700);
+    const back = await evaluate(`({ path: location.pathname, builder: Boolean(document.querySelector('.mc-builder-panel, .mc-builder-tray')) })`);
+    check(`3. ${label}: ← Everything returns to Everything with the builder still open`, back.path === '/everything' && back.builder, JSON.stringify(back));
+    return onDeck;
+  };
 
   // ── 4. Building-deck mode (Desktop + Phone 375 & 390) ────────────────────
   await go('/everything?view=grid');
@@ -330,6 +327,7 @@ try {
   // Reload and verify state remembered
   await go('/everything?view=grid');
   check('4. Desktop: building-deck panel stays open across reload', await evaluate(`Boolean(document.querySelector('.mc-builder-panel'))`));
+  await detailsRoundTrip('Desktop', '.mc-builder-panel');
 
   // Phone 375 & 390 px: compact bottom tray, expands cleanly, zero horizontal overflow
   for (const w of [375, 390]) {
@@ -354,6 +352,8 @@ try {
     await sleep(250);
     const expanded = await evaluate(`document.querySelector('.mc-builder-tray')?.classList.contains('is-expanded') && document.querySelectorAll('.mc-builder-tray .mc-builder-row').length > 0`);
     check(`4. Phone (${w}px): bottom tray expands to show the deck's live list`, expanded);
+    const phoneDeck = await detailsRoundTrip(`Phone (${w}px)`, '.mc-builder-tray');
+    check(`3. Phone (${w}px): “← Everything” is a 44px target`, phoneDeck.backH >= 44, JSON.stringify(phoneDeck));
   }
 
   // Turn off builder mode and confirm remembered, and verify top "In a deck" dropdown returns and opens

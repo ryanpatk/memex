@@ -1,8 +1,8 @@
-# Hypergarden
+# HyperGarden
 
-memex is now **Hypergarden**: a hyperlink, hypertext garden. Two things at once: the speed and scale of digital information, and the warmth of tending your own small garden of links, thoughts and findings. Every word a person reads says Hypergarden; package names (`@memex/core`), storage keys, API paths, the domain and the deployment keep `memex`, so nothing saved or linked breaks.
+memex is now **HyperGarden**: a hyperlink, hypertext garden. Two things at once: the speed and scale of digital information, and the warmth of tending your own small garden of links, thoughts and findings. Every word a person reads says HyperGarden; package names (`@memex/core`), storage keys, API paths, the domain and the deployment keep `memex`, so nothing saved or linked breaks.
 
-It grew from the speed explorations ([`design/explorations/speed-combined`](../explorations/speed-combined/README.md)): Combined's cards, hairlines, corners and type, retuned to cool e-ink paper, with a new mark, one layout and a reading list.
+It grew from the speed explorations ([`design/explorations/speed-combined`](../explorations/speed-combined/README.md)): Combined's cards, hairlines, corners and type, retuned to cool e-ink paper, with a wordmark in royal blue, one layout and a reading list.
 
 ## Principles
 
@@ -18,9 +18,10 @@ It grew from the speed explorations ([`design/explorations/speed-combined`](../e
 | [`src/styles/hypergarden/tokens.css`](../../src/styles/hypergarden/tokens.css) | `--sc-*` palette and rules, mapped onto every `--mc-*` token the app reads |
 | [`tokens.ts`](../../src/styles/hypergarden/tokens.ts), [`tokens.test.ts`](../../src/styles/hypergarden/tokens.test.ts) | The palette as data; the test fails if it drifts from the CSS, a text pair drops under WCAG AA, or a corner is written by hand |
 | [`canvas-eink.css`](../../src/styles/hypergarden/canvas-eink.css) | The default canvas: paper, a 1px dot screen, one royal-blue focal light |
+| [`breath.css`](../../src/styles/hypergarden/breath.css), [`src/components/ui/Breath.tsx`](../../src/components/ui/Breath.tsx) | The canvas breathing: three soft focal points drifting |
 | [`skin.css`](../../src/styles/hypergarden/skin.css), [`options.css`](../../src/styles/hypergarden/options.css) | Component rules a token can't express; the + inside the search field |
 | [`eink.css`](../../src/styles/hypergarden/eink.css), [`src/utils/eink.ts`](../../src/utils/eink.ts) | The e-ink transition system |
-| [`brand.css`](../../src/styles/hypergarden/brand.css), [`src/components/ui/Wordmark.tsx`](../../src/components/ui/Wordmark.tsx), [`src/constants/brand.ts`](../../src/constants/brand.ts) | The mark and the wordmark, the name, page titles |
+| [`brand.css`](../../src/styles/hypergarden/brand.css), [`src/components/ui/Wordmark.tsx`](../../src/components/ui/Wordmark.tsx), [`src/constants/brand.ts`](../../src/constants/brand.ts) | The wordmark, the name, page titles, the HG monogram for icons |
 | [`unified.css`](../../src/styles/hypergarden/unified.css), [`toread.css`](../../src/styles/hypergarden/toread.css), [`notes.css`](../../src/styles/hypergarden/notes.css) | One layout, To-Read, the Notes editor |
 
 Everything is scoped to `html[data-hg]`, which [`index.html`](../../index.html) sets so the first frame wears it. `data-sc-plus="filled"` there puts the + inside the search field.
@@ -42,15 +43,19 @@ Everything is scoped to `html[data-hg]`, which [`index.html`](../../index.html) 
 
 Every text pair is at least 4.5:1 on the ground and on a card, in both themes (`tokens.test.ts` checks it): ink 17.9:1, second ink 7.2:1, blue words 7.8:1 on paper; white on the dark fill 5.15:1. Hover makes a fill darker, so contrast rises. Hairlines are alpha (`#14171c1f` light, `#ffffff1c` dark), so one line reads the same on the ground and on a card.
 
-**Corners** nest: 4px holds (card, field, panel, sheet), 3px stands alone (button, chip), 2px sits inside (picture, menu row, the + key), 1px marks (dots). **One card edge** (`--sc-edge`) is worn by every card-like surface: cards, deck tiles, a deck, the builder, the deck strip, To-Read, a note.
+**Corners** nest: 4px holds (card, field, panel, sheet), 3px stands alone (button, chip), 2px sits inside (picture, menu row, the + key), 1px marks (dots). **One card edge** (`--sc-edge`) is worn by every card-like surface: cards, deck tiles, a deck, the builder, To-Read, a note.
 
 ## Canvas
 
-Cool e-ink paper: the ground, a pixel screen of 1px dots on a 4px grid (the dither of an e-ink or LCD panel, too faint to compete with words), and one soft royal-blue focal light off the top-right corner, behind the mark. Three still gradients: no blur, animation or blend mode, so scrolling costs what a flat colour does. The lab's `?bg=` versions still apply over it in dev.
+Cool e-ink paper: the ground, a pixel screen of 1px dots on a 4px grid (the dither of an e-ink or LCD panel, too faint to compete with words), and one soft royal-blue focal light off the top-right corner. Those three are still gradients: scrolling costs what a flat colour does.
 
-## Mark
+**It breathes.** Over them, three soft, darker focal points (two royal blue, one cool slate; in dark mode a deeper slate) drift a few percent of the screen and swell a little, each on its own slow loop (19, 23 and 27s, alternating, so they never line up), with a gentle opacity breath (`breath.css`, `Breath.tsx`). One fixed, `pointer-events: none` layer under every card and control; only `transform: translate3d() scale()` and `opacity` animate, each circle promoted once, so the compositor does all of it and the main thread does nothing. The desktop search head shows its own copy of the canvas (cards pass under it), so it carries a second layer, and every layer is put on the document's clock when it mounts, so the two never part at the head's edge. Peaks are 5% blue and 4% slate: where two centres overlap, the faintest ink on bare canvas is still 4.55:1. `prefers-reduced-motion: reduce` holds the points still. The lab's `?bg=` versions replace all of it in dev.
 
-A sprout drawn on a 7 × 7 pixel grid, growing out of a hyperlink's underline, with one royal-blue pixel for a bud: the link you are tending. It's the duality in one drawing: a botanical shape made of hard pixels. Ink is `currentColor`; the bud is the accent. Drawn with whole cells, so it stays crisp at 14, 21 and 28px. The same drawing is `public/favicon.svg`, the runtime favicon (`src/utils/favicon.ts`), and the PNG icons and OG image in `public/`.
+## Name and wordmark
+
+**HyperGarden**, one word: **Hyper** in Inter bold (700) and **Garden** in Inter regular (400), no space, set tight, in the signature royal blue: `#0135e1` on light paper (7.1:1 on the ground), `#7d9bff` on dark (7.1:1). It's text, not a picture, so it reads as the name. There is no pictorial mark: the pixel sprout of the first cut was scrapped.
+
+**Icons** (favicon, PWA icons, apple-touch-icon, the link preview) use an **HG** monogram in the same voice: a bold H and a regular-weight G in royal blue on e-ink paper, drawn as geometry (`MONOGRAM` in `src/constants/brand.ts`) so it is crisp without a webfont. The same drawing is `public/favicon.svg` (with a dark variant), the runtime favicon (`src/utils/favicon.ts`), and the PNGs, `favicon.ico` and OG image in `public/`.
 
 ## Motion: the e-ink transition
 
@@ -59,17 +64,18 @@ Speed **and** grace, in two beats:
 1. **A hard layout snap.** What appears or goes takes or gives its room in one frame. No width, height or position is ever animated; nothing springs or slides.
 2. **A soft settle, ~140ms.** The new state refreshes like an e-ink panel: opacity in four visible steps (`steps(4, jump-end)`), and on larger surfaces a 2px dither screen that clears over it.
 
-`.hg-eink` settles an element as it mounts (re-key it to replay); `.hg-eink-dither` adds the clearing screen; `useEinkSettle(ref, key)` replays it on an element that stays mounted. Only opacity moves, on the compositor, and a new settle cancels the one running. `prefers-reduced-motion: reduce` keeps the snap and drops the settle. Used on: layout switches (the stream body re-keys by layout), the deck strip, the builder panel and tray, To-Read, a deck, the Notes editor, a search or chip narrowing the grid, and a card's picture arriving.
+`.hg-eink` settles an element as it mounts (re-key it to replay); `.hg-eink-dither` adds the clearing screen; `useEinkSettle(ref, key)` replays it on an element that stays mounted. Only opacity moves, on the compositor, and a new settle cancels the one running. `prefers-reduced-motion: reduce` keeps the snap and drops the settle. Used on: layout switches (the stream body re-keys by layout), the builder panel and tray, To-Read, a deck and its ← Everything, the Notes editor, a search or chip narrowing the grid, a card's picture arriving, and a saved link's preview arriving live (`data-preview-arrived`).
 
 ## One layout
 
-One page, Everything, on a desktop and a phone. The top bar is **Everything · Decks · To-Read**: Everything is a link home (it also clears what's shown); Decks and To-Read are toggles (`aria-pressed`) that show or hide part of the page, in the URL as `?show=decks,read`.
+One page, Everything, on a desktop and a phone. The top bar is **Everything · To-Read**: Everything is a link home (it also clears what's shown); To-Read is a toggle (`aria-pressed`) that turns the canvas into the reading list, in the URL as `?show=read`.
 
 - **Everything / Timeline**: the canvas, with the search bar and its inline +.
-- **Decks**: the deck strip, a row of deck tiles across the top of the canvas (opened last first, a filter, + New deck, a drop target for dragged cards). A tile opens the deck's page, `/decks/:id`, which keeps the strip above the deck while `?show=decks` is on. The **Deck Builder** still opens on the right; the either/or rule holds: while it's open, the "In a deck" filter is not offered.
+- **Decks have no tab.** A deck is seen as context right on the grid: the **In a deck** filter (a chip, `?deck=` / `?in=deck`). The **Deck Builder** opens on the right on a desktop (a tray on a phone); its **Details** (Open details on a phone) opens the deck's page, `/decks/:id`, and remembers the Everything it came from. The either/or rule holds: while the builder is open, the "In a deck" filter is not offered.
+- **A deck's details** (`/decks/:id`): **← Everything** on top (Lucide ArrowLeft, with the e-ink settle) returns to the exact Everything you left (the browser's Back, so filters and scroll come back); opened cold, it goes to Everything.
 - **To-Read**: the reading list in the canvas (below).
 
-Old addresses never break: `/decks` → `/everything?show=decks`, `/read` → `/everything?show=read`, `/decks/:id` is the deck. ⌘K has Decks and To-Read.
+Old addresses never break: `/decks` → `/everything` (an old `?show=decks` is dropped from any address), `/read` → `/everything?show=read`, `/decks/:id` is the deck. ⌘K has every deck, In a deck and To-Read.
 
 ## To-Read
 
@@ -83,8 +89,10 @@ Editorial calm: one column of paper, 68 characters wide. A quiet bar: ← back (
 
 ## Choices the owner can reverse
 
-- The mark (a sprout on an underline, 7 × 7) and its blue bud.
-- Decks and To-Read as toggles in the top bar, not tabs; Everything clears them.
-- To-Read's order: newest saved first; read links kept below until taken off.
+- The HG monogram for icons (no pictorial mark).
+- No Decks tab: the In a deck filter and the Deck Builder's Details are the way to decks.
+- To-Read as a toggle in the top bar, not a tab; Everything clears it.
+- To-Read's order: oldest addition first, a queue (#1 is what you added first); read links kept below, newest read first, until taken off.
+- The breathing: its strength (`--hg-breath-a/b/c`) and pace (19, 23, 27s).
 - The dot screen's strength (`--hg-dot`) and the focal light (`--hg-focal-a`).
 - The deck page keeps its own address (`/decks/:id`) rather than opening inside Everything.

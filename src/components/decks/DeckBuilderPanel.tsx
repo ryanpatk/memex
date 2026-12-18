@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type DragEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -27,6 +27,7 @@ import {
   type LinkWithTag,
 } from '@memex/core';
 import { deckPath } from '../../constants/modules';
+import type { DeckDetailsState } from './DeckView';
 import { addToDeck, createDeck, hideInDeck, markDeckOpened, removeFromDeck, reorderDeck, unhideInDeck } from '../../data/writes';
 import { ITEM_DRAG_TYPE, parseDragKeys } from '../../utils/itemDrag';
 import { openAll } from '../../utils/openAll';
@@ -76,6 +77,10 @@ const DeckBuilderPanel = ({
   flash,
   dismiss,
 }: DeckBuilderPanelProps) => {
+  // Details remembers the Everything it came from, so its “← Everything” returns there
+  const { search } = useLocation();
+  const detailsState: DeckDetailsState = { from: search };
+
   const [expanded, setExpanded] = useState(false);
   const [dragOver, setDragOver] = useState(false);
 
@@ -396,8 +401,8 @@ const DeckBuilderPanel = ({
                 )}
               />
               {activeDeck && (
-                <Link to={deckPath(activeDeck.id)} className="mc-builder-open-link">
-                  Open deck <ArrowUpRight aria-hidden="true" />
+                <Link to={deckPath(activeDeck.id)} state={detailsState} className="mc-builder-open-link mc-builder-details" aria-label={`Open details for ${activeDeck.name}`}>
+                  Open details <ArrowUpRight aria-hidden="true" />
                 </Link>
               )}
             </div>
@@ -450,8 +455,8 @@ const DeckBuilderPanel = ({
               </button>
             )}
             {activeDeck && (
-              <Link to={deckPath(activeDeck.id)} className="mc-builder-action">
-                Deck <ArrowUpRight aria-hidden="true" />
+              <Link to={deckPath(activeDeck.id)} state={detailsState} className="mc-builder-action mc-builder-details" aria-label={`Open details for ${activeDeck.name}`}>
+                Details <ArrowUpRight aria-hidden="true" />
               </Link>
             )}
           </div>

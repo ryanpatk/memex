@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckSquare, Columns2, Copy, EyeOff, GripVertical, Link2, MoreHorizontal, Snowflake, StickyNote, Trash2, Undo2, X } from 'lucide-react';
 import {
   DENSITIES,
@@ -30,7 +30,7 @@ import {
   type StreamItem,
 } from '@memex/core';
 import { addToDeck, freezeDeck, hideInDeck, markDeckOpened, putBackInDeck, removeFromDeck, renameDeck, reorderDeck, setDeckRowHidden, unhideInDeck, updateDeck } from '../../data/writes';
-import { DECKS_PANE_PATH, EVERYTHING_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
+import { EVERYTHING_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
 import { usePhone } from '../../hooks/usePhone';
 import { useDensity, useDensityKeyTarget, useWorkMode } from '../../utils/density';
 import { openAll, openOne } from '../../utils/openAll';
@@ -84,8 +84,39 @@ interface DeckViewProps {
 const entryTitle = (entry: DeckEntry) =>
   entry.item.type === 'link' ? (postTitle(entry.item.link) ?? deckLinkTitle(entry.item.link)) : entry.item.type === 'note' ? noteDisplayTitle(entry.item.note) : entry.item.task.title;
 
-const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, flash, dismiss, onDelete, showBack = false, renameFirst = false }: DeckViewProps) => {
+/** Where “Details” in the Deck Builder came from, so Back returns to that exact view. */
+export interface DeckDetailsState {
+  from?: string;
+}
+
+/**
+ * Back to Everything from a deck's details. Opened from Everything (the Deck
+ * Builder's Details), it is the browser's Back, so the grid's filters and
+ * scroll come back as they were; opened cold (a link, ⌘K) it goes to
+ * Everything. A real link either way: ⌘-click opens Everything in a tab.
+ */
+export const DeckBackLink = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as DeckDetailsState | null)?.from;
+  const to = from ? `${EVERYTHING_PATH}${from}` : EVERYTHING_PATH;
+  return (
+    <Link
+      to={to}
+      className="mc-btn is-small is-quiet mc-deck-back hg-eink"
+      aria-label="Back to Everything"
+      onClick={(event) => {
+        if (!from || event.metaKey || event.ctrlKey || event.shiftKey || (window.history.state?.idx ?? 0) === 0) return;
+        event.preventDefault();
+        navigate(-1);
+      }}
+    >
+      <ArrowLeft aria-hidden="true" /> Everything
+    </Link>
+  );
+};
+
+const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, flash, dismiss, onDelete, showBack = false, renameFirst = false }: DeckViewProps) => {
   const phone = usePhone();
   const own = parseDeckLayout(deck.layout).density ?? defaultDeckDensity(phone);
   const density = useDensity(own);
@@ -299,20 +330,7 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
       style={{ '--mc-deck-c': color, '--c': color } as React.CSSProperties}
       {...cardDrop}
     >
-      {showBack && (
-        <Link
-          to={DECKS_PANE_PATH}
-          className="mc-btn is-small is-quiet mc-deck-back"
-          onClick={(event) => {
-            // Back to wherever you came from; a deck opened cold goes to Everything with the deck strip
-            if (event.metaKey || event.ctrlKey || event.shiftKey || (window.history.state?.idx ?? 0) === 0) return;
-            event.preventDefault();
-            navigate(-1);
-          }}
-        >
-          <ArrowLeft aria-hidden="true" /> Back
-        </Link>
-      )}
+      {showBack && <DeckBackLink />}
       <header className="mc-deck-head">
         <div className="mc-deck-titles">
           {renaming ? (

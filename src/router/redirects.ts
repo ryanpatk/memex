@@ -1,4 +1,4 @@
-import { DECKS_PATH, EVERYTHING_PATH, SHOW_PARAM, toggleShow, type Pane, INBOX_PARAM, INBOX_PATH, JOT_PARAM, TYPE_PARAM, VIEW_PARAM } from '../constants/modules';
+import { DECKS_PATH, EVERYTHING_PATH, SHOW_PARAM, parseShow, toggleShow, type Pane, INBOX_PARAM, INBOX_PATH, JOT_PARAM, TYPE_PARAM, VIEW_PARAM } from '../constants/modules';
 
 /*
  * Where the old addresses go (Milestone A): everything that was the
@@ -37,14 +37,25 @@ export const everythingTarget = (search: string, type?: 'link' | 'note' | 'task'
   return withQuery(EVERYTHING_PATH, params);
 };
 
+/** A `?show=` that names only what still exists (an old `decks` is dropped). */
+const cleanShow = (params: URLSearchParams) => {
+  const show = toggleShow(params.get(SHOW_PARAM), 'read', parseShow(params.get(SHOW_PARAM)).includes('read'));
+  if (show) params.set(SHOW_PARAM, show);
+  else params.delete(SHOW_PARAM);
+  return params;
+};
+
 /**
- * `/decks` and `/read`: Everything with the deck strip or the reading list
- * showing (Hypergarden's one layout). The query comes along; a `?q=` that
- * filtered the old Decks list now searches Everything, which still finds the
- * deck's cards.
+ * `/decks` (and `/spaces`): Everything. There is no Decks page or strip; a
+ * deck is seen as context on the grid (the “In a deck” filter) and opened
+ * from the Deck Builder. The query comes along; a `?q=` that filtered the
+ * old Decks list now searches Everything, which still finds the deck's cards.
  */
+export const decksTarget = (search: string): string => withQuery(EVERYTHING_PATH, cleanShow(new URLSearchParams(search)));
+
+/** `/read`: Everything as the reading list (Hypergarden's one layout). The query comes along. */
 export const paneTarget = (search: string, pane: Pane): string => {
-  const params = new URLSearchParams(search);
+  const params = cleanShow(new URLSearchParams(search));
   params.set(SHOW_PARAM, toggleShow(params.get(SHOW_PARAM), pane, true) ?? pane);
   return withQuery(EVERYTHING_PATH, params);
 };

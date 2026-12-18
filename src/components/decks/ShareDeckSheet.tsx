@@ -53,7 +53,7 @@ const ShareDeckSheet = ({ deck, open, onClose }: { deck: Deck; open: boolean; on
       setFresh(`${window.location.origin}${deckSharePath(token)}`);
       setLabel('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Hypergarden couldn’t make the share link.');
+      setError(err instanceof Error ? err.message : 'HyperGarden couldn’t make the share link.');
     } finally {
       setBusy(false);
     }

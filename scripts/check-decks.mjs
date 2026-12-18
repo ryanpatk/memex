@@ -15,9 +15,11 @@
  *     added by hand, Freeze (Hand-picked · N cards) and its Undo
  *   - each write shows within 50ms on a slow network, reaches the server
  *     once, and fetches no list again
- *   - a desktop and a phone both land on Everything; the Decks toggle shows
- *     the deck strip, a deck opens as its page (with Back); the strip's
- *     filter; ⌘K finds a deck
+ *   - a desktop and a phone both land on Everything; there is no Decks tab
+ *     or strip (/decks lands on Everything, the bar is Everything · To-Read);
+ *     the In a deck filter shows a deck as context on the grid; the Deck
+ *     Builder's Details opens a deck's page, whose “← Everything” returns;
+ *     New deck from the builder; ⌘K finds a deck
  *   - a share link: made in the app, the public page works with no session,
  *     then Revoke makes it “This link isn't available.”
  *
@@ -177,54 +179,88 @@ const section = async (name, steps) => {
 
 /* ---------- Landing ---------- */
 
+const EVERYTHING = '/everything?view=grid';
+const GRID = `document.querySelectorAll('.mc-grid [data-item-key]').length > 2`;
+/** The Deck Builder open on Everything with a deck chosen (`?build=`), on whatever screen is set. */
+const BUILDER = (deckId) => `/everything?view=grid&build=${encodeURIComponent(deckId)}`;
+const builderShown = `document.querySelector('.mc-builder-panel, .mc-builder-tray')`;
+const closeBuilder = async () => {
+  await run(`document.querySelector('.mc-builder-close')?.click(); localStorage.removeItem('memex.builder.open'); localStorage.removeItem('memex.builder.deck')`);
+  await sleep(200);
+};
+
 await section('landing', async () => {
   await open('/home', `location.pathname !== '/home'`);
   check('A desktop opens on Everything', (await chrome.evaluate('location.pathname')) === '/everything', await chrome.evaluate('location.pathname'));
+  check('The top bar is Everything · To-Read: no Decks tab', await chrome.evaluate(`JSON.stringify([...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())) === '["Everything","To-Read"]'`), await chrome.evaluate(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim()).join(' · ')`));
   await phone(true);
   await open('/home', `location.pathname !== '/home'`);
   check('A phone opens on Everything too', (await chrome.evaluate('location.pathname')) === '/everything', await chrome.evaluate('location.pathname'));
-  await press(`$has('.mc-seg button', 'Decks').click()`, `location.pathname === '/everything' && document.querySelector('.hg-deck-strip') && $deck(${JSON.stringify(DECK.name)})`);
-  check('The phone’s Decks toggle shows the deck strip in Everything', await chrome.evaluate(`document.querySelectorAll('.hg-deck-strip .mc-deck-item').length >= 3 && new URLSearchParams(location.search).get('show') === 'decks'`));
-  await press(`$deck(${JSON.stringify(DECK.name)}).querySelector('a').click()`, `document.querySelector('.mc-deck .mc-deck-title')`);
-  check('…and a deck opens as a page of its own, with a way back', await chrome.evaluate(`Boolean($has('.mc-deck-back', 'Back')) && $titles().length === 5`));
+  // The phone's way to a deck: the builder's tray, Open details
+  await open(BUILDER(DECK.id), `document.querySelector('.mc-builder-tray')`);
+  await press(`$('.mc-builder-tray-toggle').click()`, `document.querySelector('.mc-builder-tray .mc-builder-details')`);
+  await press(`$('.mc-builder-tray .mc-builder-details').click()`, `document.querySelector('.mc-deck .mc-deck-title')`);
+  check('On a phone, the builder’s Open details opens the deck as a page of its own, with “← Everything”', await chrome.evaluate(`location.pathname === '/decks/${DECK.id}' && Boolean($has('.mc-deck-back', 'Everything')) && $titles().length === 5`), await chrome.evaluate(`location.pathname + ' ' + ($('.mc-deck-back')?.textContent ?? 'no back')`));
+  check('…and “← Everything” is a 44px target', await chrome.evaluate(`$('.mc-deck-back').getBoundingClientRect().height >= 44`), await chrome.evaluate(`$('.mc-deck-back').getBoundingClientRect().height`));
   await shot('phone-deck');
-  await press(`$('.mc-deck-back').click()`, `location.pathname === '/everything' && document.querySelector('.hg-deck-strip')`);
-  check('…Back returns to where you came from (Everything, the strip showing)', (await chrome.evaluate('location.pathname')) === '/everything');
+  await press(`$('.mc-deck-back').click()`, `location.pathname === '/everything'`);
+  check('…“← Everything” returns to Everything, the builder still open', await ready(builderShown, 5000), await chrome.evaluate('location.href'));
+  await closeBuilder();
   await phone(false);
 });
 
 await section('decks page', async () => {
-  await open('/decks', `$deck(${JSON.stringify(DECK.name)})`);
-  check('A deck with a rule says what it follows on its tile', await chrome.evaluate(`/Follows/.test($deck(${JSON.stringify(RULE.name)})?.textContent ?? '')`), await chrome.evaluate(`$deck(${JSON.stringify(RULE.name)})?.textContent`));
-  check('…and a hand-picked one says so', await chrome.evaluate(`/Hand-picked/.test($deck(${JSON.stringify(DECK.name)})?.textContent ?? '')`));
-  check('The list is by last opened', await chrome.evaluate(`[...document.querySelectorAll('.mc-deck-item-name')][0]?.textContent === ${JSON.stringify(DECK.name)}`), await chrome.evaluate(`[...document.querySelectorAll('.mc-deck-item-name')].map((e) => e.textContent).join(', ')`));
-  check('/decks is Everything with the deck strip showing', await chrome.evaluate(`location.pathname === '/everything' && new URLSearchParams(location.search).get('show') === 'decks'`), await chrome.evaluate('location.href'));
-  await run(`const f = document.querySelector('#hg-deck-filter'); f.focus(); $fill(f, 'morning')`);
-  check('The filter narrows the strip as you type', await ready(`document.querySelectorAll('.hg-deck-strip .mc-deck-item').length === 1 && $deck('Morning tabs')`, 3000), await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length`));
-  await run(`$fill(document.querySelector('#hg-deck-filter'), '')`);
+  await open('/decks', `location.pathname === '/everything'`);
+  check('/decks is Everything, with no deck strip', await chrome.evaluate(`location.pathname === '/everything' && !new URLSearchParams(location.search).has('show') && !document.querySelector('.hg-deck-strip')`), await chrome.evaluate('location.href'));
+  await open('/everything?view=grid&show=decks', `location.pathname === '/everything'`);
+  check('An old ?show=decks is dropped from the address', await ready(`!new URLSearchParams(location.search).has('show') && new URLSearchParams(location.search).get('view') === 'grid'`, 5000), await chrome.evaluate('location.href'));
+  // A deck as context on the grid: the In a deck filter
+  await open(EVERYTHING, GRID);
+  const all = await chrome.evaluate(`document.querySelectorAll('.mc-grid [data-item-key]').length`);
+  await press(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck')).click()`, `$has('[role="menu"] [role="menuitemcheckbox"]', ${JSON.stringify(DECK.name)})`);
+  await press(`$has('[role="menu"] [role="menuitemcheckbox"]', ${JSON.stringify(DECK.name)}).click()`, `new URLSearchParams(location.search).has('deck')`);
+  // (Not Escape: on Everything it clears the filters, after closing the menu)
+  await sleep(500);
+  const narrowed = await chrome.evaluate(`document.querySelectorAll('.mc-grid [data-item-key]').length`);
+  check('The In a deck filter shows one deck as context on the grid', narrowed > 0 && narrowed < all && narrowed <= 6, `${all} → ${narrowed} ` + (await chrome.evaluate('location.search')));
+  // What a deck is, on its page
+  await open(`/decks/${RULE.id}`, `$has('h1.mc-deck-name', ${JSON.stringify(RULE.name)})`);
+  check('A deck with a rule says what it follows', await chrome.evaluate(`/Follows/.test($('.mc-deck-head')?.textContent ?? '')`), await chrome.evaluate(`$('.mc-deck-head')?.textContent`));
+  await open(`/decks/${DECK.id}`, `$has('h1.mc-deck-name', ${JSON.stringify(DECK.name)})`);
+  check('…and a hand-picked one says so', await chrome.evaluate(`/Hand-picked/.test($('.mc-deck-head')?.textContent ?? '')`), await chrome.evaluate(`$('.mc-deck-head')?.textContent`));
+  check('A deck opened cold has “← Everything”, which goes to Everything', await chrome.evaluate(`$('.mc-deck-back')?.getAttribute('href') === '/everything' && $('.mc-deck-back').textContent.trim() === 'Everything'`), await chrome.evaluate(`$('.mc-deck-back')?.outerHTML.slice(0, 200)`));
+  // Desktop: the builder's Details opens a deck, ← Everything comes back to the same Everything
+  await open(BUILDER(DECK.id), `document.querySelector('.mc-builder-panel .mc-builder-details')`);
+  await press(`$('.mc-builder-panel .mc-builder-details').click()`, `location.pathname === '/decks/${DECK.id}' && $has('h1.mc-deck-name', ${JSON.stringify(DECK.name)})`);
+  check('The builder’s Details opens the deck’s page', await chrome.evaluate(`location.pathname === '/decks/${DECK.id}' && Boolean($has('.mc-deck-back', 'Everything'))`));
+  await press(`$('.mc-deck-back').click()`, `location.pathname === '/everything'`);
+  check('…and “← Everything” returns to Everything with the builder open', await ready(builderShown, 5000), await chrome.evaluate('location.href'));
+  await closeBuilder();
 });
 
 /* ---------- Making and arranging ---------- */
 
 await section('make', async () => {
-  await open('/decks', `$deck(${JSON.stringify(DECK.name)})`);
+  await open(BUILDER(DECK.id), `document.querySelector('.mc-builder-panel .mc-builder-pick-btn')`);
+  await press(`$('.mc-builder-panel .mc-builder-pick-btn').click()`, item('New deck'));
   await action(
     'New deck',
-    `$('.hg-strip-new').click()`,
-    `$deck('New deck') && document.querySelector('input.mc-deck-name')`,
+    `${item('New deck')}.click()`,
+    `$has('.mc-builder-panel .mc-builder-pick-btn', 'New deck')`,
     { server: () => rows('decks').some((d) => d.name === 'New deck'), table: 'decks' },
   );
+  await press(`$('.mc-builder-panel .mc-builder-details').click()`, `$has('h1.mc-deck-name', 'New deck')`);
+  await press(`$('.mc-deck-name-btn').click()`, `document.querySelector('input.mc-deck-name')`);
   await run(`$fill(document.querySelector('input.mc-deck-name'), 'mxdeck by hand')`);
   await action(
     'Rename a deck',
     `document.querySelector('input.mc-deck-name').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`,
-    `$deck('mxdeck by hand') && $has('h1.mc-deck-name', 'mxdeck by hand')`,
+    `$has('h1.mc-deck-name', 'mxdeck by hand')`,
     { server: () => rows('decks').some((d) => d.name === 'mxdeck by hand'), table: 'decks' },
   );
+  await closeBuilder();
 });
 
-const EVERYTHING = '/everything?view=grid';
-const GRID = `document.querySelectorAll('.mc-grid [data-item-key]').length > 2`;
 /** A plain letter key, with the cursor in no field. */
 const letter = async (ch) => {
   await run(`document.activeElement?.blur()`);
@@ -507,13 +543,12 @@ await section('arrange', async () => {
 });
 
 await section('delete', async () => {
-  await open('/decks', `$deck('mxdeck by hand')`);
-  await press(`$deck('mxdeck by hand').querySelector('a').click()`, `$has('h1.mc-deck-name', 'mxdeck by hand')`);
+  const made = rows('decks').find((d) => d.name === 'mxdeck by hand');
+  await open(`/decks/${made?.id}`, `$has('h1.mc-deck-name', 'mxdeck by hand')`);
   await press(`$('[aria-label="Deck actions"]').click()`, item('Delete deck'));
-  await action('Delete a deck', `${item('Delete deck')}.click()`, `!$deck('mxdeck by hand')`);
-  await action('…and Undo', `$has('.mc-toast button', 'Undo').click()`, `$deck('mxdeck by hand')`);
+  await action('Delete a deck', `${item('Delete deck')}.click()`, `!$has('h1.mc-deck-name', 'mxdeck by hand') && document.querySelector('.mc-deck-none .mc-deck-back')`);
+  await action('…and Undo', `$has('.mc-toast button', 'Undo').click()`, `$has('h1.mc-deck-name', 'mxdeck by hand')`);
   check('Delete and Undo: nothing deleted', rows('decks').some((d) => d.name === 'mxdeck by hand'));
-  await press(`$deck('mxdeck by hand').querySelector('a').click()`, `$has('h1.mc-deck-name', 'mxdeck by hand')`);
   await press(`$('[aria-label="Deck actions"]').click()`, item('Delete deck'));
   await press(`${item('Delete deck')}.click()`);
   check('Delete a deck: goes for good after the Undo time', await until(() => !rows('decks').some((d) => d.name === 'mxdeck by hand'), 12000));

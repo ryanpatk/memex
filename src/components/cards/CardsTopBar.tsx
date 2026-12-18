@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckSquare, History, Keyboard, Layers, LogOut, Settings } from 'lucide-react';
-import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, SHOW_PARAM, TASKS_PATH, TIMELINE_PATH, parseShow, toggleShow, type Pane } from '../../constants/modules';
+import { BookOpen, CheckSquare, History, Keyboard, LogOut, Settings } from 'lucide-react';
+import { EVERYTHING_PATH, INBOX_PATH, SHOW_PARAM, TASKS_PATH, TIMELINE_PATH, parseShow, toggleShow, type Pane } from '../../constants/modules';
 import { BRAND_NAME } from '../../constants/brand';
 import { useInboxSummary } from '../../hooks/useJournal';
 import { useSession } from '../../context/SessionContext';
@@ -18,16 +18,16 @@ import { useShortcutsKey } from './useShortcutsKey';
 import { useNotNow } from './journal/notNow';
 
 /**
- * The top bar: the Hypergarden wordmark, the one layout's switch
- * (Everything · Decks · To-Read), the Pinned button (it opens the launcher of
- * pinned sites; PinnedButton), the Inbox with its count, and the account
- * button (Timeline, Tasks, Settings, Keys, Sign out).
+ * The top bar: the HyperGarden wordmark, the one layout's switch
+ * (Everything · To-Read), the Pinned button (it opens the launcher of pinned
+ * sites; PinnedButton), the Inbox with its count, and the account button
+ * (Timeline, Tasks, Settings, Keys, Sign out).
  *
  * There is one page, Everything (design/hypergarden/README.md → One layout).
- * Everything is a link home; Decks and To-Read are toggles that show or hide a
- * part of it (`?show=decks,read`): the deck strip, and the reading list in
- * the canvas. Pressed on a deck's page, they go back to Everything with that
- * part showing. On phones the three become the bottom tab bar, + beside it.
+ * Everything is a link home; To-Read is a toggle that turns its canvas into
+ * the reading list (`?show=read`). Decks have no tab: the “In a deck” filter
+ * shows a deck as context on the grid, and the Deck Builder opens a deck's
+ * details. On phones the two become the tab row, + beside it.
  */
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
@@ -45,16 +45,13 @@ const CardsTopBar = () => {
 
   const name = userDisplayName(user);
   const onEverything = pathname === EVERYTHING_PATH;
-  const onDeck = pathname.startsWith(`${DECKS_PATH}/`);
   const shown = parseShow(params.get(SHOW_PARAM));
-  const decksShown = (onEverything || onDeck) && shown.includes('decks');
   const readShown = onEverything && shown.includes('read');
   const everythingActive = onEverything && !readShown;
 
-  /** Shows or hides a part of the one layout; off Everything (or a deck, for the strip), it goes there with it showing. */
+  /** Shows or hides a part of the one layout; off Everything, it goes there with it showing. */
   const togglePane = (pane: Pane) => {
-    const here = onEverything || (pane === 'decks' && onDeck);
-    if (!here) {
+    if (!onEverything) {
       navigate(`${EVERYTHING_PATH}?${SHOW_PARAM}=${pane}`);
       return;
     }
@@ -96,10 +93,6 @@ const CardsTopBar = () => {
         >
           Everything
         </NavLink>
-        <button type="button" className={`hg-switch-toggle${decksShown ? ' is-on' : ''}`} aria-pressed={decksShown} onClick={() => togglePane('decks')}>
-          <Layers aria-hidden="true" />
-          <span>Decks</span>
-        </button>
         {/* No count of what's waiting: a reading list is not an unread pile (VISION.md → Humane by default) */}
         <button type="button" className={`hg-switch-toggle${readShown ? ' is-on' : ''}`} aria-pressed={readShown} onClick={() => togglePane('read')}>
           <BookOpen aria-hidden="true" />

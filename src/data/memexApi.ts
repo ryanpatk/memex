@@ -41,7 +41,7 @@ export async function createAgentToken(input: NewAgentToken): Promise<{ token: s
     | { success: false; error?: string }
     | null
   if (!res.ok || !json || !json.success) {
-    throw new Error((json && !json.success && json.error) || 'Hypergarden couldn’t create the token.')
+    throw new Error((json && !json.success && json.error) || 'HyperGarden couldn’t create the token.')
   }
   return { token: json.data.token, agentToken: json.data.agent_token }
 }
@@ -77,7 +77,7 @@ export async function createDeckShare(input: NewDeckShare): Promise<{ token: str
     | { success: false; error?: string }
     | null
   if (!res.ok || !json || !json.success) {
-    throw new Error((json && !json.success && json.error) || 'Hypergarden couldn’t make the share link.')
+    throw new Error((json && !json.success && json.error) || 'HyperGarden couldn’t make the share link.')
   }
   return { token: json.data.token, share: json.data.share }
 }

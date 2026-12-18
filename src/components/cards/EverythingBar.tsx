@@ -20,6 +20,7 @@ import {
 import Menu, { type MenuEntry } from './Menu';
 import PasteButton from './PasteButton';
 import { orderFilterDecks } from '../../utils/deckBuilder';
+import Breath from '../ui/Breath';
 
 /*
  * Everything's head (docs/library-views.md → The bar): the search field is
@@ -126,6 +127,7 @@ const EverythingBar = (props: EverythingBarProps) => {
 
   return (
     <div className="mc-ev-head">
+      <Breath />
       <div className="mc-ev-bar">
         <form
           className={`mc-field mc-ev-field${typed ? '' : ' is-empty'}`}

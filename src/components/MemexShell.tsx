@@ -13,6 +13,7 @@ import LaunchSheet from './decks/LaunchSheet';
 import { notices } from '../utils/notices';
 import { useDensityKey } from '../utils/density';
 import { usePhone } from '../hooks/usePhone';
+import Breath from './ui/Breath';
 
 /**
  * The signed-in frame: the top bar over the current page (an Outlet, or the
@@ -54,6 +55,7 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
   // Memory Cards (x01): a top bar over one scrolling column, no sidebar
   return (
     <div ref={shellRef} className={`mc-shell${onDecks ? ' is-decks' : ''}`}>
+      <Breath />
       <a className="mc-btn is-primary mc-skip" href="#mc-main">
         Skip to content
       </a>

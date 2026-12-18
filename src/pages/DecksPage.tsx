@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 import {
   compileQuery,
   type Deck,
@@ -7,28 +7,26 @@ import {
   type QueryNames,
   type StreamItem,
 } from '@memex/core';
-import { DECKS_PANE_PATH, SHOW_PARAM, parseShow, toggleShow } from '../constants/modules';
+import { EVERYTHING_PATH } from '../constants/modules';
 import { pageTitle } from '../constants/brand';
 import { useDeckData } from '../hooks/useDecks';
 import { useDeckColor } from '../hooks/useDeckColor';
 import { useProfiles } from '../hooks/useProfiles';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
-import { usePhone } from '../hooks/usePhone';
 import { deleteDeck } from '../data/writes';
 import { useDeviceDensity, useWorkMode } from '../utils/density';
 import { openAll } from '../utils/openAll';
 import { markDeckOpened } from '../data/writes';
 import { cue } from '../utils/sound';
 import { FeedbackToast } from '../components/ui';
-import DeckView from '../components/decks/DeckView';
-import DeckStrip from '../components/decks/DeckStrip';
+import DeckView, { DeckBackLink } from '../components/decks/DeckView';
 
 /*
- * A deck's page (docs/decks.md), inside Hypergarden's one layout
- * (design/hypergarden/README.md): the deck strip on top when `?show=decks`
- * (the top bar's Decks toggle), the deck below it. There is no Decks page of
- * its own any more: `/decks` is Everything with the strip showing (the router
- * redirects), and a deck is a link from the strip.
+ * A deck's details (docs/decks.md), inside Hypergarden's one layout
+ * (design/hypergarden/README.md → Decks): reached from the Deck Builder's
+ * Details, ⌘K or a link, with “← Everything” on top. There is no Decks page
+ * or strip: a deck is seen as context on the grid through the “In a deck”
+ * filter, and `/decks` redirects to Everything.
  */
 
 const UNDO_WINDOW_MS = 6000;
@@ -36,31 +34,13 @@ const NO_MATCH = () => false;
 
 const DecksPage = () => {
   const { deckId } = useParams<{ deckId?: string }>();
-  const [params, setParams] = useSearchParams();
   const location = useLocation();
-  const phone = usePhone();
   const { data: spaces } = useProfiles();
   const { decks, rows, items, index, linksOf, spacesOf, isPending } = useDeckData();
   const colorOf = useDeckColor();
   const { toast, flash, dismiss, handleAnimationEnd } = useFeedbackToast();
   const density = useDeviceDensity();
   const work = useWorkMode(density);
-  const showParam = params.get(SHOW_PARAM);
-  const stripShown = parseShow(showParam).includes('decks');
-  const hideStrip = useCallback(
-    () =>
-      setParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          const show = toggleShow(next.get(SHOW_PARAM), 'decks', false);
-          if (show) next.set(SHOW_PARAM, show);
-          else next.delete(SHOW_PARAM);
-          return next;
-        },
-        { replace: true },
-      ),
-    [setParams],
-  );
 
   /** Names for a deck's words: a deck it follows, the space it was made from. */
   const names = useMemo<QueryNames>(
@@ -109,17 +89,8 @@ const DecksPage = () => {
         deleteDeck(deck.id);
       }, UNDO_WINDOW_MS);
       pending.current.set(deck.id, timer);
-      // Deleting the deck that's open: stay here, the strip showing, so the Undo (and the
-      // timer it stops) live on; leaving would commit the delete at once
-      if (deckId === deck.id)
-        setParams(
-          (prev) => {
-            const next = new URLSearchParams(prev);
-            next.set(SHOW_PARAM, toggleShow(next.get(SHOW_PARAM), 'decks', true) ?? 'decks');
-            return next;
-          },
-          { replace: true },
-        );
+      // Deleting the deck that's open stays here, so the Undo (and the timer it stops)
+      // live on; leaving would commit the delete at once
       flash(`Deleted “${deck.name}”. Its cards stay in Everything.`, {
         label: 'Undo',
         onClick: () => {
@@ -137,7 +108,7 @@ const DecksPage = () => {
         },
       });
     },
-    [deckId, dismiss, flash, setParams],
+    [dismiss, flash],
   );
 
   // ⌘↵ (Ctrl+Enter) opens the deck's tabs; a key press counts as a click to the browser
@@ -167,15 +138,14 @@ const DecksPage = () => {
     if (main && main.scrollTop > 0) main.scrollTop = 0;
   }, [deckId]);
 
-  // No deck named: the strip in Everything is where the decks are
-  if (!deckId) return <Navigate to={DECKS_PANE_PATH} replace />;
+  // No deck named: decks live in Everything (the “In a deck” filter, the Deck Builder)
+  if (!deckId) return <Navigate to={EVERYTHING_PATH} replace />;
 
   // The deck once everything's in (its links too), so it takes the skeleton's place in one frame
   const showDeck = !isPending && Boolean(chosen);
 
   return (
     <div className={`mc-page mc-decks-page hg-deck-page mc-density-${density}${work ? ' is-work' : ''}`}>
-      {stripShown && <DeckStrip currentId={deckId} flash={flash} onClose={hideStrip} hidden={hidden} />}
       <div className="mc-decks has-deck">
         {isPending && (
           <section className="mc-deck is-loading" aria-busy="true" aria-label="Loading the deck">
@@ -202,14 +172,15 @@ const DecksPage = () => {
             flash={flash}
             dismiss={dismiss}
             onDelete={remove}
-            showBack={phone}
+            showBack
             renameFirst={renameFirst}
           />
         )}
         {!isPending && !showDeck && (
-          <p className="mc-body mc-deck-none">
-            {deckId && hidden.has(deckId) ? 'Deleted. Its cards are still in Everything; pick another deck above.' : 'This deck isn’t here any more. Its cards are still in Everything.'}
-          </p>
+          <div className="mc-deck-none">
+            <DeckBackLink />
+            <p className="mc-body">{deckId && hidden.has(deckId) ? 'Deleted. Its cards are still in Everything.' : 'This deck isn’t here any more. Its cards are still in Everything.'}</p>
+          </div>
         )}
       </div>
       {toast && <FeedbackToast message={toast.message} phase={toast.phase} action={toast.action} onAnimationEnd={handleAnimationEnd} />}

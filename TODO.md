@@ -31,7 +31,8 @@ What it is and every default: [`design/hypergarden/README.md`](design/hypergarde
 
 - [x] Look: royal blue on cool e-ink paper (`src/styles/hypergarden/`), WCAG AA checked by `tokens.test.ts`; the e-ink transition (`eink.css`, `utils/eink.ts`).
 - [x] Brand: the mark (a pixel sprout on a hyperlink's underline), wordmark, favicon, PNG icons, OG image, manifest, titles and user-facing words.
-- [x] One layout: Everything · Decks · To-Read; the deck strip; `/decks` and `/read` redirect; the builder's either/or rule kept.
+- [x] One layout: Everything · To-Read; `/decks` and `/read` redirect; the builder's either/or rule kept.
+- [x] Owner review (2026-12-17): no Decks tab or strip (the In a deck filter shows a deck on the grid; the Deck Builder's Details opens it; ← Everything on a deck); the pixel-sprout mark scrapped for an HG monogram on icons; the wordmark “HyperGarden”, Hyper bold, Garden regular, royal blue; the canvas breathes (three slow focal points, compositor only, still with reduced motion).
 - [x] To-Read view on the `to_read_at` / `read_at` contract (`docs/to-read.md`); from a card's sheet or a selection; mark read, unread and take off with Undo; Copy links and Copy as Markdown.
 - [x] A saved link's preview arriving live settles in Hypergarden's e-ink steps (`data-preview-arrived`, `eink.css`).
 - [x] Notes editor: one column of paper, a quiet bar, mono save state, one blue focus line.

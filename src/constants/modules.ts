@@ -37,14 +37,15 @@ export const SHARED_DECK_PATH = '/d/:token';
 
 /**
  * Hypergarden's one layout (design/hypergarden/README.md → One layout): what
- * Everything shows beside its cards, in the URL as `?show=decks,read`.
- * `decks` reveals the deck strip (on Everything and on a deck's page);
- * `read` turns the canvas into the To-Read reading list. `/decks` and `/read`
+ * Everything shows in place of its cards, in the URL as `?show=read` (the
+ * To-Read reading list). Decks have no pane: the “In a deck” filter shows a
+ * deck as context on the grid, and the Deck Builder opens its details. An
+ * old `?show=decks` names nothing and is dropped. `/decks` and `/read`
  * redirect here.
  */
 export const SHOW_PARAM = 'show';
-export type Pane = 'decks' | 'read';
-const PANES: readonly Pane[] = ['decks', 'read'];
+export type Pane = 'read';
+const PANES: readonly Pane[] = ['read'];
 /** The panes a `?show=` value names, in a fixed order. */
 export const parseShow = (value: string | null | undefined): Pane[] => {
   const named = (value ?? '').split(',');
@@ -57,8 +58,8 @@ export const toggleShow = (value: string | null | undefined, pane: Pane, on?: bo
   const ordered = PANES.filter((one) => next.includes(one));
   return ordered.length ? ordered.join(',') : null;
 };
-/** Everything with the deck strip showing: where Decks went. */
-export const DECKS_PANE_PATH = `${EVERYTHING_PATH}?${SHOW_PARAM}=decks`;
+/** Everything showing only cards that are in a deck (the “In a deck” filter): where Decks went. */
+export const IN_A_DECK_PATH = `${EVERYTHING_PATH}?in=deck`;
 /** Everything as the reading list. */
 export const TO_READ_PATH = `${EVERYTHING_PATH}?${SHOW_PARAM}=read`;
 /** The reading list's own short address. */

@@ -8,6 +8,7 @@ import './tokens.css';
 import './canvas.css';
 import './canvas-blue.css';
 import './canvas-eink.css';
+import './breath.css';
 import './skin.css';
 import './options.css';
 import './eink.css';

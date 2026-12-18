@@ -125,7 +125,7 @@ try {
   await size(1440, 900);
   await go('/everything?view=grid');
   const pill = await evaluate(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())`);
-  check('nav is just Everything · Decks · To-Read', JSON.stringify(pill) === JSON.stringify(['Everything', 'Decks', 'To-Read']), pill.join(' · '));
+  check('nav is just Everything · To-Read', JSON.stringify(pill) === JSON.stringify(['Everything', 'To-Read']), pill.join(' · '));
   const btn = await evaluate(`(() => { const b = document.querySelector(${JSON.stringify(BTN)}); if (!b) return null; const next = b.parentElement.querySelector('.mc-inbox-btn'); return { label: b.getAttribute('aria-label'), bg: getComputedStyle(b).backgroundColor, beforeInbox: Boolean(next) && (b.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 }; })()`);
   check('one gold pin button, beside the Inbox', btn && btn.beforeInbox && btn.bg === 'rgb(255, 201, 40)' && btn.label === 'Pinned, 7 sites', JSON.stringify(btn));
   check('no pins or +N in the bar', (await evaluate(`document.querySelectorAll('.mc-top a[target="_blank"]').length`)) === 0);

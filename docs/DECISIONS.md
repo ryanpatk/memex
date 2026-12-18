@@ -8,6 +8,17 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-17 · HyperGarden, the owner's review: no Decks tab, a wordmark, a breathing canvas
+
+The owner reviewed the Hypergarden build (“a really good foundation”) and asked for four changes. Status: *decided* (the owner asked for each; the details are *default*). Supersedes items 2 and the mark in the entry below.
+
+1. **No Decks tab or strip.** The top bar is Everything · To-Read. A deck is seen as context on the grid through the **In a deck** filter; the **Deck Builder** (right on a desktop, a tray on a phone) opens a deck's details through **Details**; a deck's page has **← Everything**. `/decks` redirects to Everything, and an old `?show=decks` is dropped from any address. The builder and the In a deck filter stay either/or. *Why:* a separate strip duplicated the builder and the filter.
+2. **No pictorial mark.** The pixel sprout is gone everywhere. Icons (favicon, PWA icons, apple-touch-icon, OG image) are an **HG** monogram: bold H, regular G, royal blue on e-ink paper.
+3. **The wordmark is “HyperGarden”**: Hyper bold, Garden regular, no space, royal blue (`#0135e1` light, `#7d9bff` dark, both 7.1:1). The name is written HyperGarden in titles, the manifest and meta tags.
+4. **The canvas breathes**: three soft focal points drift on slow, out-of-step loops (19 to 27s), transform and opacity only, still under reduced motion, faint enough that text on bare canvas stays AA. [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas.
+
+---
+
 ## 2026-12-17 · Hypergarden: the rebrand, one layout and To-Read
 
 memex becomes **Hypergarden** (a hyperlink, hypertext garden), in one look grown from the speed-combined lab: royal blue on cool e-ink paper, Inter and Geist Mono, 4/3/2/1 corners, one card edge. The whole design: [`design/hypergarden/README.md`](../design/hypergarden/README.md). Status: *default* (built on `hypergarden/opus-lead`, combined on `design/hypergarden`; not deployed).

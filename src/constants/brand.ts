@@ -1,15 +1,39 @@
 /**
- * The product's name and mark (design/hypergarden/README.md). memex is now
- * Hypergarden: every word a person reads says Hypergarden; package names
- * (`@memex/core`), storage keys, the API's paths and the deployment keep
- * `memex`, so nothing saved or linked breaks.
+ * The product's name and monogram (design/hypergarden/README.md → Name and
+ * wordmark). memex is now HyperGarden: every word a person reads says
+ * HyperGarden; package names (`@memex/core`), storage keys, the API's paths
+ * and the deployment keep `memex`, so nothing saved or linked breaks.
  */
-export const BRAND_NAME = 'Hypergarden';
+export const BRAND_NAME = 'HyperGarden';
+/** The wordmark's two halves: “Hyper” bold, “Garden” regular, no space. */
+export const BRAND_HALVES = ['Hyper', 'Garden'] as const;
 
-/** A page title: “Decks · Hypergarden”, or the name alone. */
+/** A page title: “Everything · HyperGarden”, or the name alone. */
 export const pageTitle = (name?: string | null) => (name ? `${name} · ${BRAND_NAME}` : BRAND_NAME);
 
-/** The mark's 7 × 7 pixel drawing: a sprout growing out of a hyperlink's underline… */
-export const MARK_PLANT = 'M0 1h2v1H0zM3 1h1v5H3zM1 2h2v1H1zM5 2h2v1H5zM4 3h2v1H4zM0 6h7v1H0z';
-/** …and its royal-blue bud. */
-export const MARK_BUD = 'M3 0h1v1H3z';
+/**
+ * The HG monogram for icons (favicon, PWA icons, the link preview), drawn as
+ * geometry so it is crisp without a webfont: a bold H (filled) and a
+ * regular-weight G (one stroked path, open at the top right, its bar at the
+ * middle). In a 46 × 24 box. public/favicon.svg is the same drawing.
+ */
+export const MONOGRAM = {
+  width: 46,
+  height: 24,
+  /** H: two 5.5 stems and a 4.75 bar. */
+  h: 'M0 0h5.5v9.5h7V0H18v24h-5.5v-9.75h-7V24H0z',
+  /** G: an arc of radius 10.625 round (34, 12), then the bar in to the middle. */
+  g: 'M42.14 5.17A10.625 10.625 0 1 0 44.625 12H34.5',
+  gStroke: 2.75,
+} as const;
+
+/** The monogram as SVG, `size` units wide, its top left at (x, y), in one colour. */
+export const monogramSvg = (color: string, x: number, y: number, size: number) => {
+  const scale = size / MONOGRAM.width;
+  return (
+    `<g transform="translate(${x} ${y}) scale(${scale})">` +
+    `<path fill="${color}" d="${MONOGRAM.h}"/>` +
+    `<path fill="none" stroke="${color}" stroke-width="${MONOGRAM.gStroke}" stroke-linejoin="miter" d="${MONOGRAM.g}"/>` +
+    `</g>`
+  );
+};

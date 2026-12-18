@@ -1,11 +1,13 @@
 /*
  * Hypergarden: one layout (design/hypergarden/README.md → One layout).
- * Everything is the canvas; Decks and To-Read are parts of it that show and
- * hide (`?show=decks,read`). Each appears in one frame, at its full size, and
- * settles (eink.css); nothing slides, grows or pushes the page in steps.
+ * Everything is the canvas; To-Read is a part of it that shows and hides
+ * (`?show=read`). Decks have no tab or strip: the “In a deck” filter shows a
+ * deck as context on the grid, and the Deck Builder opens a deck's details,
+ * which carry “← Everything”. Each part appears in one frame, at its full
+ * size, and settles (eink.css); nothing slides, grows or pushes the page.
  */
 html:root[data-hg] {
-  /* ---------- The switch: Everything · Decks · To-Read ---------- */
+  /* ---------- The switch: Everything · To-Read ---------- */
 
   & .hg-switch .hg-switch-toggle {
     display: inline-flex;
@@ -33,94 +35,54 @@ html:root[data-hg] {
     outline-offset: -2px;
   }
 
-  /* ---------- The deck strip ---------- */
-
-  & .hg-deck-strip {
-    margin: 12px 0 4px;
-    padding: 10px 12px 12px;
-    border-radius: var(--sc-r-out);
-    background: var(--sc-surface);
-    box-shadow: var(--sc-edge);
-    min-width: 0;
-  }
-  & .hg-strip-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 32px;
-    margin-bottom: 10px;
-  }
-  & .hg-strip-title {
-    margin: 0 auto 0 0;
-    display: inline-flex;
-    align-items: baseline;
-    gap: 8px;
-    font: 600 var(--mc-t-h3) / 1.2 var(--sc-font);
-    letter-spacing: -0.011em;
-    color: var(--sc-ink);
-  }
-  & .hg-strip-count {
-    font: 400 12px / 1 var(--sc-mono);
-    color: var(--sc-ink-3);
-    font-variant-numeric: tabular-nums;
-  }
-  & .mc-field.hg-strip-filter {
-    height: 32px;
-    width: min(240px, 40vw);
-    padding-left: 10px;
-    border-radius: var(--sc-r-ctl);
-    & input {
-      font-size: var(--mc-t-sm);
-    }
-  }
-  & .hg-strip-new {
-    gap: 6px;
-    & svg {
-      width: 14px;
-      height: 14px;
-    }
-  }
-  & .hg-strip-close {
-    width: 32px;
-    height: 32px;
-    & svg {
-      width: 16px;
-      height: 16px;
-    }
-  }
-  /* One row that scrolls sideways; a tile keeps its size, so nothing reflows as decks arrive */
-  & .mc-deck-items.hg-strip-items {
-    flex-direction: row;
-    gap: 8px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
-    padding: 2px;
-    margin: -2px;
-    & > .mc-deck-item {
-      flex: none;
-      width: 216px;
-      scroll-snap-align: start;
-    }
-    & > .mc-deck-item.is-loading {
-      height: 96px;
-    }
-  }
-  & .hg-strip-none {
-    margin: 0;
-    color: var(--sc-ink-2);
-  }
-
-  /* ---------- A deck's page: the strip on top, the deck below it, one column ---------- */
+  /* ---------- A deck's details: “← Everything”, then the deck, one column ---------- */
 
   & .hg-deck-page .mc-decks,
   & .hg-deck-page .mc-decks.has-deck {
     grid-template-columns: minmax(0, 1fr);
     margin-top: 8px;
   }
-  & .hg-deck-page > .hg-deck-strip {
-    margin-top: 0;
+  & .mc-deck-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: max-content;
+    margin: -4px 0 14px -6px;
+    padding-inline: 6px 10px;
+    color: var(--sc-ink-2);
+    font: 500 var(--mc-t-sm) / 1 var(--sc-font);
+    letter-spacing: -0.005em;
+    & svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 1.75;
+      color: var(--sc-blue-ink);
+    }
+    &:hover {
+      color: var(--sc-ink);
+    }
+    &:focus-visible {
+      outline: var(--mc-ring-w) solid var(--sc-blue-line);
+      outline-offset: 2px;
+    }
+  }
+  & .mc-deck-none {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    & .mc-deck-back {
+      margin-bottom: 4px;
+    }
+    & p {
+      margin: 0;
+      color: var(--sc-ink-2);
+    }
+  }
+
+  /* ---------- The Deck Builder's Details ---------- */
+
+  & .mc-builder-details svg {
+    color: var(--sc-blue-ink);
   }
 
   /* ---------- Phone ---------- */
@@ -129,22 +91,13 @@ html:root[data-hg] {
     & .hg-switch .hg-switch-toggle svg {
       display: none;
     }
-    & .hg-deck-strip {
-      margin: 8px 0 4px;
-      padding: 8px 8px 10px;
-    }
-    & .mc-field.hg-strip-filter {
-      display: none;
-    }
-    & :is(.hg-strip-close, .hg-strip-new) {
+    & .mc-deck-back {
       min-height: 44px;
+      margin-top: -8px;
+      margin-bottom: 8px;
     }
-    & .hg-strip-close {
-      width: 44px;
-      height: 44px;
-    }
-    & .mc-deck-items.hg-strip-items > .mc-deck-item {
-      width: min(68vw, 240px);
+    & .mc-builder-details {
+      min-height: 44px;
     }
   }
 }

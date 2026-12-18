@@ -9,6 +9,7 @@ import { ToggleGroup } from '../components/cards/Controls';
 import LaunchSheet from '../components/decks/LaunchSheet';
 import { FeedbackToast } from '../components/ui';
 import Wordmark from '../components/ui/Wordmark';
+import Breath from '../components/ui/Breath';
 
 /*
  * A shared deck (/d/:token, docs/decks.md → Share links): public, read-only,
@@ -62,7 +63,7 @@ const SharedDeckPage = () => {
 
   const deck = load.state === 'ready' ? load.deck : null;
   useEffect(() => {
-    document.title = deck ? `${deck.name} · shared deck · Hypergarden` : 'Shared deck · Hypergarden';
+    document.title = deck ? `${deck.name} · shared deck · HyperGarden` : 'Shared deck · HyperGarden';
   }, [deck]);
 
   const copy = async (text: string, what: string) => {
@@ -79,8 +80,9 @@ const SharedDeckPage = () => {
 
   return (
     <div className={`mc-shared mc-density-${density}${work ? ' is-work' : ''}`}>
+      <Breath />
       <header className="mc-shared-top">
-        <a href="/" className="mc-wm" aria-label="Hypergarden">
+        <a href="/" className="mc-wm" aria-label="HyperGarden">
           <Wordmark />
         </a>
         <ToggleGroup<Density> label="Density" value={density} options={DENSITIES.map((value) => ({ value, label: DENSITY_LABELS[value] }))} onChange={setDensity} />

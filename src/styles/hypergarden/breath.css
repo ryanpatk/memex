@@ -1,0 +1,132 @@
+/*
+ * HyperGarden: the canvas breathing (src/components/ui/Breath.tsx, design/
+ * hypergarden/README.md → Canvas). Three soft, darker focal points over the
+ * e-ink paper (the grain, dot screen and still light in canvas-eink.css stay
+ * underneath): two royal blue, one cool slate. Each drifts a few percent of
+ * the screen and swells a little on its own slow loop (19, 23 and 27s,
+ * alternating, so they never line up), with a gentle opacity breath.
+ *
+ * Cost: one fixed layer of three blurred-by-gradient circles, each promoted
+ * once (will-change: transform); only transform and opacity animate, so the
+ * compositor does it all and the main thread does nothing. The circles sit
+ * under every card and control (the layer is z-index -1 in an isolated
+ * shell); text on the bare canvas keeps AA with the darkest point over it.
+ * Reduced motion: the points stay where they are.
+ */
+html:root[data-hg] {
+  --hg-breath-blue: 1 53 225;
+  --hg-breath-slate: 61 72 98;
+  /* Peaks at each centre. Two centres overlapping (0.05 blue + 0.04 slate)
+     keep the faintest ink on bare canvas at 4.55:1 (#5d6473), the blue at 6.2:1 */
+  --hg-breath-a: 0.05;
+  --hg-breath-b: 0.045;
+  --hg-breath-c: 0.04;
+}
+html:root[data-hg][data-theme='dark'] {
+  --hg-breath-blue: 47 95 245;
+  --hg-breath-slate: 2 4 10;
+  --hg-breath-a: 0.13;
+  --hg-breath-b: 0.1;
+  --hg-breath-c: 0.42;
+}
+/* A lab `?bg=` canvas brings its own light */
+html:root[data-hg][data-sc-bg] .hg-breath {
+  display: none;
+}
+
+html:root[data-hg] {
+  & .mc-shell {
+    isolation: isolate;
+  }
+  & .hg-breath {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    contain: strict;
+    & > span {
+      position: absolute;
+      width: 72vmax;
+      height: 72vmax;
+      border-radius: 50%;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+    }
+  }
+  /* Blue, upper left of centre */
+  & .hg-breath-a {
+    left: -14vmax;
+    top: -30vmax;
+    background: radial-gradient(closest-side, rgb(var(--hg-breath-blue) / var(--hg-breath-a)), rgb(var(--hg-breath-blue) / calc(0.55 * var(--hg-breath-a))) 45%, rgb(var(--hg-breath-blue) / 0));
+  }
+  /* Blue, low right */
+  & .hg-breath-b {
+    right: -26vmax;
+    bottom: -34vmax;
+    background: radial-gradient(closest-side, rgb(var(--hg-breath-blue) / var(--hg-breath-b)), rgb(var(--hg-breath-blue) / calc(0.55 * var(--hg-breath-b))) 45%, rgb(var(--hg-breath-blue) / 0));
+  }
+  /* Cool slate, the middle */
+  & .hg-breath-c {
+    left: 30vw;
+    top: 18vh;
+    width: 60vmax;
+    height: 60vmax;
+    background: radial-gradient(closest-side, rgb(var(--hg-breath-slate) / var(--hg-breath-c)), rgb(var(--hg-breath-slate) / calc(0.5 * var(--hg-breath-c))) 45%, rgb(var(--hg-breath-slate) / 0));
+  }
+
+  /* The desktop search head's own copy, inside its window (skin.css); a phone's head is clear */
+  & .mc-ev-head > .hg-breath {
+    display: none;
+  }
+  @media (min-width: 761px) {
+    & .mc-ev-head > .hg-breath {
+      display: block;
+    }
+  }
+}
+
+@keyframes hg-breath-a {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: translate3d(9vw, 7vh, 0) scale(1.12);
+    opacity: 1;
+  }
+}
+@keyframes hg-breath-b {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.08);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(-11vw, -8vh, 0) scale(0.94);
+    opacity: 0.75;
+  }
+}
+@keyframes hg-breath-c {
+  from {
+    transform: translate3d(-6vw, 4vh, 0) scale(0.92);
+    opacity: 0.7;
+  }
+  to {
+    transform: translate3d(8vw, -6vh, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:root[data-hg] {
+    & .hg-breath-a {
+      animation: hg-breath-a 23s ease-in-out infinite alternate both;
+    }
+    & .hg-breath-b {
+      animation: hg-breath-b 27s ease-in-out infinite alternate both;
+    }
+    & .hg-breath-c {
+      animation: hg-breath-c 19s ease-in-out infinite alternate both;
+    }
+  }
+}

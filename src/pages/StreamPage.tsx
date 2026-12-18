@@ -11,7 +11,6 @@ import { openAll } from '../utils/openAll';
 import SaveAsDeck from '../components/decks/SaveAsDeck';
 import DeckPicker from '../components/decks/DeckPicker';
 import DeckBuilderPanel from '../components/decks/DeckBuilderPanel';
-import DeckStrip from '../components/decks/DeckStrip';
 import ToReadView from '../components/toread/ToReadView';
 import { useEinkSettle } from '../utils/eink';
 import { pageTitle } from '../constants/brand';
@@ -142,7 +141,6 @@ import {
   SORT_PARAM,
   parseShow,
   toggleShow,
-  type Pane,
   SOURCE_PARAM,
   SPACE_PARAM,
   VIEW_PARAM,
@@ -1097,24 +1095,24 @@ const StreamPage = () => {
   const phone = usePhone();
   const view: StreamView = chosenView === 'grid' && density === 'dense' ? 'list' : chosenView;
 
-  // Hypergarden's one layout (design/hypergarden/README.md): the deck strip and the reading list, shown by `?show=`
-  const shownPanes = parseShow(searchParams.get(SHOW_PARAM));
-  const decksShown = shownPanes.includes('decks');
-  const readShown = shownPanes.includes('read');
-  const hidePane = useCallback(
-    (pane: Pane) =>
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          const show = toggleShow(next.get(SHOW_PARAM), pane, false);
-          if (show) next.set(SHOW_PARAM, show);
-          else next.delete(SHOW_PARAM);
-          return next;
-        },
-        { replace: true },
-      ),
-    [setSearchParams],
-  );
+  // Hypergarden's one layout (design/hypergarden/README.md): the reading list, shown by `?show=read`
+  const rawShow = searchParams.get(SHOW_PARAM);
+  const readShown = parseShow(rawShow).includes('read');
+  // An old `?show=decks` (the retired deck strip) names nothing: tidy it out of the address
+  useEffect(() => {
+    if (rawShow === null) return;
+    const clean = toggleShow(rawShow, 'read', readShown);
+    if (clean === rawShow) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (clean) next.set(SHOW_PARAM, clean);
+        else next.delete(SHOW_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [rawShow, readShown, setSearchParams]);
 
   // The tab's name follows what's on screen (a phone's Timeline has no `?view=` in its address)
   useEffect(() => {
@@ -2321,7 +2319,7 @@ const StreamPage = () => {
     }
 
     return (
-      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}${readShown ? ' is-reading' : ''}${decksShown ? ' has-deck-strip' : ''}`}>
+      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}${readShown ? ' is-reading' : ''}`}>
         {openNoteItem ? (
           <NoteEditor
             note={openNoteItem}
@@ -2436,7 +2434,6 @@ const StreamPage = () => {
               }
             />
 
-            {decksShown && <DeckStrip flash={flash} onClose={() => hidePane('decks')} />}
             {view !== 'timeline' && !readShown &&
               (mcLayoutNote ? (
                 <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>

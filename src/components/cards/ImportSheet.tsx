@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Upload } from 'lucide-react';
 import { BookmarkFileError, getErrorMessage, IMPORT_MAX_CHARS, parseBookmarks, type ImportPlan } from '@memex/core';
-import { DECKS_PANE_PATH, LIBRARY_PATH } from '../../constants/modules';
+import { IN_A_DECK_PATH, LIBRARY_PATH } from '../../constants/modules';
 import { planBookmarkImport, runBookmarkImport, type ImportProgress, type ImportResult } from '../../data/importBookmarks';
 import Sheet from './Sheet';
 import { Switch } from './Controls';
@@ -111,7 +111,7 @@ const ImportSheet = ({ open, onClose, onDone }: { open: boolean; onClose: () => 
           {result ? (
             <>
               {result.decksMade + result.decksFilled > 0 && (
-                <button type="button" className="mc-btn" onClick={() => leave(DECKS_PANE_PATH)}>
+                <button type="button" className="mc-btn" onClick={() => leave(IN_A_DECK_PATH)}>
                   See the decks
                 </button>
               )}

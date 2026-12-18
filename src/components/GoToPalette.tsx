@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckSquare, FileText, Globe, PenLine, Search, Star } from 'lucide-react';
-import { DECKS_PANE_PATH, EVERYTHING_PATH, TO_READ_PATH, INBOX_PATH, LINK_PARAM, NOTE_PARAM, TASKS_PATH, TIMELINE_PATH, TYPE_PARAM, deckPath, timelineJotPath } from '../constants/modules';
+import { IN_A_DECK_PATH, EVERYTHING_PATH, TO_READ_PATH, INBOX_PATH, LINK_PARAM, NOTE_PARAM, TASKS_PATH, TIMELINE_PATH, TYPE_PARAM, deckPath, timelineJotPath } from '../constants/modules';
 import { useDeckData } from '../hooks/useDecks';
 import { useDeckColor } from '../hooks/useDeckColor';
 import { markDeckOpened } from '../data/writes';
@@ -161,7 +161,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
     const go: Destination[] = [
       { key: 'everything', label: 'Everything', to: EVERYTHING_PATH, icon: null, aliases: 'home cards library links notes search', group: 'go' },
       { key: 'timeline', label: 'Timeline', to: TIMELINE_PATH, icon: null, meta: 'J', aliases: 'journal jots today', group: 'go' },
-      { key: 'decks', label: 'Decks', to: DECKS_PANE_PATH, icon: null, aliases: 'tabs open all spaces strip', group: 'go' },
+      { key: 'decks', label: 'In a deck', to: IN_A_DECK_PATH, icon: null, aliases: 'decks tabs open all spaces filter', group: 'go' },
       { key: 'to-read', label: 'To-Read', to: TO_READ_PATH, icon: null, aliases: 'reading list read later queue', group: 'go' },
       { key: 'tasks', label: 'Tasks', to: TASKS_PATH, icon: null, aliases: 'todo to-do', group: 'go' },
       { key: 'tasks-everything', label: 'Tasks in Everything', to: `${EVERYTHING_PATH}?${TYPE_PARAM}=task`, icon: null, aliases: 'todo type:task', group: 'go' },

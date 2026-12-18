@@ -1,4 +1,4 @@
-import { MARK_BUD, MARK_PLANT } from '../constants/brand';
+import { monogramSvg } from '../constants/brand';
 
 /**
  * Repaint the favicon in the current theme: the Hypergarden mark on paper,
@@ -30,15 +30,14 @@ export function updateThemedFavicon(
 ): void {
   if (typeof document === 'undefined') return;
 
-  // The Hypergarden mark on e-ink paper (public/favicon.svg), in the theme the app is wearing
+  // The HG monogram on e-ink paper (public/favicon.svg), in the theme the app is wearing
   const paper = darkMode ? '#181b21' : '#fafbfd';
   const edge = darkMode ? '#ffffff' : '#111318';
-  const ink = darkMode ? '#eceef2' : '#111318';
-  const bud = darkMode ? '#7d9bff' : '#0135e1';
+  const blue = darkMode ? '#7d9bff' : '#0135e1';
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">` +
-    `<rect x="1" y="1" width="62" height="62" rx="6" fill="${paper}" stroke="${edge}" stroke-opacity="${darkMode ? 0.2 : 0.18}" stroke-width="2" shape-rendering="geometricPrecision"/>` +
-    `<g transform="translate(11 11) scale(6)"><path fill="${ink}" d="${MARK_PLANT}"/><path fill="${bud}" d="${MARK_BUD}"/></g>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
+    `<rect x="1" y="1" width="62" height="62" rx="6" fill="${paper}" stroke="${edge}" stroke-opacity="${darkMode ? 0.2 : 0.18}" stroke-width="2"/>` +
+    monogramSvg(blue, 8, 19.48, 48) +
     `</svg>`;
 
   // Chrome picks ONE icon among all declared links and ignores href changes

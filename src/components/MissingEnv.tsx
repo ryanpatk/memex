@@ -5,7 +5,7 @@
  */
 const MissingEnv = ({ missing }: { missing: string[] }) => (
   <main className="memex-missing-env" role="alert">
-    <h1>Hypergarden can’t reach its data</h1>
+    <h1>HyperGarden can’t reach its data</h1>
     <p>
       Missing <code translate="no">{missing.join(' / ')}</code>.
     </p>

@@ -1,48 +1,35 @@
 /*
- * Hypergarden: the mark and the wordmark (src/components/ui/Wordmark.tsx).
- * Ink pixels with one royal-blue bud; “Hypergarden” in Inter, set tight.
+ * HyperGarden: the wordmark (src/components/ui/Wordmark.tsx). “Hyper” bold,
+ * “Garden” regular, no space, Inter set tight, in the signature royal blue:
+ * #0135e1 on the light paper (7.1:1 on #eff1f4), #7d9bff on the dark (7.1:1
+ * on #111318). There is no pictorial mark.
  */
 html:root[data-hg] {
-  & .hg-mark {
-    flex: none;
-    display: block;
-    color: var(--sc-ink);
-  }
-  & .hg-mark-plant {
-    fill: currentColor;
-  }
-  & .hg-mark-bud {
-    fill: var(--sc-blue-ink);
-  }
   & .memex-wordmark.hg-wordmark {
-    gap: 8px;
-    font: 620 18px / 1 var(--sc-font);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0;
+    font: 400 19px / 1 var(--sc-font);
+    letter-spacing: -0.03em;
+    color: var(--sc-blue-ink);
+    font-kerning: normal;
+    -webkit-font-smoothing: antialiased;
+    white-space: nowrap;
+  }
+  & .hg-wm-hyper {
+    font-weight: 700;
+    /* Bold sets a hair wider: pull it in so the join with “Garden” reads as one word */
     letter-spacing: -0.035em;
-    color: var(--sc-ink);
   }
-  /* The shell's wordmark: the room the card stack had, so nothing beside it moves */
-  & .mc-wm .hg-mark {
-    width: 21px;
-    height: 21px;
+  & .hg-wm-garden {
+    font-weight: 400;
   }
-  & .mc-auth-wm .hg-wordmark {
-    font-size: 28px;
-    gap: 12px;
-    & .hg-mark {
-      width: 28px;
-      height: 28px;
-    }
+  & .memex-wordmark.hg-wordmark.mc-auth-wm {
+    font-size: 30px;
   }
   @media (max-width: 760px) {
     & .memex-wordmark.hg-wordmark {
-      font-size: 17px;
-      gap: 7px;
-    }
-  }
-  /* A little bud of light when the pointer is on the mark; nothing moves */
-  @media (hover: hover) and (pointer: fine) {
-    & .mc-wm:hover .hg-mark-bud {
-      fill: var(--sc-blue);
+      font-size: 18px;
     }
   }
 }

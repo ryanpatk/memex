@@ -93,7 +93,7 @@ const ShellNotices = () => {
         <SyncLine online={online} />
         {newerDeploy && (
           <div className="mc-update" role="status">
-            <span>Hypergarden has been updated.</span>
+            <span>HyperGarden has been updated.</span>
             <button type="button" className="mc-btn is-small is-primary" onClick={() => window.location.reload()}>
               Reload
             </button>
