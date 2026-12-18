@@ -6,7 +6,7 @@ import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
 import { saveLink } from '../data/linkSaves';
-import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
+import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, setLinkToRead, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import { openAll } from '../utils/openAll';
 import SaveAsDeck from '../components/decks/SaveAsDeck';
 import DeckPicker from '../components/decks/DeckPicker';
@@ -14,6 +14,7 @@ import DeckBuilderPanel from '../components/decks/DeckBuilderPanel';
 import { consumeBackgroundTabTip, readBuilderPreference, resolveBuilderDeck, writeBuilderDeckId, writeBuilderOpen } from '../utils/deckBuilder';
 import EverythingBar from '../components/cards/EverythingBar';
 import TimelineView from '../components/cards/TimelineView';
+import ToReadView from '../components/cards/ToReadView';
 import DensityButton from '../components/decks/DensityButton';
 import OpenCardSheet, { type RescrapeResult } from '../components/cards/OpenCardSheet';
 import ViewPanel, { type ViewPanelTab } from '../components/cards/ViewPanel';
@@ -95,8 +96,10 @@ import {
   cardText,
   decodeHtmlEntities,
   isXPost,
+  isToRead,
   linkCardTitle,
   linkContentMeta,
+  selectToReadLinks,
   compileJotQuery,
   compileQuery,
   decksByRecent,
@@ -129,6 +132,7 @@ import {
   SITE_PARAM,
   FROM_PARAM,
   LINK_PARAM,
+  LIST_PARAM,
   NOTE_PARAM,
   SHOW_TAGS_UI,
   SORT_PARAM,
@@ -157,6 +161,7 @@ import { urlScraperApi } from '../hooks/useUrlScraper';
 import { useAppStore } from '../store';
 import { handleBackgroundLinkClick, openUrlInBackgroundTab } from '../utils/openUrlInBackgroundTab';
 import { cue } from '../utils/sound';
+import { useEinkRefresh } from '../utils/einkMotion';
 import { isPhone } from '../utils/phone';
 import { setDeviceDensity, useDeviceDensity, useWorkMode } from '../utils/density';
 import { useArriving } from '../hooks/useArriving';
@@ -284,6 +289,8 @@ const StreamPage = () => {
   const toggleItemSelection = useAppStore((state) => state.toggleItemSelection);
   const setItemSelection = useAppStore((state) => state.setItemSelection);
   const clearItemSelection = useAppStore((state) => state.clearItemSelection);
+  const builderOpen = useAppStore((state) => state.decksPanelOpen);
+  const setBuilderOpen = useAppStore((state) => state.setDecksPanelOpen);
 
   const linksQuery = useAllLinks();
   const notesQuery = useAllNotes();
@@ -312,16 +319,20 @@ const StreamPage = () => {
   const { decks, rows: deckRows, index: deckIndex, settled: decksSettled } = useDeckData();
   const deckColor = useDeckColor();
 
-  // Optional building-deck mode: desktop right-hand live panel / phone compact bottom tray
-  const [builderOpen, setBuilderOpen] = useState(() => Boolean(searchParams.get('build')) || readBuilderPreference().open);
+  // Unified Decks panel / phone drawer: synced with the top-bar Decks toggle and persisted preference
+  const initializedBuilderRef = useRef(false);
+  useEffect(() => {
+    if (initializedBuilderRef.current) return;
+    initializedBuilderRef.current = true;
+    const initial = Boolean(searchParams.get('build')) || readBuilderPreference().open;
+    if (initial) setBuilderOpen(true);
+  }, [searchParams, setBuilderOpen]);
   const [builderDeckId, setBuilderDeckId] = useState<string | null>(() => searchParams.get('build') || readBuilderPreference().deckId);
   const toggleBuilder = useCallback(() => {
-    setBuilderOpen((prev) => {
-      const next = !prev;
-      writeBuilderOpen(next);
-      return next;
-    });
-  }, []);
+    const next = !useAppStore.getState().decksPanelOpen;
+    setBuilderOpen(next);
+    writeBuilderOpen(next);
+  }, [setBuilderOpen]);
   const selectBuilderDeck = useCallback((id: string) => {
     setBuilderDeckId(id);
     writeBuilderDeckId(id);
@@ -342,7 +353,7 @@ const StreamPage = () => {
       },
       { replace: true },
     );
-  }, [buildParam, setSearchParams]);
+  }, [buildParam, setBuilderOpen, setSearchParams]);
   const activeBuilderDeck = useMemo(() => resolveBuilderDeck(decks, builderDeckId), [builderDeckId, decks]);
   const activeBuilderContents = useMemo(
     () => (builderOpen && activeBuilderDeck ? deckIndex.contents(activeBuilderDeck.id) : null),
@@ -1081,9 +1092,48 @@ const StreamPage = () => {
   const view: StreamView = chosenView === 'grid' && density === 'dense' ? 'list' : chosenView;
 
   // The tab's name follows the layout on screen (a phone's Timeline has no `?view=` in its address)
+  const toReadMode = searchParams.get(LIST_PARAM) === 'to-read';
+  const closeToRead = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete(LIST_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
+
+  const allToReadLinks = useMemo(() => selectToReadLinks(allLinks ?? []), [allLinks]);
+  const shownToReadLinks = useMemo(() => {
+    if (!toReadMode) return NO_LINKS;
+    const filteredIds = new Set(filteredItems.filter((item) => item.type === 'link').map((item) => item.id));
+    return searching ? allToReadLinks.filter((link) => filteredIds.has(link.id)) : allToReadLinks;
+  }, [allToReadLinks, filteredItems, searching, toReadMode]);
+
+  const handleToggleToRead = useCallback(
+    (link: LinkWithTag) => {
+      const next = !isToRead(link);
+      setLinkToRead(link, next);
+      cue(next ? 'confirm' : 'dismiss');
+      flash(next ? 'Added to To-Read.' : 'Marked read.', {
+        label: 'Undo',
+        onClick: () => {
+          setLinkToRead(link, !next);
+          dismissToast();
+        },
+      });
+    },
+    [dismissToast, flash],
+  );
+
+  // Signature E-Ink Refresh Choreography: snaps layout on frame 0, then settles visuals (~150ms)
+  const einkSignature = `${toReadMode ? 'to-read' : view}|${builderOpen ? '1' : '0'}|${queryParamSig}|${typedSearch}`;
+  const einkRefreshing = useEinkRefresh(einkSignature);
+
   useEffect(() => {
-    document.title = view === 'timeline' ? 'Timeline · memex' : 'Everything · memex';
-  }, [view]);
+    document.title = toReadMode ? 'To-Read · Hypergarden' : view === 'timeline' ? 'Timeline · Hypergarden' : 'Everything · Hypergarden';
+  }, [toReadMode, view]);
 
   /** A view's link: its filters, plus its sort and layout when it carries them. */
   const viewHref = useCallback(
@@ -1736,6 +1786,7 @@ const StreamPage = () => {
             inBuilderDeck={builderOpen && builderLinkIds.has(item.link.id)}
             onToggleBuilderDeck={builderOpen ? toggleLinkInBuilder : undefined}
             onAddToDeck={handleCardAddToDeck}
+            onToggleToRead={handleToggleToRead}
             onBackgroundOpen={handleCardBackgroundOpen}
             onCopyLink={handleCardCopyLink}
           />
@@ -1766,6 +1817,7 @@ const StreamPage = () => {
       handleCardAddToDeck,
       handleCardBackgroundOpen,
       handleCardCopyLink,
+      handleToggleToRead,
       isLinkPinned,
       itemsByKey,
       labelFor,
@@ -2138,7 +2190,21 @@ const StreamPage = () => {
   const renderCardsPage = () => {
     const emptyLibrary = loadState === 'ready' && allItems.length === 0 && (allJots?.length ?? 0) === 0;
     let body: ReactNode;
-    if (view === 'timeline') {
+    if (toReadMode) {
+      body = (
+        <ToReadView
+          links={shownToReadLinks}
+          totalCount={allToReadLinks.length}
+          filtering={searching}
+          density={density}
+          onDensity={setDeviceDensity}
+          onMarkRead={handleToggleToRead}
+          onOpenCard={handleOpenLinkDetails}
+          onClose={closeToRead}
+          flash={flash}
+        />
+      );
+    } else if (view === 'timeline') {
       body = (
         <TimelineView
           filtered={searching}
@@ -2283,7 +2349,7 @@ const StreamPage = () => {
     }
 
     return (
-      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}`}>
+      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : toReadMode ? 'to-read' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}`}>
         {openNoteItem ? (
           <NoteEditor
             note={openNoteItem}
@@ -2304,11 +2370,11 @@ const StreamPage = () => {
               onKeyDown={onFieldKeyDown}
               onSubmit={() => captureRef.current?.open(searchQuery)}
               onPasteSave={saveClipboard}
-              count={view === 'timeline' ? timelineCount : loadState === 'ready' && !arriving ? mcShownCount : undefined}
-              noun={view === 'timeline' ? ['entry', 'entries'] : ['card', 'cards']}
+              count={toReadMode ? shownToReadLinks.length : view === 'timeline' ? timelineCount : loadState === 'ready' && !arriving ? mcShownCount : undefined}
+              noun={toReadMode ? ['link', 'links'] : view === 'timeline' ? ['entry', 'entries'] : ['card', 'cards']}
               sort={sort}
               onSort={setSort}
-              fixedOrder={view === 'timeline'}
+              fixedOrder={toReadMode || view === 'timeline'}
               chips={chips}
               onRemoveChip={removeQueryChip}
               onClear={clearSearch}
@@ -2415,7 +2481,12 @@ const StreamPage = () => {
                 ))
               ))}
             <div className={`mc-ev-workspace${builderOpen && !phone ? ' has-builder' : ''}`}>
-              <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream is-${view}`}>
+              <div
+                key={toReadMode ? 'to-read' : view}
+                ref={streamBodyRef}
+                className={`memex-stream-body mc-stream is-${toReadMode ? 'to-read' : view}`}
+                data-eink-refresh={einkRefreshing ? 'true' : undefined}
+              >
                 {body}
               </div>
               {builderOpen && !phone && (
@@ -2473,6 +2544,7 @@ const StreamPage = () => {
           decksReady={decksSettled}
           onFeedback={flash}
           onAddToDeck={() => openLink && setPickFor({ linkIds: [openLink.id], anchor: null })}
+          onToggleToRead={handleToggleToRead}
         />
         <SaveAsDeck
           open={saveDeck !== null}

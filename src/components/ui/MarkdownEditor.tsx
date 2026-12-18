@@ -44,7 +44,7 @@ class BulletWidget extends WidgetType {
   toDOM() {
     const el = document.createElement('span');
     el.className = 'cm-md-bullet';
-    el.textContent = '•';
+    el.textContent = '▪';
     el.setAttribute('aria-hidden', 'true');
     return el;
   }

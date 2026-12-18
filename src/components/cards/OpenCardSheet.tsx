@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowUpRight,
+  BookOpen,
+  BookmarkCheck,
   Copy,
   ExternalLink,
   MoreHorizontal,
@@ -22,6 +24,7 @@ import {
   contentSourceLabel,
   getLinkTitle,
   hostOf,
+  isToRead,
   isXPost,
   linkCardTitle,
   linkContentMeta,
@@ -69,6 +72,8 @@ interface OpenCardSheetProps {
   onFeedback: (message: string) => void;
   /** Add to deck… (docs/decks.md). */
   onAddToDeck?: () => void;
+  /** Toggle this link in the internal To-Read reading list. */
+  onToggleToRead?: (link: LinkWithTag) => void;
 }
 
 /**
@@ -97,6 +102,7 @@ const OpenCardSheet = ({
   decksReady = true,
   onFeedback,
   onAddToDeck,
+  onToggleToRead,
 }: OpenCardSheetProps) => {
   const { data: profiles } = useProfiles();
   const colors = useSpaceColors();
@@ -278,6 +284,18 @@ const OpenCardSheet = ({
                   <span aria-hidden={!isPinned || undefined}>Pinned</span>
                 </span>
               </button>
+              {onToggleToRead && (
+                <button
+                  type="button"
+                  className="mc-open-pin-btn"
+                  aria-pressed={isToRead(link)}
+                  aria-label={isToRead(link) ? 'In To-Read' : 'Add to To-Read'}
+                  onClick={() => onToggleToRead(link)}
+                >
+                  {isToRead(link) ? <BookmarkCheck aria-hidden="true" /> : <BookOpen aria-hidden="true" />}
+                  <span>{isToRead(link) ? 'In To-Read' : 'To-Read'}</span>
+                </button>
+              )}
               <Menu
                 label="Card actions"
                 align="start"

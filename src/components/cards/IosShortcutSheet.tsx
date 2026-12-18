@@ -67,7 +67,7 @@ const IosShortcutSheet = ({ open, onClose, onShowTokens }: { open: boolean; onCl
       }
     >
       <p className="mc-body mc-sheet-lede">
-        Save links and text from any app’s Share button on your iPhone with the “Save to memex” Shortcut. Links you’ve already
+        Save links and text from any app’s Share button on your iPhone with the “Save to Hypergarden” Shortcut. Links you’ve already
         saved say so.
       </p>
       <ol className="mc-steps">
@@ -95,7 +95,7 @@ const IosShortcutSheet = ({ open, onClose, onShowTokens }: { open: boolean; onCl
           <h3 className="mc-step-title">Add the Shortcut</h3>
           <p className="mc-body">
             On your iPhone, tap the button: Safari asks to download it. Tap <b>Download</b>, then the <b>↓</b> in the address bar and{' '}
-            <b>Save to memex</b>. Tap <b>Set Up Shortcut</b>, paste the token and tap <b>Add Shortcut</b>.
+            <b>Save to Hypergarden</b>. Tap <b>Set Up Shortcut</b>, paste the token and tap <b>Add Shortcut</b>.
           </p>
           <a
             className="mc-btn is-primary"
@@ -107,14 +107,14 @@ const IosShortcutSheet = ({ open, onClose, onShowTokens }: { open: boolean; onCl
               window.location.href = `x-safari-${new URL(SHORTCUT_FILE, window.location.href).href}`;
             }}
           >
-            Get “Save to memex”
+            Get “Save to Hypergarden”
           </a>
         </li>
         <li>
-          <h3 className="mc-step-title">Share to memex</h3>
+          <h3 className="mc-step-title">Share to Hypergarden</h3>
           <p className="mc-body">
-            In Safari or any app, tap Share, then <b>Save to memex</b> (under <b>View More</b> or <b>More</b> the first time; <b>Edit Actions…</b>{' '}
-            moves it up). The first time for links and for text, iOS asks to let it reach memex: tap <b>Always Allow</b>, and{' '}
+            In Safari or any app, tap Share, then <b>Save to Hypergarden</b> (under <b>View More</b> or <b>More</b> the first time; <b>Edit Actions…</b>{' '}
+            moves it up). The first time for links and for text, iOS asks to let it reach Hypergarden: tap <b>Always Allow</b>, and{' '}
             <b>Allow</b> its notifications. A link is saved as a card, text as a jot in the Timeline.
           </p>
         </li>
@@ -123,7 +123,7 @@ const IosShortcutSheet = ({ open, onClose, onShowTokens }: { open: boolean; onCl
         <summary>Or build it yourself in Shortcuts</summary>
         <ol>
           <li>
-            Shortcuts → <b>+</b>. Name it <b>Save to memex</b>. Tap <b>ⓘ</b> and turn on <b>Show in Share Sheet</b>; in the first
+            Shortcuts → <b>+</b>. Name it <b>Save to Hypergarden</b>. Tap <b>ⓘ</b> and turn on <b>Show in Share Sheet</b>; in the first
             block choose <b>URLs</b>, <b>Safari web pages</b> and <b>Text</b>, and “If there’s no input” <b>Get Clipboard</b>.
           </li>
           <li>

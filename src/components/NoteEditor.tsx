@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { MarkdownText } from './ui';
 import type { MarkdownEditorHandle } from './ui/MarkdownEditor';
 import { type NoteWithTags, type UpdateNoteData, itemKey, relativeTime } from '@memex/core';
-import { MoreHorizontal, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Copy, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { changes } from '../data/changes';
 import { useChangeState } from '../hooks/useRows';
 import { useDeckLabels } from '../hooks/useDeckLabels';
@@ -159,6 +159,17 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
   };
 
   const words = countWords(body);
+  const readingMinutes = Math.max(1, Math.round(words / 220));
+
+  const copyMarkdown = async () => {
+    const markdown = title.trim() ? `# ${title.trim()}\n\n${body}` : body;
+    try {
+      await navigator.clipboard.writeText(markdown);
+      cardsToast.flash('Copied note as Markdown.');
+    } catch {
+      cardsToast.flash('Couldn’t copy. Your browser didn’t allow it.');
+    }
+  };
 
   const statusText =
     change === 'failed' ? (
@@ -219,25 +230,40 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
     </div>
   );
 
-  // d15: the note opens on its label strip (space, + Space, Saved, •••, ✕),
-  // then a document column on paper
+  // Hypergarden e-ink note canvas: hairline utility header + low-glare reading column
   const label = labelFor(itemKey('note', note.id));
   return (
-    <article className="mc-note" aria-label={title.trim() || 'Untitled note'}>
+    <article className="mc-note hg-eink-enter" aria-label={title.trim() || 'Untitled note'}>
       <header
         className={`mc-note-band${label.name ? '' : ' is-unfiled'}`}
         style={label.color ? ({ '--c': label.color } as React.CSSProperties) : undefined}
       >
-        <span className="mc-note-space" translate={label.name ? 'no' : undefined}>
-          {label.name ?? 'Note'}
-          {label.extra > 0 && ` +${label.extra}`}
+        <button type="button" className="hg-note-back" onClick={handleBack} aria-label={`Back to ${backLabel}`}>
+          <ArrowLeft aria-hidden="true" />
+          <span>{backLabel}</span>
+        </button>
+        <span className="hg-note-divider" aria-hidden="true" />
+        <span className="hg-note-kicker" translate={label.name ? 'no' : undefined}>
+          <span className="hg-note-dot" aria-hidden="true" />
+          <span className="mc-note-space">
+            {label.name ?? 'Note'}
+            {label.extra > 0 && ` +${label.extra}`}
+          </span>
         </span>
-        <span className={`mc-note-status${change === 'failed' ? ' is-error' : ''}`} role="status" aria-live="polite">
+        <span
+          className={`mc-note-status${change === 'failed' ? ' is-error' : typing ? ' is-syncing' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
           {statusText}
         </span>
         <Menu
           label="Note actions"
-          entries={[{ id: 'delete', label: 'Delete note', icon: <Trash2 />, danger: true, onSelect: handleDelete }]}
+          entries={[
+            { id: 'copy-md', label: 'Copy as Markdown', icon: <Copy />, onSelect: () => void copyMarkdown() },
+            { kind: 'separator', id: 'sep' },
+            { id: 'delete', label: 'Delete note', icon: <Trash2 />, danger: true, onSelect: handleDelete },
+          ]}
           trigger={(props) => (
             <button {...props} type="button" className="mc-rb is-small" aria-label="Note actions">
               <MoreHorizontal aria-hidden="true" />
@@ -258,6 +284,8 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
           <span>
             {words} word{words === 1 ? '' : 's'}
           </span>
+          <span aria-hidden="true">·</span>
+          <span>~{readingMinutes} min read</span>
           <span aria-hidden="true">·</span>
           <span>Edited {relativeTime(note.updated_at)}</span>
         </p>

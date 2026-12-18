@@ -7,15 +7,15 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <!-- The home-screen icon: the iPhone app's (apps/mobile/assets/icon.svg); iOS keeps the one it was added with -->
+    <!-- The home-screen icon -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
     <link rel="manifest" href="/site.webmanifest" />
-    <!-- Until the app sets it to the page's own colour (utils/favicon.ts) -->
-    <meta name="theme-color" content="#eeeef1" />
-    <meta property="og:title" content="memex" />
+    <!-- Cool e-ink paper ground until runtime canvas color syncs -->
+    <meta name="theme-color" content="#f2f3f5" />
+    <meta property="og:title" content="Hypergarden" />
     <meta
       property="og:description"
-      content="Personal knowledge management for bookmarks and notes"
+      content="Hyperlink and hypertext garden for bookmarks, reading lists, decks, and notes"
     />
     <meta property="og:image" content="/og-image.png" />
     <meta property="og:type" content="website" />
@@ -26,14 +26,14 @@
     <!-- Installed (home-screen) app behaviour on iOS / Android -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="memex" />
+    <meta name="apple-mobile-web-app-title" content="Hypergarden" />
     <!-- Canvas extends under the status bar; the header pads for the safe area -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="format-detection" content="telephone=no" />
-    <!-- Dark from the first frame when that's what you chose (hooks/useDarkMode), not white until the app starts -->
+    <!-- Dark e-ink charcoal from frame 0 when selected -->
     <style>
       html[data-theme='dark'] {
-        background: #14171d;
+        background: #111318;
         color-scheme: dark;
       }
     </style>
@@ -42,7 +42,7 @@
         if (localStorage.getItem('darkMode') === 'true') document.documentElement.setAttribute('data-theme', 'dark');
       } catch {}
     </script>
-    <title>memex</title>
+    <title>Hypergarden</title>
   </head>
   <body>
     <div id="root"></div>

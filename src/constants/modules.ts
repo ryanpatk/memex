@@ -56,6 +56,10 @@ export const NOTE_PARAM = 'note';
 export const LINK_PARAM = 'link';
 /** URL param for Everything's layout: `grid` (masonry), `list`, `table`, `timeline`; absent = the one this device used last. */
 export const VIEW_PARAM = 'view';
+/** URL param for a focused list overlay inside Everything (`?list=to-read`). */
+export const LIST_PARAM = 'list';
+/** The internal To-Read reading list view inside the unified Everything layout. */
+export const TO_READ_PATH = `${EVERYTHING_PATH}?${LIST_PARAM}=to-read`;
 /** Everything in its Timeline layout: what the Journal became. */
 export const TIMELINE_PATH = `${EVERYTHING_PATH}?${VIEW_PARAM}=timeline`;
 /** The Timeline at one jot (`?jot=<id>`, from ⌘K). */

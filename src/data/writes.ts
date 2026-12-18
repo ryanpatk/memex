@@ -8,6 +8,7 @@ import {
   isEmptyQuery,
   nextDeckPosition,
   serializeQuery,
+  withToRead,
   type Deck,
   type DeckContents,
   type DeckLink,
@@ -87,6 +88,10 @@ export const updateLink = (id: string, updates: UpdateLinkData) => changes.updat
 /** Pin, unpin or place a global pin. */
 export const setLinkPin = (id: string, pinned: boolean, position: number | null) =>
   changes.update('links', id, { is_super_favorite: pinned, pin_position: position }, { quiet: true });
+
+/** Add or remove a link from the internal To-Read reading list (uses `links.lists`). */
+export const setLinkToRead = (link: Pick<LinkWithTag, 'id' | 'lists'>, queued: boolean) =>
+  changes.update('links', link.id, { lists: withToRead(link.lists, queued) });
 
 export const updateNote = (id: string, updates: UpdateNoteData) => {
   // What the text was, so an edit that goes out late can tell if another device changed it meanwhile

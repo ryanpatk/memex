@@ -38,6 +38,11 @@ interface AppState {
   spaceRowFit: number | null;
   setSpaceRowFit: (fit: number) => void;
 
+  /** Unified Decks side panel / phone drawer open state (retired separate Decks tab). */
+  decksPanelOpen: boolean;
+  setDecksPanelOpen: (open: boolean) => void;
+  toggleDecksPanel: () => void;
+
   // Actions
   setProjects: (projects: Project[]) => void;
   setCurrentProject: (project: Project | null) => void;
@@ -92,6 +97,9 @@ export const useAppStore = create<AppState>()(
       setEditSpacesOpen: (open) => set({ editSpacesOpen: open }),
       spaceRowFit: null,
       setSpaceRowFit: (fit) => set((state) => (state.spaceRowFit === fit ? state : { spaceRowFit: fit })),
+      decksPanelOpen: false,
+      setDecksPanelOpen: (open) => set({ decksPanelOpen: open }),
+      toggleDecksPanel: () => set((state) => ({ decksPanelOpen: !state.decksPanelOpen })),
 
       // Project actions
       setProjects: (projects) => set({ projects }),

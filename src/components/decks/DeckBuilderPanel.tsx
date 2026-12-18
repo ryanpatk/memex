@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   ChevronDown,
   ChevronUp,
+  Copy,
   ExternalLink,
   Layers,
   Plus,
@@ -18,6 +19,7 @@ import {
   decksByRecent,
   getHostname,
   itemKey,
+  linksAsText,
   moveInDeck,
   parseItemKey,
   postTitle,
@@ -32,6 +34,7 @@ import { ITEM_DRAG_TYPE, parseDragKeys } from '../../utils/itemDrag';
 import { openAll } from '../../utils/openAll';
 import { orderFilterDecks } from '../../utils/deckBuilder';
 import { cue } from '../../utils/sound';
+import { useEinkRefresh } from '../../utils/einkMotion';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import Menu, { type MenuEntry } from '../cards/Menu';
 
@@ -78,6 +81,7 @@ const DeckBuilderPanel = ({
 }: DeckBuilderPanelProps) => {
   const [expanded, setExpanded] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const deckSwitched = useEinkRefresh(activeDeck?.id ?? '');
 
   const recent = useMemo(() => decksByRecent(decks), [decks]);
   const orderedDecks = useMemo(
@@ -330,7 +334,8 @@ const DeckBuilderPanel = ({
     const previewLinks = links.slice(-4);
     return (
       <aside
-        className={`mc-builder-tray${expanded ? ' is-expanded' : ''}${dragOver ? ' is-drop' : ''}`}
+        className={`mc-builder-tray hg-eink-enter${expanded ? ' is-expanded' : ''}${dragOver ? ' is-drop' : ''}`}
+        data-eink-refresh={deckSwitched ? 'true' : undefined}
         style={{ '--mc-builder-c': activeColor } as CSSProperties}
         aria-label="Building deck"
         onKeyDown={(event) => {
@@ -408,9 +413,21 @@ const DeckBuilderPanel = ({
     );
   }
 
+  const copyDeckLinks = async () => {
+    if (!links.length) return;
+    try {
+      await navigator.clipboard.writeText(linksAsText(links));
+      cue('confirm');
+      flash(`Copied ${plural(links.length, 'link')}.`);
+    } catch {
+      flash('Couldn’t copy. Your browser didn’t allow it.');
+    }
+  };
+
   return (
     <aside
-      className={`mc-builder-panel${dragOver ? ' is-drop' : ''}`}
+      className={`mc-builder-panel hg-eink-enter${dragOver ? ' is-drop' : ''}`}
+      data-eink-refresh={deckSwitched ? 'true' : undefined}
       style={{ '--mc-builder-c': activeColor } as CSSProperties}
       aria-label="Building deck"
       {...dropProps}
@@ -441,13 +458,24 @@ const DeckBuilderPanel = ({
           </span>
           <div className="mc-builder-head-links">
             {activeDeck && links.length > 0 && (
-              <button
-                type="button"
-                className="mc-builder-action is-primary"
-                onClick={() => openAll(links, { name: activeDeck.name, say: flash, onOpened: () => markDeckOpened(activeDeck.id) })}
-              >
-                <ExternalLink aria-hidden="true" /> Open {links.length}
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="mc-builder-action is-primary"
+                  onClick={() => openAll(links, { name: activeDeck.name, say: flash, onOpened: () => markDeckOpened(activeDeck.id) })}
+                >
+                  <ExternalLink aria-hidden="true" /> Open {links.length}
+                </button>
+                <button
+                  type="button"
+                  className="mc-builder-action"
+                  aria-label={`Copy ${plural(links.length, 'link')}`}
+                  title="Copy links"
+                  onClick={() => void copyDeckLinks()}
+                >
+                  <Copy aria-hidden="true" />
+                </button>
+              </>
             )}
             {activeDeck && (
               <Link to={deckPath(activeDeck.id)} className="mc-builder-action">

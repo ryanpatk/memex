@@ -260,7 +260,7 @@ const DecksPage = () => {
   }, [chosen, flash, linksOf]);
 
   useEffect(() => {
-    document.title = chosen && deckId ? `${chosen.name} · memex` : 'Decks · memex';
+    document.title = chosen && deckId ? `${chosen.name} · Hypergarden` : 'Decks · Hypergarden';
   }, [chosen, deckId]);
 
   // Picking a deck brings the deck view to the top without moving the decks list

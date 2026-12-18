@@ -21,3 +21,4 @@ import './builder.css';
 import './palette.css';
 import './auth.css';
 import './pocketCards.css';
+import './hypergarden.css';

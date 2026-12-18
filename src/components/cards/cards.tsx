@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import { Check, Copy, ExternalLink, Layers, MoreHorizontal, Plus } from 'lucide-react';
+import { BookOpen, BookmarkCheck, Check, Copy, ExternalLink, Layers, MoreHorizontal, Plus } from 'lucide-react';
 import {
   type LinkWithTag,
   type NoteWithTags,
@@ -11,6 +11,7 @@ import {
   cardText,
   dueLabel,
   getLinkTitle,
+  isToRead,
   isXPost,
   linkContentMeta,
   openableUrl,
@@ -83,6 +84,8 @@ interface LinkMemoryCardProps {
   onToggleBuilderDeck?: (link: LinkWithTag) => void;
   /** Quick “Add to deck…” from the card menu. */
   onAddToDeck?: (link: LinkWithTag, anchor: HTMLElement | null) => void;
+  /** Quick “Add to To-Read” / “Remove from To-Read” toggle from the card menu. */
+  onToggleToRead?: (link: LinkWithTag) => void;
   /** Called after “Open in background” from the card menu (shows the one-time tip). */
   onBackgroundOpen?: (link: LinkWithTag) => void;
   /** Called after “Copy link” from the card menu. */
@@ -123,9 +126,11 @@ const LinkMemoryCardBase = ({
   inBuilderDeck = false,
   onToggleBuilderDeck,
   onAddToDeck,
+  onToggleToRead,
   onBackgroundOpen,
   onCopyLink,
 }: LinkMemoryCardProps) => {
+  const queuedToRead = isToRead(link);
   const text = cardText(link);
   // Just saved, its words on their way (a row left pending long ago isn't waiting for anything)
   const waiting = link.content_status === 'pending' && Date.now() - Date.parse(link.created_at) < HOLD_MS;
@@ -252,6 +257,16 @@ const LinkMemoryCardBase = ({
                     label: 'Add to deck…',
                     icon: <Layers />,
                     onSelect: () => onAddToDeck(link, null),
+                  },
+                ]
+              : []),
+            ...(onToggleToRead
+              ? [
+                  {
+                    id: 'to-read',
+                    label: queuedToRead ? 'Remove from To-Read' : 'Add to To-Read',
+                    icon: queuedToRead ? <BookmarkCheck /> : <BookOpen />,
+                    onSelect: () => onToggleToRead(link),
                   },
                 ]
               : []),
