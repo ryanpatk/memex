@@ -36,10 +36,12 @@ export const demoScrape = async (url: string): Promise<ScrapedContent> => {
   } catch {
     // keeps the stand-in name
   }
+  // A made-up picture, so a saved page shows its preview arrive without a network.
+  const image = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="#eceef1"/><rect x="70" y="60" width="660" height="380" fill="#0135e1"/></svg>')}`;
   return {
     title: `A page on ${host}`,
     description: '',
-    image: '',
+    image,
     logo: null,
     url,
     scrapedAt,

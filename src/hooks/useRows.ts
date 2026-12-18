@@ -11,15 +11,16 @@ const sharingFor = (table: ChangeTable) => {
   return share;
 };
 
-interface RowsOptions {
-  refetchInterval?: number;
+interface RowsOptions<Row extends object> {
+  /** A number, or a function of the cached rows (another client's pending preview). */
+  refetchInterval?: number | false | ((query: { state: { data: Row[] | undefined } }) => number | false | undefined);
 }
 
 /**
  * A table's rows: the server's, with the changes still on their way laid
  * over them, so everything you do shows in the same frame (data/changes.ts).
  */
-export const useRows = <Row extends object>(table: ChangeTable, getAll: () => Promise<Row[]>, options?: RowsOptions) => {
+export const useRows = <Row extends object>(table: ChangeTable, getAll: () => Promise<Row[]>, options?: RowsOptions<Row>) => {
   const view = useSyncExternalStore(changes.subscribe, () => changes.view(table));
   return useQuery({
     queryKey: CACHE_KEYS[table],

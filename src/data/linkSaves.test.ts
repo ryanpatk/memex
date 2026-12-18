@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyChanges, createChangeLog, createChangeSender, type AppliedChange, type Change, type ChangeStorage, type LinkWithTag, type UpdateLinkData } from '@memex/core';
-import { createLinkSaves, type LinkSavePorts, type PendingFill } from './createLinkSaves';
+import { createLinkSaves, previewGap, type LinkSavePorts, type PendingFill } from './createLinkSaves';
 
 /*
  * Saving a link through the change log (the log itself: @memex/core
@@ -247,5 +247,79 @@ describe('what the page says (docs/link-content.md)', () => {
     t.changes.update('links', id, { description: 'Mine' });
     await settle(1500);
     expect(t.shown()[0]).toMatchObject({ description: 'Mine', excerpt: 'Words of the page.', content_status: 'done' });
+  });
+
+  const page = {
+    title: 'The real title',
+    description: 'From the page',
+    logo: 'https://cdn.test/favicon.ico',
+    image: 'https://cdn.test/preview.jpg',
+    excerpt: 'The first readable lines.',
+    kind: 'page' as const,
+    source: 'page' as const,
+    url: 'https://a.test/page',
+  };
+
+  it('shows the title, picture, description, favicon and excerpt without a refetch', async () => {
+    const t = setUp({ scrape: () => new Promise((resolve) => setTimeout(() => resolve(page), 2500)) });
+    const { id } = t.saves.save('https://a.test/page', []);
+    expect(t.shown()[0]).toMatchObject({ id, title: 'page', content_status: 'pending' });
+    expect(t.shown()[0].preview_image_url).toBeUndefined();
+    await settle(100);
+    expect(t.server).toHaveLength(1);
+    await settle(4000);
+    expect(t.shown()[0]).toMatchObject({
+      id,
+      title: 'The real title',
+      description: 'From the page',
+      favicon_url: 'https://cdn.test/favicon.ico',
+      preview_image_url: 'https://cdn.test/preview.jpg',
+      excerpt: 'The first readable lines.',
+      content_status: 'done',
+      updated_at: '2026-12-11T10:00:00.000Z',
+    });
+  });
+
+  it('puts the preview back when the saved row comes back without it', async () => {
+    const t = setUp({
+      // Read the page before the create is sent, then have the server answer
+      // with the placeholder row (the picture never landed on that insert).
+      defer: (run) => run(),
+      scrape: async () => page,
+      create: async (data: LinkWithTag) => ({
+        ...row(data.id, { url: data.url, title: 'page', favicon_url: data.favicon_url, content_status: 'pending' }),
+        // The insert was the placeholder: the database echoed empty preview fields.
+        preview_image_url: null,
+        description: null,
+        excerpt: null,
+        content_meta: null,
+        content_fetched_at: null,
+      }) as unknown as LinkWithTag,
+    });
+    const { id } = t.saves.save('https://a.test/page', []);
+    await settle(1000);
+    expect(t.shown().find((link) => link.id === id)).toMatchObject({
+      title: 'The real title',
+      description: 'From the page',
+      favicon_url: 'https://cdn.test/favicon.ico',
+      preview_image_url: 'https://cdn.test/preview.jpg',
+      excerpt: 'The first readable lines.',
+      content_status: 'done',
+    });
+  });
+});
+
+describe('previewGap', () => {
+  it('writes only the preview the row is still missing', () => {
+    const have = row('a', { title: 'The real title', description: 'From the page', favicon_url: 'https://cdn.test/old.ico', content_status: 'done', excerpt: 'Kept' });
+    expect(previewGap(have, { title: 'The real title', description: 'From the page', favicon_url: 'https://cdn.test/new.ico', excerpt: 'Kept', content_status: 'done' })).toEqual({
+      favicon_url: 'https://cdn.test/new.ico',
+    });
+    const empty = row('a', { title: 'page', content_status: 'pending' });
+    expect(previewGap(empty, { title: 'The real title', preview_image_url: 'https://cdn.test/p.jpg', content_status: 'done', excerpt: null })).toEqual({
+      title: 'The real title',
+      preview_image_url: 'https://cdn.test/p.jpg',
+      content_status: 'done',
+    });
   });
 });

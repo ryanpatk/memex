@@ -8,6 +8,20 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-17 · Live preview on save, and To-Read columns
+
+A saved link's preview shows on the card as the page answers, without a reload. To-Read is two timestamps, not a value in `lists`.
+
+**Why.** The card drawn while a save was still `pending` kept its first shape for good: the picture was parked in the favicon slot until the card was created again, which a refresh did. A row left `pending` by the Shortcut or the extension never updated until that same refresh. `links.lists` already means which of the source's lists held the link, and capture merges into it, so it can't also be the reading list or carry an order.
+
+### Default (an agent chose it; the owner can reverse it)
+
+1. **The text box still holds its size** when the words arrive, so that fill doesn't move the grid. **The picture shows the moment it exists**, and the card's height changes in one step. `data-preview-arrived="true"` then runs a 160ms opacity and contrast settle, and nothing when `prefers-reduced-motion: reduce`.
+2. **Another client's pending row** is re-read every 4 seconds from 3 seconds of age until 2 minutes. A link this visit is filling is not re-read.
+3. **To-Read is `to_read_at` and `read_at`**, both nullable. The open list is oldest-first. Marking read keeps `to_read_at`. The migration is additive and was not applied to production. Detail and the hook contract: [`to-read.md`](to-read.md).
+
+---
+
 ## 2026-12-13 · Milestone B1: link content
 
 A card says what was saved. A post's words (X) or the start of a page's readable text is fetched once, in the background after the save, kept on the link (`excerpt`, `content_meta`, `content_status`, `content_fetched_at`), shown on the card and searched. Saves stay instant. The whole model: [`link-content.md`](link-content.md).

@@ -125,6 +125,14 @@ export interface Link {
   /** 'pending' · 'done' · 'failed' · 'skipped'; null = never fetched. */
   content_status?: 'pending' | 'done' | 'failed' | 'skipped' | null
   content_fetched_at?: string | null
+  /**
+   * When this link was added to To-Read (docs/to-read.md). NULL means it is
+   * not on the list. Absent on a database that hasn't had the migration yet:
+   * readers treat that the same as NULL.
+   */
+  to_read_at?: string | null
+  /** When it was marked read. NULL means unread. Kept as history after it leaves the list. */
+  read_at?: string | null
   created_at: string
   updated_at: string
   order_index: number
@@ -489,6 +497,8 @@ export interface CreateLinkData {
   content_meta?: unknown
   content_status?: 'pending' | 'done' | 'failed' | 'skipped' | null
   content_fetched_at?: string | null
+  to_read_at?: string | null
+  read_at?: string | null
 }
 
 export interface UpdateLinkData {
@@ -508,6 +518,10 @@ export interface UpdateLinkData {
   content_meta?: unknown
   content_status?: 'pending' | 'done' | 'failed' | 'skipped' | null
   content_fetched_at?: string | null
+  /** ISO time, or null to take it off To-Read. Needs `links.to_read_at` (migration 20261217120000). */
+  to_read_at?: string | null
+  /** ISO time, or null to mark it unread again. Needs `links.read_at`. */
+  read_at?: string | null
 }
 
 export interface CreateNoteData {

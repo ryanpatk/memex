@@ -168,6 +168,8 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       content_meta: data.content_meta ?? null,
       content_status: data.content_status ?? null,
       content_fetched_at: data.content_fetched_at ?? null,
+      to_read_at: data.to_read_at ?? null,
+      read_at: data.read_at ?? null,
       order_index: data.order_index ?? 0,
       created_at: data.created_at ?? now(),
       updated_at: now(),

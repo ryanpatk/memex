@@ -88,6 +88,8 @@ contentMeta:                   # links.content_meta, known keys only (omitted wh
   attempts: 1                  # also thread, lang, truncated, created_at, fetched_by when set
 contentStatus: "done"          # links.content_status: pending · done · failed · skipped (omitted when null = never tried)
 contentFetched: "2026-10-24T13:40:04+00:00"  # links.content_fetched_at (omitted when null)
+toReadAt: "2026-12-17T18:00:00.000Z"  # links.to_read_at: on To-Read since then (omitted when null). Since 2026-12-17
+readAt: "2026-12-17T20:00:00.000Z"    # links.read_at: marked read (omitted when null). A set toReadAt and no readAt is the open list
 image: "assets/1a1f3c9e/preview.svg"     # local copy; omitted if there's none or the download failed
 imageUrl: "https://pbs.twimg.com/…"      # the original preview URL (kept even when downloaded)
 favicon: "assets/1a1f3c9e/favicon.png"

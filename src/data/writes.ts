@@ -33,7 +33,7 @@ import { changes, rowsNow } from './changes';
  * Every write in the app. Each is done the moment it's called: it's on this
  * device and on screen, and goes to the server behind it (data/changes.ts).
  * Nothing to await, nothing to catch; a write the server refuses is reported
- * by the shell (data/refusals.ts).
+ * by the shell (data/refusals.ts). To-Read is the same kind of write, in toRead.ts.
  */
 
 const newId = () => crypto.randomUUID();

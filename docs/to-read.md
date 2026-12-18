@@ -1,0 +1,40 @@
+# To-Read
+
+The owner's reading list. A link is on it, or it has been read. This is the data layer; a later branch draws the list. The share page (`mc-deck-rows`) is the visual model, not this file.
+
+## The columns
+
+`links.lists` is the wrong place. It records which of the *source's* lists held the link (`bookmarked`, `saved`, `liked`). Capture merges into it. To-Read is ours, and it needs an order and a history, so it is two nullable timestamps (migration `20261217120000_add_to_read.sql`, additive, not applied to production from the branch that added it):
+
+| Column | Meaning |
+| --- | --- |
+| `to_read_at` | When it was added. `NULL` means it is not on the list. |
+| `read_at` | When it was marked read. `NULL` means unread. Kept after it leaves the list. |
+
+A row from before the migration, and a database that doesn't have the columns yet, simply lacks the values. Readers treat that as `NULL`. Writes that aren't about To-Read never send the columns. A To-Read write against a database without them drops just those fields and saves the rest (`packages/core/src/supabase/links.ts`), so nothing else breaks. The optimistic row keeps them until the next list read; they persist once the migration is applied. Fixture mode (`VITE_MEMEX_FIXTURES=1`) stores them in memory. The demo list is `ln-4`, `ln-6`, `ln-21` (unread, oldest addition first). `ln-15` was read.
+
+The open list is `to_read_at` set and `read_at` empty.
+
+## The contract
+
+Pure logic is `@memex/core` (`toRead.ts`): `isOnToRead`, `toReadItems`, `toReadChange`.
+
+Writes, through the change log, quiet so Everything doesn't reshuffle (`src/data/toRead.ts`):
+
+| Call | What it stores |
+| --- | --- |
+| `addToRead(linkId)` | `to_read_at` now, `read_at` null. One already read goes back on, unread. |
+| `removeFromRead(linkId)` | `to_read_at` null. A `read_at` it already has stays. |
+| `markLinkRead(linkId)` | `read_at` now. It leaves the open list. `to_read_at` stays. |
+| `toggleToRead(linkId)` | On the list → `removeFromRead`. Otherwise `addToRead`. |
+
+`useToRead()` (`src/hooks/useToRead.ts`) returns `{ items, count, isLoading, error }`. `items` is the open list, oldest addition first, so the first one added is #1.
+
+The vault writes `toReadAt` and `readAt` on a link when they are set, and omits them otherwise.
+
+## Choices the owner can reverse
+
+- The open list is oldest-first, a queue. Newest-first is a one-line sort.
+- Marking read keeps `to_read_at`. Clearing it would forget that the link was ever on the list.
+- Taking a link off the list does not mark it read.
+- A preview left `pending` by another client is re-read every 4 seconds from 3 seconds of age until 2 minutes (`src/data/pendingPreviews.ts`). That is not part of To-Read; it shares this note because both landed together.
