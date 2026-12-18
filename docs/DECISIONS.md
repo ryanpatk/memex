@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-18 · Extension sync: X bookmarks, Pinterest pins, YouTube likes
+
+Built on `feat/extension-sync`, not merged or deployed; no migration. Spec: [`docs/extension-sync.md`](extension-sync.md).
+
+- **The extension walks, the app asks.** Settings → Sync talks to the extension over `hypergarden-sync-v1` (`window.postMessage`, strict origins, every field checked both ways). The extension reads each list in a background tab in the person's own signed-in browser, paging with the page's own requests at 2.5–4.5 s a page. No platform API, no credentials, no new extension permissions.
+- **One batch route, sized for Workers Free.** `POST /api/capture/batch`: at most 25 items, a fixed handful of subrequests (packed candidate reads, one INSERT), no scraper calls or `waitUntil` per item. Cards show the platform's own metadata; `content_status` stays NULL when the platform gave no text.
+- **Original saved dates, honestly.** `savedAt` (validated: ISO with a zone, ≤ 5 min in the future, ≥ 2005-01-01) becomes a new link's `created_at` and `updated_at`; an existing link's are never touched. X: the bookmark's time from the entry's `sortIndex` Snowflake, never the post's time, omitted when it can't be a bookmark time. Pinterest: the saved pin's `created_at`, and its board as `board:<name>` in `lists`. YouTube: no date exists, none is invented; likes keep their exact order (`order_index`, and sync-time `created_at` 1 ms apart).
+- **Watermark.** Incremental runs stop after 20 already-saved items in a row; Full backfill walks to the end.
+- **Choices the owner can reverse:** listed in `docs/extension-sync.md` §7 (`updated_at` follows `savedAt`; boards in `lists`; sync-time dates for likes; the watermark, batch size and pace; the extension's Chrome name is now HyperGarden).
+
 ## 2026-12-17 · HyperGarden, the owner's review: no Decks tab, a wordmark, a breathing canvas
 
 The owner reviewed the Hypergarden build (“a really good foundation”) and asked for four changes. Status: *decided* (the owner asked for each; the details are *default*). Supersedes items 2 and the mark in the entry below.

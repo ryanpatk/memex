@@ -42,6 +42,7 @@ export * from './tokens/memoryCards';
 export * from './repository';
 export * from './account';
 export * from './capture';
+export * from './sync';
 export * from './outbox';
 export * from './changes';
 export * from './import/bookmarks';

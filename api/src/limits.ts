@@ -27,6 +27,8 @@ export interface RateLimiter {
 
 /** 64 KB: the largest MCP write (a 50,000-character note) fits with room to spare. */
 export const MAX_BODY_BYTES = 64 * 1024;
+/** `POST /api/capture/batch`: 25 items, each with a post's text. */
+export const MAX_BATCH_BODY_BYTES = 256 * 1024;
 
 export class BodyTooLargeError extends Error {
   constructor(readonly limit: number) {

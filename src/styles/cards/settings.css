@@ -600,3 +600,88 @@ html[data-cards-font='plex'] .mc-note-doc .memex-note-title-input {
   display: block;
   line-height: 1.4;
 }
+
+/* ---------- Sync sheet (docs/extension-sync.md) ---------- */
+
+.mc-sync-note {
+  margin: 0 0 16px;
+  padding: 12px 0;
+  border-block: 1px solid var(--mc-line);
+  color: var(--mc-mut);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.mc-sync-note[data-presence='ready'] {
+  color: var(--mc-ink);
+}
+.mc-sync-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mc-sync-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--mc-line);
+}
+.mc-sync-row .mc-btn {
+  align-self: center;
+  min-width: 88px;
+  min-height: 44px;
+}
+.mc-sync-icon {
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+  color: var(--mc-mut);
+}
+.mc-sync-row[data-status='syncing'] .mc-sync-icon {
+  color: var(--mc-accent);
+}
+.mc-sync-text {
+  min-width: 0;
+}
+.mc-sync-title {
+  margin: 0;
+  font: 600 17px / 1.35 var(--mc-font-ui);
+  color: var(--mc-ink);
+}
+.mc-sync-fidelity {
+  margin: 2px 0 0;
+  font: 400 15px / 1.45 var(--mc-font-ui);
+  color: var(--mc-mut);
+  text-wrap: pretty;
+}
+.mc-sync-status {
+  margin: 6px 0 0;
+  font: 500 14px / 1.45 var(--mc-font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--mc-ink);
+  overflow-wrap: anywhere;
+  /* Holds two lines so a run's counts arriving never moves the rows below. */
+  min-height: calc(2 * 1.45em);
+}
+.mc-sync-full {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0 0;
+}
+.mc-sync-full > div {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .mc-sync-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+  .mc-sync-row .mc-btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

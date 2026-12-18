@@ -1,0 +1,93 @@
+// YouTube liked videos (https://www.youtube.com/playlist?list=LL): the first
+// page is the page's own `ytInitialData`, later pages the `youtubei/v1/browse`
+// continuations it loads. Neither says when you liked a video (no liked-at or
+// added-at field), so a like has no savedAt; its place in the list is its
+// order (docs/extension-sync.md → YouTube).
+import { isRecord, str, type SyncItem, type SyncPage } from './types';
+
+export const YT_BROWSE_RE = /\/youtubei\/v1\/browse(?:\?|$)/;
+const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+const textOf = (value: unknown): string | undefined => {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.simpleText === 'string') return str(value.simpleText);
+  if (Array.isArray(value.runs)) return str(value.runs.map((r) => (isRecord(r) && typeof r.text === 'string' ? r.text : '')).join(''));
+  return str(value.content);
+};
+
+function fromRenderer(r: Record<string, unknown>): SyncItem | null {
+  const id = str(r.videoId);
+  if (!id || !VIDEO_ID_RE.test(id)) return null;
+  // A video that was removed or made private keeps its place but has nothing to show.
+  if (r.isPlayable === false && !textOf(r.shortBylineText)) return null;
+  const title = textOf(r.title);
+  const channel = textOf(r.shortBylineText);
+  const length = textOf(r.lengthText);
+  return {
+    url: `https://www.youtube.com/watch?v=${id}`,
+    source: 'youtube',
+    sourceId: id,
+    lists: ['liked'],
+    title,
+    authorName: channel,
+    description: [channel, length].filter(Boolean).join(' · ') || undefined,
+    image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  };
+}
+
+/** Newer layouts draw a playlist entry as a lockupViewModel. */
+function fromLockup(r: Record<string, unknown>): SyncItem | null {
+  const id = str(r.contentId);
+  if (!id || !VIDEO_ID_RE.test(id) || (r.contentType && r.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO')) return null;
+  const meta = (r.metadata as { lockupMetadataViewModel?: Record<string, unknown> } | undefined)?.lockupMetadataViewModel;
+  const title = textOf(meta?.title);
+  const rows = (meta?.metadata as { contentMetadataViewModel?: { metadataRows?: { metadataParts?: { text?: unknown }[] }[] } } | undefined)?.contentMetadataViewModel?.metadataRows;
+  const channel = textOf(rows?.[0]?.metadataParts?.[0]?.text);
+  return {
+    url: `https://www.youtube.com/watch?v=${id}`,
+    source: 'youtube',
+    sourceId: id,
+    lists: ['liked'],
+    title,
+    authorName: channel,
+    description: channel,
+    image: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  };
+}
+
+/** Walk a ytInitialData or browse answer, collecting playlist entries in order and the last continuation token. */
+function walk(node: unknown, page: { items: SyncItem[]; cursor: string | null }, depth = 0): void {
+  if (depth > 40 || !node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, page, depth + 1);
+    return;
+  }
+  const record = node as Record<string, unknown>;
+  if (isRecord(record.playlistVideoRenderer)) {
+    const item = fromRenderer(record.playlistVideoRenderer);
+    if (item) page.items.push(item);
+    return;
+  }
+  if (isRecord(record.lockupViewModel)) {
+    const item = fromLockup(record.lockupViewModel);
+    if (item) page.items.push(item);
+    return;
+  }
+  if (isRecord(record.continuationItemRenderer)) {
+    const token = str((record.continuationItemRenderer as { continuationEndpoint?: { continuationCommand?: { token?: unknown } } }).continuationEndpoint?.continuationCommand?.token);
+    if (token) page.cursor = token;
+    return;
+  }
+  // Skip the parts of the page that aren't the list (sidebar, header, other shelves).
+  for (const [key, value] of Object.entries(record)) {
+    if (key === 'sidebar' || key === 'header' || key === 'topbar' || key === 'microformat' || key === 'frameworkUpdates') continue;
+    walk(value, page, depth + 1);
+  }
+}
+
+/** One page of liked videos, newest like first. No dates: YouTube doesn't give them. */
+export function parseYouTubeLikes(json: unknown): SyncPage {
+  const page = { items: [] as SyncItem[], cursor: null as string | null };
+  walk(json, page);
+  return { items: page.items, cursor: page.cursor, end: !page.cursor };
+}

@@ -37,9 +37,29 @@ export function createMemoryCaptureStore(
         throw new CaptureConflictError();
       }
       seq += 1;
-      const row: CapturedLink = { ...link, id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`, created_at: now() };
+      const row: CapturedLink = { ...link, id: `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`, created_at: link.created_at ?? now() };
       store.links.push(row);
       return row;
+    },
+    async findCandidatesMany(matches: LinkMatch[]) {
+      return store.links.filter((l) => matches.some((m) => mightMatch(l, m))).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    },
+    async topOrderIndex() {
+      const rows = store.links as (CapturedLink & { order_index?: number })[];
+      return rows.reduce((min, l) => Math.min(min, l.order_index ?? min), 1);
+    },
+    async insertLinks(links: NewCapturedLink[]) {
+      // All or nothing, like one INSERT statement.
+      const clash = links.find(
+        (link, i) =>
+          link.source_id &&
+          (store.links.some((l) => l.source === link.source && l.source_id === link.source_id) ||
+            links.some((other, j) => j < i && other.source === link.source && other.source_id === link.source_id)),
+      );
+      if (clash) throw new CaptureConflictError();
+      const out: CapturedLink[] = [];
+      for (const link of links) out.push(await store.insertLink(link));
+      return out;
     },
     async setLists(linkId: string, lists: CaptureList[]) {
       const row = store.links.find((l) => l.id === linkId);

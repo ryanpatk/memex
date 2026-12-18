@@ -54,7 +54,7 @@ source: "x"                    # platform: x · pinterest · youtube · web (fro
 sourceId: "1850000000000000001"  # links.source_id: the post / pin / video id (omitted when null)
 capturedBy: "extension"        # app · extension · resync · share · api · agent (links.captured_by, else from sourceTag)
 capturedClient: "memex-extension/0.3.0"  # links.captured_client (omitted when null)
-lists:                         # which of your lists on the source held it: bookmarked · saved · liked
+lists:                         # which of your lists on the source held it: bookmarked · saved · liked · board:<name> (a Pinterest board)
   - "bookmarked"
 sourceTag: "x:bookmark"        # links.source verbatim (omitted when null = saved in the app); "x" on links captured since 2026-11-01
 created: "2026-10-24T13:40:00.123456+00:00"

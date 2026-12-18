@@ -13,6 +13,7 @@ import LaunchSheet from './decks/LaunchSheet';
 import { notices } from '../utils/notices';
 import { useDensityKey } from '../utils/density';
 import { usePhone } from '../hooks/usePhone';
+import { useExtensionSyncListener } from '../hooks/useExtensionSync';
 import Breath from './ui/Breath';
 
 /**
@@ -25,6 +26,8 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
   useItemDragSource();
   useKeyboardInset();
   useDensityKey();
+  // Synced items from the extension show in Everything as they arrive (docs/extension-sync.md)
+  useExtensionSyncListener();
 
   const { pathname } = useLocation();
   const phone = usePhone();

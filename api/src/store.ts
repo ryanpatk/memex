@@ -24,6 +24,8 @@ const CONTENT_COLUMNS = ['excerpt', 'content_meta', 'content_status', 'content_f
 
 const DEFAULT_PROJECT_NAME = 'Library';
 const MAX_CANDIDATES = 25;
+/** A batch's candidate filter is split so no PostgREST URL gets long (kept under ~7 KB encoded; servers commonly allow 8 KB). */
+const MAX_FILTER_CHARS = 4500;
 
 /**
  * `*fragment*` for LIKE. Fragments are built from validated ids, so the only
@@ -33,12 +35,39 @@ const likeAnywhere = (fragment: string) => pgQuote(`*${fragment}*`);
 
 /** The PostgREST `or=(…)` filter for a match. Over-fetches on purpose; the service re-checks each row. */
 export function candidateFilter(match: LinkMatch): string {
+  return `(${candidateTerms(match).join(',')})`;
+}
+
+/**
+ * `or=(…)` filters covering many matches, each under MAX_FILTER_CHARS, so a
+ * batch of 25 is one to a few reads instead of 25.
+ */
+export function candidateFilters(matches: LinkMatch[]): string[] {
+  const filters: string[] = [];
+  let terms: string[] = [];
+  let size = 0;
+  for (const match of matches) {
+    const own = candidateTerms(match);
+    const length = own.reduce((n, t) => n + t.length + 1, 0);
+    if (terms.length && size + length > MAX_FILTER_CHARS) {
+      filters.push(`(${terms.join(',')})`);
+      terms = [];
+      size = 0;
+    }
+    terms.push(...own);
+    size += length;
+  }
+  if (terms.length) filters.push(`(${terms.join(',')})`);
+  return filters;
+}
+
+function candidateTerms(match: LinkMatch): string[] {
   const terms: string[] = [];
   if (match.sourceId) terms.push(`and(source.eq.${pgQuote(match.source)},source_id.eq.${pgQuote(match.sourceId)})`);
   if (match.urlKey) terms.push(`url_key.eq.${pgQuote(match.urlKey)}`);
   if (match.urls.length) terms.push(`url.in.(${match.urls.map(pgQuote).join(',')})`);
   for (const fragment of match.idFragments) terms.push(`url.like.${likeAnywhere(fragment)}`);
-  return `(${terms.join(',')})`;
+  return terms;
 }
 
 export function createPostgrestCaptureStore(db: UserDb): CaptureStore {
@@ -94,6 +123,56 @@ export function createPostgrestCaptureStore(db: UserDb): CaptureStore {
           order_index: (top[0]?.order_index ?? 1) - 1,
         });
         return pick(rows[0]);
+      } catch (err) {
+        if (err instanceof DbError && err.code === '23505') throw new CaptureConflictError();
+        throw err;
+      }
+    },
+
+    async findCandidatesMany(matches) {
+      const filters = candidateFilters(matches);
+      const pages = await Promise.all(
+        filters.map((or) =>
+          db.select<CapturedLink>('links', {
+            or,
+            select: LINK_COLUMNS,
+            order: 'created_at.asc',
+            // Room for every match in this read to bring back a few rows.
+            limit: String(MAX_CANDIDATES * 4),
+          }),
+        ),
+      );
+      const seen = new Set<string>();
+      return pages.flat().filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)));
+    },
+
+    async topOrderIndex() {
+      const project = await defaultProjectId();
+      const top = await db.select<{ order_index: number | null }>('links', {
+        project_id: `eq.${project}`,
+        select: 'order_index',
+        order: 'order_index.asc.nullslast',
+        limit: '1',
+      });
+      return top[0]?.order_index ?? 1;
+    },
+
+    async insertLinks(links: NewCapturedLink[]) {
+      if (!links.length) return [];
+      const project = await defaultProjectId();
+      try {
+        // One INSERT for the batch; PostgREST answers with the rows in the order
+        // sent. A bulk insert needs every object to carry the same keys, so a
+        // key only some rows have (the excerpt) is null on the others.
+        const keys = [...new Set(links.flatMap((link) => Object.keys(link)))];
+        const rows = await db.insert<CapturedLink>(
+          'links',
+          links.map((link) => ({
+            ...Object.fromEntries(keys.map((key) => [key, (link as Record<string, unknown>)[key] ?? null])),
+            project_id: project,
+          })),
+        );
+        return rows.map(pick);
       } catch (err) {
         if (err instanceof DbError && err.code === '23505') throw new CaptureConflictError();
         throw err;

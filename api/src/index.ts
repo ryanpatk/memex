@@ -14,7 +14,12 @@
  *                                    spaceId?, tagIds?, excerpt?, authorName?, authorHandle? }
  *                                    → created (201) or existing (200, duplicate: true) link.
  *                                    Answers at once; the page is read after the answer and
- *                                    its text lands on the link (content_status pending → done)
+ *                                    its text lands on the link (content_status pending → done).
+ *                                    `savedAt` (ISO) dates a new link; an existing one keeps its date
+ *   POST   /api/capture/batch      { items: [capture body + position?], run?: { startedAt?, orderBase? } }
+ *                                    → { inserted, skipped, errors, results, run }: a resync from the
+ *                                    extension, at most 25 items, deduped, one insert, no page reads
+ *                                    behind it (core capture/batch.ts, docs/extension-sync.md)
  *   DELETE /api/links/:id          undo a capture
  *   POST   /api/links/:id/spaces   { spaceId } → file a saved link into a space
  *   GET    /api/lookup?url=        { found: false } or { found: true, link } — the saved
@@ -37,11 +42,19 @@
  * Storage is PostgREST with a service-role key, always through `userScope`
  * (src/db.ts). When the database moves, only this worker changes.
  */
-import { CaptureError, createCaptureService, createLinkEnricher, isUuid, parseCaptureInput } from '../../packages/core/src/capture';
+import {
+  captureBatch,
+  CaptureError,
+  createCaptureService,
+  createLinkEnricher,
+  isUuid,
+  parseCaptureBatch,
+  parseCaptureInput,
+} from '../../packages/core/src/capture';
 import { handleAgentTokens } from './agentTokens';
 import { handleDeckShares } from './deckShares';
 import { createDb, userScope, type Db, type DbEnv } from './db';
-import { BodyTooLargeError, clientIp, overLimit, readBodyLimited, type RateLimiter } from './limits';
+import { BodyTooLargeError, clientIp, MAX_BATCH_BODY_BYTES, overLimit, readBodyLimited, type RateLimiter } from './limits';
 import { handleMcp } from './mcp/handler';
 import { handlePublicDeck, SHARE_PATH_RE, shareTooMany } from './publicDeck';
 import { scrapeContent } from './scraper';
@@ -113,8 +126,8 @@ async function authenticate(request: Request, db: Db, ctx: ExecutionContext): Pr
   return row;
 }
 
-async function readJson(request: Request): Promise<unknown> {
-  const text = await readBodyLimited(request); // BodyTooLargeError → 413
+async function readJson(request: Request, maxBytes?: number): Promise<unknown> {
+  const text = await readBodyLimited(request, maxBytes); // BodyTooLargeError → 413
   try {
     return JSON.parse(text);
   } catch {
@@ -196,6 +209,17 @@ export default {
         if (!parsed.ok) return error(parsed.error, 400);
         const result = await capture.capture(parsed.value);
         return ok(result, result.duplicate ? 200 : 201);
+      }
+
+      if (request.method === 'POST' && pathname === '/api/capture/batch') {
+        // A resync: never reads pages behind the answer (no ctx.waitUntil per
+        // item), so a batch stays within a Workers Free request's budget.
+        const parsed = parseCaptureBatch(await readJson(request, MAX_BATCH_BODY_BYTES), {
+          defaultCapturedBy: 'resync',
+          allowedCapturedBy: ['resync', 'extension'],
+        });
+        if (!parsed.ok) return error(parsed.error, 400);
+        return ok(await captureBatch(store, parsed.value));
       }
 
       const linkSpaces = pathname.match(/^\/api\/links\/([^/]+)\/spaces$/);

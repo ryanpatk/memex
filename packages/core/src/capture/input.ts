@@ -7,12 +7,21 @@ import { decodeHtmlEntities } from '../entities';
 import { capExcerpt, normalizeHandle, POST_EXCERPT_MAX } from '../linkContent';
 import type { SourceKey } from '../sources';
 import { identifySource, isValidSourceId, type PlatformKey } from './identify';
+import { parseSavedAt } from './savedAt';
 
-export type CaptureList = 'bookmarked' | 'saved' | 'liked';
+/**
+ * Which of your lists on the source held it: bookmarked · saved · liked, or a
+ * named list there (`board:<name>`, a Pinterest board).
+ */
+export type CaptureList = 'bookmarked' | 'saved' | 'liked' | `board:${string}`;
 export type CapturedBy = 'app' | 'extension' | 'resync' | 'share' | 'api' | 'agent';
 
 export const SOURCE_KEYS: readonly SourceKey[] = ['x', 'pinterest', 'youtube', 'web'];
 export const CAPTURE_LISTS: readonly CaptureList[] = ['bookmarked', 'saved', 'liked'];
+/** A named list on the source: `board:` and 1–100 characters, no control characters. */
+const NAMED_LIST_RE = /^board:\P{Cc}{1,100}$/u;
+/** At most this many lists on one capture. */
+const MAX_LISTS = 8;
 export const CAPTURED_BY: readonly CapturedBy[] = ['app', 'extension', 'resync', 'share', 'api', 'agent'];
 
 export const LIMITS = {
@@ -32,7 +41,16 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID_RE.test(value);
 
 const isSourceKey = (value: unknown): value is SourceKey => SOURCE_KEYS.includes(value as SourceKey);
-const isList = (value: unknown): value is CaptureList => CAPTURE_LISTS.includes(value as CaptureList);
+export const isCaptureList = (value: unknown): value is CaptureList =>
+  CAPTURE_LISTS.includes(value as CaptureList) || (typeof value === 'string' && NAMED_LIST_RE.test(value) && value.trim() === value);
+const isList = isCaptureList;
+
+/** `board:<name>` for a Pinterest board's name (whitespace folded, capped), or null. */
+export const boardList = (name: unknown): CaptureList | null => {
+  if (typeof name !== 'string') return null;
+  const clean = decodeHtmlEntities(name).replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 100).trim();
+  return clean ? `board:${clean}` : null;
+};
 
 /** An http(s) URL with no whitespace, within the length limit; else null. */
 export function httpUrl(value: unknown): string | null {
@@ -93,6 +111,11 @@ export interface CaptureInput {
   /** Who wrote it, when the client could see that: a display name and an X-style handle (no @). */
   authorName?: string | null;
   authorHandle?: string | null;
+  /**
+   * When the person saved it on the platform (ISO, validated by savedAt.ts).
+   * A new link takes it as `created_at`; an existing link keeps its own.
+   */
+  savedAt?: string | null;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -104,6 +127,8 @@ export interface ParseCaptureOptions {
   allowedCapturedBy?: readonly CapturedBy[];
   /** Client name to use when the body has none (e.g. the MCP client's name). */
   defaultClient?: string | null;
+  /** The clock `savedAt` is checked against (tests). */
+  now?: number;
 }
 
 const text = (value: unknown, max: number): string | null => {
@@ -154,9 +179,13 @@ export function parseCaptureInput(body: unknown, options: ParseCaptureOptions): 
   const listValues = b.lists ?? (b.list != null ? [b.list] : []);
   if (!Array.isArray(listValues)) return fail('lists must be an array');
   for (const l of listValues) {
-    if (!isList(l)) return fail(`Unknown list "${String(l)}" (bookmarked · saved · liked)`);
+    if (!isList(l)) return fail(`Unknown list "${String(l).slice(0, 40)}" (bookmarked · saved · liked · board:<name>)`);
     lists.add(l);
   }
+  if (lists.size > MAX_LISTS) return fail(`At most ${MAX_LISTS} lists`);
+
+  const savedAt = parseSavedAt(b.savedAt, options.now);
+  if (!savedAt.ok) return fail(savedAt.error);
 
   const allowed = options.allowedCapturedBy ?? [];
   let capturedBy: CapturedBy = legacyCapturedBy && allowed.includes(legacyCapturedBy) ? legacyCapturedBy : options.defaultCapturedBy;
@@ -214,6 +243,7 @@ export function parseCaptureInput(body: unknown, options: ParseCaptureOptions): 
       excerpt: capExcerpt(b.excerpt, LIMITS.excerpt) || null,
       authorName,
       authorHandle,
+      savedAt: savedAt.value,
     },
   };
 }

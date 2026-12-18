@@ -17,8 +17,8 @@ export async function updateBadge(): Promise<void> {
   await browser.action.setBadgeBackgroundColor({ color: authProblem ? CORAL : GREY });
   await browser.action.setTitle({
     title: queue.length
-      ? `Save to memex — ${queue.length} waiting to sync${authProblem ? ' (check your access token)' : ''}`
-      : 'Save to memex',
+      ? `Save to HyperGarden — ${queue.length} waiting to sync${authProblem ? ' (check your access token)' : ''}`
+      : 'Save to HyperGarden',
   });
 }
 

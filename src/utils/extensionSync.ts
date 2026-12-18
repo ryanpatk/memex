@@ -1,0 +1,91 @@
+/*
+ * What the Sync sheet shows, from what the extension said over
+ * hypergarden-sync-v1 (core sync/protocol.ts, docs/extension-sync.md). Pure:
+ * the window and the extension are in src/data/extensionSync.ts.
+ */
+import type { LastSync, StoppedReason, SyncExtensionMessage, SyncProgress, SyncSource } from '@memex/core';
+
+/** detecting: asked, no answer yet · absent: no answer (no extension, a phone) · unconfigured: no access token in it · ready. */
+export type Presence = 'detecting' | 'absent' | 'unconfigured' | 'ready';
+
+export interface SyncState {
+  presence: Presence;
+  version: string | null;
+  /** The run in progress, or the last one this page saw finish. */
+  runs: Partial<Record<SyncSource, SyncProgress>>;
+  last: Partial<Record<SyncSource, LastSync>>;
+}
+
+export const INITIAL_SYNC_STATE: SyncState = { presence: 'detecting', version: null, runs: {}, last: {} };
+
+export type SyncEvent = { type: 'message'; message: SyncExtensionMessage } | { type: 'timeout' } | { type: 'ping' };
+
+const FINAL = new Set(['done', 'stopped', 'error']);
+export const isRunning = (p: SyncProgress | undefined): boolean => !!p && !FINAL.has(p.phase);
+
+export function reduceSync(state: SyncState, event: SyncEvent): SyncState {
+  if (event.type === 'ping') return state.presence === 'absent' ? { ...state, presence: 'detecting' } : state;
+  if (event.type === 'timeout') return state.presence === 'detecting' ? { ...state, presence: 'absent' } : state;
+  const { message } = event;
+  if (message.type === 'PONG') {
+    const runs = { ...state.runs };
+    // A run the page thought was going but the extension no longer has (it restarted) is over.
+    for (const source of Object.keys(runs) as SyncSource[]) {
+      if (isRunning(runs[source]) && message.running?.source !== source) delete runs[source];
+    }
+    if (message.running) runs[message.running.source] = message.running;
+    return { presence: message.configured ? 'ready' : 'unconfigured', version: message.version, runs, last: message.lastSync };
+  }
+  const { source, phase, mode, scanned, inserted, skipped, stoppedReason, error } = message;
+  const progress: SyncProgress = { source, phase, mode, scanned, inserted, skipped, stoppedReason, ...(error ? { error } : {}) };
+  // A "busy" refusal is about the run asked for, not the one going.
+  const runs = { ...state.runs, [progress.source]: progress };
+  const presence = progress.stoppedReason === 'not-configured' ? 'unconfigured' : state.presence === 'detecting' || state.presence === 'absent' ? 'ready' : state.presence;
+  const last = FINAL.has(progress.phase) && progress.stoppedReason !== 'busy' && progress.stoppedReason !== 'not-configured'
+    ? { ...state.last, [progress.source]: { at: new Date().toISOString(), inserted: progress.inserted, skipped: progress.skipped, stoppedReason: progress.stoppedReason } }
+    : state.last;
+  return { ...state, presence, runs, last };
+}
+
+/** The source being synced now, if any. */
+export const runningSource = (state: SyncState): SyncSource | null =>
+  (Object.values(state.runs).find((p) => isRunning(p))?.source as SyncSource | undefined) ?? null;
+
+export type RowStatus = 'disabled' | 'needs-token' | 'ready' | 'syncing' | 'waiting';
+
+/** What a platform's row can do now. */
+export function rowStatus(state: SyncState, source: SyncSource): RowStatus {
+  if (state.presence === 'absent' || state.presence === 'detecting') return 'disabled';
+  if (state.presence === 'unconfigured') return 'needs-token';
+  const running = runningSource(state);
+  if (running === source) return 'syncing';
+  return running ? 'waiting' : 'ready';
+}
+
+const number = new Intl.NumberFormat();
+/** “Scanned 120 · Added 14 · Already saved 106”. */
+export const countsLine = (p: Pick<SyncProgress, 'scanned' | 'inserted' | 'skipped'>) =>
+  `Scanned ${number.format(p.scanned)} · Added ${number.format(p.inserted)} · Already saved ${number.format(p.skipped)}`;
+
+const REASON: Record<StoppedReason, string> = {
+  watermark: 'Caught up: reached what was already saved.',
+  end: 'Reached the end of the list.',
+  cancelled: 'Cancelled.',
+  login: 'Sign in on the site in this browser, then sync again.',
+  'rate-limited': 'The site asked to slow down. Try again in a while.',
+  'not-configured': 'Add your access token in the extension’s settings first.',
+  busy: 'Another sync is running; wait for it to finish.',
+  'no-progress': 'The page stopped loading more. Sync again to carry on.',
+  error: 'Something went wrong.',
+};
+export const reasonLine = (reason: StoppedReason | null, error?: string) => (reason ? `${REASON[reason]}${reason === 'error' && error ? ` ${error}` : ''}` : '');
+
+const PHASE_LINE: Record<SyncProgress['phase'], string> = {
+  starting: 'Starting…',
+  opening: 'Opening the list in a background tab…',
+  scanning: 'Reading…',
+  done: 'Done.',
+  stopped: 'Stopped.',
+  error: 'Stopped.',
+};
+export const phaseLine = (p: SyncProgress) => PHASE_LINE[p.phase];

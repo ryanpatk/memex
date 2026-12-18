@@ -7,6 +7,8 @@ export * from './identify';
 export * from './urlKey';
 export * from './input';
 export * from './service';
+export * from './savedAt';
+export * from './batch';
 export * from './enrich';
 export * from './memoryStore';
 export * from './repositoryStore';

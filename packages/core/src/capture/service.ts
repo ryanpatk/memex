@@ -37,7 +37,16 @@ export interface CapturedLink {
 export type LinkContentUpdate = Partial<LinkContentPatch> &
   Partial<Pick<CapturedLink, 'title' | 'description' | 'favicon_url' | 'preview_image_url'>>;
 
-export type NewCapturedLink = Omit<CapturedLink, 'id' | 'created_at'>;
+/**
+ * A row to insert. `created_at` / `updated_at` are set only when the client
+ * said when it was saved (`savedAt`) or a resync orders undated rows; the
+ * database's default (now) applies otherwise. `order_index` is set by a batch.
+ */
+export type NewCapturedLink = Omit<CapturedLink, 'id' | 'created_at'> & {
+  created_at?: string;
+  updated_at?: string;
+  order_index?: number;
+};
 
 /** How to find "the same thing" as a URL. Stores may over-fetch; the service re-checks. */
 export interface LinkMatch {
@@ -92,6 +101,18 @@ export interface CaptureStore {
   getLink(linkId: string): Promise<CapturedLink | null>;
   /** Write a read's result. Only the fields given change. */
   updateContent(linkId: string, update: LinkContentUpdate): Promise<void>;
+
+  /*
+   * Batch writes (capture/batch.ts). Optional: a store without them is called
+   * once per item instead. memex-api has them so a resync of 25 items stays a
+   * handful of subrequests.
+   */
+  /** Candidates for many matches at once (over-fetching is fine; the caller re-checks). */
+  findCandidatesMany?(matches: LinkMatch[]): Promise<CapturedLink[]>;
+  /** The smallest order_index in use (the top of the stack); 1 when there are no links. */
+  topOrderIndex?(): Promise<number>;
+  /** Insert rows in one write, each with its own order_index. Throws CaptureConflictError if any row hits the unique index. */
+  insertLinks?(links: NewCapturedLink[]): Promise<CapturedLink[]>;
 }
 
 /** What the client already knew about the saved thing; sent to the scraper as `known`. */
@@ -283,6 +304,8 @@ export function createCaptureService(store: CaptureStore, options: CaptureServic
           captured_client: input.client,
           url_key: match.urlKey,
           ...content,
+          // When it was saved on the platform: the link sits at that date in every sort.
+          ...(input.savedAt ? { created_at: input.savedAt, updated_at: input.savedAt } : {}),
         });
       } catch (err) {
         // Two captures of one item raced; the other one won.

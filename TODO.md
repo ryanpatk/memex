@@ -8,6 +8,16 @@ Working checklist to keep memex moving. Updated 2026-12-17 (live preview, To-Rea
 - [x] **To-Read data layer.** `to_read_at` / `read_at`, migration `20261217120000_add_to_read.sql` (additive, not applied). `useToRead`, `addToRead`, `removeFromRead`, `markLinkRead`, `toggleToRead`. `docs/to-read.md`.
 - [ ] **The owner:** apply the migration when you want To-Read to persist (backup first; it is not applied from this branch). The list UI is Hypergarden's To-Read view (below).
 
+## 🔄 Extension sync (built 2026-12-18 on `feat/extension-sync`, not merged or deployed)
+
+What it is and every default: `docs/extension-sync.md`, `docs/DECISIONS.md` → “Extension sync”.
+
+- [x] `POST /api/capture/batch` (25 items, deduped, one insert, no scraper fan-out); `savedAt` on `/api/capture` and the batch.
+- [x] `hypergarden-sync-v1` bridge; X, Pinterest and YouTube walkers in the extension; Settings → Sync in the app; Everything refreshes as items arrive.
+- [x] Tests: `savedAt`, X Snowflake dates, the batch route (dedupe, cap, `resync`, no fan-out), the walkers' parsers, the bridge messages and the sheet's states.
+- [ ] **The owner:** review, then merge and deploy memex-api and the web app (no migration). Reload the extension (it is called HyperGarden now) and test each platform live (`docs/extension-sync.md` §8). The walkers were built against invented answers shaped like each platform's; only a live run confirms the shapes and how each site pages in a background tab.
+- [ ] **Known limits:** a Pinterest pin saved live and later synced can appear twice (different pin ids); YouTube likes have no liked date.
+
 ## 📝 Link content (Milestone B1, built 2026-12-13)
 
 ## 📝 Link content (Milestone B1, built 2026-12-13)

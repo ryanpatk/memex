@@ -23,11 +23,11 @@ const STYLE = `
 `;
 
 const COPY: Record<CaptureResult['status'], { text: string; dot: string }> = {
-  saved: { text: 'Saved to memex', dot: '#00c500' },
-  duplicate: { text: 'Already in memex', dot: '#5077ff' },
-  queued: { text: 'memex offline — will save when it’s back', dot: '#ffb020' },
-  setup: { text: 'memex: add your access token in the extension settings', dot: '#ff5a6f' },
-  error: { text: 'Couldn’t save to memex', dot: '#ff5a6f' },
+  saved: { text: 'Saved to HyperGarden', dot: '#00c500' },
+  duplicate: { text: 'Already in HyperGarden', dot: '#5077ff' },
+  queued: { text: 'HyperGarden offline — will save when it’s back', dot: '#ffb020' },
+  setup: { text: 'HyperGarden: add your access token in the extension settings', dot: '#ff5a6f' },
+  error: { text: 'Couldn’t save to HyperGarden', dot: '#ff5a6f' },
 };
 
 let root: ShadowRoot | null = null;

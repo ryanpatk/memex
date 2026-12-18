@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Save to memex</title>
+  <title>Save to HyperGarden</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <main id="app" aria-live="polite">
     <div id="state-setup" class="state" hidden>
       <p class="headline">almost there</p>
-      <p class="detail">memex capture needs your API address and an access token.</p>
+      <p class="detail">The HyperGarden extension needs your API address and an access token.</p>
       <button class="btn btn-primary open-options" type="button">Open settings…</button>
     </div>
 
@@ -23,15 +23,15 @@
       <p class="detail" data-field="title"></p>
       <div class="row">
         <button id="undo" class="btn" type="button">Undo</button>
-        <a class="btn open-app" target="_blank" rel="noopener">Open in memex</a>
+        <a class="btn open-app" target="_blank" rel="noopener">Open in HyperGarden</a>
       </div>
     </div>
 
     <div id="state-duplicate" class="state" hidden>
-      <p class="headline duplicate">already in memex</p>
+      <p class="headline duplicate">already in HyperGarden</p>
       <p class="detail" data-field="title"></p>
       <div class="row">
-        <a class="btn open-app" target="_blank" rel="noopener">Open in memex</a>
+        <a class="btn open-app" target="_blank" rel="noopener">Open in HyperGarden</a>
       </div>
     </div>
 

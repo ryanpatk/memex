@@ -85,6 +85,8 @@ export function createRepositoryCaptureStore(repository: Repository, options: Re
           ...(link.excerpt != null ? { excerpt: link.excerpt } : {}),
           ...(link.content_meta != null ? { content_meta: link.content_meta } : {}),
           ...(link.content_status != null ? { content_status: link.content_status } : {}),
+          // When it was saved on the platform (savedAt); the database's now otherwise.
+          ...(link.created_at ? { created_at: link.created_at } : {}),
         });
         return toCapturedLink(row);
       } catch (error) {

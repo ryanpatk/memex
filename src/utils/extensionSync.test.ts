@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { SYNC_PROTOCOL, type SyncExtensionMessage, type SyncProgress } from '@memex/core';
+import { countsLine, INITIAL_SYNC_STATE, reasonLine, reduceSync, rowStatus, type SyncState } from './extensionSync';
+
+const pong = (configured: boolean, running: SyncProgress | null = null): SyncExtensionMessage => ({
+  protocol: SYNC_PROTOCOL,
+  direction: 'to-app',
+  type: 'PONG',
+  id: 'a',
+  version: '0.4.0',
+  configured,
+  running,
+  lastSync: {},
+});
+const progress = (fields: Partial<SyncProgress>): SyncExtensionMessage => ({
+  protocol: SYNC_PROTOCOL,
+  direction: 'to-app',
+  type: 'SYNC_PROGRESS',
+  source: 'x',
+  mode: 'incremental',
+  phase: 'scanning',
+  scanned: 0,
+  inserted: 0,
+  skipped: 0,
+  stoppedReason: null,
+  ...fields,
+});
+const run = (events: Parameters<typeof reduceSync>[1][], from: SyncState = INITIAL_SYNC_STATE) => events.reduce(reduceSync, from);
+
+describe('Sync sheet states', () => {
+  it('extension absent (or a phone): every platform disabled', () => {
+    const state = run([{ type: 'ping' }, { type: 'timeout' }]);
+    expect(state.presence).toBe('absent');
+    expect(rowStatus(state, 'x')).toBe('disabled');
+    expect(rowStatus(INITIAL_SYNC_STATE, 'youtube')).toBe('disabled'); // still asking
+  });
+
+  it('installed without an access token: asks for one', () => {
+    const state = run([{ type: 'ping' }, { type: 'message', message: pong(false) }, { type: 'timeout' }]);
+    expect(state.presence).toBe('unconfigured');
+    expect(rowStatus(state, 'pinterest')).toBe('needs-token');
+  });
+
+  it('connected: ready; syncing one platform makes the others wait', () => {
+    let state = run([{ type: 'ping' }, { type: 'message', message: pong(true) }]);
+    expect(rowStatus(state, 'x')).toBe('ready');
+    state = reduceSync(state, { type: 'message', message: progress({ scanned: 40, inserted: 12, skipped: 28 }) });
+    expect(rowStatus(state, 'x')).toBe('syncing');
+    expect(rowStatus(state, 'youtube')).toBe('waiting');
+    expect(countsLine(state.runs.x!)).toBe('Scanned 40 · Added 12 · Already saved 28');
+  });
+
+  it('a finished run frees the others and becomes the last sync', () => {
+    const state = run([
+      { type: 'message', message: pong(true) },
+      { type: 'message', message: progress({ scanned: 60 }) },
+      { type: 'message', message: progress({ phase: 'done', stoppedReason: 'watermark', scanned: 60, inserted: 3, skipped: 57 }) },
+    ]);
+    expect(rowStatus(state, 'youtube')).toBe('ready');
+    expect(state.last.x).toMatchObject({ inserted: 3, skipped: 57, stoppedReason: 'watermark' });
+    expect(reasonLine('watermark')).toMatch(/Caught up/);
+  });
+
+  it('a run the extension forgot (it restarted) no longer blocks', () => {
+    const state = run([{ type: 'message', message: pong(true) }, { type: 'message', message: progress({}) }, { type: 'message', message: pong(true, null) }]);
+    expect(rowStatus(state, 'pinterest')).toBe('ready');
+  });
+
+  it('a sync refused for want of a token flips to asking for one', () => {
+    const state = run([{ type: 'message', message: pong(true) }, { type: 'message', message: progress({ phase: 'stopped', stoppedReason: 'not-configured' }) }]);
+    expect(state.presence).toBe('unconfigured');
+  });
+});

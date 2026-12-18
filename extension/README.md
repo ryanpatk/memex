@@ -1,6 +1,8 @@
-# memex capture — browser extension
+# memex capture — browser extension (shown as “HyperGarden”)
 
-Saves pages to memex through the memex-api worker. Manifest V3, built with
+Saves pages to memex through the memex-api worker, and syncs what you saved
+earlier on X, Pinterest and YouTube when HyperGarden asks
+([`docs/extension-sync.md`](../docs/extension-sync.md)). Manifest V3, built with
 [WXT](https://wxt.dev) + TypeScript. Chrome first; `npm run build:firefox`
 produces a Firefox build (untested).
 Roadmap and decisions: `docs/browser-extension-plan.md`.
@@ -41,6 +43,19 @@ Roadmap and decisions: `docs/browser-extension-plan.md`.
   rejected, the save waits in a queue and retries with backoff (1 → 60 min,
   12 tries). The toolbar badge shows the count (`!` = token problem). Settings
   lists waiting and failed saves and has **Retry now**.
+
+## Sync (0.4.0)
+
+HyperGarden → Settings → Sync asks the extension (over `hypergarden-sync-v1`,
+`entrypoints/hypergarden.content.ts`, `utils/appBridge.ts`) to walk one of
+your lists in a background tab: X bookmarks (`x.com/i/bookmarks`), your saved
+Pinterest pins (`pinterest.com/<you>/pins/`) or YouTube likes
+(`youtube.com/playlist?list=LL`). `utils/syncListen.ts` (MAIN world) sees the
+page's own list answers, `utils/syncDriver.ts` pages through them at a human
+pace, `utils/syncWalker.ts` sends them to `POST /api/capture/batch` 25 at a
+time and stops at the watermark, the end, a sign-in wall, a 429 or Cancel.
+Parsers: `sources/sync/` (tested in `sources/sync/sync.test.ts`). No new
+permissions.
 
 ## How site watching works
 

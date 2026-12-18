@@ -17,6 +17,7 @@ import AgentTokensSheet from './AgentTokensSheet';
 import ApiTokensSheet from './ApiTokensSheet';
 import ImportSheet from './ImportSheet';
 import IosShortcutSheet from './IosShortcutSheet';
+import SyncSheet from './SyncSheet';
 
 const FONT_OPTIONS: readonly { value: CardsFont; label: string }[] = [
   { value: 'rounded', label: 'Rounded' },
@@ -30,7 +31,8 @@ const swatchLabel = (id: CanvasColorId, label: string) =>
 
 /**
  * Settings (d31): three tiles (Dark mode, Sounds, Font), the background hue
- * swatches, rows into Access tokens and Agent tokens, and the account with
+ * swatches, rows into Access tokens, the iOS Shortcut, Sync (the extension's
+ * platform resync), Import and Agent tokens, and the account with
  * Sign out. Card captions are gone: picture cards always caption below
  * (decision 12).
  */
@@ -45,7 +47,7 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
   const { tokens: apiTokens } = useApiTokens(open);
   const { tokens: agentTokens } = useAgentTokens(open);
   const liveAgents = agentTokens.filter((token) => agentTokenStatus(token) === 'active').length;
-  const [sub, setSub] = useState<'api' | 'agent' | 'shortcut' | 'import' | null>(null);
+  const [sub, setSub] = useState<'api' | 'agent' | 'shortcut' | 'import' | 'sync' | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -120,6 +122,13 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
             <ChevronRight aria-hidden="true" />
           </small>
         </button>
+        <button type="button" className="mc-setrow" onClick={() => setSub('sync')}>
+          Sync
+          <small>
+            <span>X, Pinterest, YouTube</span>
+            <ChevronRight aria-hidden="true" />
+          </small>
+        </button>
         <button type="button" className="mc-setrow" onClick={() => setSub('import')}>
           Import bookmarks
           <small>
@@ -146,6 +155,7 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
       <ApiTokensSheet open={open && sub === 'api'} onClose={() => setSub(null)} />
       <AgentTokensSheet open={open && sub === 'agent'} onClose={() => setSub(null)} />
       <ImportSheet open={open && sub === 'import'} onClose={() => setSub(null)} onDone={onClose} />
+      <SyncSheet open={open && sub === 'sync'} onClose={() => setSub(null)} onShowTokens={() => setSub('api')} />
       <IosShortcutSheet open={open && sub === 'shortcut'} onClose={() => setSub(null)} onShowTokens={() => setSub('api')} />
     </>
   );

@@ -1,0 +1,171 @@
+# Extension sync: X bookmarks, Pinterest pins, YouTube likes
+
+Built 2026-12-18 on `feat/extension-sync`. Not merged, not deployed, no migration needed.
+
+HyperGarden can bring in what you saved on three platforms before the extension was watching: your X bookmarks, your saved Pinterest pins and your liked YouTube videos. You start it from the web app (Settings → Sync). The browser extension does the reading, in a background tab in your own signed-in browser, and sends what it reads to memex-api in batches. Nothing logs in on your behalf and no platform API key exists anywhere.
+
+```
+HyperGarden tab ──postMessage── hypergarden.content (extension) ──port── background
+   (Settings → Sync)            hypergarden-sync-v1                       │  syncWalker
+                                                                          │  opens a background tab
+                                     sync-listen (MAIN) ◀─ page's own list answers
+                                     sync-driver (isolated) ── pages ──▶ background
+                                                                          │  25 at a time
+                                                                          ▼
+                                                     memex-api POST /api/capture/batch
+```
+
+## 1. Bridge protocol: `hypergarden-sync-v1`
+
+The app and the extension talk with `window.postMessage` on the app's own page. The extension's content script (`extension/entrypoints/hypergarden.content.ts`, `utils/appBridge.ts`) runs on exactly these origins:
+
+- `https://memoryextension.app/*`
+- `https://memex.joyfulsystems.workers.dev/*`
+- `http://localhost/*` (Chrome match patterns cover every port)
+
+Every message is an object with `protocol: 'hypergarden-sync-v1'` and a `direction` (`to-extension` or `to-app`), so neither side reads its own messages. Both sides accept a message only if `event.source === window` and `event.origin === location.origin`, and only after checking every field (`packages/core/src/sync/protocol.ts`: `parseAppMessage`, `parseExtensionMessage`). The background checks once more, and only accepts a bridge port whose sender URL is one of the origins above.
+
+| Message | Direction | Fields |
+| --- | --- | --- |
+| `PING` | app → ext | `id` (1–64 of `A-Za-z0-9_-`) |
+| `PONG` | ext → app | `id` (the PING's), `version`, `configured` (an access token is set), `running` (a `SyncProgress` or null), `lastSync` (per source: `at`, `inserted`, `skipped`, `stoppedReason`) |
+| `START_SYNC` | app → ext | `id`, `source`: `x` · `pinterest` · `youtube`, `mode`: `incremental` (default) · `full` |
+| `CANCEL_SYNC` | app → ext | `id`, `source` |
+| `SYNC_PROGRESS` | ext → app | `source`, `mode`, `phase`: `starting` · `opening` · `scanning` · `done` · `stopped` · `error`, `scanned`, `inserted`, `skipped`, `stoppedReason`, `error?` (≤ 300 characters) |
+
+`stoppedReason` is null while a run goes, then one of: `watermark` (caught up), `end` (end of the list), `cancelled`, `login` (the site wants you to sign in), `rate-limited` (the site answered 429), `not-configured` (no access token), `busy` (another sync is running), `no-progress` (the page stopped giving items, or an hour passed), `error`.
+
+The app decides the extension is absent when no `PONG` comes within 1.5 seconds. It pings again whenever the Sync sheet opens and whenever the window regains focus (so installing the extension or pasting a token shows without a reload). On a phone it doesn't ask: syncing needs a desktop browser.
+
+One run at a time. A `START_SYNC` while another runs answers `SYNC_PROGRESS` for the asked-for source with `phase: stopped`, `stoppedReason: busy`, and leaves the running one alone.
+
+## 2. Batch resync API: `POST /api/capture/batch`
+
+memex-api, same `Authorization: Bearer mx_…` access token as `POST /api/capture`, same per-token rate limit (120 a minute). Code: `api/src/index.ts`, `packages/core/src/capture/batch.ts`, the batched store methods in `api/src/store.ts`.
+
+Request (at most 256 KB):
+
+```jsonc
+{
+  "items": [                       // 1–25 items
+    {
+      "url": "https://x.com/lee_sample/status/1768570382714949639",
+      "source": "x", "sourceId": "1768570382714949639",
+      "lists": ["bookmarked"],     // or ["saved", "board:Kitchen ideas"], ["liked"]
+      "title": "…", "description": "…", "image": "https://…",
+      "excerpt": "…", "authorName": "…", "authorHandle": "…",
+      "savedAt": "2024-03-15T09:30:12.345Z",  // optional, see §4
+      "position": 0,               // place in this run's walk, 0 = newest; defaults to the index
+      "capturedBy": "resync",      // the default; "extension" is also allowed
+      "client": "memex-extension/0.4.0"
+    }
+  ],
+  "run": { "startedAt": "2026-12-18T12:00:00.000Z", "orderBase": -100001 }  // omitted on a run's first batch
+}
+```
+
+Each item is validated exactly like `POST /api/capture` (the URL decides the platform and id; a `source` / `sourceId` must agree with it), plus `savedAt` (§4) and `position` (an integer, 0–99,999). `spaceId` and `tagIds` are refused in a batch: a resync never files. A bad item fails alone; the envelope failing (not an object, `items` empty or over 25, a bad `run.orderBase`) is a 400 for the whole request.
+
+Answer (200):
+
+```jsonc
+{ "success": true, "data": {
+  "inserted": 1, "skipped": 1, "errors": 1,
+  "results": [
+    { "index": 0, "status": "inserted", "id": "…", "url": "…" },
+    { "index": 1, "status": "skipped",  "id": "…", "url": "…", "listsAdded": ["bookmarked"] },
+    { "index": 2, "status": "error",    "error": "savedAt is in the future" }
+  ],
+  "run": { "startedAt": "2026-12-18T12:00:00.000Z", "orderBase": -100001 }  // echo on the next batch
+} }
+```
+
+**Dedupe.** An item is `skipped` when the same thing is saved already, by the same rules as a single capture: `(user_id, source, source_id)`, then the normalized page key `url_key`, then older rows' URL spellings and id fragments (`linkMatchFor` / `pickMatch` in `capture/service.ts`). A repeat inside one batch is skipped too. A skipped link is left exactly as it is (title, description, excerpt, picture, `created_at`, everything the person edited); the only change is a list it now belongs to, added to `lists`. If two writers race on the unique index, the batch insert falls back to row by row and the loser reports the winner as `skipped`.
+
+**What a new row gets.** The platform's own `title`, `description`, `image` (`preview_image_url`), `excerpt` with `authorName` / `authorHandle` (in `content_meta`, source `extension`, `content_status: done`), `lists`, `source`, `source_id`, `url_key`, `captured_by: 'resync'`, `captured_client`. An item with no text gets no content columns: `content_status` stays NULL (never fetched), which is the truth.
+
+**No scraper fan-out.** The batch route never calls `ctx.waitUntil` per item and never calls memex-scraper. Cards render from the platform's metadata straight away. (A later Milestone B2 backfill can read the pages of rows whose `content_status` is NULL.)
+
+**Workers Free budget.** A batch of 25 is a fixed handful of subrequests: the token lookup and its `last_used_at` write, one to four candidate reads (the 25 matches' filters packed into `or=(…)` filters of at most 4,500 characters each, so no URL passes ~7 KB), the hidden Library project, the top of the stack, one bulk INSERT, and one PATCH per already-saved item that joined a new list (at most 25, usually none). The test in `api/src/batch.test.ts` holds it to ten for 25 new items. CPU is JSON parsing and validation of 25 small objects, well under 10 ms. No Queues, no cron.
+
+**Order.** Rows are inserted newest first. `order_index` (the manual order): the first batch of a run reserves room under the current top of the stack, `orderBase = top − 1 − 100,000`, and each row takes `orderBase + position`, so every batch of a run lands in walk order above everything saved before, and later saves still go on top. `created_at` / `updated_at`: §4.
+
+## 3. Watermark: `incremental` vs `full`
+
+A walk goes newest first. In `incremental` mode (the default) the extension stops when it has met **20 items in a row** that were already saved (`skipped`), counted across batches (`packages/core/src/sync/watermark.ts`, `WATERMARK_RUN`). A new item resets the count; an `error` neither adds nor resets. Everything older than a run of 20 known items was synced (or saved by the live watcher) before, so a weekly sync reads one or two pages and stops. Once the watermark is met, items read but not yet sent are dropped.
+
+`full` (the Sync sheet's Full backfill switch) never stops at the watermark: it walks to the end of the list. Use it the first time, or to fill a gap; nothing is saved twice either way.
+
+Other stops: the end of the list (whatever was read is sent first), Cancel, closing the sync tab (both count as `cancelled`; queued items are dropped), a sign-in page (`login`), a 429 from the platform (`rate-limited`; the walker never retries a platform's 429), three 20-second stalls with nothing new or 90 seconds with nothing from the tab (`no-progress`), an hour in all, or memex-api failing (after three retries 5, 15 and 30 seconds apart for 5xx and 429; a 401 stops at once). One run walks at most 20,000 items.
+
+## 4. Original saved dates
+
+`savedAt` is an optional ISO 8601 date-time on `POST /api/capture` and on each batch item (`packages/core/src/capture/savedAt.ts`). It must have a time zone, be a real calendar date, be no more than **5 minutes** in the future (clock skew), and be no earlier than **2005-01-01T00:00:00.000Z**; otherwise that item is refused with the reason. It is stored in UTC.
+
+- On a **new** link, `created_at = updated_at = savedAt`, so the link sits at the date you saved it in every sort (Everything's default sort is by `updated_at`; “Saved” sorts by `created_at`).
+- On a link **already saved**, nothing changes: `created_at` and every field the person edited are never overwritten, by the single route or the batch.
+
+### X bookmarks: exact bookmark time
+
+The walker reads X's `Bookmarks` GraphQL answers (`data.bookmark_timeline_v2.timeline.instructions[].entries[]`). Each post entry has a `sortIndex`, a Snowflake id X mints when you bookmark the post; the walker decodes it:
+
+```
+ms since 1970 (UTC) = (BigInt(sortIndex) >> 22n) + 1288834974657n
+```
+
+(`packages/core/src/sync/snowflake.ts`, `xBookmarkTime`). That is the **bookmark's** time, to the millisecond; it is not the post's `created_at` (`legacy.created_at`), which the walker never uses as a saved date. `savedAt` is omitted (never guessed) when `sortIndex` is missing, isn't a 64-bit Snowflake, equals the post's own id, decodes to a time **before the post was written** (a bookmark can't predate its post), is before X's epoch, or is more than 5 minutes in the future.
+
+What can't be checked here: the shape above is read from X's web app as of 2026 with invented fixtures; X can change it at any time, and a run where every `sortIndex` fails these checks simply saves posts undated.
+
+### Pinterest saved pins: the save's date and board
+
+The walker opens `https://www.pinterest.com/`, reads your username (the page's own JSON, else the header's profile link) and goes to `https://www.pinterest.com/<you>/pins/`, the list of every pin you saved, newest first. It reads the first page from the JSON the server put in the HTML (`<script id="__PWS_INITIAL_PROPS__">` or `__PWS_DATA__`, `initialReduxState.pins`) and later pages from Pinterest's own resource answers (`/resource/UserPinsResource/get/`, also `BoardFeedResource`), `resource_response.data` with `resource_response.bookmark` as the cursor (`-end-` ends the list).
+
+When you save a pin, Pinterest makes a new pin object that is yours; its `created_at` (for example `Thu, 05 Mar 2020 18:21:33 +0000`) is when you saved it, and its `board.name` is the board you saved it to. The walker sends `created_at` as `savedAt` and the board as a named list, `lists: ["saved", "board:<name>"]` (`board:` plus 1–100 characters; `links.lists` is `TEXT[]` with no constraint, so no migration). Pins whose `pinner` isn't you, promoted pins and anything that isn't a pin are dropped; a `created_at` that isn't a real date (or is before 2010 or in the future) leaves `savedAt` out.
+
+Known limit: the walker saves your saved pin (its own id, `pinterest.com/pin/<your pin id>/`). The live watcher saves the pin you clicked Save on (the original's id). The two ids differ, so a pin saved live and then synced can appear twice. Not fixed here: Pinterest's answer doesn't reliably carry the original's id.
+
+### YouTube liked videos: exact order, no date
+
+The walker opens `https://www.youtube.com/playlist?list=LL` and reads `ytInitialData` (first page) and the `youtubei/v1/browse` continuations (`playlistVideoRenderer`, or the newer `lockupViewModel`): video id, title, channel (`authorName`), length and the thumbnail. In the shapes this was built against, neither answer has a liked-at or added-at time: a liked-videos entry carries the video's own data (title, channel, length, upload info) and its index, nothing about when you liked it. If a live run ever shows such a field, reading it is a one-line change in `extension/sources/sync/youtube.ts`. So:
+
+- **No `savedAt` is sent.** No date is invented from the video's upload date or anything else.
+- **Order is exact.** Each like's `position` is its place in the list (0 = most recent like). `order_index = orderBase + position`, and its `created_at` (= `updated_at`) is the run's start time minus `position` milliseconds. The dates are the time HyperGarden synced the likes (all within a few seconds of the sync), spaced one millisecond apart so every sort shows them in the order you liked them, across every batch of the run.
+- The Sync sheet says so: “YouTube doesn’t say when you liked a video, so likes keep their exact order and are dated when they sync.”
+
+## 5. The walkers (extension)
+
+Three walkers share one pattern (`extension/utils/syncWalker.ts`, `syncDriver.ts`, `syncListen.ts`; parsers in `extension/sources/sync/`):
+
+1. **Tab.** The background opens the list in a new background tab (`active: false`), or reuses a tab already on X's bookmarks or the liked playlist (reloads it, and leaves it open after). A tab it opened is closed when the run ends.
+2. **Listen.** A MAIN-world content script on those pages wraps `fetch` / `XMLHttpRequest` and keeps the page's own list answers (X `…/Bookmarks`, Pinterest `…Resource/get/`, YouTube `youtubei/v1/browse` on the LL playlist). It stays idle, holding at most six answers in memory, unless the isolated driver turns it on, and the driver only does that in the tab the background says is the run's own.
+3. **Page.** For each answer the driver parses a page (items newest first, the next cursor, whether it was the last) and hands it to the background. Then it waits 2.5–4.5 seconds (random) and asks for the next page: the page's own last request with the new cursor (X's `variables.cursor`, Pinterest's `options.bookmarks`, YouTube's `continuation`, with the page's own headers), or, if there is no such request yet, a gentle scroll to the bottom so the page asks itself. A cursor the page already requested is not asked for twice.
+4. **Send.** The background dedupes by item id within the run, numbers items in walk order (`position`), posts 25 at a time (one request in flight), applies the answer to the watermark, and broadcasts `SYNC_PROGRESS`.
+5. **Stop.** Watermark, end, Cancel, sign-in redirects (X's `/i/flow/login`, Pinterest's `/login`, `accounts.google.com`), a 401/403/429 on the list request, stalls (§3).
+
+Permissions are unchanged: `activeTab`, `storage`, `alarms`, `contextMenus`, `tabs`, and the hosts the live watchers already had. The bridge's content script on HyperGarden's origins needs no host permission. No `scripting`, no `webRequest`.
+
+Trust: the page a walker reads could post fake “answers” into its own window. They can only become captures of x.com / pinterest.com / youtube.com items with valid ids (the server re-derives every id from the URL), in the signed-in person's own account; the same trust the live watchers already extend to those pages.
+
+## 6. The app (HyperGarden)
+
+Settings → **Sync** (`src/components/cards/SyncSheet.tsx`). Three rows, **Sync X bookmarks**, **Sync Pinterest pins**, **Sync YouTube likes** (the button reads Sync; its accessible name is the full action), each with its date fidelity in plain words, its status line (`Scanned · Added · Already saved` while it runs, then the last sync's date and counts, or why it stopped), and Cancel while it runs. A **Full backfill** switch under them. States: looking for the extension; absent or a phone (“Install and sign into the HyperGarden desktop browser extension to sync”, buttons disabled); installed without a token (a prompt and a button to Access tokens); ready; syncing (other rows wait). State logic: `src/utils/extensionSync.ts`; the page's end of the bridge: `src/data/extensionSync.ts`.
+
+The shell keeps listening for progress (`useExtensionSyncListener` in `MemexShell`), so Everything re-reads the links (React Query invalidation of `['links','list']`, at most every 1.5 s) as items arrive, also with the sheet closed. The app never writes during a sync.
+
+## 7. Choices the owner can reverse
+
+- `created_at` **and** `updated_at` take `savedAt` on a new link (so a synced 2021 bookmark sits in 2021 in the default sort, not at the top). Set only `created_at` if synced items should lead Everything instead.
+- Pinterest boards go in `lists` as `board:<name>`.
+- Undated YouTube likes are dated at sync time, 1 ms apart; the alternative is the database's insert time (ties within a batch, and older batches landing above newer ones).
+- The watermark is 20 in a row; a batch is 25 items; the pace is 2.5–4.5 s per page.
+- The extension is now called “HyperGarden” in Chrome (name, toolbar title, menus, toasts, popup and settings); its storage, its `memex-extension/<version>` client name and its default addresses are unchanged, so live capture and saved settings carry over.
+
+## 8. Testing it live
+
+1. `cd extension && npm ci && npm run build`, then in Chrome: `chrome://extensions` → Developer mode → Load unpacked → `extension/.output/chrome-mv3` (or Reload the existing one).
+2. In the extension's settings (right-click its icon → Options) set the memex-api address and an access token (HyperGarden → Settings → Access tokens). For a local API, run `cd api && npm run dev` (port 8788) against a database you can write to; this branch's batch route isn't deployed.
+3. Run the app (`npm run dev`, which serves on localhost, or the deployed app once this merges), sign in, open Settings → Sync. It should say the extension is connected.
+4. Be signed in to X, Pinterest and YouTube in the same browser. Press Sync on one platform; a background tab opens, the counts move, and new cards appear in Everything. Try Cancel, closing the tab, and a second sync (it should stop at the watermark after one or two pages).
+
+The parsers are tested on invented answers shaped like each platform's (`extension/sources/sync/sync.test.ts`); the live shapes, and how each site behaves in a background tab, can only be confirmed this way.
