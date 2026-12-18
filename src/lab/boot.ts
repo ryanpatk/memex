@@ -65,8 +65,12 @@ const wear = () => {
   if (direction === 'speed-combined') for (const [key, value] of Object.entries(combined)) if (value && root.dataset[key] !== value) root.dataset[key] = value;
   if (root.dataset.lab !== direction) root.dataset.lab = direction;
   // The speed explorations dress today's look through its own tokens, not the lab's `--x-*` skin
-  if (direction === 'speed-instrument' || direction === 'speed-combined') root.dataset.themeSpeed = direction.slice('speed-'.length);
-  else if (direction !== 'current' && root.dataset.labSkin === undefined) root.dataset.labSkin = '';
+  // Hypergarden (what Combined became) is every page's look; the other directions are shown without it
+  if (direction !== 'speed-combined' && root.dataset.hg !== undefined) delete root.dataset.hg;
+  if (direction === 'speed-instrument') root.dataset.themeSpeed = 'instrument';
+  else if (direction === 'speed-combined') {
+    if (root.dataset.hg === undefined) root.dataset.hg = '';
+  } else if (direction !== 'current' && root.dataset.labSkin === undefined) root.dataset.labSkin = '';
   if (theme === 'dark' && root.getAttribute('data-theme') !== 'dark') root.setAttribute('data-theme', 'dark');
   if (theme === 'light' && root.hasAttribute('data-theme')) root.removeAttribute('data-theme');
 };

@@ -1,19 +1,20 @@
 /*
- * Combined, over the real app (design/explorations/speed-combined/README.md):
+ * Hypergarden's component skin (design/hypergarden/README.md). It began as the
+ * speed-combined lab (design/explorations/speed-combined/README.md):
  * Instrument Panel's cards, type and hairlines; Terminal-Grade's 4 / 3 / 2 / 1
  * corners; Glass and Light's canvas gradient; one new blue. The tokens do most
  * of it; this file is only what a token can't say. No markup changes and
- * nothing moves to a new place. Worn only by html[data-theme-speed="combined"].
+ * nothing moves to a new place. Worn by html[data-hg], which index.html sets on every page.
  */
 @font-face {
   font-family: 'Geist Mono Variable';
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url('../speed-instrument/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');
+  src: url('../../fonts/geist-mono/geist-mono-latin-wght-normal.woff2') format('woff2');
 }
 
-html:root[data-theme-speed='combined'] {
+html:root[data-hg] {
   /* ---------- Canvas: coloured light in depth (design/explorations/speed-combined/canvas.css) ---------- */
 
   & body {
@@ -268,35 +269,7 @@ html:root[data-theme-speed='combined'] {
     stroke-width: 1.6;
   }
 
-  /* ---------- Wordmark: the Neon Notch placeholder (notch.svg) in the card stack's place ---------- */
-
-  & .memex-wordmark {
-    gap: 9px;
-    font-weight: 640;
-    font-size: 18px;
-    letter-spacing: -0.045em;
-  }
-  /* The box keeps its size, so the word stays put. The drawing is 24px, which
-     makes its bands 3px, and is pulled back by its own margins to start on the
-     box's edge and on whole pixels */
-  & .mc-wm-stack {
-    position: relative;
-    width: 20px;
-    height: 18px;
-    & i {
-      display: none;
-    }
-    &::before {
-      content: '';
-      position: absolute;
-      left: -3.75px;
-      top: -3.25px;
-      width: 24px;
-      height: 24px;
-      background: var(--sc-blue-ink);
-      mask: url('./notch.svg') 0 0 / 100% 100% no-repeat;
-    }
-  }
+  /* ---------- Wordmark: brand.css draws the Hypergarden mark ---------- */
 
   /* ---------- Controls: paper, a hairline, ink ---------- */
 
@@ -699,7 +672,9 @@ html:root[data-theme-speed='combined'] {
     }
     & i {
       margin-left: auto;
-      flex: none;
+      /* Shrinks and clips before it pushes past a narrow card */
+      flex: 0 1 auto;
+      min-width: 0;
       background: transparent;
       color: var(--sc-ink-3);
       opacity: 1;
@@ -789,6 +764,12 @@ html:root[data-theme-speed='combined'] {
   & .mc-card.is-new {
     position: relative;
     animation: sc-in var(--sc-m-large) var(--sc-ease) both;
+  }
+  /* Work mode (compact, dense): a new card is simply there */
+  & .is-work .mc-card.is-new {
+    animation: none;
+  }
+  & .mc-card.is-new {
     &::after {
       content: '';
       position: absolute;
@@ -1450,7 +1431,7 @@ html:root[data-theme-speed='combined'] {
  * values are the --sc-edge tokens (tokens.css); nothing else sets them. Doubled
  * so it outranks the app's own per-view card rules.
  */
-html:root[data-theme-speed='combined'][data-theme-speed][data-theme-speed] {
+html:root[data-hg][data-hg][data-hg] {
   & :is(.mc-card, .mc-deck-item-link, .mc-deck, .mc-builder-panel, .mc-task-row, .memex-list-rows, .memex-table-wrap) {
     border-radius: var(--sc-r-out);
     box-shadow: var(--sc-edge);
@@ -1508,7 +1489,7 @@ html:root[data-theme-speed='combined'][data-theme-speed][data-theme-speed] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:root[data-theme-speed='combined'] {
+  html:root[data-hg] {
     & .mc-sk::after {
       display: none;
     }

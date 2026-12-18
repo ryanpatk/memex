@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { DARK, LIGHT, NEUTRALS, contrast, type Theme } from './tokens';
 
-const css = readFileSync(fileURLToPath(new URL('../../../design/explorations/speed-combined/tokens.css', import.meta.url)), 'utf8');
+const css = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf8');
 const split = css.indexOf("[data-theme='dark'] {");
 const blocks = { Light: css.slice(0, split), Dark: css.slice(split) };
 

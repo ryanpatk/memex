@@ -1,7 +1,8 @@
 import { useState, type MouseEvent } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { CheckSquare, History, Keyboard, LogOut, Settings } from 'lucide-react';
-import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, TASKS_PATH, TIMELINE_PATH } from '../../constants/modules';
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { BookOpen, CheckSquare, History, Keyboard, Layers, LogOut, Settings } from 'lucide-react';
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, SHOW_PARAM, TASKS_PATH, TIMELINE_PATH, parseShow, toggleShow, type Pane } from '../../constants/modules';
+import { BRAND_NAME } from '../../constants/brand';
 import { useInboxSummary } from '../../hooks/useJournal';
 import { useSession } from '../../context/SessionContext';
 import { repository } from '../../data/repository';
@@ -17,16 +18,20 @@ import { useShortcutsKey } from './useShortcutsKey';
 import { useNotNow } from './journal/notNow';
 
 /**
- * The top bar (Milestone A): the wordmark, two words of navigation
- * (Everything · Decks), the gold Pinned button (it opens the launcher of
+ * The top bar: the Hypergarden wordmark, the one layout's switch
+ * (Everything · Decks · To-Read), the Pinned button (it opens the launcher of
  * pinned sites; PinnedButton), the Inbox with its count, and the account
- * button (Timeline, Tasks, Settings, Keys, Sign out). The Journal is
- * Everything's Timeline layout and Tasks left the bar: both are in the
- * account menu and ⌘K, with no count on either. On phones the two words
- * become a bottom tab bar with + beside it.
+ * button (Timeline, Tasks, Settings, Keys, Sign out).
+ *
+ * There is one page, Everything (design/hypergarden/README.md → One layout).
+ * Everything is a link home; Decks and To-Read are toggles that show or hide a
+ * part of it (`?show=decks,read`): the deck strip, and the reading list in
+ * the canvas. Pressed on a deck's page, they go back to Everything with that
+ * part showing. On phones the three become the bottom tab bar, + beside it.
  */
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
   const { inbox, proposals } = useInboxSummary();
   const { notNow } = useNotNow();
@@ -39,8 +44,27 @@ const CardsTopBar = () => {
   useShortcutsKey(() => setKeysOpen(true));
 
   const name = userDisplayName(user);
-  const everythingActive = pathname === EVERYTHING_PATH;
-  const decksActive = pathname === DECKS_PATH || pathname.startsWith(`${DECKS_PATH}/`);
+  const onEverything = pathname === EVERYTHING_PATH;
+  const onDeck = pathname.startsWith(`${DECKS_PATH}/`);
+  const shown = parseShow(params.get(SHOW_PARAM));
+  const decksShown = (onEverything || onDeck) && shown.includes('decks');
+  const readShown = onEverything && shown.includes('read');
+  const everythingActive = onEverything && !readShown;
+
+  /** Shows or hides a part of the one layout; off Everything (or a deck, for the strip), it goes there with it showing. */
+  const togglePane = (pane: Pane) => {
+    const here = onEverything || (pane === 'decks' && onDeck);
+    if (!here) {
+      navigate(`${EVERYTHING_PATH}?${SHOW_PARAM}=${pane}`);
+      return;
+    }
+    const next = new URLSearchParams(search);
+    const show = toggleShow(next.get(SHOW_PARAM), pane);
+    if (show) next.set(SHOW_PARAM, show);
+    else next.delete(SHOW_PARAM);
+    const query = next.toString();
+    navigate({ pathname, search: query ? `?${query}` : '' }, { replace: true });
+  };
 
   // Pressing the page you're on takes you back to its top, as a tab bar does;
   // the Journal's is its newest entry. Already there, it drops any filter.
@@ -60,10 +84,10 @@ const CardsTopBar = () => {
 
   return (
     <header className="mc-top">
-      <Link to={EVERYTHING_PATH} className="mc-wm" aria-label="memex, Everything">
+      <Link to={EVERYTHING_PATH} className="mc-wm" aria-label={`${BRAND_NAME}, Everything`}>
         <Wordmark />
       </Link>
-      <nav className="mc-seg" aria-label="Main">
+      <nav className="mc-seg hg-switch" aria-label="Main">
         <NavLink
           to={EVERYTHING_PATH}
           className={everythingActive ? 'is-on' : ''}
@@ -72,14 +96,15 @@ const CardsTopBar = () => {
         >
           Everything
         </NavLink>
-        <NavLink
-          to={DECKS_PATH}
-          className={decksActive ? 'is-on' : ''}
-          aria-current={decksActive ? 'page' : undefined}
-          onClick={toTopIfHere(DECKS_PATH)}
-        >
-          Decks
-        </NavLink>
+        <button type="button" className={`hg-switch-toggle${decksShown ? ' is-on' : ''}`} aria-pressed={decksShown} onClick={() => togglePane('decks')}>
+          <Layers aria-hidden="true" />
+          <span>Decks</span>
+        </button>
+        {/* No count of what's waiting: a reading list is not an unread pile (VISION.md → Humane by default) */}
+        <button type="button" className={`hg-switch-toggle${readShown ? ' is-on' : ''}`} aria-pressed={readShown} onClick={() => togglePane('read')}>
+          <BookOpen aria-hidden="true" />
+          <span>To-Read</span>
+        </button>
       </nav>
       <div className="mc-top-right">
         <PinnedButton />

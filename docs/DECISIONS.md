@@ -8,6 +8,19 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-17 · Hypergarden: the rebrand, one layout and To-Read
+
+memex becomes **Hypergarden** (a hyperlink, hypertext garden), in one look grown from the speed-combined lab: royal blue on cool e-ink paper, Inter and Geist Mono, 4/3/2/1 corners, one card edge. The whole design: [`design/hypergarden/README.md`](../design/hypergarden/README.md). Status: *default* (built on `hypergarden/opus-lead`, not deployed).
+
+1. **The name changes where people read it, nowhere else.** Package names, storage keys, API paths, the domain and `wrangler.jsonc` keep `memex`. The iOS Shortcut keeps its installed name, “Save to memex”.
+2. **One layout.** The Decks page is retired: the top bar is Everything · Decks · To-Read, where Decks and To-Read are toggles that show part of Everything (`?show=decks,read`). `/decks` redirects to `/everything?show=decks`; `/decks/:id` stays a deck's page with the strip above it.
+3. **To-Read without a migration.** A link is on the reading list when `links.lists` holds `to-read` (and `read` once read), core `toRead.ts`. No count of what's waiting outside the list (Humane by default).
+4. **The e-ink transition.** A hard layout snap, then a ~140ms stepped settle; never an animated size or position.
+
+**Supersedes** “Keep the Memory Cards look” in `AGENTS.md` §2 for this branch: Hypergarden is the look; the label strip, pills and dots still carry a space's or deck's colour, and the no-colour-edge rule stands.
+
+---
+
 ## 2026-12-13 · Milestone B1: link content
 
 A card says what was saved. A post's words (X) or the start of a page's readable text is fetched once, in the background after the save, kept on the link (`excerpt`, `content_meta`, `content_status`, `content_fetched_at`), shown on the card and searched. Saves stay instant. The whole model: [`link-content.md`](link-content.md).

@@ -15,8 +15,9 @@
  *     added by hand, Freeze (Hand-picked · N cards) and its Undo
  *   - each write shows within 50ms on a slow network, reaches the server
  *     once, and fetches no list again
- *   - a desktop and a phone both land on Everything; the phone's Decks tab
- *     and deck page (with Back); the Decks filter; ⌘K finds a deck
+ *   - a desktop and a phone both land on Everything; the Decks toggle shows
+ *     the deck strip, a deck opens as its page (with Back); the strip's
+ *     filter; ⌘K finds a deck
  *   - a share link: made in the app, the public page works with no session,
  *     then Revoke makes it “This link isn't available.”
  *
@@ -182,13 +183,13 @@ await section('landing', async () => {
   await phone(true);
   await open('/home', `location.pathname !== '/home'`);
   check('A phone opens on Everything too', (await chrome.evaluate('location.pathname')) === '/everything', await chrome.evaluate('location.pathname'));
-  await press(`$has('.mc-seg a', 'Decks').click()`, `location.pathname === '/decks' && $deck(${JSON.stringify(DECK.name)})`);
-  check('The phone’s Decks tab lists decks', await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length >= 3`));
+  await press(`$has('.mc-seg button', 'Decks').click()`, `location.pathname === '/everything' && document.querySelector('.hg-deck-strip') && $deck(${JSON.stringify(DECK.name)})`);
+  check('The phone’s Decks toggle shows the deck strip in Everything', await chrome.evaluate(`document.querySelectorAll('.hg-deck-strip .mc-deck-item').length >= 3 && new URLSearchParams(location.search).get('show') === 'decks'`));
   await press(`$deck(${JSON.stringify(DECK.name)}).querySelector('a').click()`, `document.querySelector('.mc-deck .mc-deck-title')`);
-  check('…and a deck opens as a page of its own, with a way back', await chrome.evaluate(`!document.querySelector('.mc-deck-list') && Boolean($has('.mc-deck-back', 'Back')) && $titles().length === 5`));
+  check('…and a deck opens as a page of its own, with a way back', await chrome.evaluate(`Boolean($has('.mc-deck-back', 'Back')) && $titles().length === 5`));
   await shot('phone-deck');
-  await press(`$('.mc-deck-back').click()`, `location.pathname === '/decks' && document.querySelector('.mc-deck-list')`);
-  check('…Back returns to where you came from (Decks)', (await chrome.evaluate('location.pathname')) === '/decks');
+  await press(`$('.mc-deck-back').click()`, `location.pathname === '/everything' && document.querySelector('.hg-deck-strip')`);
+  check('…Back returns to where you came from (Everything, the strip showing)', (await chrome.evaluate('location.pathname')) === '/everything');
   await phone(false);
 });
 
@@ -197,10 +198,10 @@ await section('decks page', async () => {
   check('A deck with a rule says what it follows on its tile', await chrome.evaluate(`/Follows/.test($deck(${JSON.stringify(RULE.name)})?.textContent ?? '')`), await chrome.evaluate(`$deck(${JSON.stringify(RULE.name)})?.textContent`));
   check('…and a hand-picked one says so', await chrome.evaluate(`/Hand-picked/.test($deck(${JSON.stringify(DECK.name)})?.textContent ?? '')`));
   check('The list is by last opened', await chrome.evaluate(`[...document.querySelectorAll('.mc-deck-item-name')][0]?.textContent === ${JSON.stringify(DECK.name)}`), await chrome.evaluate(`[...document.querySelectorAll('.mc-deck-item-name')].map((e) => e.textContent).join(', ')`));
-  await run(`const f = document.querySelector('#mc-decks-filter'); f.focus(); $fill(f, 'morning')`);
-  check('The filter narrows the list as you type', await ready(`document.querySelectorAll('.mc-deck-item').length === 1 && $deck('Morning tabs')`, 3000), await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length`));
-  check('…and it’s in the address', await ready(`new URLSearchParams(location.search).get('q') === 'morning'`, 3000), await chrome.evaluate('location.search'));
-  await run(`$fill(document.querySelector('#mc-decks-filter'), '')`);
+  check('/decks is Everything with the deck strip showing', await chrome.evaluate(`location.pathname === '/everything' && new URLSearchParams(location.search).get('show') === 'decks'`), await chrome.evaluate('location.href'));
+  await run(`const f = document.querySelector('#hg-deck-filter'); f.focus(); $fill(f, 'morning')`);
+  check('The filter narrows the strip as you type', await ready(`document.querySelectorAll('.hg-deck-strip .mc-deck-item').length === 1 && $deck('Morning tabs')`, 3000), await chrome.evaluate(`document.querySelectorAll('.mc-deck-item').length`));
+  await run(`$fill(document.querySelector('#hg-deck-filter'), '')`);
 });
 
 /* ---------- Making and arranging ---------- */
@@ -209,7 +210,7 @@ await section('make', async () => {
   await open('/decks', `$deck(${JSON.stringify(DECK.name)})`);
   await action(
     'New deck',
-    `$('.mc-deck-new').click()`,
+    `$('.hg-strip-new').click()`,
     `$deck('New deck') && document.querySelector('input.mc-deck-name')`,
     { server: () => rows('decks').some((d) => d.name === 'New deck'), table: 'decks' },
   );

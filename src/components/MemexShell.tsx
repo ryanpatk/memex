@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, TASKS_PATH } from '../constants/modules';
+import { pageTitle } from '../constants/brand';
 import GoToPalette from './GoToPalette';
 import ShellNotices from './ShellNotices';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
@@ -44,10 +45,10 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
   }, [pathname]);
 
   useEffect(() => {
-    // The Decks page names itself (the deck that's open); Everything names itself too (Everything or Timeline)
+    // A deck's page names itself (the deck that's open); Everything names itself too (Everything, Timeline or To-Read)
     if (onDecks || pathname === EVERYTHING_PATH) return;
     const name = pathname === TASKS_PATH ? 'Tasks' : pathname === INBOX_PATH ? 'Inbox' : null;
-    document.title = name ? `${name} · memex` : 'memex';
+    document.title = pageTitle(name);
   }, [onDecks, pathname]);
 
   // Memory Cards (x01): a top bar over one scrolling column, no sidebar

@@ -10,7 +10,7 @@
  * One timeline per variant. Reduced motion never shows the pulse.
  */
 
-html:root[data-theme-speed='combined']:is([data-sc-logo='closed'], [data-sc-logo^='pulse']) .mc-wm-stack::before,
+html:root[data-hg][data-sc-logo]:is([data-sc-logo='closed'], [data-sc-logo^='pulse']) .mc-wm-stack::before,
 .sc-mark[data-mark]:not([data-mark='notch']) {
   mask-image: url('./notch-closed.svg');
 }
@@ -57,7 +57,7 @@ html:root[data-theme-speed='combined']:is([data-sc-logo='closed'], [data-sc-logo
   height: 24px;
 }
 
-html:root[data-theme-speed='combined'],
+html:root[data-hg],
 .sc-logo-lit {
   --sc-pulse-tail: #2f7dff;
   --sc-pulse-body: #27c4ff;
@@ -66,7 +66,7 @@ html:root[data-theme-speed='combined'],
   --sc-pulse-heat: 0.4;
   --sc-pulse-glow: #12a5ff;
 }
-html:root[data-theme-speed='combined'][data-theme='dark'],
+html:root[data-hg][data-theme='dark'],
 .sc-logo-lit.is-dark {
   --sc-pulse-tail: #9fc0ff;
   --sc-pulse-body: #9befff;

@@ -6,11 +6,15 @@ import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
 import { saveLink } from '../data/linkSaves';
-import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
+import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, setToRead, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import { openAll } from '../utils/openAll';
 import SaveAsDeck from '../components/decks/SaveAsDeck';
 import DeckPicker from '../components/decks/DeckPicker';
 import DeckBuilderPanel from '../components/decks/DeckBuilderPanel';
+import DeckStrip from '../components/decks/DeckStrip';
+import ToReadView from '../components/toread/ToReadView';
+import { useEinkSettle } from '../utils/eink';
+import { pageTitle } from '../constants/brand';
 import { consumeBackgroundTabTip, readBuilderPreference, resolveBuilderDeck, writeBuilderDeckId, writeBuilderOpen } from '../utils/deckBuilder';
 import EverythingBar from '../components/cards/EverythingBar';
 import TimelineView from '../components/cards/TimelineView';
@@ -40,6 +44,8 @@ import { postDate, shortDate } from '../utils/postDates';
 import NoteEditor from '../components/NoteEditor';
 import { FeedbackToast } from '../components/ui';
 import {
+  isToRead,
+  readingList,
   LinkWithTag,
   NoteWithTags,
   type Profile,
@@ -130,8 +136,12 @@ import {
   FROM_PARAM,
   LINK_PARAM,
   NOTE_PARAM,
+  SHOW_PARAM,
   SHOW_TAGS_UI,
   SORT_PARAM,
+  parseShow,
+  toggleShow,
+  type Pane,
   SOURCE_PARAM,
   SPACE_PARAM,
   VIEW_PARAM,
@@ -557,6 +567,9 @@ const StreamPage = () => {
   // Keep the previous array identity when consecutive keystrokes match the exact
   // same ordered items so cards never re-render or flicker.
   const filteredItems = useStableList(rawFilteredItems);
+  /** The links the search shows, for the To-Read reading list. */
+  const filteredLinks = useMemo(() => filteredItems.flatMap((item) => (item.type === 'link' ? [item.link] : [])), [filteredItems]);
+  const readCount = useMemo(() => readingList(filteredLinks).unread.length, [filteredLinks]);
 
   /* ---------- The search in the URL: chips, and the words once typing pauses ---------- */
 
@@ -1080,10 +1093,29 @@ const StreamPage = () => {
   const phone = usePhone();
   const view: StreamView = chosenView === 'grid' && density === 'dense' ? 'list' : chosenView;
 
-  // The tab's name follows the layout on screen (a phone's Timeline has no `?view=` in its address)
+  // Hypergarden's one layout (design/hypergarden/README.md): the deck strip and the reading list, shown by `?show=`
+  const shownPanes = parseShow(searchParams.get(SHOW_PARAM));
+  const decksShown = shownPanes.includes('decks');
+  const readShown = shownPanes.includes('read');
+  const hidePane = useCallback(
+    (pane: Pane) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const show = toggleShow(next.get(SHOW_PARAM), pane, false);
+          if (show) next.set(SHOW_PARAM, show);
+          else next.delete(SHOW_PARAM);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+
+  // The tab's name follows what's on screen (a phone's Timeline has no `?view=` in its address)
   useEffect(() => {
-    document.title = view === 'timeline' ? 'Timeline · memex' : 'Everything · memex';
-  }, [view]);
+    document.title = pageTitle(readShown ? 'To-Read' : view === 'timeline' ? 'Timeline' : 'Everything');
+  }, [readShown, view]);
 
   /** A view's link: its filters, plus its sort and layout when it carries them. */
   const viewHref = useCallback(
@@ -1283,6 +1315,8 @@ const StreamPage = () => {
 
   const streamBodyRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
+  // A search or a chip narrows the grid: the cards snap to their places, then settle like e-ink
+  useEinkSettle(streamBodyRef, gridQueryKey);
 
   /** Whether a link card is image-first (a preview that hasn't failed). */
   const previewUrlOf = useCallback(
@@ -2283,7 +2317,7 @@ const StreamPage = () => {
     }
 
     return (
-      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}`}>
+      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}${readShown ? ' is-reading' : ''}${decksShown ? ' has-deck-strip' : ''}`}>
         {openNoteItem ? (
           <NoteEditor
             note={openNoteItem}
@@ -2304,11 +2338,11 @@ const StreamPage = () => {
               onKeyDown={onFieldKeyDown}
               onSubmit={() => captureRef.current?.open(searchQuery)}
               onPasteSave={saveClipboard}
-              count={view === 'timeline' ? timelineCount : loadState === 'ready' && !arriving ? mcShownCount : undefined}
-              noun={view === 'timeline' ? ['entry', 'entries'] : ['card', 'cards']}
+              count={readShown ? (loadState === 'ready' ? readCount : undefined) : view === 'timeline' ? timelineCount : loadState === 'ready' && !arriving ? mcShownCount : undefined}
+              noun={readShown ? ['to read', 'to read'] : view === 'timeline' ? ['entry', 'entries'] : ['card', 'cards']}
               sort={sort}
               onSort={setSort}
-              fixedOrder={view === 'timeline'}
+              fixedOrder={view === 'timeline' || readShown}
               chips={chips}
               onRemoveChip={removeQueryChip}
               onClear={clearSearch}
@@ -2398,7 +2432,8 @@ const StreamPage = () => {
               }
             />
 
-            {view !== 'timeline' &&
+            {decksShown && <DeckStrip flash={flash} onClose={() => hidePane('decks')} />}
+            {view !== 'timeline' && !readShown &&
               (mcLayoutNote ? (
                 <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>
               ) : (
@@ -2415,9 +2450,27 @@ const StreamPage = () => {
                 ))
               ))}
             <div className={`mc-ev-workspace${builderOpen && !phone ? ' has-builder' : ''}`}>
-              <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream is-${view}`}>
-                {body}
-              </div>
+              {readShown ? (
+                <div className="memex-stream-body mc-stream hg-read-canvas">
+                  {loadState === 'loading' ? (
+                    <CardsSkeleton view="list" />
+                  ) : (
+                    <ToReadView
+                      links={filteredLinks}
+                      allCount={allLinks?.length ?? 0}
+                      searching={searching}
+                      density={density}
+                      onDetails={handleOpenLinkDetails}
+                      flash={flash}
+                      dismiss={dismissToast}
+                    />
+                  )}
+                </div>
+              ) : (
+                <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream hg-eink is-${view}`}>
+                  {body}
+                </div>
+              )}
               {builderOpen && !phone && (
                 <DeckBuilderPanel
                   phone={false}
@@ -2507,6 +2560,24 @@ const StreamPage = () => {
             onNewDeck={openSaveAsDeck}
             onAddToDeck={() => openDeckPicker(selectionAddRef.current)}
             onOpenAll={() => openLinks(selectedLinks, `${selectedLinks.length} selected`)}
+            onToRead={() => {
+              // Only the ones not on it yet, so Undo takes off just what this added
+              const ids = selectedLinks.filter((link) => !isToRead(link)).map((link) => link.id);
+              exitSelection();
+              if (!ids.length) {
+                flash('Already on To-Read.');
+                return;
+              }
+              setToRead(ids, true);
+              cue('confirm');
+              flash(`Added ${ids.length} to To-Read.`, {
+                label: 'Undo',
+                onClick: () => {
+                  setToRead(ids, false);
+                  dismissToast();
+                },
+              });
+            }}
             onCopy={copySelected}
             onShare={phone ? shareSelected : undefined}
             onDelete={handleBulkDelete}

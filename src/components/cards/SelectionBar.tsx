@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Copy, ExternalLink, Layers, ListPlus, Share2, Trash2, X } from 'lucide-react';
+import { BookOpen, Copy, ExternalLink, Layers, ListPlus, Share2, Trash2, X } from 'lucide-react';
 import Menu from './Menu';
 
 interface CardsSelectionBarProps {
@@ -11,6 +11,8 @@ interface CardsSelectionBarProps {
   onNewDeck: () => void;
   onAddToDeck: () => void;
   onOpenAll: () => void;
+  /** Put the selected links on the To-Read reading list (Hypergarden). */
+  onToRead?: () => void;
   onCopy: (format: 'links' | 'markdown') => void;
   /** A phone's share sheet, in place of Copy. */
   onShare?: () => void;
@@ -23,11 +25,11 @@ interface CardsSelectionBarProps {
 
 /**
  * The selection bar: N selected · New deck (S) · Add to deck… (A) · Open N
- * (⇧O) · Copy · Delete, and one ✕ (Esc still works). Floats bottom-centre
+ * (⇧O) · To-Read · Copy · Delete, and one ✕ (Esc still works). Floats bottom-centre
  * while cards are selected; on a phone it sits clear of the tab bar and the
  * home indicator, with Share in place of Copy.
  */
-const CardsSelectionBar = ({ count, hiddenCount, linkCount, onNewDeck, onAddToDeck, onOpenAll, onCopy, onShare, onDelete, onExit, newDeckRef, addRef }: CardsSelectionBarProps) => (
+const CardsSelectionBar = ({ count, hiddenCount, linkCount, onNewDeck, onAddToDeck, onOpenAll, onToRead, onCopy, onShare, onDelete, onExit, newDeckRef, addRef }: CardsSelectionBarProps) => (
   <div className="mc-selbar" role="toolbar" aria-label="Selection">
     <p className="mc-selbar-count" aria-live="polite">
       <strong>{count}</strong>
@@ -43,6 +45,11 @@ const CardsSelectionBar = ({ count, hiddenCount, linkCount, onNewDeck, onAddToDe
     <button type="button" className="mc-btn" onClick={onOpenAll} disabled={linkCount === 0} aria-label={`Open ${linkCount} as tabs`}>
       <ExternalLink aria-hidden="true" /> <span>Open {linkCount}</span>
     </button>
+    {onToRead && (
+      <button type="button" className="mc-btn" onClick={onToRead} disabled={linkCount === 0} aria-label={`Add ${linkCount} to To-Read`}>
+        <BookOpen aria-hidden="true" /> <span>To-Read</span>
+      </button>
+    )}
     {onShare ? (
       <button type="button" className="mc-btn" onClick={onShare} disabled={linkCount === 0}>
         <Share2 aria-hidden="true" /> <span>Share</span>

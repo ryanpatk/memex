@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { normalizeDeckName, type Profile } from '@memex/core';
 import { useDeckData } from '../../hooks/useDecks';
 import { addToDeck, createDeck, removeFromDeck } from '../../data/writes';
-import { DECKS_PATH } from '../../constants/modules';
+import { DECKS_PANE_PATH } from '../../constants/modules';
 import { cue } from '../../utils/sound';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import Sheet from '../cards/Sheet';
@@ -127,7 +127,7 @@ const SaveToDeckSheet = ({ open, onClose, linkIds, spaceId, spaces, suggestedNam
             </>
           )}
           <p className="mc-lab mc-deck-pick-foot">
-            Decks live on the <Link to={DECKS_PATH}>Decks</Link> page.
+            Every deck is in the <Link to={DECKS_PANE_PATH}>deck strip</Link> above Everything.
           </p>
         </>
       )}

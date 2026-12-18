@@ -21,6 +21,7 @@ export * from './stream/filters';
 export * from './stream/cardsCount';
 export * from './pins';
 export * from './decks';
+export * from './toRead';
 export * from './density';
 export * from './spaceOrder';
 export * from './stream/sort';

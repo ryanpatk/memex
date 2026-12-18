@@ -1,30 +1,31 @@
 /*
- * Combined: the design tokens (README.md beside this file).
+ * Hypergarden: the design tokens (design/hypergarden/README.md). Grown from
+ * the speed-combined lab: royal blue on cool e-ink paper.
  *
  * Two layers. `--sc-*` is the palette and the rules; below it, every `--mc-*`
  * token the app already reads is pointed at one of them, so the real
  * components change without their markup changing. Worn only by
- * html[data-theme-speed="combined"] (src/lab/boot.ts, dev with made-up data).
+ * html[data-hg] (set on <html> in index.html, so every page and the first frame wear it).
  *
  * `:root` is repeated in the selector so these outrank tokens.css's own dark
  * theme and phone overrides; what those change is restated here.
  */
-html:root[data-theme-speed='combined'] {
+html:root[data-hg] {
   /* Neutrals: one cool ramp, hue ~258, chroma under 0.02 */
   --sc-n-0: #ffffff;
-  --sc-n-25: #fafbfc;
-  --sc-n-50: #f4f5f7;
-  --sc-n-100: #eceef1;
-  --sc-n-200: #dfe2e7;
-  --sc-n-300: #c8ccd4;
-  --sc-n-400: #9aa1ad;
-  --sc-n-500: #7c8390;
-  --sc-n-600: #5b626e;
-  --sc-n-700: #3c424d;
-  --sc-n-800: #242830;
-  --sc-n-850: #1e2229;
-  --sc-n-900: #111317;
-  --sc-n-950: #0a0b0e;
+  --sc-n-25: #fafbfd;
+  --sc-n-50: #eff1f4;
+  --sc-n-100: #e7e9ee;
+  --sc-n-200: #dcdfe5;
+  --sc-n-300: #c6cad3;
+  --sc-n-400: #9aa1b0;
+  --sc-n-500: #7c8393;
+  --sc-n-600: #5d6473;
+  --sc-n-700: #3d4350;
+  --sc-n-800: #262a32;
+  --sc-n-850: #1f2229;
+  --sc-n-900: #181b21;
+  --sc-n-950: #111318;
 
   /* Blue: the signal */
   --sc-blue: #0135e1;
@@ -45,12 +46,12 @@ html:root[data-theme-speed='combined'] {
 
   /* Surfaces, by role */
   --sc-bg: var(--sc-n-50);
-  --sc-surface: var(--sc-n-0);
-  --sc-surface-2: var(--sc-n-25);
+  --sc-surface: var(--sc-n-25);
+  --sc-surface-2: #f5f6f9;
   --sc-well: var(--sc-n-100);
-  --sc-ink: var(--sc-n-900);
-  --sc-ink-2: #464d59;
-  --sc-ink-3: #4f5662;
+  --sc-ink: var(--sc-n-950);
+  --sc-ink-2: #4e5565;
+  --sc-ink-3: #5d6473;
   --sc-ink-off: var(--sc-n-500);
   /* Hairlines. Alpha, so one line reads the same on the ground and on a card */
   --sc-hair: 1px;
@@ -61,10 +62,10 @@ html:root[data-theme-speed='combined'] {
   --sc-tint-2: #14171c12;
   --sc-tint-3: #14171c1f;
   /* The solid key (Open, Save): ink, so blue stays a signal */
-  --sc-key: var(--sc-n-900);
+  --sc-key: var(--sc-n-950);
   --sc-key-hover: var(--sc-n-700);
   --sc-key-press: #000000;
-  --sc-on-key: var(--sc-n-0);
+  --sc-on-key: var(--sc-n-25);
 
   /* Type */
   --sc-font: 'Inter Variable', 'Inter', 'Inter Fallback', system-ui, sans-serif;
@@ -107,7 +108,7 @@ html:root[data-theme-speed='combined'] {
   --mc-ctl: 32px;
   --mc-ctl-sm: 26px;
   --mc-field: 40px;
-  --mc-row-dense: 30px;
+  --mc-row-dense: 34px;
   --mc-grid-gap: 8px;
   --mc-cozy-gap: 12px;
   --mc-card-pad: 4px;
@@ -156,7 +157,7 @@ html:root[data-theme-speed='combined'] {
   --mc-warn: #8a5200;
   --mc-err: #c2232d;
   --mc-err-bg: #fdeeee;
-  --mc-toast: var(--sc-n-900);
+  --mc-toast: var(--sc-n-950);
   --mc-on-toast: #ffffff;
   --mc-toast-action: #9fb3ff;
   --mc-toast-warn: #ff9da3;
@@ -203,7 +204,7 @@ html:root[data-theme-speed='combined'] {
 
 /* A retina hairline is half a pixel: one device pixel, a touch darker */
 @media (min-resolution: 2dppx) {
-  html:root[data-theme-speed='combined'] {
+  html:root[data-hg] {
     --sc-hair: 0.5px;
     --sc-line: #14171c3d;
     --sc-line-2: #14171c5c;
@@ -211,7 +212,7 @@ html:root[data-theme-speed='combined'] {
 }
 
 @media (max-width: 760px) {
-  html:root[data-theme-speed='combined'] {
+  html:root[data-hg] {
     --mc-t-hero: var(--mc-t-hero-m);
     --mc-t-h3: 15px;
     --mc-cozy-gap: 8px;
@@ -219,22 +220,22 @@ html:root[data-theme-speed='combined'] {
   }
 }
 
-html:root[data-theme-speed='combined'][data-theme='dark'] {
-  --sc-blue: #1a4fff;
-  --sc-blue-hover: #3362ff;
-  --sc-blue-press: #0f44e6;
-  --sc-blue-ink: #7091ff;
-  --sc-blue-tint: #101f4a;
-  --sc-blue-line: #7091ff;
-  --sc-blue-halo: #1a4fff4d;
+html:root[data-hg][data-theme='dark'] {
+  --sc-blue: #2f5ff5;
+  --sc-blue-hover: #2753e0;
+  --sc-blue-press: #1f47c9;
+  --sc-blue-ink: #7d9bff;
+  --sc-blue-tint: #142554;
+  --sc-blue-line: #7d9bff;
+  --sc-blue-halo: #2f5ff54d;
 
   --sc-bg: var(--sc-n-950);
   --sc-surface: var(--sc-n-900);
-  --sc-surface-2: #15181c;
+  --sc-surface-2: #1c1f26;
   --sc-well: var(--sc-n-850);
-  --sc-ink: #f1f3f6;
-  --sc-ink-2: #adb4c0;
-  --sc-ink-3: #99a0ac;
+  --sc-ink: #eceef2;
+  --sc-ink-2: #a9b0bd;
+  --sc-ink-3: #9aa1b0;
   --sc-ink-off: var(--sc-n-400);
   --sc-line: #ffffff1c;
   --sc-line-2: #ffffff33;
@@ -242,7 +243,7 @@ html:root[data-theme-speed='combined'][data-theme='dark'] {
   --sc-tint-1: #ffffff0d;
   --sc-tint-2: #ffffff17;
   --sc-tint-3: #ffffff24;
-  --sc-key: #f1f3f6;
+  --sc-key: #eceef2;
   --sc-key-hover: #ffffff;
   --sc-key-press: var(--sc-n-300);
   --sc-on-key: var(--sc-n-950);
@@ -253,8 +254,8 @@ html:root[data-theme-speed='combined'][data-theme='dark'] {
   --mc-warn: #f0b45a;
   --mc-err: #ff8a92;
   --mc-err-bg: #33181b;
-  --mc-toast: #20242b;
-  --mc-on-toast: #f1f3f6;
+  --mc-toast: #262a32;
+  --mc-on-toast: #eceef2;
   --mc-toast-action: #9fb3ff;
   --mc-toast-warn: #ff9da3;
   --mc-scrim: #000000a6;
@@ -265,7 +266,7 @@ html:root[data-theme-speed='combined'][data-theme='dark'] {
 }
 
 @media (min-resolution: 2dppx) {
-  html:root[data-theme-speed='combined'][data-theme='dark'] {
+  html:root[data-hg][data-theme='dark'] {
     --sc-line: #ffffff33;
     --sc-line-2: #ffffff4d;
   }

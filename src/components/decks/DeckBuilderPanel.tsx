@@ -330,7 +330,7 @@ const DeckBuilderPanel = ({
     const previewLinks = links.slice(-4);
     return (
       <aside
-        className={`mc-builder-tray${expanded ? ' is-expanded' : ''}${dragOver ? ' is-drop' : ''}`}
+        className={`mc-builder-tray hg-eink${expanded ? ' is-expanded' : ''}${dragOver ? ' is-drop' : ''}`}
         style={{ '--mc-builder-c': activeColor } as CSSProperties}
         aria-label="Building deck"
         onKeyDown={(event) => {
@@ -410,7 +410,7 @@ const DeckBuilderPanel = ({
 
   return (
     <aside
-      className={`mc-builder-panel${dragOver ? ' is-drop' : ''}`}
+      className={`mc-builder-panel hg-eink${dragOver ? ' is-drop' : ''}`}
       style={{ '--mc-builder-c': activeColor } as CSSProperties}
       aria-label="Building deck"
       {...dropProps}

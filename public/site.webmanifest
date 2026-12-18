@@ -1,8 +1,14 @@
 {
-  "name": "memex",
-  "short_name": "memex",
-  "description": "Personal working memory: notes, links, tasks, and spaces",
+  "name": "Hypergarden",
+  "short_name": "Hypergarden",
+  "description": "Your hypertext garden: links, notes, decks and a reading list",
   "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
@@ -28,8 +34,8 @@
       "purpose": "any"
     }
   ],
-  "theme_color": "#eeeef1",
-  "background_color": "#eeeef1",
+  "theme_color": "#eff1f4",
+  "background_color": "#eff1f4",
   "display": "standalone",
   "start_url": "/home",
   "orientation": "portrait-primary",

@@ -8,8 +8,8 @@
  *   - landing: a desktop and a phone both open on /everything, the desktop
  *     in the grid and the phone in the Timeline the first time; the layout
  *     you choose is remembered on the device
- *   - nav: Everything and Decks, no Journal or Tasks tab; on a phone the
- *     bottom bar (Everything · Decks · +) fits 375px with 44px targets;
+ *   - nav: Everything, then the Decks and To-Read toggles (Hypergarden's one
+ *     layout), no Journal or Tasks tab; on a phone the bar fits 375px;
  *     Tasks and the Timeline are in the account menu and ⌘K
  *   - old addresses (/library, /journal, /home, /notes, /spaces/:id) land on
  *     Everything and keep their filters
@@ -161,7 +161,7 @@ await section('landing', async () => {
   await open('/home', `location.pathname !== '/home' && ${LOADED}`);
   check('A desktop opens on /everything', (await get('location.pathname')) === '/everything', await get('location.pathname + location.search'));
   check('…in the grid the first time, Compact', (await get('$layout()')) === 'grid' && (await get(`$('.mc-ev-page').classList.contains('mc-density-compact')`)), await get('$layout()'));
-  check('…and the tab is titled Everything', (await get('document.title')) === 'Everything · memex', await get('document.title'));
+  check('…and the tab is titled Everything', (await get('document.title')) === 'Everything · Hypergarden', await get('document.title'));
   await open('/', LOADED);
   check('The root address opens Everything too', (await get('location.pathname')) === '/everything', await get('location.pathname'));
 
@@ -178,7 +178,7 @@ await section('landing', async () => {
   await open('/home', `location.pathname !== '/home' && document.querySelector('.mc-ev-page')`);
   check('A phone opens on /everything', (await get('location.pathname')) === '/everything', await get('location.pathname + location.search'));
   check('…in the Timeline the first time', await ready(`$layout() === 'timeline' && document.querySelector('.jr-composer-input')`, 8000), await get('$layout()'));
-  check('…and the tab is titled Timeline', (await get('document.title')) === 'Timeline · memex', await get('document.title'));
+  check('…and the tab is titled Timeline', (await get('document.title')) === 'Timeline · Hypergarden', await get('document.title'));
   await shot('phone-landing');
   await run(`document.querySelector('[aria-label="View options"]').click()`);
   await ready(`$has('.mc-view-layouts [role="radio"]', 'Grid')`);
@@ -197,7 +197,7 @@ await section('landing', async () => {
 await section('nav', async () => {
   await open(GRID);
   const pill = await get(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())`);
-  check('The top bar’s tabs are Everything and Decks', JSON.stringify(pill) === JSON.stringify(['Everything', 'Decks']), pill.join(' · '));
+  check('The top bar is Everything · Decks · To-Read', JSON.stringify(pill) === JSON.stringify(['Everything', 'Decks', 'To-Read']), pill.join(' · '));
   check('…with no Journal or Tasks anywhere in the bar', !/Journal|Tasks/.test(await get(`document.querySelector('.mc-top').textContent`)));
   check('…and the gold Pinned button, the Inbox and the account', await get(`Boolean($('.mc-top .mc-pins-btn')) && Boolean($('.mc-top .mc-inbox-btn')) && Boolean($('.mc-top .mc-avatar'))`));
 
@@ -229,19 +229,21 @@ await section('nav', async () => {
     await screen(width);
     await open(GRID);
     const navAndBar = await get(`(() => {
-      const tabs = [...document.querySelectorAll('.mc-top .mc-seg a')].map((el) => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth + 0.5 }; });
+      const tabs = [...document.querySelectorAll('.mc-top .mc-seg > :is(a, button)')].map((el) => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth + 0.5 }; });
       const field = document.querySelector('.mc-ev-field');
       const plus = field?.querySelector('.mc-plus');
       const fr = field?.getBoundingClientRect();
       const pr = plus?.getBoundingClientRect();
+      // The + inside the field (Hypergarden) draws smaller than it presses: its ::after reaches the field's edge
+      const grow = plus ? Math.max(0, -parseFloat(getComputedStyle(plus, '::after').top) || 0) : 0;
       return {
         tabs,
-        bottomField: fr && pr ? { inside: fr.left >= 0 && fr.right <= innerWidth + 0.5 && fr.bottom <= innerHeight + 0.5 && fr.top > innerHeight / 2, plusLabel: plus.getAttribute('aria-label'), plusW: Math.round(pr.width), plusH: Math.round(pr.height) } : null,
+        bottomField: fr && pr ? { inside: fr.left >= 0 && fr.right <= innerWidth + 0.5 && fr.bottom <= innerHeight + 0.5 && fr.top > innerHeight / 2, plusLabel: plus.getAttribute('aria-label'), plusW: Math.round(pr.width + 2 * grow), plusH: Math.round(pr.height + 2 * grow) } : null,
       };
     })()`);
     const names = navAndBar.tabs.map((b) => b.text);
-    check(`${width}px: header nav is Everything · Decks and search/+ sit at the bottom`, JSON.stringify(names) === JSON.stringify(['Everything', 'Decks']) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
-    check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.length === 2 && navAndBar.tabs.every((b) => b.inside && b.w >= 44 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
+    check(`${width}px: header nav is Everything · Decks · To-Read and search/+ sit at the bottom`, JSON.stringify(names) === JSON.stringify(['Everything', 'Decks', 'To-Read']) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
+    check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.length === 3 && navAndBar.tabs.every((b) => b.inside && b.w >= 44 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
     check(`${width}px: the page doesn’t scroll sideways`, await get(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.mc-shell-main').scrollWidth <= innerWidth`), await get(`document.querySelector('.mc-shell-main').scrollWidth`));
     if (width === 375) await shot('phone-375');
   }

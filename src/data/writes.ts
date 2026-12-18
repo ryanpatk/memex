@@ -26,6 +26,8 @@ import {
   type UpdateSavedViewData,
   type UpdateSelfMessageData,
   type UpdateTaskData,
+  withRead,
+  withToRead,
 } from '@memex/core';
 import { changes, rowsNow } from './changes';
 
@@ -274,6 +276,17 @@ export const putBackInDeck = (deckId: string, rows: readonly Pick<DeckLink, 'lin
 /** New places for links in a deck: only the rows whose number changes (core `deckPositionUpdates`). */
 export const reorderDeck = (deckId: string, moves: readonly { id: string; position: number }[]) =>
   moves.forEach(({ id, position }) => changes.update('deckLinks', filingKey(deckId, id), { position }, { quiet: true }));
+
+/* ---------- To-Read (core toRead.ts): `lists` holds 'to-read', and 'read' once read ---------- */
+
+const listsOf = (id: string) => rowsNow<LinkWithTag>('links')?.find((link) => link.id === id)?.lists ?? [];
+
+/** Put links on the reading list, or take them off. */
+export const setToRead = (ids: readonly string[], on: boolean) =>
+  ids.forEach((id) => changes.update('links', id, { lists: withToRead(listsOf(id), on) }));
+
+/** Mark a link on the reading list read or unread. */
+export const setRead = (id: string, read: boolean) => changes.update('links', id, { lists: withRead(listsOf(id), read) });
 
 /** The links a page shows, outside React. */
 export const linksNow = () => rowsNow<LinkWithTag>('links');

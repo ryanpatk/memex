@@ -17,6 +17,18 @@ What it is and every default: `docs/link-content.md`, `docs/DECISIONS.md` → �
 - [ ] **The owner, to decide** (each is small to change; the list is in `docs/link-content.md` → “Choices the owner can reverse”): fxtwitter sees which post ids are saved (take it out of `X_CHAIN` if that isn't acceptable); the line counts per density; a post's card title is the first 80 characters of its text; the extension no longer writes a post's words to the description.
 - [ ] **Known limits until Milestone B2:** links saved before 2026-12-13 have no excerpt (they draw from their description); a failed fetch stays failed (no retry, no Refresh); a page's whole text isn't searched.
 
+## 🌱 Hypergarden (built 2026-12-17 on `hypergarden/opus-lead`, not deployed)
+
+What it is and every default: [`design/hypergarden/README.md`](design/hypergarden/README.md), `docs/DECISIONS.md` → “Hypergarden”.
+
+- [x] Look: royal blue on cool e-ink paper (`src/styles/hypergarden/`), WCAG AA checked by `tokens.test.ts`; the e-ink transition (`eink.css`, `utils/eink.ts`).
+- [x] Brand: the mark (a pixel sprout on a hyperlink's underline), wordmark, favicon, PNG icons, OG image, manifest, titles and user-facing words.
+- [x] One layout: Everything · Decks · To-Read; the deck strip; `/decks` and `/read` redirect; the builder's either/or rule kept.
+- [x] To-Read: `links.lists` holds `to-read` / `read` (core `toRead.ts`); from a card's sheet or a selection; mark read and take off with Undo.
+- [x] Notes editor: one column of paper, a quiet bar, mono save state, one blue focus line.
+- [ ] Owner: review on a phone, then decide whether to merge and deploy.
+- [ ] Later: To-Read in the iPhone app and memex-api's MCP tools; `is:toread` in the search; the extension's “Read later”.
+
 ## Design lab
 
 - [x] [Round 4 · Pocket Cards](design/explorations/round-4/RATIONALE.md) — refine Lively controls, motion and phone layouts in the fixture lab.

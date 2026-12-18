@@ -6,7 +6,7 @@
 
 /* ---------- + in the field. One box: the field keeps its edge and its focus ring, the key sits on its right end ---------- */
 
-html:root[data-theme-speed='combined'][data-sc-plus] {
+html:root[data-hg][data-sc-plus] {
   --sc-key-gap: 4px;
   --sc-key-size: calc(var(--mc-field) - 2 * var(--sc-key-gap)); /* 32 in a 40px field, 36 in the phone's 44 */
   --sc-key-w: var(--sc-key-size);
@@ -49,10 +49,10 @@ html:root[data-theme-speed='combined'][data-sc-plus] {
 }
 
 /* 2: no fill, a hairline where the key starts */
-html:root[data-theme-speed='combined'][data-sc-plus='divider'] .mc-ev-page .mc-ev-input-box:has(+ .mc-plus) {
+html:root[data-hg][data-sc-plus='divider'] .mc-ev-page .mc-ev-input-box:has(+ .mc-plus) {
   padding-right: calc(var(--sc-key-w) + 2 * var(--sc-key-gap) + 8px);
 }
-html:root[data-theme-speed='combined'][data-sc-plus='divider'] .mc-ev-page .mc-ev-field .mc-ev-input-box + .mc-plus {
+html:root[data-hg][data-sc-plus='divider'] .mc-ev-page .mc-ev-field .mc-ev-input-box + .mc-plus {
   background: transparent;
   color: var(--sc-blue-ink);
   &::before {
@@ -76,7 +76,7 @@ html:root[data-theme-speed='combined'][data-sc-plus='divider'] .mc-ev-page .mc-e
 }
 
 /* 3: tinted at rest; in use it fills and says what it does. The width is set, not animated: it arrives with the focus */
-html:root[data-theme-speed='combined'][data-sc-plus='expand'] {
+html:root[data-hg][data-sc-plus='expand'] {
   & .mc-ev-page .mc-ev-field .mc-ev-input-box + .mc-plus {
     background: var(--sc-blue-tint);
     color: var(--sc-blue-ink);
@@ -109,7 +109,7 @@ html:root[data-theme-speed='combined'][data-sc-plus='expand'] {
 
 /* ---------- Character: ticks. A ruler on the lines that frame the page: 8px steps, a long one every 40 ---------- */
 
-html:root[data-theme-speed='combined'][data-sc-char~='ticks'] {
+html:root[data-hg][data-sc-char~='ticks'] {
   --sc-ruler:
     repeating-linear-gradient(90deg, var(--sc-line-3) 0 1px, #0000 1px 40px) 0 100% / 100% 7px no-repeat,
     repeating-linear-gradient(90deg, var(--sc-line-3) 0 1px, #0000 1px 8px) 0 100% / 100% 3px no-repeat;
@@ -140,7 +140,7 @@ html:root[data-theme-speed='combined'][data-sc-char~='ticks'] {
 
 /* ---------- Character: mono. Places and filters set like a panel's legends; decks numbered ---------- */
 
-html:root[data-theme-speed='combined'][data-sc-char~='mono'] {
+html:root[data-hg][data-sc-char~='mono'] {
   & .mc-top .mc-seg :is(a, button) {
     font-family: var(--sc-mono);
     font-size: 12px;
@@ -169,7 +169,7 @@ html:root[data-theme-speed='combined'][data-sc-char~='mono'] {
 
 /* ---------- Character: focus. Corner marks close on what is aimed at: grey under the pointer, blue with focus ---------- */
 
-html:root[data-theme-speed='combined'][data-sc-char~='focus'] {
+html:root[data-hg][data-sc-char~='focus'] {
   & :is(.memex-masonry-cell, .mc-deck-item, .mc-ev-input-box)::after {
     content: '';
     position: absolute;
@@ -203,7 +203,7 @@ html:root[data-theme-speed='combined'][data-sc-char~='focus'] {
 
 /* ---------- Character: scan. One pass of light: along the field when it wakes or saves, down a picture under the pointer ---------- */
 
-html:root[data-theme-speed='combined'][data-sc-char~='scan'] {
+html:root[data-hg][data-sc-char~='scan'] {
   & .mc-ev-input-box {
     position: relative;
     &::before {
@@ -285,7 +285,7 @@ html:root[data-theme-speed='combined'][data-sc-char~='scan'] {
 
 /* ---------- The open deck in the list: ?deckSel=. The edge rule's weight, plus one ---------- */
 
-html:root[data-theme-speed='combined'][data-theme-speed][data-theme-speed] {
+html:root[data-hg][data-hg][data-hg] {
   /* 1 and 3: the edge is any other card's, in every state */
   &:is([data-sc-deck-sel='tick'], [data-sc-deck-sel='label']) .mc-deck-item.is-on:not(.is-drop) > .mc-deck-item-link {
     position: relative;
@@ -344,9 +344,9 @@ html:root[data-theme-speed='combined'][data-theme-speed][data-theme-speed] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html:root[data-theme-speed='combined'] :is(.mc-ev-input-box, .mc-ev-input-box + .mc-plus, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::before,
-  html:root[data-theme-speed='combined'][data-sc-char] :is(.mc-ev-input-box, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::after,
-  html:root[data-theme-speed='combined'][data-sc-char] .mc-card:hover .mc-card-pic-wrap::after {
+  html:root[data-hg] :is(.mc-ev-input-box, .mc-ev-input-box + .mc-plus, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::before,
+  html:root[data-hg][data-sc-char] :is(.mc-ev-input-box, .mc-card-pic-wrap, .memex-masonry-cell, .mc-deck-item)::after,
+  html:root[data-hg][data-sc-char] .mc-card:hover .mc-card-pic-wrap::after {
     animation: none !important;
   }
 }

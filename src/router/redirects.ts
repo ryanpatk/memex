@@ -1,4 +1,4 @@
-import { DECKS_PATH, EVERYTHING_PATH, INBOX_PARAM, INBOX_PATH, JOT_PARAM, TYPE_PARAM, VIEW_PARAM } from '../constants/modules';
+import { DECKS_PATH, EVERYTHING_PATH, SHOW_PARAM, toggleShow, type Pane, INBOX_PARAM, INBOX_PATH, JOT_PARAM, TYPE_PARAM, VIEW_PARAM } from '../constants/modules';
 
 /*
  * Where the old addresses go (Milestone A): everything that was the
@@ -34,6 +34,18 @@ export const journalTarget = (search: string): string => {
 export const everythingTarget = (search: string, type?: 'link' | 'note' | 'task'): string => {
   const params = new URLSearchParams(search);
   if (type) params.set(TYPE_PARAM, type);
+  return withQuery(EVERYTHING_PATH, params);
+};
+
+/**
+ * `/decks` and `/read`: Everything with the deck strip or the reading list
+ * showing (Hypergarden's one layout). The query comes along; a `?q=` that
+ * filtered the old Decks list now searches Everything, which still finds the
+ * deck's cards.
+ */
+export const paneTarget = (search: string, pane: Pane): string => {
+  const params = new URLSearchParams(search);
+  params.set(SHOW_PARAM, toggleShow(params.get(SHOW_PARAM), pane, true) ?? pane);
   return withQuery(EVERYTHING_PATH, params);
 };
 

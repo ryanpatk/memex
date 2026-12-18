@@ -24,11 +24,11 @@ One link can be in many decks. Deleting a link takes it out of every deck; delet
 
 | | |
 |---|---|
-| `/decks` | Every deck, the ones opened last first (then by position), with a **Filter decks…** field (`?q=`). No folders, no groups. Each deck is a small memory card: name, `Follows …` or `Hand-picked`, how many cards, its colour on the label strip. The order holds still while the page is open. Desktop: the list on the left, the chosen deck on the right. Phone: the list, then each deck as a page of its own. |
-| `/decks/:id` | One deck. On a phone the back control returns to where you came from (Decks or Everything). |
+| The deck strip (`/everything?show=decks`; `/decks` redirects here) | Hypergarden's one layout ([`design/hypergarden/README.md`](../design/hypergarden/README.md)): every deck in a row across the top of Everything, the ones opened last first (then by position), with a **Filter decks…** field and **+ New deck**. No folders, no groups. Each deck is a small memory card: name, `Follows …` or `Hand-picked`, how many cards, its colour on the label strip, and a drop target for dragged cards. The order holds still while it's shown. The top bar's **Decks** toggle shows and hides it. |
+| `/decks/:id` | One deck, with the strip above it while `?show=decks` is on. The back control returns to where you came from (Everything, the strip showing, when opened cold). Deleting the deck that's open stays on the page so its Undo works. |
 | `/d/:token` | A deck's private read-only share link (below). Public, outside sign-in. |
 
-The top bar reads **Everything · Decks**; a phone's bottom bar is Everything · Decks · +. **⌘K** lists decks: Enter opens the deck's page, **⌘↵ (Ctrl+↵) opens its tabs**. On Everything, the **In a deck ▾** chip filters to one deck or to any deck, **Loose** shows cards in no deck, `deck:<name>` does the same from the keyboard, and each card's label strip names the first deck that shows it (“+N” for more; “Loose” for none).
+The top bar reads **Everything · Decks · To-Read** (Decks and To-Read are toggles; on a phone the same three are a row under the wordmark). **⌘K** lists decks: Enter opens the deck's page, **⌘↵ (Ctrl+↵) opens its tabs**. On Everything, the **In a deck ▾** chip filters to one deck or to any deck, **Loose** shows cards in no deck, `deck:<name>` does the same from the keyboard, and each card's label strip names the first deck that shows it (“+N” for more; “Loose” for none).
 
 A deck's **colour** is its own (`decks.color`, eight colours under •••), else the colour of the space it came from, else neutral. It goes on the label strip and dots, never on an edge or a band.
 
@@ -42,7 +42,7 @@ A deck's **colour** is its own (`decks.color`, eight colours under •••), e
 - **A**: **Add to deck…** for the selection, or the card under the pointer. Type to filter, the decks opened last come first, Enter picks, and `Create “<what you typed>”` makes a new one. A card the deck already shows stays as it is (“Already in …”). Undo takes back out only what it put in. A panel on a desktop, a sheet on a phone.
 - **The selection bar**: `N selected · New deck · Add to deck… · Open N · Copy · Delete`. **X** selects the card under the pointer, Shift-click a range, ⌘/Ctrl A everything shown. On a phone a long press starts selecting and the bar has New deck, Add to deck, Open and Share, clear of the tab bar.
 - **Drag** a link anywhere: the drop tray lists the 12 decks opened last, **+ New deck** and the gold **Pin**.
-- **+ New deck** on the Decks page (the name is ready to type), an open card's **+ Deck**, and Import bookmarks (folders become decks, [`import.md`](import.md)).
+- **+ New deck** in the deck strip (the name is ready to type), an open card's **+ Deck**, and Import bookmarks (folders become decks, [`import.md`](import.md)).
 
 Only links are added by hand. Notes and tasks get into a deck through its rule. Jots can't be in a deck.
 
@@ -114,7 +114,7 @@ A private, read-only, revocable link to one deck, for a browser you aren't signe
 
 ## Checks
 
-- `scripts/check-decks.mjs`: the Decks page and deck page on a desktop and a phone; S from a search (a deck that follows it, name filled in) and from a selection (hand-picked); the A picker (filter, create); the toast's Open, Open tabs and Undo; hide and put back; Freeze and its Undo; the header words; reorder; delete and Undo; ⌘K; every write on screen in under 50ms on a slow network, once on the server, no list fetched again; a share link and its public page.
+- `scripts/check-decks.mjs`: the deck strip and a deck's page on a desktop and a phone; S from a search (a deck that follows it, name filled in) and from a selection (hand-picked); the A picker (filter, create); the toast's Open, Open tabs and Undo; hide and put back; Freeze and its Undo; the header words; reorder; delete and Undo; ⌘K; every write on screen in under 50ms on a slow network, once on the server, no list fetched again; a share link and its public page.
 - `scripts/check-everything.mjs`: landing, the bar, redirects, chips and operators, Timeline ([`library-views.md`](library-views.md)).
 - `scripts/check-open-all.mjs`, `scripts/check-density.mjs`. Unit tests: `packages/core/src/query.test.ts`, `deckRules.test.ts`, `decks.test.ts`, `src/utils/openAll.test.ts`, `api/src/deckShares.test.ts`, `api/src/publicDeck.test.ts`.
 

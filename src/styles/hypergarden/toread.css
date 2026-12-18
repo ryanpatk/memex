@@ -1,0 +1,128 @@
+/*
+ * Hypergarden: To-Read (src/components/toread/ToReadView.tsx). The shared
+ * deck's reading rows (decks.css, SharedDeckPage) inside Everything's canvas,
+ * with each row's own quiet actions: Details, mark read, take off. The rows
+ * never change size under the pointer: the actions hold their room.
+ */
+html:root[data-hg] {
+  & .hg-read-canvas {
+    min-width: 0;
+  }
+  & .hg-to-read {
+    margin-top: 12px;
+    padding: 16px;
+    border-radius: var(--sc-r-out);
+    background: var(--sc-surface);
+    box-shadow: var(--sc-edge);
+  }
+  & .hg-to-read .mc-deck-head {
+    flex-wrap: wrap;
+    row-gap: 12px;
+  }
+  & .hg-to-read .mc-deck-actions {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  & .hg-read-row {
+    gap: 4px;
+  }
+  /* The base rows make room for a hover button; these hold theirs at rest */
+  & .hg-read-row .mc-deck-row-link,
+  & .hg-read-row:is(:hover, :focus-within) .mc-deck-row-link {
+    padding-right: 12px;
+  }
+  & .hg-read-actions {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  & .hg-read-actions .mc-rb {
+    width: 32px;
+    height: 32px;
+    color: var(--sc-ink-3);
+    background: transparent;
+    box-shadow: none;
+    & svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .hg-read-actions .mc-rb:hover {
+      color: var(--sc-ink);
+      background: var(--sc-well);
+    }
+    /* Details is a second way in: there when the row is */
+    & .hg-read-details {
+      opacity: 0;
+    }
+    & .hg-read-row:is(:hover, :focus-within) .hg-read-details {
+      opacity: 1;
+    }
+  }
+  & .hg-read-mark.is-on {
+    color: var(--sc-blue-ink);
+  }
+  & .hg-read-mark:not(.is-on):hover {
+    color: var(--sc-blue-ink);
+  }
+  /* Read: the words step back, the row stays where it was */
+  & .hg-read-row.is-read .mc-deck-title {
+    color: var(--sc-ink-3);
+    font-weight: 450;
+  }
+  & .hg-read-row.is-read .mc-deck-fav {
+    opacity: 0.6;
+  }
+  & .hg-read-sec {
+    margin: 20px 0 8px;
+    font: 500 11px / 1 var(--sc-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sc-ink-3);
+  }
+  & .hg-read-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 40px 16px 32px;
+    text-align: center;
+    color: var(--sc-ink-2);
+    text-wrap: balance;
+    & svg {
+      width: 28px;
+      height: 28px;
+      color: var(--sc-blue-ink);
+      stroke-width: 1.5;
+    }
+    & .mc-body {
+      margin: 0;
+      max-width: 44ch;
+    }
+  }
+  @media (max-width: 760px) {
+    & .hg-to-read {
+      padding: 12px 8px;
+      margin-top: 8px;
+    }
+    & .hg-read-details {
+      display: none;
+    }
+    /* A title gets two lines on a phone before it gives way */
+    & .hg-read-row .mc-deck-title {
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    & .hg-read-actions .mc-rb {
+      width: 44px;
+      height: 44px;
+    }
+    & .hg-to-read .mc-deck-actions .mc-tg {
+      display: none;
+    }
+  }
+}

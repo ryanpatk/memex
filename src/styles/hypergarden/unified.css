@@ -1,0 +1,150 @@
+/*
+ * Hypergarden: one layout (design/hypergarden/README.md → One layout).
+ * Everything is the canvas; Decks and To-Read are parts of it that show and
+ * hide (`?show=decks,read`). Each appears in one frame, at its full size, and
+ * settles (eink.css); nothing slides, grows or pushes the page in steps.
+ */
+html:root[data-hg] {
+  /* ---------- The switch: Everything · Decks · To-Read ---------- */
+
+  & .hg-switch .hg-switch-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    color: var(--sc-ink-2);
+    cursor: pointer;
+    & svg {
+      width: 15px;
+      height: 15px;
+      flex: none;
+      stroke-width: 1.75;
+    }
+  }
+  & .hg-switch .hg-switch-toggle.is-on {
+    color: var(--sc-ink);
+    & svg {
+      color: var(--sc-blue-ink);
+    }
+  }
+  & .hg-switch :is(a, .hg-switch-toggle):focus-visible {
+    outline: var(--mc-ring-w) solid var(--sc-blue-line);
+    outline-offset: -2px;
+  }
+
+  /* ---------- The deck strip ---------- */
+
+  & .hg-deck-strip {
+    margin: 12px 0 4px;
+    padding: 10px 12px 12px;
+    border-radius: var(--sc-r-out);
+    background: var(--sc-surface);
+    box-shadow: var(--sc-edge);
+    min-width: 0;
+  }
+  & .hg-strip-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    margin-bottom: 10px;
+  }
+  & .hg-strip-title {
+    margin: 0 auto 0 0;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    font: 600 var(--mc-t-h3) / 1.2 var(--sc-font);
+    letter-spacing: -0.011em;
+    color: var(--sc-ink);
+  }
+  & .hg-strip-count {
+    font: 400 12px / 1 var(--sc-mono);
+    color: var(--sc-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  & .mc-field.hg-strip-filter {
+    height: 32px;
+    width: min(240px, 40vw);
+    padding-left: 10px;
+    border-radius: var(--sc-r-ctl);
+    & input {
+      font-size: var(--mc-t-sm);
+    }
+  }
+  & .hg-strip-new {
+    gap: 6px;
+    & svg {
+      width: 14px;
+      height: 14px;
+    }
+  }
+  & .hg-strip-close {
+    width: 32px;
+    height: 32px;
+    & svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  /* One row that scrolls sideways; a tile keeps its size, so nothing reflows as decks arrive */
+  & .mc-deck-items.hg-strip-items {
+    flex-direction: row;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    padding: 2px;
+    margin: -2px;
+    & > .mc-deck-item {
+      flex: none;
+      width: 216px;
+      scroll-snap-align: start;
+    }
+    & > .mc-deck-item.is-loading {
+      height: 96px;
+    }
+  }
+  & .hg-strip-none {
+    margin: 0;
+    color: var(--sc-ink-2);
+  }
+
+  /* ---------- A deck's page: the strip on top, the deck below it, one column ---------- */
+
+  & .hg-deck-page .mc-decks,
+  & .hg-deck-page .mc-decks.has-deck {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 8px;
+  }
+  & .hg-deck-page > .hg-deck-strip {
+    margin-top: 0;
+  }
+
+  /* ---------- Phone ---------- */
+
+  @media (max-width: 760px) {
+    & .hg-switch .hg-switch-toggle svg {
+      display: none;
+    }
+    & .hg-deck-strip {
+      margin: 8px 0 4px;
+      padding: 8px 8px 10px;
+    }
+    & .mc-field.hg-strip-filter {
+      display: none;
+    }
+    & :is(.hg-strip-close, .hg-strip-new) {
+      min-height: 44px;
+    }
+    & .hg-strip-close {
+      width: 44px;
+      height: 44px;
+    }
+    & .mc-deck-items.hg-strip-items > .mc-deck-item {
+      width: min(68vw, 240px);
+    }
+  }
+}

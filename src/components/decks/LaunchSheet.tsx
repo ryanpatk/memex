@@ -173,7 +173,7 @@ const LaunchSheet = ({ say }: { say: Say }) => {
       {showTip && (
         <section className="mc-oa-tip" aria-label="Tip: allow pop-ups">
           <p className="mc-body">
-            <b>Allow pop-ups for memex once</b> and Open all will open everything in one click.
+            <b>Allow pop-ups for Hypergarden once</b> and Open all will open everything in one click.
           </p>
           <ul>
             {TIPS.map((tip) => (

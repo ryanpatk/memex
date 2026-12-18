@@ -3,7 +3,7 @@
  * language. Also the frozen states (`.is-si-*`): hover, press and focus held
  * still so they can sit side by side. The live rules are in skin.css.
  */
-html[data-theme-speed='combined'] body:has(.sc-lab) {
+html[data-hg] body:has(.sc-lab) {
   overflow: auto;
   height: auto;
 }
@@ -448,7 +448,7 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
   }
 }
 /* Each plate keeps its own ink, whatever theme the page is wearing */
-:root[data-theme-speed] .sc-logo :is(.mc-wm, .memex-wordmark, .memex-wordmark span) {
+:root[data-hg] .sc-logo :is(.mc-wm, .memex-wordmark, .memex-wordmark span) {
   color: inherit;
 }
 .sc-logo-row {
@@ -674,7 +674,7 @@ html[data-theme-speed='combined'] body:has(.sc-lab) {
 }
 
 /* ---------- Frozen states ---------- */
-html:root[data-theme-speed='combined'] .sc-lab {
+html:root[data-hg] .sc-lab {
   & .mc-btn.is-sc-hover:not(.is-primary, .is-quiet, .is-danger),
   & .mc-pins-btn.is-sc-hover {
     box-shadow: 0 0 0 var(--sc-hair) var(--sc-line-3);
@@ -763,8 +763,8 @@ html:root[data-theme-speed='combined'] .sc-lab {
       display: none;
     }
   }
-  html:root[data-theme-speed='combined'] .sc-bar .mc-ev-page,
-  html:root[data-theme-speed='combined'] .sc-bar.mc-ev-page:not(.is-timeline) .mc-field.mc-ev-field {
+  html:root[data-hg] .sc-bar .mc-ev-page,
+  html:root[data-hg] .sc-bar.mc-ev-page:not(.is-timeline) .mc-field.mc-ev-field {
     position: static;
     padding: 0;
     background: none;
@@ -773,7 +773,7 @@ html:root[data-theme-speed='combined'] .sc-lab {
     min-width: 0;
     flex: 0 1 100%;
   }
-  html:root[data-theme-speed='combined'] .sc-bar .mc-ev-bar {
+  html:root[data-hg] .sc-bar .mc-ev-bar {
     flex-wrap: wrap;
   }
 }

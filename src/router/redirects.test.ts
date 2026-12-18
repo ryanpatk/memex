@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { everythingTarget, journalTarget, landingTarget, rootTarget, spaceTarget } from './redirects';
+import { everythingTarget, journalTarget, landingTarget, paneTarget, rootTarget, spaceTarget } from './redirects';
 
 describe('old addresses land on Everything', () => {
   it('/ opens Everything, on a phone and a desktop alike', () => {
@@ -37,5 +37,12 @@ describe('old addresses land on Everything', () => {
     expect(spaceTarget('s1', '', 'd1')).toBe('/decks/d1');
     expect(spaceTarget('s1', '?show=journal&link=l1', 'd1')).toBe('/decks/d1?link=l1');
     expect(spaceTarget('s1', '', null)).toBe('/everything?space=s1');
+  });
+
+  it('/decks and /read open Everything with the deck strip or the reading list (Hypergarden)', () => {
+    expect(paneTarget('', 'decks')).toBe('/everything?show=decks');
+    expect(paneTarget('', 'read')).toBe('/everything?show=read');
+    expect(paneTarget('?show=decks', 'read')).toBe('/everything?show=decks%2Cread');
+    expect(paneTarget('?q=ramen', 'decks')).toBe('/everything?q=ramen&show=decks');
   });
 });

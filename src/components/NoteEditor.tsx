@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { MarkdownText } from './ui';
 import type { MarkdownEditorHandle } from './ui/MarkdownEditor';
 import { type NoteWithTags, type UpdateNoteData, itemKey, relativeTime } from '@memex/core';
-import { MoreHorizontal, Trash2, X } from 'lucide-react';
+import { ArrowLeft, MoreHorizontal, Trash2 } from 'lucide-react';
 import { changes } from '../data/changes';
 import { useChangeState } from '../hooks/useRows';
 import { useDeckLabels } from '../hooks/useDeckLabels';
@@ -219,20 +219,26 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
     </div>
   );
 
-  // d15: the note opens on its label strip (space, + Space, Saved, •••, ✕),
-  // then a document column on paper
+  // Hypergarden (design/hypergarden/README.md → Notes): a quiet bar (← back,
+  // the deck or space it's in as a dot and a name, the save state, •••), then
+  // one column of paper set for reading. It opens in one frame and settles.
   const label = labelFor(itemKey('note', note.id));
+  const saveState = change === 'failed' ? 'failed' : typing ? 'saving' : change === 'retrying' ? 'local' : 'saved';
   return (
-    <article className="mc-note" aria-label={title.trim() || 'Untitled note'}>
+    <article className="mc-note hg-note hg-eink hg-eink-dither" aria-label={title.trim() || 'Untitled note'}>
       <header
-        className={`mc-note-band${label.name ? '' : ' is-unfiled'}`}
+        className={`mc-note-band hg-note-bar${label.name ? '' : ' is-unfiled'}`}
         style={label.color ? ({ '--c': label.color } as React.CSSProperties) : undefined}
       >
+        <button type="button" className="mc-btn is-small is-quiet hg-note-back" onClick={handleBack} aria-label={`Close note, back to ${backLabel}`}>
+          <ArrowLeft aria-hidden="true" />
+          <span>{backLabel}</span>
+        </button>
         <span className="mc-note-space" translate={label.name ? 'no' : undefined}>
           {label.name ?? 'Note'}
           {label.extra > 0 && ` +${label.extra}`}
         </span>
-        <span className={`mc-note-status${change === 'failed' ? ' is-error' : ''}`} role="status" aria-live="polite">
+        <span className={`mc-note-status${change === 'failed' ? ' is-error' : ''}`} data-state={saveState} role="status" aria-live="polite">
           {statusText}
         </span>
         <Menu
@@ -244,9 +250,6 @@ const NoteEditor = ({ note, backLabel = 'notes', onBack, onSave, onDelete }: Not
             </button>
           )}
         />
-        <button type="button" className="mc-rb is-small" onClick={handleBack} aria-label={`Close note, back to ${backLabel}`}>
-          <X aria-hidden="true" />
-        </button>
       </header>
       <div
         className="memex-note-doc mc-note-doc"

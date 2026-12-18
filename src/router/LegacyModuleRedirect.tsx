@@ -1,9 +1,9 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import type { ItemType } from '@memex/core';
 import { deckSpaceId } from '@memex/core';
-import { DECKS_PATH } from '../constants/modules';
+import { DECKS_PANE_PATH } from '../constants/modules';
 import { useDecks } from '../hooks/useDecks';
-import { everythingTarget, journalTarget, spaceTarget } from './redirects';
+import { everythingTarget, journalTarget, paneTarget, spaceTarget } from './redirects';
 
 interface LegacyModuleRedirectProps {
   /** Type to preselect in Everything (omit to land on all of it). */
@@ -28,7 +28,19 @@ export const JournalRedirect = () => {
 };
 
 /** `/spaces`: spaces folded into decks. */
-export const SpacesRedirect = () => <Navigate to={DECKS_PATH} replace />;
+export const SpacesRedirect = () => <Navigate to={DECKS_PANE_PATH} replace />;
+
+/** `/decks`: the Decks page became the deck strip in Everything. */
+export const DecksRedirect = () => {
+  const { search } = useLocation();
+  return <Navigate to={paneTarget(search, 'decks')} replace />;
+};
+
+/** `/read`: the To-Read reading list, in Everything. */
+export const ReadRedirect = () => {
+  const { search } = useLocation();
+  return <Navigate to={paneTarget(search, 'read')} replace />;
+};
 
 /** `/spaces/:id`: the deck made from that space (once decks have loaded), else what's filed there. */
 export const SpaceRedirect = () => {

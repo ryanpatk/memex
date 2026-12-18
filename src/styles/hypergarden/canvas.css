@@ -11,7 +11,7 @@
  * (`-a`) and its size and place (`-at`). The default is B; `?bg=a|b|c` in the
  * lab sets `data-sc-bg`. `.sc-canvas` is a swatch on the lab page.
  */
-:is(html:root[data-theme-speed='combined'], .sc-canvas) {
+:is(html:root[data-hg], .sc-canvas) {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse var(--sc-core-at), rgb(var(--sc-core) / var(--sc-core-a)), rgb(var(--sc-core) / calc(0.95 * var(--sc-core-a))) 12%, rgb(var(--sc-core) / calc(0.82 * var(--sc-core-a))) 25%, rgb(var(--sc-core) / calc(0.63 * var(--sc-core-a))) 38%, rgb(var(--sc-core) / calc(0.44 * var(--sc-core-a))) 50%, rgb(var(--sc-core) / calc(0.26 * var(--sc-core-a))) 63%, rgb(var(--sc-core) / calc(0.12 * var(--sc-core-a))) 76%, rgb(var(--sc-core) / calc(0.04 * var(--sc-core-a))) 88%, rgb(var(--sc-core) / 0)),
@@ -26,7 +26,7 @@
 }
 
 /* B · Blue and green: a blue core in a mint halo */
-:is(html:root[data-theme-speed='combined'], .sc-canvas) {
+:is(html:root[data-hg], .sc-canvas) {
   --sc-core: 1 53 225;
   --sc-core-a: 0.34;
   --sc-core-at: 44% 240px at 98% -80px;
@@ -40,7 +40,7 @@
   --sc-far-a: 0.2;
   --sc-far-at: 60% 340px at 100% 104%;
 }
-:is(html:root[data-theme-speed='combined'][data-theme='dark'], .sc-canvas.is-dark) {
+:is(html:root[data-hg][data-theme='dark'], .sc-canvas.is-dark) {
   --sc-core: 26 79 255;
   --sc-core-a: 0.5;
   --sc-mid: 20 90 200;
@@ -52,13 +52,13 @@
 }
 
 /* A · Blue depth: the same light with no green in it */
-:is(html:root[data-theme-speed='combined'][data-sc-bg='a'], .sc-canvas.is-a) {
+:is(html:root[data-hg][data-sc-bg='a'], .sc-canvas.is-a) {
   --sc-halo: 110 150 255;
   --sc-halo-a: 0.26;
   --sc-far: 110 150 255;
   --sc-far-a: 0.18;
 }
-:is(html:root[data-theme-speed='combined'][data-sc-bg='a'][data-theme='dark'], .sc-canvas.is-a.is-dark) {
+:is(html:root[data-hg][data-sc-bg='a'][data-theme='dark'], .sc-canvas.is-a.is-dark) {
   --sc-halo: 40 70 190;
   --sc-halo-a: 0.24;
   --sc-far: 26 79 255;
@@ -66,14 +66,14 @@
 }
 
 /* C · Deeper, with grain: B pushed harder */
-:is(html:root[data-theme-speed='combined'][data-sc-bg='c'], .sc-canvas.is-c) {
+:is(html:root[data-hg][data-sc-bg='c'], .sc-canvas.is-c) {
   --sc-core-a: 0.36;
   --sc-mid-a: 0.22;
   --sc-halo-a: 0.3;
   --sc-far-a: 0.36;
   --sc-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.12 0 0 0 -0.06'/%3E%3C/filter%3E%3Crect width='128' height='128' filter='url(%23g)'/%3E%3C/svg%3E");
 }
-:is(html:root[data-theme-speed='combined'][data-sc-bg='c'][data-theme='dark'], .sc-canvas.is-c.is-dark) {
+:is(html:root[data-hg][data-sc-bg='c'][data-theme='dark'], .sc-canvas.is-c.is-dark) {
   --sc-core-a: 0.66;
   --sc-mid-a: 0.34;
   --sc-halo-a: 0.22;

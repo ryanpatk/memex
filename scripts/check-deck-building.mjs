@@ -262,27 +262,27 @@ try {
   await evaluate(`[...document.querySelectorAll('.mc-ev-facet.is-quiet')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
   await sleep(300);
 
-  // ── 3. Decks list scroll containment ──────────────────────────────────────
+  // ── 3. The deck strip scrolls on its own, sideways (Hypergarden) ─────────
   await go('/decks');
   const deckScroll = await evaluate(`(() => {
     const main = document.querySelector('.mc-shell-main');
-    const list = document.querySelector('.mc-deck-list .mc-deck-items');
+    const list = document.querySelector('.hg-deck-strip .mc-deck-items');
     if (!main || !list) return null;
     main.scrollTop = 0;
-    list.scrollTop = list.scrollHeight;
+    list.scrollLeft = list.scrollWidth;
     const mainAfterScroll = main.scrollTop;
     const items = [...list.querySelectorAll('.mc-deck-item-link')];
     const last = items[items.length - 1];
     return {
       total: items.length,
-      ownScroll: list.scrollHeight > list.clientHeight + 20,
-      overscroll: getComputedStyle(list).overscrollBehaviorY,
-      listScrollTop: list.scrollTop,
+      ownScroll: list.scrollWidth > list.clientWidth + 20,
+      overscroll: getComputedStyle(list).overscrollBehaviorX,
+      listScrollTop: list.scrollLeft,
       mainAfterScroll,
       lastHref: last?.getAttribute('href'),
     };
   })()`);
-  check('3. Desktop /decks list is an independent scroll container (page stays at 0)', deckScroll?.total === 29 && deckScroll.ownScroll && deckScroll.overscroll === 'contain' && deckScroll.listScrollTop > 100 && deckScroll.mainAfterScroll === 0, JSON.stringify(deckScroll));
+  check('3. Desktop /decks: the deck strip is its own (sideways) scroll container, the page stays at 0', deckScroll?.total === 29 && deckScroll.ownScroll && deckScroll.overscroll === 'contain' && deckScroll.listScrollTop > 100 && deckScroll.mainAfterScroll === 0, JSON.stringify(deckScroll));
 
   // Click deck #29 and verify page stays at top of the deck view
   await evaluate(`(() => { const items = [...document.querySelectorAll('.mc-deck-item-link')]; items[items.length - 1].click(); })()`);

@@ -15,7 +15,7 @@ import { LAB_SHARE_TOKEN } from '../data';
 import { DECK_SELECTIONS } from './deckSelections';
 import { LOGO_VERSIONS, PULSE_SVG } from './logo';
 import { CHARACTER, OptionLinks, PLUSES } from './options';
-import { DARK, LIGHT, NEUTRALS, contrast, type Theme } from './tokens';
+import { DARK, LIGHT, NEUTRALS, contrast, type Theme } from '../../styles/hypergarden/tokens';
 
 /*
  * /lab/speed-combined: the four speed explorations merged into one system

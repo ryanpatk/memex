@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowUpRight,
+  BookOpen,
   Copy,
   ExternalLink,
   MoreHorizontal,
@@ -22,12 +23,14 @@ import {
   contentSourceLabel,
   getLinkTitle,
   hostOf,
+  isToRead,
   isXPost,
   linkCardTitle,
   linkContentMeta,
   relativeTime,
 } from '@memex/core';
 import { Avatar, Linkified } from './PostParts';
+import { setToRead } from '../../data/writes';
 import { postDate, shortDate } from '../../utils/postDates';
 import { useProfiles } from '../../hooks/useProfiles';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
@@ -105,6 +108,8 @@ const OpenCardSheet = ({
   const [last, setLast] = useState(current);
   if (current && current !== last) setLast(current);
   const link = current ?? last;
+  // On the To-Read reading list (core toRead.ts); the row updates the moment it's pressed
+  const onReadingList = Boolean(link && isToRead(link));
   const [editing, setEditing] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const openRef = useRef<HTMLAnchorElement>(null);
@@ -276,6 +281,23 @@ const OpenCardSheet = ({
                 <span className="mc-swap">
                   <span aria-hidden={isPinned || undefined}>Pin card</span>
                   <span aria-hidden={!isPinned || undefined}>Pinned</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="mc-open-pin-btn hg-open-read-btn"
+                aria-pressed={onReadingList}
+                aria-label={onReadingList ? 'On To-Read' : 'Add to To-Read'}
+                onClick={() => {
+                  setToRead([link.id], !onReadingList);
+                  cue(onReadingList ? 'dismiss' : 'confirm');
+                  onFeedback(onReadingList ? 'Taken off To-Read.' : 'Added to To-Read.');
+                }}
+              >
+                <BookOpen aria-hidden="true" />
+                <span className="mc-swap">
+                  <span aria-hidden={onReadingList || undefined}>To-Read</span>
+                  <span aria-hidden={!onReadingList || undefined}>On To-Read</span>
                 </span>
               </button>
               <Menu

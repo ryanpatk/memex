@@ -8,14 +8,14 @@ import TasksPage from "../pages/TasksPage.tsx";
 import NotFoundPage from "../pages/404Page.tsx";
 import AuthProtectedRoute from "./AuthProtectedRoute.tsx";
 import HomeRedirect from "./HomeRedirect.tsx";
-import LegacyModuleRedirect, { JournalRedirect, SpaceRedirect, SpacesRedirect } from "./LegacyModuleRedirect.tsx";
+import LegacyModuleRedirect, { DecksRedirect, JournalRedirect, ReadRedirect, SpaceRedirect, SpacesRedirect } from "./LegacyModuleRedirect.tsx";
 import OAuthLanding from "./OAuthLanding.tsx";
 import MemexShell from "../components/MemexShell.tsx";
 import Providers from "../Providers.tsx";
 import RouteError from "./RouteError.tsx";
 import InboxPage from "../pages/InboxPage.tsx";
 import DecksPage from "../pages/DecksPage.tsx";
-import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, LEGACY_HOME_PATH, LEGACY_JOURNAL_PATH, LEGACY_LIBRARY_PATH, SHARED_DECK_PATH, TASKS_PATH } from "../constants/modules.ts";
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, LEGACY_HOME_PATH, LEGACY_JOURNAL_PATH, LEGACY_LIBRARY_PATH, READ_PATH, SHARED_DECK_PATH, TASKS_PATH } from "../constants/modules.ts";
 
 // The component kit: its own chunk (and stylesheet), never part of the app
 const StyleguidePage = lazy(() => import("../pages/StyleguidePage.tsx"));
@@ -69,7 +69,7 @@ const router = createBrowserRouter([
         path: "/",
         element: <AuthProtectedRoute />,
         children: [
-          // memex shell: the top bar (Everything, Decks, Pinned, Inbox, account) over the page
+          // The shell: the top bar (Everything, Decks, To-Read, Pinned, Inbox, account) over the page
           {
             element: <MemexShell />,
             errorElement: <RouteError />,
@@ -93,11 +93,7 @@ const router = createBrowserRouter([
                     element: <InboxPage />,
                   },
                   {
-                    // Decks (docs/decks.md): every deck, and one deck's page
-                    path: DECKS_PATH,
-                    element: <DecksPage />,
-                  },
-                  {
+                    // A deck's page (docs/decks.md); every deck is in Everything's deck strip
                     path: `${DECKS_PATH}/:deckId`,
                     element: <DecksPage />,
                   },
@@ -106,6 +102,16 @@ const router = createBrowserRouter([
             ],
           },
           // Former routes → Everything (src/router/redirects.ts), query carried along
+          {
+            // Hypergarden's one layout: the Decks page is Everything's deck strip
+            path: DECKS_PATH,
+            element: <DecksRedirect />,
+          },
+          {
+            // The reading list's short address
+            path: READ_PATH,
+            element: <ReadRedirect />,
+          },
           {
             path: LEGACY_HOME_PATH,
             element: <HomeRedirect />,

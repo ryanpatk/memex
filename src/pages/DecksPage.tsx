@@ -1,145 +1,66 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
-  cardPicture,
   compileQuery,
-  deckFollows,
-  decksByRecent,
-  foldText,
-  getHostname,
-  relativeTime,
-  searchWords,
   type Deck,
   type LinkWithTag,
   type QueryNames,
   type StreamItem,
 } from '@memex/core';
-import { DECKS_PATH, QUERY_PARAM, deckPath } from '../constants/modules';
+import { DECKS_PANE_PATH, SHOW_PARAM, parseShow, toggleShow } from '../constants/modules';
+import { pageTitle } from '../constants/brand';
 import { useDeckData } from '../hooks/useDecks';
 import { useDeckColor } from '../hooks/useDeckColor';
 import { useProfiles } from '../hooks/useProfiles';
 import { useFeedbackToast } from '../hooks/useFeedbackToast';
 import { usePhone } from '../hooks/usePhone';
-import { useStableList } from '../hooks/useStableKeyedList';
-import { addToDeck, createDeck, deleteDeck } from '../data/writes';
+import { deleteDeck } from '../data/writes';
 import { useDeviceDensity, useWorkMode } from '../utils/density';
 import { openAll } from '../utils/openAll';
 import { markDeckOpened } from '../data/writes';
-import { ITEM_DRAG_TYPE, parseDragKeys } from '../utils/itemDrag';
 import { cue } from '../utils/sound';
 import { FeedbackToast } from '../components/ui';
 import DeckView from '../components/decks/DeckView';
+import DeckStrip from '../components/decks/DeckStrip';
 
 /*
- * Decks (docs/decks.md): the only way to organise. One list, the decks you
- * opened last first (then their own order), with a field that filters it by
- * name; no folders. Each deck is a small memory card: its name, the first
- * few icons, and a label strip in its colour that says `Follows “ramen”` or
- * `Hand-picked` and how many cards. On the left the list and + New deck, on
- * the right the chosen deck's page; on a phone they're pages of their own.
+ * A deck's page (docs/decks.md), inside Hypergarden's one layout
+ * (design/hypergarden/README.md): the deck strip on top when `?show=decks`
+ * (the top bar's Decks toggle), the deck below it. There is no Decks page of
+ * its own any more: `/decks` is Everything with the strip showing (the router
+ * redirects), and a deck is a link from the strip.
  */
 
 const UNDO_WINDOW_MS = 6000;
 const NO_MATCH = () => false;
 
-interface DeckItemProps {
-  deck: Deck;
-  count: number;
-  /** Its links in order: the first few show as icons */
-  links: LinkWithTag[];
-  /** `Follows “ramen”`, or nothing for a hand-picked deck */
-  follows: string | null;
-  color: string;
-  current: boolean;
-  href: string;
-  onAdd: (deck: Deck, linkIds: string[]) => void;
-}
-
-const SHOWN_ICONS = 5;
-
-/**
- * One deck in the list, as a small memory card: its name, the first few
- * links' icons, and the label strip in the deck's colour saying what it
- * follows. A link to its page, and a place to drop cards.
- */
-const DeckItem = memo(({ deck, count, links, follows, color, current, href, onAdd }: DeckItemProps) => {
-  const [over, setOver] = useState(false);
-  const accepts = (event: DragEvent) => event.dataTransfer.types.includes(ITEM_DRAG_TYPE);
-  const covers = links
-    .map((link) => ({ id: link.id, pic: cardPicture(link) }))
-    .filter((item): item is { id: string; pic: string } => Boolean(item.pic))
-    .slice(0, 3);
-  return (
-    <li
-      className={`mc-deck-item${current ? ' is-on' : ''}${over ? ' is-drop' : ''}`}
-      style={{ '--c': color } as React.CSSProperties}
-      onDragOver={(event) => {
-        if (!accepts(event)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-        setOver(true);
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        setOver(false);
-        if (!accepts(event)) return;
-        event.preventDefault();
-        const ids = parseDragKeys(event.dataTransfer.getData(ITEM_DRAG_TYPE))
-          .filter((key) => key.startsWith('link:'))
-          .map((key) => key.slice(5));
-        onAdd(deck, ids);
-      }}
-    >
-      <Link to={href} className="mc-deck-item-link" aria-current={current ? 'page' : undefined}>
-        <span className="mc-deck-item-body">
-          {covers.length > 0 && (
-            <span className="mc-deck-fan" aria-hidden="true">
-              {covers.map(({ id, pic }) => (
-                <img key={id} src={pic} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />
-              ))}
-            </span>
-          )}
-          <span className="mc-deck-item-name">{deck.name}</span>
-          {covers.length === 0 && (
-            <span className="mc-deck-item-favs" aria-hidden="true">
-              {links.slice(0, SHOWN_ICONS).map((link) => (
-                <span key={link.id} className="mc-deck-item-fav">
-                  {link.favicon_url ? <img src={link.favicon_url} alt="" width={16} height={16} loading="lazy" referrerPolicy="no-referrer" /> : getHostname(link.url).charAt(0).toUpperCase()}
-                </span>
-              ))}
-              {links.length > SHOWN_ICONS && <span className="mc-deck-item-more">+{links.length - SHOWN_ICONS}</span>}
-              {count === 0 && <span className="mc-deck-item-more">{follows ? 'Nothing matches yet' : 'No cards yet'}</span>}
-            </span>
-          )}
-        </span>
-        <span className="mc-lb">
-          <span>{follows ?? 'Hand-picked'}</span>
-          <i>
-            {count} card{count === 1 ? '' : 's'}
-            {deck.last_opened_at ? ` · ${relativeTime(deck.last_opened_at)}` : ''}
-          </i>
-        </span>
-      </Link>
-    </li>
-  );
-});
-
 const DecksPage = () => {
   const { deckId } = useParams<{ deckId?: string }>();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const phone = usePhone();
   const { data: spaces } = useProfiles();
-  const { decks, rows, items, index, countOf, linksOf, spacesOf, isPending } = useDeckData();
+  const { decks, rows, items, index, linksOf, spacesOf, isPending } = useDeckData();
   const colorOf = useDeckColor();
   const { toast, flash, dismiss, handleAnimationEnd } = useFeedbackToast();
   const density = useDeviceDensity();
   const work = useWorkMode(density);
-  const filter = params.get(QUERY_PARAM) ?? '';
+  const showParam = params.get(SHOW_PARAM);
+  const stripShown = parseShow(showParam).includes('decks');
+  const hideStrip = useCallback(
+    () =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          const show = toggleShow(next.get(SHOW_PARAM), 'decks', false);
+          if (show) next.set(SHOW_PARAM, show);
+          else next.delete(SHOW_PARAM);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
 
   /** Names for a deck's words: a deck it follows, the space it was made from. */
   const names = useMemo<QueryNames>(
@@ -164,22 +85,7 @@ const DecksPage = () => {
     };
   }, []);
 
-  const visible = useMemo(() => decks.filter((deck) => !hidden.has(deck.id)), [decks, hidden]);
-  // The order is taken when the page opens (or the decks change), not on
-  // every open: opening a deck here mustn't make the list jump under you
-  const orderKey = visible.map((deck) => deck.id).join(' ');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const recent = useMemo(() => decksByRecent(visible).map((deck) => deck.id), [orderKey]);
-  const rawListed = useMemo(() => {
-    const byId = new Map(visible.map((deck) => [deck.id, deck]));
-    const words = searchWords(filter);
-    return recent
-      .flatMap((id) => byId.get(id) ?? [])
-      .filter((deck) => words.every((word) => foldText(deck.name).includes(word)));
-  }, [filter, recent, visible]);
-  const listed = useStableList(rawListed);
-
-  const chosen = deckId ? visible.find((deck) => deck.id === deckId) : phone ? undefined : listed[0];
+  const chosen = deckId && !hidden.has(deckId) ? decks.find((deck) => deck.id === deckId) : undefined;
   const renameFirst = Boolean((location.state as { rename?: boolean } | null)?.rename) && chosen?.id === deckId;
   const contents = chosen ? index.contents(chosen.id) : null;
   const matchesRule = useMemo(
@@ -194,8 +100,6 @@ const DecksPage = () => {
     return (id: string) => map.get(id);
   }, [items]);
 
-  const hrefFor = useCallback((deck: Deck) => `${deckPath(deck.id)}${filter ? `?${QUERY_PARAM}=${encodeURIComponent(filter)}` : ''}`, [filter]);
-
   const remove = useCallback(
     (deck: Deck) => {
       cue('dismiss');
@@ -205,7 +109,17 @@ const DecksPage = () => {
         deleteDeck(deck.id);
       }, UNDO_WINDOW_MS);
       pending.current.set(deck.id, timer);
-      if (deckId === deck.id) navigate(DECKS_PATH, { replace: true });
+      // Deleting the deck that's open: stay here, the strip showing, so the Undo (and the
+      // timer it stops) live on; leaving would commit the delete at once
+      if (deckId === deck.id)
+        setParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.set(SHOW_PARAM, toggleShow(next.get(SHOW_PARAM), 'decks', true) ?? 'decks');
+            return next;
+          },
+          { replace: true },
+        );
       flash(`Deleted “${deck.name}”. Its cards stay in Everything.`, {
         label: 'Undo',
         onClick: () => {
@@ -223,29 +137,10 @@ const DecksPage = () => {
         },
       });
     },
-    [deckId, dismiss, flash, navigate],
+    [deckId, dismiss, flash, setParams],
   );
 
-  const newDeck = () => {
-    const deck = createDeck({ name: 'New deck' });
-    cue('confirm');
-    navigate(deckPath(deck.id), { state: { rename: true } });
-  };
-
-  const addCards = useCallback(
-    (deck: Deck, linkIds: string[]) => {
-      if (!linkIds.length) {
-        flash('Only links go in a deck.');
-        return;
-      }
-      const added = addToDeck(deck.id, linkIds);
-      if (added.length) cue('move');
-      flash(added.length ? `Added ${added.length} to “${deck.name}”.` : 'Already in that deck.');
-    },
-    [flash],
-  );
-
-  // ⌘↵ (Ctrl+Enter) opens the chosen deck's tabs; a key press counts as a click to the browser
+  // ⌘↵ (Ctrl+Enter) opens the deck's tabs; a key press counts as a click to the browser
   useEffect(() => {
     if (!chosen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -260,10 +155,10 @@ const DecksPage = () => {
   }, [chosen, flash, linksOf]);
 
   useEffect(() => {
-    document.title = chosen && deckId ? `${chosen.name} · memex` : 'Decks · memex';
-  }, [chosen, deckId]);
+    document.title = pageTitle(chosen?.name ?? 'Decks');
+  }, [chosen]);
 
-  // Picking a deck brings the deck view to the top without moving the decks list
+  // Picking another deck brings its page to the top
   const lastDeckIdRef = useRef<string | undefined>(deckId);
   useEffect(() => {
     if (lastDeckIdRef.current === deckId) return;
@@ -272,97 +167,17 @@ const DecksPage = () => {
     if (main && main.scrollTop > 0) main.scrollTop = 0;
   }, [deckId]);
 
-  const showList = !phone || !deckId;
+  // No deck named: the strip in Everything is where the decks are
+  if (!deckId) return <Navigate to={DECKS_PANE_PATH} replace />;
+
   // The deck once everything's in (its links too), so it takes the skeleton's place in one frame
-  const showDeck = !isPending && Boolean(chosen) && (!phone || Boolean(deckId));
-  const total = visible.length;
+  const showDeck = !isPending && Boolean(chosen);
 
   return (
-    <div className={`mc-page mc-decks-page mc-density-${density}${work ? ' is-work' : ''}`}>
-      {showList && (
-        <>
-          <div className="mc-page-head mc-decks-head">
-            <h1 className="mc-hero">
-              <span>Decks</span>
-              {!isPending && <sup aria-label={`${total} decks`}>{total}</sup>}
-            </h1>
-            <form className="mc-field mc-ev-field mc-decks-filter" role="search" onSubmit={(event) => event.preventDefault()}>
-              <span className="mc-field-glyph" aria-hidden="true">
-                <Search />
-              </span>
-              <label className="mc-sr-only" htmlFor="mc-decks-filter">
-                Filter decks by name
-              </label>
-              <input
-                id="mc-decks-filter"
-                type="text"
-                name="deck-filter"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Filter decks…"
-                value={filter}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setParams(
-                    (prev) => {
-                      const next = new URLSearchParams(prev);
-                      if (value) next.set(QUERY_PARAM, value);
-                      else next.delete(QUERY_PARAM);
-                      return next;
-                    },
-                    { replace: true },
-                  );
-                }}
-              />
-            </form>
-          </div>
-        </>
-      )}
-      {/* A desktop keeps both columns while decks load, so nothing reflows when they arrive */}
-      <div className={`mc-decks${(showDeck || (isPending && !phone)) && showList ? ' has-deck' : ''}`}>
-        {showList && (
-          <nav className="mc-deck-list" aria-label="Decks">
-            {isPending ? (
-              <ul className="mc-deck-items" aria-busy="true">
-                {[0, 1, 2].map((i) => (
-                  <li key={i} className="mc-deck-item is-loading">
-                    <span className="mc-sk" />
-                  </li>
-                ))}
-              </ul>
-            ) : listed.length === 0 ? (
-              <p className="mc-body mc-deck-none">
-                {filter ? `No deck is called “${filter}”.` : 'No decks yet. Search in Everything and press S to make one.'}
-              </p>
-            ) : (
-              <ul
-                className="mc-deck-items"
-                onScroll={(event) => event.currentTarget.classList.toggle('is-scrolled', event.currentTarget.scrollTop > 2)}
-              >
-                {listed.map((deck) => (
-                  <DeckItem
-                    key={deck.id}
-                    deck={deck}
-                    count={countOf(deck.id)}
-                    links={linksOf(deck.id)}
-                    follows={deckFollows(deck, names)}
-                    color={colorOf(deck)}
-                    current={chosen?.id === deck.id}
-                    href={hrefFor(deck)}
-                    onAdd={addCards}
-                  />
-                ))}
-              </ul>
-            )}
-            {/* After the list has loaded, so it never moves */}
-            {!isPending && (
-              <button type="button" className="mc-btn is-wide mc-deck-new" onClick={newDeck}>
-                <Plus aria-hidden="true" /> New deck
-              </button>
-            )}
-          </nav>
-        )}
-        {isPending && !phone && (
+    <div className={`mc-page mc-decks-page hg-deck-page mc-density-${density}${work ? ' is-work' : ''}`}>
+      {stripShown && <DeckStrip currentId={deckId} flash={flash} onClose={hideStrip} hidden={hidden} />}
+      <div className="mc-decks has-deck">
+        {isPending && (
           <section className="mc-deck is-loading" aria-busy="true" aria-label="Loading the deck">
             <div className="mc-sk mc-shared-sk-title" />
             <ol className="mc-deck-rows">
@@ -376,6 +191,7 @@ const DecksPage = () => {
         )}
         {showDeck && chosen && contents && (
           <DeckView
+            key={chosen.id}
             deck={chosen}
             contents={contents}
             rows={rows}
@@ -390,7 +206,11 @@ const DecksPage = () => {
             renameFirst={renameFirst}
           />
         )}
-        {!isPending && !showDeck && !showList && <p className="mc-body mc-deck-none">This deck isn’t here any more.</p>}
+        {!isPending && !showDeck && (
+          <p className="mc-body mc-deck-none">
+            {deckId && hidden.has(deckId) ? 'Deleted. Its cards are still in Everything; pick another deck above.' : 'This deck isn’t here any more. Its cards are still in Everything.'}
+          </p>
+        )}
       </div>
       {toast && <FeedbackToast message={toast.message} phase={toast.phase} action={toast.action} onAnimationEnd={handleAnimationEnd} />}
     </div>

@@ -1,24 +1,24 @@
 /*
  * The palette as data, so the token sheet can draw light and dark side by
  * side and print each pair's contrast. tokens.test.ts fails if a value here
- * differs from design/explorations/speed-combined/tokens.css.
+ * differs from tokens.css beside it.
  */
 
 export const NEUTRALS: readonly [step: string, hex: string, light: string, dark: string][] = [
-  ['0', '#ffffff', 'surface', ''],
-  ['25', '#fafbfc', 'table head', ''],
-  ['50', '#f4f5f7', 'ground', ''],
-  ['100', '#eceef1', 'well, pressed', ''],
-  ['200', '#dfe2e7', '', ''],
-  ['300', '#c8ccd4', '', 'key, pressed'],
-  ['400', '#9aa1ad', '', 'disabled words'],
-  ['500', '#7c8390', 'LED grey, disabled words', 'LED grey'],
-  ['600', '#5b626e', '', ''],
-  ['700', '#3c424d', 'key, hover', ''],
-  ['800', '#242830', '', 'switch thumb'],
-  ['850', '#1e2229', '', 'well, pressed'],
-  ['900', '#111317', 'ink, the key', 'surface'],
-  ['950', '#0a0b0e', '', 'ground'],
+  ['0', '#ffffff', '', ''],
+  ['25', '#fafbfd', 'surface (paper)', ''],
+  ['50', '#eff1f4', 'ground (e-ink)', ''],
+  ['100', '#e7e9ee', 'well, pressed', ''],
+  ['200', '#dcdfe5', '', ''],
+  ['300', '#c6cad3', '', 'key, pressed'],
+  ['400', '#9aa1b0', '', 'disabled words'],
+  ['500', '#7c8393', 'disabled words', ''],
+  ['600', '#5d6473', '', ''],
+  ['700', '#3d4350', 'key, hover', ''],
+  ['800', '#262a32', '', 'switch thumb, toast'],
+  ['850', '#1f2229', '', 'well, pressed'],
+  ['900', '#181b21', '', 'surface'],
+  ['950', '#111318', 'ink, the key', 'ground'],
 ];
 
 export interface Theme {
@@ -41,11 +41,11 @@ export interface Theme {
 
 export const LIGHT: Theme = {
   name: 'Light',
-  bg: '#f4f5f7',
-  surface: '#ffffff',
-  ink: '#111317',
-  ink2: '#464d59',
-  ink3: '#4f5662',
+  bg: '#eff1f4',
+  surface: '#fafbfd',
+  ink: '#111318',
+  ink2: '#4e5565',
+  ink3: '#5d6473',
   blue: '#0135e1',
   blueHover: '#002fcc',
   bluePress: '#0027a8',
@@ -59,17 +59,17 @@ export const LIGHT: Theme = {
 
 export const DARK: Theme = {
   name: 'Dark',
-  bg: '#0a0b0e',
-  surface: '#111317',
-  ink: '#f1f3f6',
-  ink2: '#adb4c0',
-  ink3: '#99a0ac',
-  blue: '#1a4fff',
-  blueHover: '#3362ff',
-  bluePress: '#0f44e6',
-  blueInk: '#7091ff',
-  blueTint: '#101f4a',
-  blueLine: '#7091ff',
+  bg: '#111318',
+  surface: '#181b21',
+  ink: '#eceef2',
+  ink2: '#a9b0bd',
+  ink3: '#9aa1b0',
+  blue: '#2f5ff5',
+  blueHover: '#2753e0',
+  bluePress: '#1f47c9',
+  blueInk: '#7d9bff',
+  blueTint: '#142554',
+  blueLine: '#7d9bff',
   ok: '#4fd39a',
   warn: '#f0b45a',
   err: '#ff8a92',

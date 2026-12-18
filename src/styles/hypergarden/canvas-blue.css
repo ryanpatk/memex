@@ -8,17 +8,17 @@
  * pale blue on dark, so it adds texture and never greys the blue. The full blue stays in the corner the opaque keys
  * cover; words that sit on the canvas take a deeper grey here.
  */
-html:root[data-theme-speed='combined'] {
+html:root[data-hg] {
   --sc-grain-low: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0.039 1'/%3E%3CfeFuncG type='discrete' tableValues='0.18 1'/%3E%3CfeFuncB type='discrete' tableValues='0.75 1'/%3E%3CfeFuncA type='table' tableValues='.14 0 .14'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
   --sc-grain-med: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0.039 1'/%3E%3CfeFuncG type='discrete' tableValues='0.18 1'/%3E%3CfeFuncB type='discrete' tableValues='0.75 1'/%3E%3CfeFuncA type='table' tableValues='.28 0 .28'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
 }
-html:root[data-theme-speed='combined'][data-theme='dark'] {
+html:root[data-hg][data-theme='dark'] {
   --sc-grain-low: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 0.62'/%3E%3CfeFuncG type='discrete' tableValues='0 0.71'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='.12 0 .12'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
   --sc-grain-med: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1 3 0 0 0 -1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='discrete' tableValues='0 0.62'/%3E%3CfeFuncG type='discrete' tableValues='0 0.71'/%3E%3CfeFuncB type='discrete' tableValues='0 1'/%3E%3CfeFuncA type='table' tableValues='.22 0 .22'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 
 /* Core: one dense electric core off the corner, falling fast */
-html:root[data-theme-speed='combined'][data-sc-bg='a1'] {
+html:root[data-hg][data-sc-bg='a1'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 30% 170px at 102% -10px, rgb(1 53 225 / 0.95), rgb(1 53 225 / 0.855) 18%, rgb(1 53 225 / 0.665) 34%, rgb(1 53 225 / 0.437) 50%, rgb(1 53 225 / 0.228) 66%, rgb(1 53 225 / 0.076) 83%, rgb(1 53 225 / 0)),
@@ -26,7 +26,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a1'] {
     radial-gradient(ellipse 100% 600px at 76% -90px, rgb(61 120 255 / 0.5), rgb(61 120 255 / 0.45) 18%, rgb(61 120 255 / 0.35) 34%, rgb(61 120 255 / 0.23) 50%, rgb(61 120 255 / 0.12) 66%, rgb(61 120 255 / 0.04) 83%, rgb(61 120 255 / 0)),
     radial-gradient(ellipse 60% 340px at 0% 104%, rgb(61 120 255 / 0.34), rgb(61 120 255 / 0.306) 18%, rgb(61 120 255 / 0.238) 34%, rgb(61 120 255 / 0.156) 50%, rgb(61 120 255 / 0.082) 66%, rgb(61 120 255 / 0.027) 83%, rgb(61 120 255 / 0));
 }
-html:root[data-theme-speed='combined'][data-sc-bg='a1'][data-theme='dark'] {
+html:root[data-hg][data-sc-bg='a1'][data-theme='dark'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 30% 170px at 102% -10px, rgb(47 102 255 / 0.95), rgb(47 102 255 / 0.855) 18%, rgb(47 102 255 / 0.665) 34%, rgb(47 102 255 / 0.437) 50%, rgb(47 102 255 / 0.228) 66%, rgb(47 102 255 / 0.076) 83%, rgb(47 102 255 / 0)),
@@ -36,7 +36,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a1'][data-theme='dark'] {
 }
 
 /* Twin: two lights, facing corners */
-html:root[data-theme-speed='combined'][data-sc-bg='a2'] {
+html:root[data-hg][data-sc-bg='a2'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 42% 270px at 102% -30px, rgb(1 53 225 / 0.88), rgb(1 53 225 / 0.792) 18%, rgb(1 53 225 / 0.616) 34%, rgb(1 53 225 / 0.405) 50%, rgb(1 53 225 / 0.211) 66%, rgb(1 53 225 / 0.07) 83%, rgb(1 53 225 / 0)),
@@ -44,7 +44,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a2'] {
     radial-gradient(ellipse 90% 520px at 60% -160px, rgb(74 128 255 / 0.46), rgb(74 128 255 / 0.414) 18%, rgb(74 128 255 / 0.322) 34%, rgb(74 128 255 / 0.212) 50%, rgb(74 128 255 / 0.11) 66%, rgb(74 128 255 / 0.037) 83%, rgb(74 128 255 / 0)),
     radial-gradient(ellipse 80% 560px at 20% 112%, rgb(74 128 255 / 0.44), rgb(74 128 255 / 0.396) 18%, rgb(74 128 255 / 0.308) 34%, rgb(74 128 255 / 0.202) 50%, rgb(74 128 255 / 0.106) 66%, rgb(74 128 255 / 0.035) 83%, rgb(74 128 255 / 0));
 }
-html:root[data-theme-speed='combined'][data-sc-bg='a2'][data-theme='dark'] {
+html:root[data-hg][data-sc-bg='a2'][data-theme='dark'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 42% 270px at 102% -30px, rgb(31 86 255 / 0.95), rgb(31 86 255 / 0.855) 18%, rgb(31 86 255 / 0.665) 34%, rgb(31 86 255 / 0.437) 50%, rgb(31 86 255 / 0.228) 66%, rgb(31 86 255 / 0.076) 83%, rgb(31 86 255 / 0)),
@@ -54,7 +54,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a2'][data-theme='dark'] {
 }
 
 /* Navy: a navy middle in an electric ring, a ramp from deep to bright */
-html:root[data-theme-speed='combined'][data-sc-bg='a3'] {
+html:root[data-hg][data-sc-bg='a3'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 24% 150px at 104% -16px, rgb(4 15 74 / 0.97), rgb(4 15 74 / 0.873) 18%, rgb(4 15 74 / 0.679) 34%, rgb(4 15 74 / 0.446) 50%, rgb(4 15 74 / 0.233) 66%, rgb(4 15 74 / 0.078) 83%, rgb(4 15 74 / 0)),
@@ -62,7 +62,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a3'] {
     radial-gradient(ellipse 96% 560px at 84% -110px, rgb(47 107 255 / 0.52), rgb(47 107 255 / 0.468) 18%, rgb(47 107 255 / 0.364) 34%, rgb(47 107 255 / 0.239) 50%, rgb(47 107 255 / 0.125) 66%, rgb(47 107 255 / 0.042) 83%, rgb(47 107 255 / 0)),
     radial-gradient(ellipse 70% 300px at 104% 106%, rgb(10 61 245 / 0.3), rgb(10 61 245 / 0.27) 18%, rgb(10 61 245 / 0.21) 34%, rgb(10 61 245 / 0.138) 50%, rgb(10 61 245 / 0.072) 66%, rgb(10 61 245 / 0.024) 83%, rgb(10 61 245 / 0));
 }
-html:root[data-theme-speed='combined'][data-sc-bg='a3'][data-theme='dark'] {
+html:root[data-hg][data-sc-bg='a3'][data-theme='dark'] {
   --sc-canvas-ground: #050a22;
   --sc-canvas-image:
     var(--sc-grain),
@@ -73,14 +73,14 @@ html:root[data-theme-speed='combined'][data-sc-bg='a3'][data-theme='dark'] {
 }
 
 /* Edge: the top edge lit end to end, like a panel */
-html:root[data-theme-speed='combined'][data-sc-bg='a4'] {
+html:root[data-hg][data-sc-bg='a4'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 36% 150px at 100% -20px, rgb(1 53 225 / 0.8), rgb(1 53 225 / 0.72) 18%, rgb(1 53 225 / 0.56) 34%, rgb(1 53 225 / 0.368) 50%, rgb(1 53 225 / 0.192) 66%, rgb(1 53 225 / 0.064) 83%, rgb(1 53 225 / 0)),
     linear-gradient(to bottom, rgb(20 80 255 / 0.6) 0px, rgb(20 80 255 / 0.444) 24px, rgb(20 80 255 / 0.312) 60px, rgb(20 80 255 / 0.192) 108px, rgb(20 80 255 / 0.096) 168px, rgb(20 80 255 / 0.03) 240px, rgb(20 80 255 / 0) 300px),
     linear-gradient(to top, rgb(20 80 255 / 0.4) 0px, rgb(20 80 255 / 0.296) 16px, rgb(20 80 255 / 0.208) 40px, rgb(20 80 255 / 0.128) 72px, rgb(20 80 255 / 0.064) 112px, rgb(20 80 255 / 0.02) 160px, rgb(20 80 255 / 0) 200px);
 }
-html:root[data-theme-speed='combined'][data-sc-bg='a4'][data-theme='dark'] {
+html:root[data-hg][data-sc-bg='a4'][data-theme='dark'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 36% 150px at 100% -20px, rgb(47 102 255 / 0.9), rgb(47 102 255 / 0.81) 18%, rgb(47 102 255 / 0.63) 34%, rgb(47 102 255 / 0.414) 50%, rgb(47 102 255 / 0.216) 66%, rgb(47 102 255 / 0.072) 83%, rgb(47 102 255 / 0)),
@@ -89,7 +89,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a4'][data-theme='dark'] {
 }
 
 /* Horizon: a blue field closed by one precise line of light, eight degrees off level */
-html:root[data-theme-speed='combined'][data-sc-bg='a5'] {
+html:root[data-hg][data-sc-bg='a5'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 34% 155px at 102% -22px, rgb(1 53 225 / 0.8), rgb(1 53 225 / 0.72) 18%, rgb(1 53 225 / 0.56) 34%, rgb(1 53 225 / 0.368) 50%, rgb(1 53 225 / 0.192) 66%, rgb(1 53 225 / 0.064) 83%, rgb(1 53 225 / 0)),
@@ -97,7 +97,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a5'] {
     linear-gradient(188deg, rgb(28 88 255 / 0.56) 0, rgb(28 88 255 / 0.515) 60px, rgb(28 88 255 / 0.482) 149px, rgb(28 88 255 / 0.347) 155px, rgb(28 88 255 / 0.224) 230px, rgb(28 88 255 / 0.09) 380px, rgb(28 88 255 / 0) 580px),
     radial-gradient(ellipse 70% 360px at 0% 106%, rgb(91 140 255 / 0.3), rgb(91 140 255 / 0.27) 18%, rgb(91 140 255 / 0.21) 34%, rgb(91 140 255 / 0.138) 50%, rgb(91 140 255 / 0.072) 66%, rgb(91 140 255 / 0.024) 83%, rgb(91 140 255 / 0));
 }
-html:root[data-theme-speed='combined'][data-sc-bg='a5'][data-theme='dark'] {
+html:root[data-hg][data-sc-bg='a5'][data-theme='dark'] {
   --sc-canvas-image:
     var(--sc-grain),
     radial-gradient(ellipse 36% 160px at 102% -20px, rgb(36 88 255 / 0.85), rgb(36 88 255 / 0.765) 18%, rgb(36 88 255 / 0.595) 34%, rgb(36 88 255 / 0.391) 50%, rgb(36 88 255 / 0.204) 66%, rgb(36 88 255 / 0.068) 83%, rgb(36 88 255 / 0)),
@@ -107,7 +107,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a5'][data-theme='dark'] {
 }
 
 /* Flood: the whole page in blue, brightest at the corner */
-html:root[data-theme-speed='combined'][data-sc-bg='a6'] {
+html:root[data-hg][data-sc-bg='a6'] {
   --sc-canvas-ground: #d3dfff;
   --sc-canvas-image:
     var(--sc-grain),
@@ -115,7 +115,7 @@ html:root[data-theme-speed='combined'][data-sc-bg='a6'] {
     radial-gradient(ellipse 120% 620px at 70% -200px, rgb(47 107 255 / 0.5), rgb(47 107 255 / 0.45) 18%, rgb(47 107 255 / 0.35) 34%, rgb(47 107 255 / 0.23) 50%, rgb(47 107 255 / 0.12) 66%, rgb(47 107 255 / 0.04) 83%, rgb(47 107 255 / 0)),
     radial-gradient(ellipse 90% 460px at 0% 108%, rgb(47 107 255 / 0.5), rgb(47 107 255 / 0.45) 18%, rgb(47 107 255 / 0.35) 34%, rgb(47 107 255 / 0.23) 50%, rgb(47 107 255 / 0.12) 66%, rgb(47 107 255 / 0.04) 83%, rgb(47 107 255 / 0));
 }
-html:root[data-theme-speed='combined'][data-sc-bg='a6'][data-theme='dark'] {
+html:root[data-hg][data-sc-bg='a6'][data-theme='dark'] {
   --sc-canvas-ground: #070f30;
   --sc-canvas-image:
     var(--sc-grain),
@@ -126,14 +126,14 @@ html:root[data-theme-speed='combined'][data-sc-bg='a6'][data-theme='dark'] {
 
 /* ---------- Grain. Last, so the address outranks a version's own ---------- */
 
-html:root[data-theme-speed='combined']:is([data-sc-bg='a1'], [data-sc-bg='a2'], [data-sc-bg='a3'], [data-sc-bg='a4'], [data-sc-bg='a5'], [data-sc-bg='a6']),
-html:root[data-theme-speed='combined'][data-sc-grain='low'][data-sc-grain] {
+html:root[data-hg]:is([data-sc-bg='a1'], [data-sc-bg='a2'], [data-sc-bg='a3'], [data-sc-bg='a4'], [data-sc-bg='a5'], [data-sc-bg='a6']),
+html:root[data-hg][data-sc-grain='low'][data-sc-grain] {
   --sc-grain: var(--sc-grain-low);
   --sc-grain-size: 180px 180px;
 }
 
 /* Stronger grain has brighter and darker specks: the words go to full strength */
-html:root[data-theme-speed='combined'][data-sc-bg][data-sc-grain='med'] {
+html:root[data-hg][data-sc-bg][data-sc-grain='med'] {
   --sc-on-canvas: #0d1015;
   & .mc-top .mc-seg a.is-on {
     color: var(--sc-on-canvas);
@@ -145,18 +145,18 @@ html:root[data-theme-speed='combined'][data-sc-bg][data-sc-grain='med'] {
     }
   }
 }
-html:root[data-theme-speed='combined'][data-sc-grain='med'][data-sc-grain] {
+html:root[data-hg][data-sc-grain='med'][data-sc-grain] {
   --sc-grain: var(--sc-grain-med);
   --sc-grain-size: 180px 180px;
 }
-html:root[data-theme-speed='combined'][data-sc-grain='off'][data-sc-grain] {
+html:root[data-hg][data-sc-grain='off'][data-sc-grain] {
   --sc-grain: linear-gradient(#0000, #0000);
 }
 
 /* ---------- Words on the canvas itself: a deeper grey than on a card ---------- */
 
 /* The first three versions are paler, so theirs can be lighter */
-html:root[data-theme-speed='combined'] {
+html:root[data-hg] {
   --sc-on-canvas: #3a414c;
   &[data-theme='dark'] {
     --sc-on-canvas: #d6dce6;
@@ -166,7 +166,7 @@ html:root[data-theme-speed='combined'] {
   }
 }
 
-html:root[data-theme-speed='combined']:is([data-sc-bg='a1'], [data-sc-bg='a2'], [data-sc-bg='a3'], [data-sc-bg='a4'], [data-sc-bg='a5'], [data-sc-bg='a6']) {
+html:root[data-hg]:is([data-sc-bg='a1'], [data-sc-bg='a2'], [data-sc-bg='a3'], [data-sc-bg='a4'], [data-sc-bg='a5'], [data-sc-bg='a6']) {
   --sc-on-canvas: #262c36;
   &[data-theme='dark'] {
     --sc-on-canvas: #d6dce6;

@@ -30,7 +30,7 @@ import {
   type StreamItem,
 } from '@memex/core';
 import { addToDeck, freezeDeck, hideInDeck, markDeckOpened, putBackInDeck, removeFromDeck, renameDeck, reorderDeck, setDeckRowHidden, unhideInDeck, updateDeck } from '../../data/writes';
-import { DECKS_PATH, EVERYTHING_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
+import { DECKS_PANE_PATH, EVERYTHING_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
 import { usePhone } from '../../hooks/usePhone';
 import { useDensity, useDensityKeyTarget, useWorkMode } from '../../utils/density';
 import { openAll, openOne } from '../../utils/openAll';
@@ -294,17 +294,17 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
 
   return (
     <section
-      className={`mc-deck mc-density-${density}${work ? ' is-work' : ''}${cardsOver ? ' is-drop' : ''}`}
+      className={`mc-deck hg-eink mc-density-${density}${work ? ' is-work' : ''}${cardsOver ? ' is-drop' : ''}`}
       aria-labelledby={`deck-${deck.id}`}
       style={{ '--mc-deck-c': color, '--c': color } as React.CSSProperties}
       {...cardDrop}
     >
       {showBack && (
         <Link
-          to={DECKS_PATH}
+          to={DECKS_PANE_PATH}
           className="mc-btn is-small is-quiet mc-deck-back"
           onClick={(event) => {
-            // Back to wherever you came from (Decks, Everything); a deck opened cold goes to Decks
+            // Back to wherever you came from; a deck opened cold goes to Everything with the deck strip
             if (event.metaKey || event.ctrlKey || event.shiftKey || (window.history.state?.idx ?? 0) === 0) return;
             event.preventDefault();
             navigate(-1);

@@ -1,6 +1,8 @@
 # Speed · Combined
 
-The speed explorations merged into one system. **It changes how things look, not where they are or what they do.** It is worn only in the dev-only lab; the live app and the other labs are untouched.
+The speed explorations merged into one system. **It changes how things look, not where they are or what they do.**
+
+> **2026-12-17:** Combined became **Hypergarden**, the app's look ([`design/hypergarden/README.md`](../../hypergarden/README.md)). Its tokens, canvases, skin and options moved to `src/styles/hypergarden/` and are scoped to `html[data-hg]`; the paths below are where they were. The lab page and `?bg=`, `?grain=`, `?logo=` still work in dev.
 
 ## See it
 

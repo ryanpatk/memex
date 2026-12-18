@@ -108,7 +108,7 @@ const StyleguidePage = () => {
   const [demoTask, setDemoTask] = useState(false);
 
   useEffect(() => {
-    document.title = 'Memory Cards kit · memex';
+    document.title = 'Hypergarden kit';
   }, []);
 
   return (
@@ -133,7 +133,7 @@ const StyleguidePage = () => {
             onChange={setCardsFont}
           />
           <Link to={JOURNAL_PATH} className="mc-btn is-small">
-            Back to memex
+            Back to Hypergarden
           </Link>
         </div>
       </div>

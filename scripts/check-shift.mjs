@@ -79,7 +79,8 @@ const PAGES = [
   ...[['grid', 'cozy'], ['grid', 'compact'], ['list', 'dense'], ['timeline', 'compact']].map(([view, density]) => ({ name: `Posts ${view} ${density}`, path: `/everything?view=${view}&type=post`, density })),
   { name: 'Open card (a post)', path: '/everything?view=grid&link=ln-33', density: 'compact' },
   { name: 'Open card (a page)', path: '/everything?view=grid&link=ln-6', density: 'compact' },
-  { name: 'Decks', path: '/decks', density: null },
+  { name: 'Decks (the strip)', path: '/everything?show=decks', density: null },
+  { name: 'To-Read', path: '/everything?show=read', density: null },
   { name: `Deck (${DECK})`, path: `/decks/${DECK}`, density: null },
 ].filter((page) => !process.env.ONLY || page.name.toLowerCase().includes(process.env.ONLY.toLowerCase()));
 

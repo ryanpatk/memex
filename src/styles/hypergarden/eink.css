@@ -1,0 +1,61 @@
+/*
+ * Hypergarden: the e-ink transition system (design/hypergarden/README.md →
+ * Motion). Speed and grace in two beats:
+ *
+ * 1. A hard layout snap. What appears or goes takes or gives its room in one
+ *    frame: no width, height or position is ever animated, nothing springs.
+ * 2. A soft settle, ~140ms: the new state refreshes like an e-ink panel, in a
+ *    few visible steps of opacity, with a dither screen that clears over it.
+ *
+ * `.hg-eink` settles an element as it mounts (re-key it to replay);
+ * `.hg-eink-dither` adds the clearing screen (the element must be able to
+ * hold a positioned ::after). `src/utils/eink.ts` replays the settle on an
+ * element that stays mounted (a search narrowing the grid). Only opacity
+ * moves, so it runs on the compositor. Reduced motion: the snap alone.
+ */
+html:root[data-hg] {
+  --hg-settle: 140ms;
+  --hg-settle-steps: steps(4, jump-end);
+  --hg-dither: repeating-conic-gradient(var(--sc-ink) 0 25%, #0000 0 50%) 0 0 / 2px 2px;
+}
+
+@keyframes hg-eink-settle {
+  from {
+    opacity: 0.38;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hg-eink-clear {
+  from {
+    opacity: 0.16;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:root[data-hg] .hg-eink {
+    animation: hg-eink-settle var(--hg-settle) var(--hg-settle-steps) both;
+  }
+  html:root[data-hg] .hg-eink-dither {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      border-radius: inherit;
+      background: var(--hg-dither);
+      opacity: 0;
+      animation: hg-eink-clear var(--hg-settle) var(--hg-settle-steps) both;
+    }
+  }
+  /* A card's picture arriving (cards.tsx adds is-loaded once decoded): the same few steps, not a fade */
+  html:root[data-hg] .mc-card-pic {
+    transition: opacity var(--hg-settle) var(--hg-settle-steps);
+  }
+}

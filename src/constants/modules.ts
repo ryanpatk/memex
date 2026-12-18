@@ -35,6 +35,35 @@ export const deckPath = (deckId: string, spaceId?: string | null) =>
 /** The public page for a deck's share link (no sign-in). */
 export const SHARED_DECK_PATH = '/d/:token';
 
+/**
+ * Hypergarden's one layout (design/hypergarden/README.md → One layout): what
+ * Everything shows beside its cards, in the URL as `?show=decks,read`.
+ * `decks` reveals the deck strip (on Everything and on a deck's page);
+ * `read` turns the canvas into the To-Read reading list. `/decks` and `/read`
+ * redirect here.
+ */
+export const SHOW_PARAM = 'show';
+export type Pane = 'decks' | 'read';
+const PANES: readonly Pane[] = ['decks', 'read'];
+/** The panes a `?show=` value names, in a fixed order. */
+export const parseShow = (value: string | null | undefined): Pane[] => {
+  const named = (value ?? '').split(',');
+  return PANES.filter((pane) => named.includes(pane));
+};
+/** `?show=` with one pane turned on or off; null when nothing is left. */
+export const toggleShow = (value: string | null | undefined, pane: Pane, on?: boolean): string | null => {
+  const now = parseShow(value);
+  const next = (on ?? !now.includes(pane)) ? [...new Set([...now, pane])] : now.filter((one) => one !== pane);
+  const ordered = PANES.filter((one) => next.includes(one));
+  return ordered.length ? ordered.join(',') : null;
+};
+/** Everything with the deck strip showing: where Decks went. */
+export const DECKS_PANE_PATH = `${EVERYTHING_PATH}?${SHOW_PARAM}=decks`;
+/** Everything as the reading list. */
+export const TO_READ_PATH = `${EVERYTHING_PATH}?${SHOW_PARAM}=read`;
+/** The reading list's own short address. */
+export const READ_PATH = '/read';
+
 /** Where the auth pages land a signed-in user (it redirects to Everything). */
 export const DEFAULT_MODULE_PATH = ROOT_PATH;
 
