@@ -11,7 +11,7 @@
 html:root[data-hg]:not([data-sc-bg]) {
   --hg-dot: rgb(17 19 24 / 0.07);
   --hg-focal: 1 53 225;
-  --hg-focal-a: 0.16;
+  --hg-focal-a: 0.1;
   --hg-cool: 160 176 210;
   --hg-cool-a: 0.28;
   --sc-canvas-image:

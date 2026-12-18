@@ -1,33 +1,41 @@
 /*
  * HyperGarden: the canvas breathing (src/components/ui/Breath.tsx, design/
- * hypergarden/README.md → Canvas). Three soft, darker focal points over the
- * e-ink paper (the grain, dot screen and still light in canvas-eink.css stay
- * underneath): two royal blue, one cool slate. Each drifts a few percent of
- * the screen and swells a little on its own slow loop (19, 23 and 27s,
- * alternating, so they never line up), with a gentle opacity breath.
+ * hypergarden/README.md → Canvas). Three soft focal points over the e-ink
+ * paper (the grain, dot screen and still light in canvas-eink.css stay
+ * underneath): two blue, one cool slate. Each drifts across a good part of
+ * the screen and swells and fades on its own loop (12, 15 and 19s,
+ * alternating, so they never line up): look for a few seconds and you see
+ * the page breathe.
  *
- * Cost: one fixed layer of three blurred-by-gradient circles, each promoted
- * once (will-change: transform); only transform and opacity animate, so the
- * compositor does it all and the main thread does nothing. The circles sit
- * under every card and control (the layer is z-index -1 in an isolated
- * shell); text on the bare canvas keeps AA with the darkest point over it.
- * Reduced motion: the points stay where they are.
+ * Strength is set by contrast, not by eye alone. WCAG contrast follows
+ * luminance, so the light theme's points are a light, saturated periwinkle
+ * and a soft slate rather than royal blue: more visible hue for less lost
+ * luminance. Worst case, every point at its darkest phase over the still
+ * light, sampled every 6px at 390, 1440 and 1920 wide: the faintest ink on
+ * bare canvas (#4e5565) stays 4.66:1, the wordmark 5.05:1 (light); #9aa1b0
+ * 4.70:1, the wordmark 4.64:1 (dark). The few labels that used the third ink
+ * on bare canvas use the second (below).
+ *
+ * Cost: one fixed layer of three gradient circles, each promoted once
+ * (will-change); only transform and opacity animate, so the compositor does
+ * it all and the main thread does nothing. Cards and controls are opaque
+ * paper over it. Reduced motion: the points stay where they are.
  */
 html:root[data-hg] {
-  --hg-breath-blue: 1 53 225;
-  --hg-breath-slate: 61 72 98;
-  /* Peaks at each centre. Two centres overlapping (0.05 blue + 0.04 slate)
-     keep the faintest ink on bare canvas at 4.55:1 (#5d6473), the blue at 6.2:1 */
-  --hg-breath-a: 0.05;
-  --hg-breath-b: 0.045;
-  --hg-breath-c: 0.04;
+  /* Periwinkle #5f7dff and slate #7a86a3: peaks at each centre */
+  --hg-breath-blue: 95 125 255;
+  --hg-breath-slate: 122 134 163;
+  --hg-breath-a: 0.26;
+  --hg-breath-b: 0.234;
+  --hg-breath-c: 0.221;
 }
 html:root[data-hg][data-theme='dark'] {
+  /* Royal #2f5ff5 glowing, and a lifted cool slate #46527a */
   --hg-breath-blue: 47 95 245;
-  --hg-breath-slate: 2 4 10;
-  --hg-breath-a: 0.13;
-  --hg-breath-b: 0.1;
-  --hg-breath-c: 0.42;
+  --hg-breath-slate: 70 82 122;
+  --hg-breath-a: 0.3;
+  --hg-breath-b: 0.27;
+  --hg-breath-c: 0.35;
 }
 /* A lab `?bg=` canvas brings its own light */
 html:root[data-hg][data-sc-bg] .hg-breath {
@@ -79,6 +87,11 @@ html:root[data-hg] {
   & .mc-ev-head > .hg-breath {
     display: none;
   }
+  /* Labels that sat on bare canvas in the third ink take the second, which
+     keeps AA wherever the points drift (a day in List, a page's count, an Inbox column) */
+  & :is(.memex-list-label, .memex-list-count, .mc-hero sup, .mc-inbox-col > .mc-sec) {
+    color: var(--sc-ink-2);
+  }
   @media (min-width: 761px) {
     & .mc-ev-head > .hg-breath {
       display: block;
@@ -88,31 +101,31 @@ html:root[data-hg] {
 
 @keyframes hg-breath-a {
   from {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.8;
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.6;
   }
   to {
-    transform: translate3d(9vw, 7vh, 0) scale(1.12);
+    transform: translate3d(14vw, 10vh, 0) scale(1.2);
     opacity: 1;
   }
 }
 @keyframes hg-breath-b {
   from {
-    transform: translate3d(0, 0, 0) scale(1.08);
+    transform: translate3d(0, 0, 0) scale(1.16);
     opacity: 1;
   }
   to {
-    transform: translate3d(-11vw, -8vh, 0) scale(0.94);
-    opacity: 0.75;
+    transform: translate3d(-16vw, -12vh, 0) scale(0.88);
+    opacity: 0.6;
   }
 }
 @keyframes hg-breath-c {
   from {
-    transform: translate3d(-6vw, 4vh, 0) scale(0.92);
-    opacity: 0.7;
+    transform: translate3d(-10vw, 6vh, 0) scale(0.86);
+    opacity: 0.55;
   }
   to {
-    transform: translate3d(8vw, -6vh, 0) scale(1.06);
+    transform: translate3d(12vw, -9vh, 0) scale(1.14);
     opacity: 1;
   }
 }
@@ -120,13 +133,13 @@ html:root[data-hg] {
 @media (prefers-reduced-motion: no-preference) {
   html:root[data-hg] {
     & .hg-breath-a {
-      animation: hg-breath-a 23s ease-in-out infinite alternate both;
+      animation: hg-breath-a 15s ease-in-out infinite alternate both;
     }
     & .hg-breath-b {
-      animation: hg-breath-b 27s ease-in-out infinite alternate both;
+      animation: hg-breath-b 19s ease-in-out infinite alternate both;
     }
     & .hg-breath-c {
-      animation: hg-breath-c 19s ease-in-out infinite alternate both;
+      animation: hg-breath-c 12s ease-in-out infinite alternate both;
     }
   }
 }
