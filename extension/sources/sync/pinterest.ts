@@ -144,8 +144,9 @@ export function isPinterestPinsPath(path: string, username: string): boolean {
   return new RegExp(`^/${escaped}/(?:_pins|pins|_saved)/?$`, 'i').test(path);
 }
 
-/** The first page of your pins, asked for directly when the page doesn't ask itself. */
-export function pinterestUserPinsUrl(origin: string, username: string): string {
-  const data = { options: { username, field_set_key: 'grid_item', pin_filter: null, page_size: 25 }, context: {} };
+/** Your pins asked for directly: the first page when the page doesn't ask itself, or the page at `resumeCursor` (a resumed backfill). */
+export function pinterestUserPinsUrl(origin: string, username: string, resumeCursor?: string): string {
+  const options = { username, field_set_key: 'grid_item', pin_filter: null, page_size: 25, ...(resumeCursor ? { bookmarks: [resumeCursor] } : {}) };
+  const data = { options, context: {} };
   return `${origin}/resource/UserPinsResource/get/?source_url=${encodeURIComponent(`/${username}/_pins/`)}&data=${encodeURIComponent(JSON.stringify(data))}`;
 }

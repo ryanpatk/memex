@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SYNC_PROTOCOL, type SyncExtensionMessage, type SyncProgress } from '@memex/core';
-import { countsLine, INITIAL_SYNC_STATE, reasonLine, reduceSync, rowStatus, stoppedLine, type SyncState } from './extensionSync';
+import { countsLine, INITIAL_SYNC_STATE, reasonLine, reduceSync, resumeAriaLabel, resumeLabel, rowStatus, stoppedLine, type SyncState } from './extensionSync';
 
 const pong = (configured: boolean, running: SyncProgress | null = null): SyncExtensionMessage => ({
   protocol: SYNC_PROTOCOL,
@@ -88,5 +88,31 @@ describe('Sync sheet states', () => {
     expect(stoppedLine({ ...base, source: 'youtube', phase: 'done', stoppedReason: 'end', scanned: 3, inserted: 3, error: 'Invented note.' })).toBe(`Invented note. ${countsLine({ scanned: 3, inserted: 3, skipped: 0 })}`);
     expect(stoppedLine({ ...base, source: 'x', phase: 'stopped', stoppedReason: 'no-progress', error: 'The X tab never connected.' })).toBe('The X tab never connected.');
     expect(stoppedLine({ ...base, source: 'x', phase: 'stopped', stoppedReason: 'login' })).toMatch(/Sign in/);
+  });
+});
+
+describe('resumable backfills on the Sync sheet', () => {
+  const saved = { savedAt: '2026-12-18T20:00:00.000Z', scanned: 15493 };
+
+  it('come from PONG, and a run’s final progress updates them at once', () => {
+    let state = run([{ type: 'message', message: { ...(pong(true) as Extract<SyncExtensionMessage, { type: 'PONG' }>), resumable: { x: saved } } }]);
+    expect(state.resumable).toEqual({ x: saved });
+    // A progress message that doesn't say leaves them alone.
+    state = reduceSync(state, { type: 'message', message: progress({ mode: 'resume' }) });
+    expect(state.resumable).toEqual({ x: saved });
+    // The resumed run reached the end: the extension forgot it, and so does the sheet.
+    state = reduceSync(state, { type: 'message', message: { ...(progress({ mode: 'resume', phase: 'done', stoppedReason: 'end', scanned: 300 }) as Extract<SyncExtensionMessage, { type: 'SYNC_PROGRESS' }>), resumable: {} } });
+    expect(state.resumable).toEqual({});
+    // A full backfill stopped early: now it can be resumed.
+    const later = { savedAt: '2026-12-18T21:00:00.000Z', scanned: 4000 };
+    state = reduceSync(state, { type: 'message', message: { ...(progress({ source: 'pinterest', mode: 'full', phase: 'stopped', stoppedReason: 'no-progress', scanned: 4000 }) as Extract<SyncExtensionMessage, { type: 'SYNC_PROGRESS' }>), resumable: { pinterest: later } } });
+    expect(state.resumable).toEqual({ pinterest: later });
+    // An older extension's PONG (no resumable) means none.
+    expect(reduceSync(state, { type: 'message', message: pong(true) }).resumable).toEqual({});
+  });
+
+  it('labels the Resume button with how far it got', () => {
+    expect(resumeLabel(saved)).toBe(`Resume from ${new Intl.NumberFormat().format(15493)}`);
+    expect(resumeAriaLabel('X bookmarks', saved)).toBe(`Resume the X bookmarks backfill from ${new Intl.NumberFormat().format(15493)} scanned`);
   });
 });

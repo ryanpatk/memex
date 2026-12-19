@@ -3,7 +3,7 @@
  * hypergarden-sync-v1 (core sync/protocol.ts, docs/extension-sync.md). Pure:
  * the window and the extension are in src/data/extensionSync.ts.
  */
-import type { LastSync, StoppedReason, SyncExtensionMessage, SyncProgress, SyncSource } from '@memex/core';
+import type { LastSync, ResumableBackfill, ResumableBackfills, StoppedReason, SyncExtensionMessage, SyncProgress, SyncSource } from '@memex/core';
 
 /** detecting: asked, no answer yet · absent: no answer (no extension, a phone) · unconfigured: no access token in it · ready. */
 export type Presence = 'detecting' | 'absent' | 'unconfigured' | 'ready';
@@ -14,9 +14,11 @@ export interface SyncState {
   /** The run in progress, or the last one this page saw finish. */
   runs: Partial<Record<SyncSource, SyncProgress>>;
   last: Partial<Record<SyncSource, LastSync>>;
+  /** Backfills that stopped early and can be resumed (when and how far; the place stays in the extension). */
+  resumable: ResumableBackfills;
 }
 
-export const INITIAL_SYNC_STATE: SyncState = { presence: 'detecting', version: null, runs: {}, last: {} };
+export const INITIAL_SYNC_STATE: SyncState = { presence: 'detecting', version: null, runs: {}, last: {}, resumable: {} };
 
 export type SyncEvent = { type: 'message'; message: SyncExtensionMessage } | { type: 'timeout' } | { type: 'ping' };
 
@@ -34,9 +36,11 @@ export function reduceSync(state: SyncState, event: SyncEvent): SyncState {
       if (isRunning(runs[source]) && message.running?.source !== source) delete runs[source];
     }
     if (message.running) runs[message.running.source] = message.running;
-    return { presence: message.configured ? 'ready' : 'unconfigured', version: message.version, runs, last: message.lastSync };
+    return { presence: message.configured ? 'ready' : 'unconfigured', version: message.version, runs, last: message.lastSync, resumable: message.resumable ?? {} };
   }
   const { source, phase, mode, scanned, inserted, skipped, stoppedReason, error } = message;
+  // A run's last word says what can be resumed now (it may have saved, kept or cleared its place).
+  const resumable = message.resumable ?? state.resumable;
   const progress: SyncProgress = { source, phase, mode, scanned, inserted, skipped, stoppedReason, ...(error ? { error } : {}) };
   // A "busy" refusal is about the run asked for, not the one going.
   const runs = { ...state.runs, [progress.source]: progress };
@@ -44,7 +48,7 @@ export function reduceSync(state: SyncState, event: SyncEvent): SyncState {
   const last = FINAL.has(progress.phase) && progress.stoppedReason !== 'busy' && progress.stoppedReason !== 'not-configured'
     ? { ...state.last, [progress.source]: { at: new Date().toISOString(), inserted: progress.inserted, skipped: progress.skipped, stoppedReason: progress.stoppedReason } }
     : state.last;
-  return { ...state, presence, runs, last };
+  return { ...state, presence, runs, last, resumable };
 }
 
 /** The source being synced now, if any. */
@@ -63,6 +67,10 @@ export function rowStatus(state: SyncState, source: SyncSource): RowStatus {
 }
 
 const number = new Intl.NumberFormat();
+/** The Resume button's label: “Resume from 15,493”. */
+export const resumeLabel = (r: ResumableBackfill) => `Resume from ${number.format(r.scanned)}`;
+/** Its accessible name: “Resume the X bookmarks backfill from 15,493 scanned”. */
+export const resumeAriaLabel = (what: string, r: ResumableBackfill) => `Resume the ${what} backfill from ${number.format(r.scanned)} scanned`;
 /** “Scanned 120 · Added 14 · Already saved 106”. */
 export const countsLine = (p: Pick<SyncProgress, 'scanned' | 'inserted' | 'skipped'>) =>
   `Scanned ${number.format(p.scanned)} · Added ${number.format(p.inserted)} · Already saved ${number.format(p.skipped)}`;

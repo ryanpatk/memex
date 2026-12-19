@@ -19,8 +19,25 @@ export interface QueuedItem extends SyncItem {
   position: number;
 }
 
-export function createSyncRun(source: SyncSource, mode: SyncMode) {
+export interface SyncRunOptions {
+  /** A resumed backfill's first position: how far the run it carries on had got. */
+  positionBase?: number;
+}
+
+/** Where a backfill can be resumed from: a page's cursor, every item before it sent. */
+export interface ResumePoint {
+  cursor: string;
+  /** Items walked before `cursor`, across the runs this one carries on. */
+  scanned: number;
+}
+
+export function createSyncRun(source: SyncSource, mode: SyncMode, options: SyncRunOptions = {}) {
+  const positionBase = options.positionBase ?? 0;
   const seen = new Set<string>();
+  /** Each page's cursor and how many items had been walked once it was read. */
+  const pageCursors: { cursor: string; upTo: number }[] = [];
+  /** Items whose batch has been answered, in walk order. */
+  let sent = 0;
   const queue: QueuedItem[] = [];
   const watermark = createWatermark(mode);
   let scanned = 0;
@@ -39,11 +56,12 @@ export function createSyncRun(source: SyncSource, mode: SyncMode) {
       for (const item of page.items) {
         if (seen.has(item.sourceId) || seen.size >= MAX_RUN_ITEMS) continue;
         seen.add(item.sourceId);
-        queue.push({ ...item, position: scanned });
+        queue.push({ ...item, position: positionBase + scanned });
         scanned += 1;
         added += 1;
       }
       if (page.end) listEnded = true;
+      else if (page.cursor) pageCursors.push({ cursor: page.cursor, upTo: scanned });
       return added;
     },
     /** The next batch to send: full ones while walking, the rest once the walk is over. */
@@ -53,6 +71,7 @@ export function createSyncRun(source: SyncSource, mode: SyncMode) {
     },
     /** A batch's answer; true when an incremental run has met the watermark. */
     applyResults(results: readonly BatchItemResult[]): boolean {
+      sent += results.length;
       for (const r of results) {
         if (r.status === 'inserted') inserted += 1;
         else if (r.status === 'skipped') skipped += 1;
@@ -64,11 +83,26 @@ export function createSyncRun(source: SyncSource, mode: SyncMode) {
       stoppedReason ??= reason;
       if (reason !== 'end') queue.length = 0;
     },
+    /**
+     * The latest page cursor every item before which was sent (so a resume
+     * re-reads at most a page, never skips one), or null.
+     */
+    resumePoint(): ResumePoint | null {
+      for (let i = pageCursors.length - 1; i >= 0; i--) {
+        const point = pageCursors[i]!;
+        if (point.upTo <= sent) return { cursor: point.cursor, scanned: positionBase + point.upTo };
+      }
+      return null;
+    },
     get pending() {
       return queue.length;
     },
     get listEnded() {
-      return listEnded || seen.size >= MAX_RUN_ITEMS;
+      return listEnded;
+    },
+    /** The run has walked as many items as one run may. */
+    get capped() {
+      return seen.size >= MAX_RUN_ITEMS;
     },
     get stoppedReason() {
       return stoppedReason;

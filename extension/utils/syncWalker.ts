@@ -7,9 +7,10 @@
  * HyperGarden tabs listening (utils/appBridge.ts) how it is going.
  */
 import { browser, type Browser } from 'wxt/browser';
-import type { LastSync, StoppedReason, SyncMode, SyncProgress, SyncSource } from '../../packages/core/src/sync/protocol';
+import type { LastSync, ResumableBackfills, StoppedReason, SyncMode, SyncProgress, SyncSource } from '../../packages/core/src/sync/protocol';
+import { BACKFILL_KEY, CURSOR_EXPIRED, NO_SAVED_CURSOR, nextSavedBackfill, parseSavedBackfills, resumableSummary, resumeStart, type SavedBackfills } from '@/sources/sync/backfill';
 import { FIRST_PAGE_MS, firstPageMessage, wherePart } from '@/sources/sync/firstPage';
-import { createSyncRun, type QueuedItem, type SyncRun } from '@/sources/sync/run';
+import { createSyncRun, MAX_RUN_ITEMS, type QueuedItem, type SyncRun } from '@/sources/sync/run';
 import type { SyncPage } from '@/sources/sync/types';
 import { postBatch } from './api';
 import { getSettings, isConfigured } from './settings';
@@ -18,9 +19,11 @@ import { getSettings, isConfigured } from './settings';
 export type SyncTabMessage =
   | { type: 'sync-hello'; site: SyncSource; url: string }
   | { type: 'sync-page'; site: SyncSource; page: SyncPage; note?: string }
-  | { type: 'sync-blocked'; site: SyncSource; reason: Extract<StoppedReason, 'login' | 'rate-limited' | 'no-progress'>; error?: string };
+  | { type: 'sync-blocked'; site: SyncSource; reason: Extract<StoppedReason, 'login' | 'rate-limited' | 'no-progress'>; error?: string; expired?: boolean };
 export interface SyncTabReply {
   go: boolean;
+  /** A resumed backfill: the page to start from (never leaves the extension and its own tab). */
+  resumeCursor?: string;
 }
 
 const START_URL: Record<SyncSource, string> = {
@@ -55,16 +58,36 @@ interface Active {
   keepAlive?: ReturnType<typeof setInterval>;
   saidHello: boolean;
   pages: number;
+  /** Resume mode: the saved cursor this run starts from. */
+  resumeCursor?: string;
+  /** The saved cursor was refused on the first resumed page. */
+  cursorExpired?: boolean;
 }
 
 let active: Active | null = null;
-const listeners = new Set<(progress: SyncProgress) => void>();
+type ProgressListener = (progress: SyncProgress, resumable?: ResumableBackfills) => void;
+const listeners = new Set<ProgressListener>();
 
-export const onSyncProgress = (listener: (progress: SyncProgress) => void) => {
+export const onSyncProgress = (listener: ProgressListener) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-const broadcast = (progress: SyncProgress) => listeners.forEach((l) => l(progress));
+const broadcast = (progress: SyncProgress, resumable?: ResumableBackfills) => listeners.forEach((l) => l(progress, resumable));
+
+async function savedBackfills(): Promise<SavedBackfills> {
+  return parseSavedBackfills((await browser.storage.local.get(BACKFILL_KEY))[BACKFILL_KEY]);
+}
+
+/** Backfills that can be resumed, for the app (no cursors). */
+export const resumableBackfills = async (): Promise<ResumableBackfills> => resumableSummary(await savedBackfills().catch(() => ({})));
+
+async function setSavedBackfill(source: SyncSource, update: (previous: SavedBackfills[SyncSource]) => SavedBackfills[SyncSource]): Promise<void> {
+  const all = await savedBackfills();
+  const next = update(all[source]);
+  if (next) all[source] = next;
+  else delete all[source];
+  await browser.storage.local.set({ [BACKFILL_KEY]: all });
+}
 
 export const runningSync = (): SyncProgress | null => (active && !active.finished ? active.run.progress('scanning') : null);
 
@@ -106,8 +129,13 @@ async function finish(a: Active, reason: StoppedReason, error?: string): Promise
   clearTimeout(a.firstPage);
   clearInterval(a.keepAlive);
   if (a.openedTab && a.tabId != null) await browser.tabs.remove(a.tabId).catch(() => {});
+  // A full or resumed backfill: keep where it got to, or forget it (backfill.ts).
+  if (a.run.mode !== 'incremental') {
+    const outcome = { mode: a.run.mode, reason, point: a.run.resumePoint(), anchor: a.anchor, expired: a.cursorExpired, now: new Date().toISOString() };
+    await setSavedBackfill(a.run.source, (previous) => nextSavedBackfill(previous, outcome)).catch(() => {});
+  }
   const progress = a.run.progress(PHASE[reason], error);
-  broadcast(progress);
+  broadcast(progress, await resumableBackfills());
   await rememberLast(progress).catch(() => {});
   if (active === a) active = null;
 }
@@ -175,12 +203,30 @@ export async function startSync(source: SyncSource, mode: SyncMode): Promise<voi
     broadcast({ ...createSyncRun(source, mode).progress('stopped'), stoppedReason: 'busy' });
     return;
   }
-  const a: Active = { run: createSyncRun(source, mode), tabId: null, openedTab: false, anchor: undefined, sending: Promise.resolve(), finished: false, saidHello: false, pages: 0 };
+  const saved = mode === 'resume' ? (await savedBackfills().catch((): SavedBackfills => ({})))[source] : undefined;
+  const start = saved ? resumeStart(saved) : undefined;
+  const a: Active = {
+    run: createSyncRun(source, mode, { positionBase: start?.positionBase ?? 0 }),
+    tabId: null,
+    openedTab: false,
+    anchor: start?.anchor,
+    sending: Promise.resolve(),
+    finished: false,
+    saidHello: false,
+    pages: 0,
+    ...(start ? { resumeCursor: start.cursor } : {}),
+  };
   active = a;
   if (!isConfigured(await getSettings())) {
     await finish(a, 'not-configured');
     return;
   }
+  if (mode === 'resume' && !start) {
+    await finish(a, 'no-progress', NO_SAVED_CURSOR);
+    return;
+  }
+  // A fresh full backfill starts from the top: forget an older one's place (it saves its own if it stops early).
+  if (mode === 'full') await setSavedBackfill(source, () => undefined).catch(() => {});
   broadcast(a.run.progress('opening'));
   try {
     const { tabId, opened } = await openTab(source);
@@ -193,7 +239,8 @@ export async function startSync(source: SyncSource, mode: SyncMode): Promise<voi
   touch(a);
   armFirstPage(a);
   a.keepAlive = setInterval(() => void browser.runtime.getPlatformInfo().catch(() => {}), KEEP_ALIVE_MS);
-  a.limit = setTimeout(() => void finish(a, 'no-progress', 'Stopped after an hour; sync again to carry on.'), RUN_LIMIT_MS);
+  const carryOn = mode === 'incremental' ? 'sync again to carry on' : 'Resume backfill to carry on';
+  a.limit = setTimeout(() => void finish(a, 'no-progress', `Stopped after an hour; ${carryOn}.`), RUN_LIMIT_MS);
 }
 
 export function cancelSync(source: SyncSource): void {
@@ -230,9 +277,14 @@ export async function handleSyncTabMessage(message: SyncTabMessage, sender: Brow
     // A new page load (Pinterest goes on to your pins) gets the full wait again.
     if (a.pages === 0) armFirstPage(a);
     broadcast(a.run.progress('scanning'));
-    return { go: true };
+    return a.resumeCursor ? { go: true, resumeCursor: a.resumeCursor } : { go: true };
   }
   if (message.type === 'sync-blocked') {
+    if (message.expired === true && a.resumeCursor) {
+      a.cursorExpired = true;
+      await finish(a, 'no-progress', CURSOR_EXPIRED);
+      return { go: false };
+    }
     await finish(a, message.reason, typeof message.error === 'string' && message.error ? message.error.slice(0, 300) : undefined);
     return { go: false };
   }
@@ -240,6 +292,12 @@ export async function handleSyncTabMessage(message: SyncTabMessage, sender: Brow
   clearTimeout(a.firstPage);
   a.run.addPage(message.page);
   broadcast(a.run.progress('scanning'));
+  if (a.run.capped && !message.page.end) {
+    // The most one run walks: send what was read, then stop where a resume can carry on.
+    const more = a.run.mode === 'incremental' ? 'sync again' : 'Resume backfill';
+    void flush(a, true).then(() => finish(a, 'no-progress', `Stopped after ${MAX_RUN_ITEMS.toLocaleString('en-US')} items; ${more} to carry on.`));
+    return { go: false };
+  }
   if (a.run.listEnded || message.page.end) {
     // A note on why the list looked finished (YouTube's shape) goes to the Sync sheet.
     const note = typeof message.note === 'string' && message.note ? message.note.slice(0, 200) : undefined;

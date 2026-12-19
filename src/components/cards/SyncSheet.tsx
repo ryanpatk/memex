@@ -4,7 +4,7 @@ import type { SyncSource } from '@memex/core';
 import { cancelExtensionSync, startExtensionSync } from '../../data/extensionSync';
 import { useExtensionSync } from '../../hooks/useExtensionSync';
 import { usePhone } from '../../hooks/usePhone';
-import { countsLine, isRunning, phaseLine, rowStatus, stoppedLine, type SyncState } from '../../utils/extensionSync';
+import { countsLine, isRunning, phaseLine, resumeAriaLabel, resumeLabel, rowStatus, stoppedLine, type SyncState } from '../../utils/extensionSync';
 import Sheet from './Sheet';
 import { Switch } from './Controls';
 
@@ -105,6 +105,7 @@ const SyncSheet = ({ open, onClose, onShowTokens }: { open: boolean; onClose: ()
         {PLATFORMS.map(({ source, title, action, icon: Icon, fidelity }) => {
           const status = rowStatus(shown, source);
           const syncing = status === 'syncing';
+          const resumable = status === 'ready' ? shown.resumable[source] : undefined;
           return (
             <li key={source} className="mc-sync-row" data-status={status}>
               <Icon className="mc-sync-icon" aria-hidden="true" />
@@ -115,21 +116,33 @@ const SyncSheet = ({ open, onClose, onShowTokens }: { open: boolean; onClose: ()
                   {statusLine(shown, source)}
                 </p>
               </div>
-              {syncing ? (
-                <button type="button" className="mc-btn is-small" onClick={() => cancelExtensionSync(source)}>
-                  Cancel
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="mc-btn is-small is-primary"
-                  disabled={status !== 'ready'}
-                  aria-label={full ? `${action}, full backfill` : action}
-                  onClick={() => startExtensionSync(source, full ? 'full' : 'incremental')}
-                >
-                  Sync
-                </button>
-              )}
+              <div className="mc-sync-actions">
+                {syncing ? (
+                  <button type="button" className="mc-btn is-small" onClick={() => cancelExtensionSync(source)}>
+                    Cancel
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="mc-btn is-small is-primary"
+                    disabled={status !== 'ready'}
+                    aria-label={full ? `${action}, full backfill` : action}
+                    onClick={() => startExtensionSync(source, full ? 'full' : 'incremental')}
+                  >
+                    Sync
+                  </button>
+                )}
+                {resumable && (
+                  <button
+                    type="button"
+                    className="mc-btn is-small"
+                    aria-label={resumeAriaLabel(title, resumable)}
+                    onClick={() => startExtensionSync(source, 'resume')}
+                  >
+                    {resumeLabel(resumable)}
+                  </button>
+                )}
+              </div>
             </li>
           );
         })}
@@ -140,7 +153,10 @@ const SyncSheet = ({ open, onClose, onShowTokens }: { open: boolean; onClose: ()
           <span id="mc-sync-full-label" className="mc-sync-title">
             Full backfill
           </span>
-          <p className="mc-sync-fidelity">Walk each whole list instead of stopping at what’s already saved. Slower; nothing is saved twice.</p>
+          <p className="mc-sync-fidelity">
+            Walk each whole list instead of stopping at what’s already saved. Slower; nothing is saved twice. If one stops early, Resume carries on where it
+            left off.
+          </p>
         </div>
         <Switch checked={full} onChange={setFull} label="Full backfill" disabled={shown.presence !== 'ready'} />
       </div>

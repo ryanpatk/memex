@@ -251,6 +251,14 @@ export async function driveSync(site: SyncSite): Promise<void> {
       }
       return;
     }
+    if (data.kind === 'expired') {
+      // A resumed backfill's saved cursor no longer works: the background forgets it and says so.
+      stopped = true;
+      clearTimeout(watchdog);
+      log('blocked', 'saved cursor expired');
+      void send({ type: 'sync-blocked', site, reason: 'no-progress', expired: true });
+      return;
+    }
     if (data.kind === 'diag') {
       lastDiag = data.body.slice(0, 200);
       log('note', lastDiag);
@@ -287,6 +295,8 @@ export async function driveSync(site: SyncSite): Promise<void> {
   });
 
   log('enable', site);
-  control({ type: SYNC_CONTROL_EVENT, action: 'enable', ...(username ? { username } : {}) });
+  const resumeCursor = typeof hello.resumeCursor === 'string' ? hello.resumeCursor : undefined;
+  if (resumeCursor) log('resuming a backfill');
+  control({ type: SYNC_CONTROL_EVENT, action: 'enable', ...(username ? { username } : {}), ...(resumeCursor ? { resumeCursor } : {}) });
   arm();
 }

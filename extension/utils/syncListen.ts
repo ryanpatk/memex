@@ -7,8 +7,8 @@
  * keeps at most a few answers in memory, so the first page isn't missed.
  * No browser.* APIs here.
  */
-import { nextPinterestUrl, PINTEREST_RESOURCE_RE, pinterestUserPinsUrl, isPinterestUsername } from '@/sources/sync/pinterest';
-import { isXBookmarksOp, isXBookmarksRequest, isXSniffableOp, parseXBookmarks, withXCursor, X_NOISE_OPS, xBookmarksDirectUrl, xGraphqlOperation, xRequestCursor } from '@/sources/sync/x';
+import { nextPinterestUrl, parsePinterestResponse, PINTEREST_RESOURCE_RE, pinterestUserPinsUrl, isPinterestUsername } from '@/sources/sync/pinterest';
+import { isXBookmarksOp, isXBookmarksRequest, isXSniffableOp, parseXBookmarks, withXCursor, X_NOISE_OPS, X_DIRECT_COUNT, X_FALLBACK_COUNT, xBookmarksDirectUrl, xGraphqlOperation, xRequestCursor } from '@/sources/sync/x';
 import { parseYouTubeLikes, YT_BROWSE_RE } from '@/sources/sync/youtube';
 
 export const SYNC_PAGE_EVENT = 'hypergarden:sync-page';
@@ -23,19 +23,20 @@ export type SyncSite = 'x' | 'pinterest' | 'youtube';
  * POST body, other `/i/api/` paths as `api:/…` with ids stripped; at most 12), so a run
  * that sees no Bookmarks answer can say what it did see. Kind `diag` is a
  * short note (an HTTP status the walker's own request got), shown if the run
- * then stalls.
+ * then stalls. Kind `expired`: a resumed backfill's saved cursor was refused
+ * on its first page.
  */
 export interface SyncPageEvent {
   type: typeof SYNC_PAGE_EVENT;
   site: SyncSite;
-  kind: 'answer' | 'initial' | 'ops' | 'diag';
+  kind: 'answer' | 'initial' | 'ops' | 'diag' | 'expired';
   status: number;
   body: string;
 }
 
 /** isolated → MAIN. */
 export type SyncControlEvent =
-  | { type: typeof SYNC_CONTROL_EVENT; action: 'enable'; username?: string }
+  | { type: typeof SYNC_CONTROL_EVENT; action: 'enable'; username?: string; resumeCursor?: string }
   | { type: typeof SYNC_CONTROL_EVENT; action: 'next'; cursor: string };
 
 interface Template {
@@ -51,6 +52,8 @@ const MAX_OPS = 12;
 const SITE_NAME: Record<SyncSite, string> = { x: 'X', pinterest: 'Pinterest', youtube: 'YouTube browse' };
 /** How long X gets to ask for your bookmarks itself before we ask directly, and the one retry while its sign-in header is still unseen. */
 const X_DIRECT_MS = 2500;
+/** A resumed backfill asks for its page sooner: the page's own first page is of no use to it. */
+const RESUME_DIRECT_MS = 1500;
 const X_DIRECT_RETRY_MS = 5000;
 /** How long Pinterest gets to ask for your pins itself before we ask directly. */
 const PINTEREST_DIRECT_MS = 2000;
@@ -175,6 +178,10 @@ export function listenForSync(): void {
   const buffer: SyncPageEvent[] = [];
   const asked = new Set<string>();
   const ops: string[] = [];
+  /** A resumed backfill: only our own requests' answers count (the page's own start at the top). */
+  let resuming = false;
+  /** The first resumed page hasn't been judged yet (a refused or empty one means the cursor expired). */
+  let resumeCheck = false;
   /** X: the sign-in header the page's own GraphQL calls carry, kept in memory for the direct ask (never logged or stored). */
   let xAuth: string | null = null;
 
@@ -190,6 +197,18 @@ export function listenForSync(): void {
     if (body.length <= MAX_BODY) emit({ type: SYNC_PAGE_EVENT, site, kind: 'answer', status, body });
   };
   const diag = (note: string) => emit({ type: SYNC_PAGE_EVENT, site, kind: 'diag', status: 0, body: note.slice(0, 200) });
+  /** An answer to a request the page made itself: not read while resuming. */
+  const pageAnswer = (status: number, body: string) => {
+    if (!resuming) answer(status, body);
+  };
+  /** The first resumed page: true (and the driver told) if it shows the saved cursor no longer works. */
+  const resumeRefused = (status: number, text: string | null): boolean => {
+    if (!resumeCheck) return false;
+    resumeCheck = false;
+    const refused = status === 400 || status === 404 || status === 422 || (status >= 200 && status < 300 && text != null && isEmptyPage(site, text));
+    if (refused) emit({ type: SYNC_PAGE_EVENT, site, kind: 'expired', status, body: '' });
+    return refused;
+  };
 
   /** X: note which requests the page makes (labels only, no ids or content). */
   const noteOp = (url: string, body?: unknown) => {
@@ -236,7 +255,7 @@ export function listenForSync(): void {
                 const proven = site === 'x' && res.ok && isXAnswer(text, sniff);
                 if (proven) remember(t);
                 if (sniff && !proven) return;
-                answer(res.status, text);
+                pageAnswer(res.status, text);
               }),
           )
           .catch(() => {});
@@ -285,7 +304,7 @@ export function listenForSync(): void {
         const proven = site === 'x' && this.status >= 200 && this.status < 300 && isXAnswer(out, sniff);
         if (proven) remember(t);
         if (sniff && !proven) return;
-        answer(this.status, out);
+        pageAnswer(this.status, out);
       }, { once: true });
     }
     return origSend.call(this, body);
@@ -311,6 +330,7 @@ export function listenForSync(): void {
       if (site === 'x') delete headers['x-client-transaction-id'];
       if (site === 'youtube' && !headers.authorization) Object.assign(headers, await youtubeAuth());
       const res = await origFetch(request.url, { method: request.method, headers, body: request.body, credentials: 'include' });
+      if (!res.ok && resumeRefused(res.status, null)) return true;
       if (!res.ok && res.status !== 429) {
         replayFailed = true;
         asked.delete(cursor);
@@ -318,6 +338,7 @@ export function listenForSync(): void {
         return false;
       }
       const text = await res.text();
+      if (res.ok && resumeRefused(res.status, text)) return true;
       if (site === 'youtube' && res.ok && isEmptyYouTubePage(text)) {
         // A 200 with no videos and no token after page 1 is more likely a bad replay than the end: scroll instead.
         replayFailed = true;
@@ -333,11 +354,15 @@ export function listenForSync(): void {
     return true;
   };
 
-  /** Pinterest: if the page hasn't asked for your pins within ~2 s, ask directly (and keep it as the template). */
-  const askPinterestDirectly = (username: string) => {
+  /**
+   * Pinterest: if the page hasn't asked for your pins within ~2 s, ask
+   * directly (and keep it as the template). Resuming: ask at once for the
+   * page at the saved cursor.
+   */
+  const askPinterestDirectly = (username: string, resumeCursor?: string) => {
     window.setTimeout(() => {
-      if (sawUserPins) return;
-      const url = pinterestUserPinsUrl(location.origin, username);
+      if (sawUserPins && !resumeCursor) return;
+      const url = pinterestUserPinsUrl(location.origin, username, resumeCursor);
       const headers: Record<string, string> = {
         accept: 'application/json, text/javascript, */*, q=0.01',
         'x-requested-with': 'XMLHttpRequest',
@@ -351,36 +376,41 @@ export function listenForSync(): void {
       const direct: Template = { url, method: 'GET', headers };
       origFetch(url, { method: 'GET', headers, credentials: 'include' })
         .then(async (res) => {
+          if (!res.ok && resumeRefused(res.status, null)) return;
           if (!res.ok && res.status !== 429) {
             // Not a sign-in verdict: let the page's own requests (and scrolling) carry on.
             diag(`Pinterest UserPinsResource returned HTTP ${res.status}`);
             return;
           }
-          if (res.ok && !template) template = direct;
-          answer(res.status, await res.text());
+          const text = await res.text();
+          if (res.ok && resumeRefused(res.status, text)) return;
+          if (res.ok && (!template || resuming)) template = direct;
+          answer(res.status, text);
         })
         .catch(() => diag('Pinterest UserPinsResource request failed'));
-    }, PINTEREST_DIRECT_MS);
+    }, resumeCursor ? RESUME_DIRECT_MS : PINTEREST_DIRECT_MS);
   };
 
   /**
    * X: if the page hasn't asked for your bookmarks within ~2.5 s, ask
    * directly (X's own Bookmarks query, with the sign-in header the page's
    * other calls carry and the ct0 CSRF cookie), and page on from it. A
-   * refusal is a note, never a sign-in stop.
+   * refusal is a note, never a sign-in stop. 100 a page; if X refuses 100
+   * (400 or 422), once more with 20, which then pages on. Resuming: ask for
+   * the page at the saved cursor, whatever the page asked for itself.
    */
-  const askXDirectly = (attempt = 1) => {
-    if (template) return; // the page asked itself
+  const askXDirectly = (attempt = 1, resumeCursor?: string, count = X_DIRECT_COUNT) => {
+    if (template && !resumeCursor) return; // the page asked itself
     const ct0 = cookie('ct0');
     if (!xAuth || !ct0) {
       if (attempt === 1) {
-        window.setTimeout(() => askXDirectly(2), X_DIRECT_RETRY_MS - X_DIRECT_MS);
+        window.setTimeout(() => askXDirectly(2, resumeCursor, count), X_DIRECT_RETRY_MS - X_DIRECT_MS);
         return;
       }
       diag(`X direct Bookmarks skipped: ${!xAuth ? 'no sign-in header seen' : 'no ct0 cookie'}`);
       return;
     }
-    const url = xBookmarksDirectUrl(location.origin);
+    const url = xBookmarksDirectUrl(location.origin, resumeCursor, count);
     const headers: Record<string, string> = {
       authorization: xAuth,
       'x-csrf-token': ct0,
@@ -390,12 +420,20 @@ export function listenForSync(): void {
     };
     origFetch(url, { method: 'GET', credentials: 'include', headers })
       .then(async (res) => {
+        if ((res.status === 400 || res.status === 422) && count !== X_FALLBACK_COUNT) {
+          diag(`X direct Bookmarks refused count ${count} (HTTP ${res.status}); asking for ${X_FALLBACK_COUNT}`);
+          askXDirectly(attempt, resumeCursor, X_FALLBACK_COUNT);
+          return;
+        }
+        if (!res.ok && resumeRefused(res.status, null)) return;
         if (!res.ok && res.status !== 429) {
           diag(`X direct Bookmarks returned HTTP ${res.status}`);
           return;
         }
         const text = await res.text();
-        if (res.ok && !template) template = { url, method: 'GET', headers };
+        if (res.ok && resumeRefused(res.status, text)) return;
+        // The request that worked (its count included) is the one later pages build on.
+        if (res.ok && (!template || resuming)) template = { url, method: 'GET', headers };
         answer(res.status, text);
       })
       .catch(() => diag('X direct Bookmarks request failed'));
@@ -407,12 +445,23 @@ export function listenForSync(): void {
     if (data?.type !== SYNC_CONTROL_EVENT) return;
     if (data.action === 'enable' && !enabled) {
       enabled = true;
-      const initial = initialData(site);
+      const resumeCursor = typeof data.resumeCursor === 'string' && data.resumeCursor && data.resumeCursor.length < 4096 ? data.resumeCursor : undefined;
+      resuming = !!resumeCursor;
+      resumeCheck = resuming;
+      // Resuming: the page's own first page (in its HTML or already asked for) is the top of the list, not where we left off.
+      const initial = resuming ? null : initialData(site);
       if (initial) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'initial', status: 200, body: initial } satisfies SyncPageEvent, location.origin);
-      for (const held of buffer.splice(0)) window.postMessage(held, location.origin);
+      for (const held of buffer.splice(0)) if (!resuming || held.kind !== 'answer') window.postMessage(held, location.origin);
       if (ops.length) window.postMessage({ type: SYNC_PAGE_EVENT, site, kind: 'ops', status: 200, body: JSON.stringify(ops) } satisfies SyncPageEvent, location.origin);
-      if (site === 'pinterest' && isPinterestUsername(data.username)) askPinterestDirectly(data.username);
-      if (site === 'x') window.setTimeout(() => askXDirectly(), X_DIRECT_MS);
+      if (site === 'pinterest' && isPinterestUsername(data.username)) askPinterestDirectly(data.username, resumeCursor);
+      if (site === 'x') window.setTimeout(() => askXDirectly(1, resumeCursor), resumeCursor ? RESUME_DIRECT_MS : X_DIRECT_MS);
+      if (site === 'youtube' && resumeCursor) {
+        window.setTimeout(() => {
+          void next(resumeCursor).then((ok) => {
+            if (!ok) diag('YouTube resume: couldn’t build the browse request');
+          });
+        }, RESUME_DIRECT_MS);
+      }
     }
     if (data.action === 'next' && enabled && typeof data.cursor === 'string' && data.cursor.length < 4096) {
       void next(data.cursor).then((ok) => {
@@ -421,6 +470,17 @@ export function listenForSync(): void {
       });
     }
   });
+}
+
+/** An answer with no items and no cursor (for judging a resumed backfill's first page). */
+function isEmptyPage(site: SyncSite, text: string): boolean {
+  try {
+    const json = JSON.parse(text) as unknown;
+    const page = site === 'x' ? parseXBookmarks(json) : site === 'pinterest' ? parsePinterestResponse(json) : parseYouTubeLikes(json);
+    return page.items.length === 0 && !page.cursor;
+  } catch {
+    return false;
+  }
 }
 
 function isEmptyYouTubePage(text: string): boolean {

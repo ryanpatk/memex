@@ -11,7 +11,8 @@ import {
   pinterestViewer,
 } from './pinterest';
 import { FIRST_PAGE_MS, firstPageMessage, fitMessage, tabLabel, wherePart } from './firstPage';
-import { BATCH_SIZE, createSyncRun } from './run';
+import { BACKFILL_KEY, CURSOR_EXPIRED, MAX_RESUME_BASE, nextSavedBackfill, parseSavedBackfills, resumableSummary, resumeStart, type SavedBackfill } from './backfill';
+import { BATCH_SIZE, createSyncRun, MAX_RUN_ITEMS } from './run';
 import {
   isXBookmarksOp,
   isXBookmarksRequest,
@@ -251,7 +252,7 @@ describe('X Bookmarks walker', () => {
     const first = new URL(xBookmarksDirectUrl('https://x.com'));
     expect(first.origin + first.pathname).toBe(`https://x.com/i/api/graphql/${X_BOOKMARKS_QUERY_ID}/Bookmarks`);
     expect(X_BOOKMARKS_RE.test(first.pathname)).toBe(true);
-    expect(JSON.parse(first.searchParams.get('variables')!)).toEqual({ count: 20 });
+    expect(JSON.parse(first.searchParams.get('variables')!)).toEqual({ count: 100 });
     const features = JSON.parse(first.searchParams.get('features')!) as Record<string, boolean>;
     expect(features.graphql_timeline_v2_bookmark_timeline).toBe(true);
     expect(Object.values(features).every((v) => typeof v === 'boolean')).toBe(true);
@@ -259,7 +260,7 @@ describe('X Bookmarks walker', () => {
     expect(JSON.parse(second.searchParams.get('variables')!)).toEqual({ count: 50, cursor: 'cursor-2' });
     // Paging from the direct request keeps its features and sets the cursor.
     const next = new URL(nextXBookmarksUrl(first.toString(), 'cursor-3')!);
-    expect(JSON.parse(next.searchParams.get('variables')!)).toEqual({ count: 20, cursor: 'cursor-3' });
+    expect(JSON.parse(next.searchParams.get('variables')!)).toEqual({ count: 100, cursor: 'cursor-3' });
     expect(next.searchParams.get('features')).toBe(first.searchParams.get('features'));
     // No sign-in header or token is part of it.
     expect(first.toString()).not.toMatch(/bearer|authorization|AAAA/i);
@@ -653,5 +654,109 @@ describe('sync tabs', () => {
     expect(syncSiteOf('www.pinterest.com')).toBe('pinterest');
     expect(syncSiteOf('www.youtube.com')).toBe('youtube');
     expect(syncSiteOf('example.com')).toBeNull();
+  });
+});
+
+describe('X page size', () => {
+  it('asks for 100 a page by default, 20 when told, and from a saved cursor', () => {
+    const vars = (url: string) => JSON.parse(new URL(url).searchParams.get('variables')!) as unknown;
+    expect(vars(xBookmarksDirectUrl('https://x.com'))).toEqual({ count: 100 });
+    expect(vars(xBookmarksDirectUrl('https://x.com', undefined, 20))).toEqual({ count: 20 });
+    expect(vars(xBookmarksDirectUrl('https://x.com', 'saved-cursor'))).toEqual({ count: 100, cursor: 'saved-cursor' });
+    expect(vars(xBookmarksDirectUrl('https://x.com', 'saved-cursor', 20))).toEqual({ count: 20, cursor: 'saved-cursor' });
+    // Paging on from a count-20 request keeps 20.
+    expect(vars(nextXBookmarksUrl(xBookmarksDirectUrl('https://x.com', undefined, 20), 'c2')!)).toEqual({ count: 20, cursor: 'c2' });
+  });
+});
+
+describe('Pinterest resume', () => {
+  it('asks for the page at a saved cursor, and the first page without one', () => {
+    const data = (url: string) => JSON.parse(new URL(url).searchParams.get('data')!) as { options: Record<string, unknown> };
+    expect(data(pinterestUserPinsUrl('https://www.pinterest.com', 'sample_saver', 'bm-saved')).options).toEqual({ username: 'sample_saver', field_set_key: 'grid_item', pin_filter: null, page_size: 25, bookmarks: ['bm-saved'] });
+    expect(data(pinterestUserPinsUrl('https://www.pinterest.com', 'sample_saver')).options).not.toHaveProperty('bookmarks');
+  });
+});
+
+describe('resume point', () => {
+  const items = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ url: `https://x.com/i/web/status/${from + i}`, source: 'x', sourceId: String(from + i), lists: ['bookmarked'] }));
+  const results = (n: number) => Array.from({ length: n }, (_, index) => ({ index, status: 'skipped' as const }));
+
+  it('is the latest page cursor every item before which was sent', () => {
+    const run = createSyncRun('x', 'full');
+    run.addPage({ items: items(1, 20), cursor: 'c1', end: false });
+    run.addPage({ items: items(21, 20), cursor: 'c2', end: false });
+    expect(run.resumePoint()).toBeNull(); // nothing sent yet
+    run.applyResults(results(run.nextBatch().length)); // 25 sent: page 1 (20) done, page 2 not
+    expect(run.resumePoint()).toEqual({ cursor: 'c1', scanned: 20 });
+    run.applyResults(results(run.nextBatch(true).length)); // the other 15
+    expect(run.resumePoint()).toEqual({ cursor: 'c2', scanned: 40 });
+  });
+
+  it('continues a resumed run’s positions and counts from where the last one got', () => {
+    const run = createSyncRun('youtube', 'resume', { positionBase: 15493 });
+    run.addPage({ items: items(1, 30), cursor: 'c9', end: false });
+    expect(run.nextBatch()[0]?.position).toBe(15493);
+    run.applyResults(results(25));
+    run.applyResults(results(run.nextBatch(true).length));
+    expect(run.resumePoint()).toEqual({ cursor: 'c9', scanned: 15523 });
+  });
+
+  it('a resumed run never stops at the watermark, and a capped one says so without ending the list', () => {
+    const resumed = createSyncRun('x', 'resume');
+    expect(resumed.applyResults(results(500))).toBe(false);
+    const big = createSyncRun('x', 'full');
+    big.addPage({ items: items(1, MAX_RUN_ITEMS + 5), cursor: 'c', end: false });
+    expect(big.capped).toBe(true);
+    expect(big.listEnded).toBe(false);
+  });
+});
+
+describe('saved backfill cursors', () => {
+  const now = '2026-12-18T20:00:00.000Z';
+  const anchor = { startedAt: '2026-12-18T19:00:00.000Z', orderBase: -100500 };
+  const previous: SavedBackfill = { cursor: 'old', savedAt: '2026-12-17T10:00:00.000Z', scanned: 9000, anchor };
+  const point = { cursor: 'new', scanned: 15493 };
+
+  it('saves where an early stop got to, for full and resumed runs', () => {
+    for (const reason of ['no-progress', 'rate-limited', 'cancelled', 'login', 'error'] as const) {
+      expect(nextSavedBackfill(undefined, { mode: 'full', reason, point, anchor, now })).toEqual({ cursor: 'new', savedAt: now, scanned: 15493, anchor });
+      expect(nextSavedBackfill(previous, { mode: 'resume', reason, point, anchor, now })).toMatchObject({ cursor: 'new', scanned: 15493 });
+    }
+  });
+
+  it('clears it at the end of the list, or when the saved cursor expired', () => {
+    expect(nextSavedBackfill(previous, { mode: 'resume', reason: 'end', point, now })).toBeUndefined();
+    expect(nextSavedBackfill(previous, { mode: 'full', reason: 'end', point: null, now })).toBeUndefined();
+    expect(nextSavedBackfill(previous, { mode: 'resume', reason: 'no-progress', point: null, expired: true, now })).toBeUndefined();
+  });
+
+  it('keeps the old one if a resume stopped before getting anywhere; a full run with nothing sent saves nothing', () => {
+    expect(nextSavedBackfill(previous, { mode: 'resume', reason: 'no-progress', point: null, now })).toBe(previous);
+    expect(nextSavedBackfill(undefined, { mode: 'full', reason: 'cancelled', point: null, now })).toBeUndefined();
+  });
+
+  it('leaves it alone for incremental syncs and runs refused before they began', () => {
+    expect(nextSavedBackfill(previous, { mode: 'incremental', reason: 'end', point, now })).toBe(previous);
+    expect(nextSavedBackfill(previous, { mode: 'resume', reason: 'not-configured', point: null, now })).toBe(previous);
+    expect(nextSavedBackfill(previous, { mode: 'full', reason: 'busy', point: null, now })).toBe(previous);
+  });
+
+  it('starts a resume at its cursor and position, with its anchor unless the server has no room left', () => {
+    expect(resumeStart(previous)).toEqual({ cursor: 'old', positionBase: 9000, anchor });
+    expect(resumeStart({ ...previous, scanned: MAX_RESUME_BASE + 1 })).toEqual({ cursor: 'old', positionBase: 0 });
+  });
+
+  it('tells the app when and how far, never the cursor', () => {
+    const summary = resumableSummary({ x: previous, youtube: { cursor: 'yt', savedAt: now, scanned: 3 } });
+    expect(summary).toEqual({ x: { savedAt: previous.savedAt, scanned: 9000 }, youtube: { savedAt: now, scanned: 3 } });
+    expect(JSON.stringify(summary)).not.toMatch(/old|yt|anchor/);
+  });
+
+  it('reads what was stored, ignoring anything malformed', () => {
+    expect(BACKFILL_KEY).toBe('syncBackfillCursors');
+    expect(CURSOR_EXPIRED).toMatch(/run Full backfill/);
+    expect(parseSavedBackfills({ x: previous, pinterest: { cursor: '', savedAt: now, scanned: 1 }, youtube: { cursor: 'c', savedAt: 'nope', scanned: 1 }, other: previous })).toEqual({ x: previous });
+    expect(parseSavedBackfills({ x: { ...previous, anchor: { startedAt: 1 } } })).toEqual({ x: { cursor: 'old', savedAt: previous.savedAt, scanned: 9000 } });
+    expect(parseSavedBackfills(null)).toEqual({});
   });
 });

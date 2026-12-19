@@ -19,6 +19,7 @@ import {
   cancelSync,
   handleSyncTabMessage,
   lastSyncs,
+  resumableBackfills,
   onSyncProgress,
   runningSync,
   startSync,
@@ -98,8 +99,8 @@ const isAppPage = (url?: string) => {
 /** HyperGarden tabs asking to sync (utils/appBridge.ts), over a port each. */
 function serveSyncBridge(): void {
   const ports = new Set<Browser.runtime.Port>();
-  onSyncProgress((progress) => {
-    const message: SyncExtensionMessage = { protocol: SYNC_PROTOCOL, direction: 'to-app', type: 'SYNC_PROGRESS', ...progress };
+  onSyncProgress((progress, resumable) => {
+    const message: SyncExtensionMessage = { protocol: SYNC_PROTOCOL, direction: 'to-app', type: 'SYNC_PROGRESS', ...progress, ...(resumable ? { resumable } : {}) };
     for (const port of ports) port.postMessage(message);
   });
   browser.runtime.onConnect.addListener((port) => {
@@ -122,6 +123,7 @@ function serveSyncBridge(): void {
           configured: isConfigured(await getSettings()),
           running: runningSync(),
           lastSync: await lastSyncs(),
+          resumable: await resumableBackfills(),
         };
         if (ports.has(port)) port.postMessage(reply);
       } else if (message.type === 'START_SYNC') {

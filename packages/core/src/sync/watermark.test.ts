@@ -25,3 +25,12 @@ describe('watermark', () => {
     expect(mark.observe(s(500))).toBe(false);
   });
 });
+
+describe('watermark when resuming', () => {
+  it('never stops a resumed backfill on items already saved', () => {
+    const mark = createWatermark('resume', 5);
+    expect(mark.observe(s(500))).toBe(false);
+    expect(mark.reached).toBe(false);
+    expect(mark.streak).toBe(500);
+  });
+});

@@ -10,9 +10,14 @@
 export const SYNC_PROTOCOL = 'hypergarden-sync-v1';
 
 export type SyncSource = 'x' | 'pinterest' | 'youtube';
-export type SyncMode = 'incremental' | 'full';
+/**
+ * incremental: newest first, stop at the watermark · full: the whole list
+ * from the top · resume: a full backfill carried on from where the last one
+ * stopped (the extension keeps where, the app only knows that it can).
+ */
+export type SyncMode = 'incremental' | 'full' | 'resume';
 export const SYNC_SOURCES: readonly SyncSource[] = ['x', 'pinterest', 'youtube'];
-export const SYNC_MODES: readonly SyncMode[] = ['incremental', 'full'];
+export const SYNC_MODES: readonly SyncMode[] = ['incremental', 'full', 'resume'];
 
 /** Where a run is. `done`, `stopped` and `error` are final. */
 export type SyncPhase = 'starting' | 'opening' | 'scanning' | 'done' | 'stopped' | 'error';
@@ -39,6 +44,17 @@ export interface LastSync {
   skipped: number;
   stoppedReason: StoppedReason | null;
 }
+
+/**
+ * A backfill that stopped early and can be resumed: when it was saved and
+ * how far it had got. The place itself (the platform's cursor) never leaves
+ * the extension.
+ */
+export interface ResumableBackfill {
+  savedAt: string;
+  scanned: number;
+}
+export type ResumableBackfills = Partial<Record<SyncSource, ResumableBackfill>>;
 
 export type SyncAppMessage =
   | { protocol: typeof SYNC_PROTOCOL; direction: 'to-extension'; type: 'PING'; id: string }
@@ -69,8 +85,10 @@ export type SyncExtensionMessage =
       /** The run in progress, if any. */
       running: SyncProgress | null;
       lastSync: Partial<Record<SyncSource, LastSync>>;
+      /** Backfills that can be resumed (absent from older extensions). */
+      resumable?: ResumableBackfills;
     }
-  | ({ protocol: typeof SYNC_PROTOCOL; direction: 'to-app'; type: 'SYNC_PROGRESS' } & SyncProgress);
+  | ({ protocol: typeof SYNC_PROTOCOL; direction: 'to-app'; type: 'SYNC_PROGRESS'; resumable?: ResumableBackfills } & SyncProgress);
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.includes(value as T);
@@ -118,6 +136,22 @@ function parseLastSync(data: unknown): Partial<Record<SyncSource, LastSync>> {
   return out;
 }
 
+/**
+ * Resumable backfills, checked: only `savedAt` (a date) and `scanned` (a
+ * count) are kept for each platform; anything else, such as a cursor, is
+ * dropped.
+ */
+export function parseResumable(data: unknown): ResumableBackfills {
+  const out: ResumableBackfills = {};
+  if (!isObject(data)) return out;
+  for (const source of SYNC_SOURCES) {
+    const row = data[source];
+    if (!isObject(row) || typeof row.savedAt !== 'string' || row.savedAt.length > 40 || !Number.isFinite(Date.parse(row.savedAt)) || !count(row.scanned)) continue;
+    out[source] = { savedAt: row.savedAt, scanned: row.scanned };
+  }
+  return out;
+}
+
 /** A message from the extension, checked field by field; null for anything else. */
 export function parseExtensionMessage(data: unknown): SyncExtensionMessage | null {
   if (!isObject(data) || data.protocol !== SYNC_PROTOCOL || data.direction !== 'to-app') return null;
@@ -128,11 +162,13 @@ export function parseExtensionMessage(data: unknown): SyncExtensionMessage | nul
     if (typeof data.configured !== 'boolean') return null;
     const running = data.running == null ? null : parseProgress(data.running);
     if (data.running != null && !running) return null;
-    return { ...base, type: 'PONG', id: data.id, version: data.version, configured: data.configured, running, lastSync: parseLastSync(data.lastSync) };
+    const pong = { ...base, type: 'PONG', id: data.id, version: data.version, configured: data.configured, running, lastSync: parseLastSync(data.lastSync) } as const;
+    return data.resumable === undefined ? pong : { ...pong, resumable: parseResumable(data.resumable) };
   }
   if (data.type === 'SYNC_PROGRESS') {
     const progress = parseProgress(data);
-    return progress ? { ...base, type: 'SYNC_PROGRESS', ...progress } : null;
+    if (!progress) return null;
+    return { ...base, type: 'SYNC_PROGRESS', ...progress, ...(data.resumable === undefined ? {} : { resumable: parseResumable(data.resumable) }) };
   }
   return null;
 }

@@ -296,7 +296,11 @@ const X_BOOKMARKS_FEATURES = {
   responsive_web_media_download_video_enabled: false,
 };
 
-export function xBookmarksDirectUrl(origin: string, cursor?: string, count = 20): string {
+/** X's page size for the direct ask: 100 (a fifth of the requests of 20); the listener falls back to 20 if X refuses it. */
+export const X_DIRECT_COUNT = 100;
+export const X_FALLBACK_COUNT = 20;
+
+export function xBookmarksDirectUrl(origin: string, cursor?: string, count = X_DIRECT_COUNT): string {
   const variables = { count, ...(cursor ? { cursor } : {}) };
   const query = new URLSearchParams({ variables: JSON.stringify(variables), features: JSON.stringify(X_BOOKMARKS_FEATURES) });
   return `${origin}/i/api/graphql/${X_BOOKMARKS_QUERY_ID}/Bookmarks?${query}`;

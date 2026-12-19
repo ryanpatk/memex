@@ -629,10 +629,17 @@ html[data-cards-font='plex'] .mc-note-doc .memex-note-title-input {
   padding: 16px 0;
   border-bottom: 1px solid var(--mc-line);
 }
-.mc-sync-row .mc-btn {
+.mc-sync-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   align-self: center;
+}
+.mc-sync-row .mc-btn {
   min-width: 88px;
   min-height: 44px;
+  font-variant-numeric: tabular-nums;
 }
 .mc-sync-icon {
   width: 20px;
@@ -680,8 +687,10 @@ html[data-cards-font='plex'] .mc-note-doc .memex-note-title-input {
   .mc-sync-row {
     grid-template-columns: 20px minmax(0, 1fr);
   }
-  .mc-sync-row .mc-btn {
+  .mc-sync-actions {
     grid-column: 2;
-    justify-self: start;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
 }

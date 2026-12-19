@@ -1,7 +1,8 @@
 /*
  * When an incremental resync stops: once it has met WATERMARK_RUN items in a
  * row that were already saved, everything older was saved before too (the
- * lists are walked newest first). A full backfill never stops here.
+ * lists are walked newest first). A full backfill, and one resumed, never
+ * stops here.
  */
 import type { SyncMode } from './protocol';
 
