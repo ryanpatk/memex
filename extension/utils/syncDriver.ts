@@ -59,8 +59,8 @@ function youtubeEndNote(event: SyncPageEvent, page: SyncPage, before: number): s
   } catch {
     shape = 'not JSON';
   }
-  if (before === 0 && page.items.length > 0) return `YouTube page 1 had ${page.items.length} videos and no continuation token (${shape}).`.slice(0, 200);
-  if (before > 0 && page.items.length === 0) return `YouTube page ${before + 1} (HTTP ${event.status}) had 0 videos and no continuation token (${shape}).`.slice(0, 200);
+  if (before === 0 && page.items.length > 0) return `YouTube page 1 had ${page.items.length} videos and no continuation token (${shape}).`.slice(0, 300);
+  if (before > 0 && page.items.length === 0) return `YouTube page ${before + 1} (HTTP ${event.status}) had 0 videos and no continuation token (${shape}).`.slice(0, 300);
   return undefined;
 }
 

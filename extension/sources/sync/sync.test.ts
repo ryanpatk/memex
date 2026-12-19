@@ -572,10 +572,87 @@ describe('YouTube liked videos walker', () => {
   it('describes an answer’s shape for a stop note with keys only, never titles or tokens', () => {
     const initial = { contents: { playlistVideoListRenderer: { contents: [video('aaaaaaaaaa1', 'A private title'), { somethingNewRenderer: { token: 'secret-ish' } }] } }, responseContext: {} };
     const shape = youtubeShape(initial);
-    expect(shape).toBe('last entry keys: somethingNewRenderer; top-level keys: contents,responseContext');
+    expect(shape).toBe('last entry keys: somethingNewRenderer; continuationItemViewModel: no; continuationItemRenderer: no; top-level keys: contents,responseContext');
     expect(shape).not.toMatch(/private|secret|aaaa/);
-    expect(youtubeShape({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [] } }] })).toBe('no list entries; top-level keys: onResponseReceivedActions');
-    expect(youtubeShape(null).length).toBeLessThanOrEqual(160);
+    expect(youtubeShape({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [] } }] })).toBe(
+      'no list entries; continuationItemViewModel: no; continuationItemRenderer: no; top-level keys: onResponseReceivedActions',
+    );
+    expect(youtubeShape(null).length).toBeLessThanOrEqual(200);
+  });
+
+  // YouTube's 2026 playlist layout: lockupViewModel videos, then a continuationItemViewModel (invented ids and tokens).
+  const lockup = (id: string) => ({
+    lockupViewModel: {
+      contentId: id,
+      contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+      metadata: { lockupMetadataViewModel: { title: { content: `Invented ${id}` }, metadata: { contentMetadataViewModel: { metadataRows: [{ metadataParts: [{ text: { content: 'Invented Channel' } }] }] } } } },
+    },
+  });
+  const viewModelContinuation = (token: string) => ({
+    continuationItemViewModel: {
+      trigger: 'CONTINUATION_TRIGGER_ON_ITEM_SHOWN',
+      continuationCommand: { innertubeCommand: { clickTrackingParams: 'invented-tracking', continuationCommand: { token, request: 'CONTINUATION_REQUEST_TYPE_BROWSE' } } },
+    },
+  });
+  const id2026 = (n: number) => `lk${String(n).padStart(9, '0')}`;
+  const page2026 = (n: number, token: string | null, stray = true) => ({
+    responseContext: {},
+    contents: {
+      twoColumnBrowseResultsRenderer: {
+        tabs: [
+          {
+            tabRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [
+                    { itemSectionRenderer: { contents: [...Array.from({ length: n }, (_, i) => lockup(id2026(i))), ...(token ? [viewModelContinuation(token)] : [])] } },
+                    // A shelf with a lockup and its own continuation: never the list's.
+                    ...(stray ? [{ itemSectionRenderer: { contents: [lockup('zzzzzzzzzz9'), viewModelContinuation('ct-WRONG-shelf')] } }] : []),
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+    header: { pageHeaderRenderer: {} },
+    metadata: {},
+    trackingParams: 'invented',
+    topbar: { continuationItemViewModel: { continuationCommand: { innertubeCommand: { continuationCommand: { token: 'ct-WRONG-topbar' } } } } },
+  });
+
+  it('reads the 2026 layout: lockup videos and the continuationItemViewModel beside them', () => {
+    const page = parseYouTubeLikes(page2026(100, 'ct-page-2'));
+    expect(page.items).toHaveLength(100);
+    expect(page.items[0]).toMatchObject({ sourceId: id2026(0), title: `Invented ${id2026(0)}`, authorName: 'Invented Channel' });
+    expect(page.items.some((i) => i.sourceId === 'zzzzzzzzzz9')).toBe(false);
+    expect(page).toMatchObject({ cursor: 'ct-page-2', end: false });
+    expect(continuationToken(viewModelContinuation('nested').continuationItemViewModel)).toBe('nested');
+  });
+
+  it('reads 2026 continuation pages: the next token, or the end', () => {
+    const more = { onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [lockup('lk000000100'), lockup('lk000000101'), viewModelContinuation('ct-page-3')] } }] };
+    expect(parseYouTubeLikes(more)).toMatchObject({ items: [{ sourceId: 'lk000000100' }, { sourceId: 'lk000000101' }], cursor: 'ct-page-3', end: false });
+    const reload = { onResponseReceivedEndpoints: [{ reloadContinuationItemsCommand: { continuationItems: [lockup('lk000000102'), viewModelContinuation('ct-page-4')] } }] };
+    expect(parseYouTubeLikes(reload)).toMatchObject({ cursor: 'ct-page-4', end: false });
+    const last = { onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [lockup('lk000000103')] } }] };
+    expect(parseYouTubeLikes(last)).toMatchObject({ items: [{ sourceId: 'lk000000103' }], cursor: null, end: true });
+    // A 2026 page 1 with no continuation: a short list, all read, the end.
+    expect(parseYouTubeLikes(page2026(3, null, false))).toMatchObject({ cursor: null, end: true });
+  });
+
+  it('still ignores browse answers that aren’t the list', () => {
+    for (const json of [{ responseContext: {}, items: [{ guideSectionRenderer: {} }] }, { actions: [{ openPopupAction: {} }] }, {}]) {
+      expect(parseYouTubeLikes(json)).toEqual({ items: [], cursor: null, end: false });
+    }
+  });
+
+  it('describes a 2026 page by where its lockups are and what follows the last one', () => {
+    const shape = youtubeShape(page2026(100, 'ct-SECRET'));
+    expect(shape).toMatch(/^100 lockups in contents; last entry keys: lockupViewModel; next: continuationItemViewModel; continuationItemViewModel: yes/);
+    expect(shape).not.toMatch(/SECRET|Invented|lk0/);
+    expect(youtubeShape(page2026(5, null, false))).toMatch(/^5 lockups in contents; last entry keys: lockupViewModel; next: none; continuationItemViewModel: no/); // the topbar's is never read
   });
 
   it('reads the older nextContinuationData beside the list', () => {

@@ -100,8 +100,10 @@ function walk(node: unknown, page: { items: SyncItem[]; cursor: string | null },
     if (item) page.items.push(item);
     return;
   }
-  if (isRecord(record.continuationItemRenderer)) {
-    const token = continuationToken(record.continuationItemRenderer);
+  // The list's next-page marker: `continuationItemRenderer`, or in the 2026 layout
+  // `continuationItemViewModel` (its token under continuationCommand.innertubeCommand).
+  if (isRecord(record.continuationItemRenderer) || isRecord(record.continuationItemViewModel)) {
+    const token = continuationToken(record.continuationItemRenderer ?? record.continuationItemViewModel);
     if (token) page.cursor = token;
     return;
   }
@@ -123,7 +125,16 @@ function hasPlaylistContext(node: unknown, depth = 0): boolean {
   if (depth > 40 || !node || typeof node !== 'object') return false;
   if (Array.isArray(node)) return node.some((child) => hasPlaylistContext(child, depth + 1));
   const record = node as Record<string, unknown>;
-  if ('appendContinuationItemsAction' in record || 'playlistVideoListRenderer' in record || 'continuationItems' in record) return true;
+  if (
+    'appendContinuationItemsAction' in record ||
+    'reloadContinuationItemsCommand' in record ||
+    'playlistVideoListRenderer' in record ||
+    'continuationItems' in record ||
+    'continuationItemViewModel' in record ||
+    'lockupViewModel' in record
+  ) {
+    return true;
+  }
   return Object.entries(record).some(([key, value]) => key !== 'sidebar' && key !== 'header' && key !== 'topbar' && key !== 'frameworkUpdates' && hasPlaylistContext(value, depth + 1));
 }
 
@@ -144,20 +155,46 @@ function findAll(node: unknown, key: string, out: unknown[] = [], depth = 0): un
   return out;
 }
 
+const isLockupEntry = (entry: unknown) => isRecord(entry) && isRecord(entry.lockupViewModel);
+
+/**
+ * Arrays whose entries are `lockupViewModel`s (the 2026 layout's videos),
+ * each with the key it sits under and how many lockups it holds.
+ */
+function lockupArrays(node: unknown, key = '', out: { key: string; list: unknown[]; lockups: number }[] = [], depth = 0) {
+  if (depth > 40 || !node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    const lockups = node.filter(isLockupEntry).length;
+    if (lockups) out.push({ key, list: node, lockups });
+    for (const child of node) lockupArrays(child, key, out, depth + 1);
+    return out;
+  }
+  for (const [k, value] of Object.entries(node as Record<string, unknown>)) {
+    if (!SKIP_KEYS.has(k)) lockupArrays(value, k, out, depth + 1);
+  }
+  return out;
+}
+
+/** The array holding the most lockups: the liked videos, with their continuation item beside them. */
+const mainLockupArray = (json: unknown) => lockupArrays(json).sort((a, b) => b.lockups - a.lockups)[0] ?? null;
+
 /**
  * The part of an answer that is the liked list: the playlist's own
  * `playlistVideoListRenderer` (its `contents` and `continuations`), else a
  * continuation's `continuationItems` (`appendContinuationItemsAction` or
- * `reloadContinuationItemsCommand`), else null (an unfamiliar layout: the
- * whole answer is walked). Anything outside it, such as chips, shelves or
- * another section's continuation, is never read, so its token can't stand in
- * for the list's.
+ * `reloadContinuationItemsCommand`), else the array of `lockupViewModel`
+ * videos (the 2026 layout; its `continuationItemViewModel` sits beside
+ * them), else null (an unfamiliar layout: the whole answer is walked).
+ * Anything outside it, such as chips, shelves or another section's
+ * continuation, is never read, so its token can't stand in for the list's.
  */
 function listScope(json: unknown): unknown[] | null {
   const lists = findAll(json, 'playlistVideoListRenderer').filter(isRecord);
   if (lists.length) return lists.flatMap((l) => [l.contents, l.continuations]);
   const actions = [...findAll(json, 'appendContinuationItemsAction'), ...findAll(json, 'reloadContinuationItemsCommand')].filter(isRecord);
   if (actions.length) return actions.map((a) => a.continuationItems);
+  const lockups = mainLockupArray(json);
+  if (lockups) return [lockups.list];
   return null;
 }
 
@@ -185,6 +222,16 @@ export function youtubeShape(json: unknown): string {
   const actions = [...findAll(json, 'appendContinuationItemsAction'), ...findAll(json, 'reloadContinuationItemsCommand')].filter(isRecord);
   const items = actions.flatMap((a) => (Array.isArray(a.continuationItems) ? a.continuationItems : []));
   const entries = contents.length ? contents : items;
-  const last = entries.length ? `last entry keys: ${keys(entries[entries.length - 1]) || 'none'}` : 'no list entries';
-  return `${last}; top-level keys: ${keys(json) || 'none'}`.slice(0, 160);
+  const top = `top-level keys: ${keys(json) || 'none'}`;
+  const anywhere = `continuationItemViewModel: ${findAll(json, 'continuationItemViewModel').length ? 'yes' : 'no'}; continuationItemRenderer: ${findAll(json, 'continuationItemRenderer').length ? 'yes' : 'no'}`;
+  if (entries.length) return `last entry keys: ${keys(entries[entries.length - 1]) || 'none'}; ${anywhere}; ${top}`.slice(0, 200);
+  // No known list: say where the lockup videos are and what follows the last one.
+  const lockups = mainLockupArray(json);
+  if (!lockups) return `no list entries; ${anywhere}; ${top}`.slice(0, 200);
+  let lastIndex = -1;
+  lockups.list.forEach((entry, i) => {
+    if (isLockupEntry(entry)) lastIndex = i;
+  });
+  const after = lockups.list[lastIndex + 1];
+  return `${lockups.lockups} lockups in ${lockups.key || 'array'}; last entry keys: ${keys(lockups.list[lastIndex])}; next: ${after === undefined ? 'none' : keys(after)}; ${anywhere}`.slice(0, 200);
 }

@@ -300,7 +300,7 @@ export async function handleSyncTabMessage(message: SyncTabMessage, sender: Brow
   }
   if (a.run.listEnded || message.page.end) {
     // A note on why the list looked finished (YouTube's shape) goes to the Sync sheet.
-    const note = typeof message.note === 'string' && message.note ? message.note.slice(0, 200) : undefined;
+    const note = typeof message.note === 'string' && message.note ? message.note.slice(0, 300) : undefined;
     void flush(a).then(() => finish(a, 'end', note));
     return { go: false };
   }
