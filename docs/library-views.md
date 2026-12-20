@@ -61,6 +61,12 @@ A link keeps the words it was saved for (`excerpt`, `content_meta`, `content_sta
 
 **X** selects the card under the pointer or with focus; ⌘/Ctrl-click, Shift-click a range, ⌘/Ctrl A everything shown; a long press on a phone. The bar: `N selected · New deck · Add to deck… · Open N · Copy · Delete`, on a phone `New deck · Add to deck · Open · Share`. **S** New deck, **A** Add to deck…, **O** opens the card, **⇧O** opens the selection, **D** density. All keys: the Keys sheet (`?`).
 
+## Back to top
+
+A quiet key (an arrow, the shared hairline, no hard shadow) at the bottom right once Everything, To-Read or a deck's page has scrolled about a screen: past the scroll area's height, never under 600px or over 800px (`src/components/cards/backToTopRules.ts`). Pressed, it goes to the top in a short glide; from more than a screen down it jumps to a screen away first, so a 20,000-card grid isn't drawn row by row on the way up. With reduced motion it is one jump, and it appears without the settle. Focus lands on the page's heading (Everything's, a deck's name), so a keyboard isn't left on a button that has just gone. Hidden, it is `inert` and `aria-hidden`, out of the tab order.
+
+It watches the shell's one scroll area (`.mc-shell-main`, and the window in case a view scrolls that) with a passive listener read once a frame; React hears about it only when it shows or goes, so scrolling stays at 60fps (`scripts/bench-grid.mjs`, 20,046 cards). Where it sits is CSS (`src/styles/cards/shell.css` → Back to top): 24px in on a desktop, left of the Deck Builder's panel when it is open, above the selection bar; on a phone, above the search field, the builder's tray, the selection bar or the + on a deck's page, and hidden while the tray is opened up or the keyboard is up. The Timeline scrolls its own feed, newest at the bottom, so it has none. Its look: `src/styles/hypergarden/backtop.css`.
+
 ## The address
 
 `?q=` (the words, written 350 ms after typing stops), `?type=`, `?source=`, `?site=`, `?from=<handle>`, `?saved=today|yesterday|week|month`, `?deck=<id>`, `?in=deck|loose`, `?sort=field:dir`, `?view=grid|list|table|timeline`, and the older `?space=`, `?tags=`, `?untagged=1`, which still filter. `?space=<id>` with one space is rewritten to that space's deck (`?deck=`); a space with no deck yet shows a “Space: <name>” chip.
@@ -69,11 +75,13 @@ Old addresses redirect and keep their query (`src/router/redirects.ts`): `/libra
 
 ## Checks
 
-`scripts/check-everything.mjs`: landing on a phone and a desktop, the bar's items, the redirects, Tasks off the bar but in ⌘K and the account menu, operators stacking as chips and changing the count, facet chips, `type:task`, Timeline and its composer, the layout remembered. `scripts/check-link-content.mjs`: posts and pages in every layout and density on a phone and a desktop, the open card, markup shown as text, `type:post` and `from:`, and a save whose words arrive without the card moving. `scripts/check-shift.mjs` loads the Posts pages and both open cards. Unit tests: `packages/core/src/linkContent.test.ts`, `src/data/linkSaves.test.ts`, `src/utils/cardsGrid.test.ts`, `packages/core/src/query.test.ts`, `src/router/redirects.test.ts`. Grid speed: [`library-grid-performance.md`](library-grid-performance.md).
+`scripts/check-everything.mjs`: landing on a phone and a desktop, the bar's items, the redirects, Tasks off the bar but in ⌘K and the account menu, operators stacking as chips and changing the count, facet chips, `type:task`, Timeline and its composer, the layout remembered, Back to top (hidden until a screen down, out of the way at both sizes, Enter, reduced motion, the builder, To-Read, none in the Timeline; on a deck's page in `scripts/check-decks.mjs`). `scripts/check-link-content.mjs`: posts and pages in every layout and density on a phone and a desktop, the open card, markup shown as text, `type:post` and `from:`, and a save whose words arrive without the card moving. `scripts/check-shift.mjs` loads the Posts pages and both open cards. Unit tests: `packages/core/src/linkContent.test.ts`, `src/data/linkSaves.test.ts`, `src/utils/cardsGrid.test.ts`, `packages/core/src/query.test.ts`, `src/router/redirects.test.ts`, `src/components/cards/backToTopRules.test.ts`, `src/components/cards/BackToTop.test.ts`. Grid speed: [`library-grid-performance.md`](library-grid-performance.md).
 
 ## Choices the owner can reverse
 
 In [`decks.md`](decks.md) → “Choices the owner can reverse” and [`DECISIONS.md`](DECISIONS.md): the landing layouts, bare date words as operators, when an operator stacks, the phone's bar at the top, no selection in Timeline, jots dropping out of filtered searches, the “Unfiled” tab replaced by Loose (now No deck in the Decks menu), the default sort (Newest saved since 2026-12-19).
+
+Back to top (2026-12-19): when it shows (one screen, 600–800px); the jump then glide from far away; its place (bottom right, 24px in; 16px on a phone) and size (40px, 44px on a phone); none in the Timeline; hidden while a phone's tray is opened up.
 
 Link content (Milestone B1, 2026-12-13):
 

@@ -27,11 +27,18 @@
  *     jot shows within 50ms on a slow network, reaches the server once, and
  *     fetches no list again; the search bar filters the feed
  *   - X selects the card under the pointer
+ *   - Back to top: hidden (inert, aria-hidden) until a screen down, then
+ *     bottom right with nothing over it; Enter goes up and focuses the
+ *     heading; going while focused keeps focus in the page; from far down
+ *     a jump then a glide, one jump with reduced motion; beside the Deck
+ *     Builder, clear of the selection bar, To-Read, none in the Timeline;
+ *     on a phone above the field, the tray and the selection bar, hidden
+ *     while the tray is open
  *
  *   node scripts/check-everything.mjs       (about two minutes)
  *   NO_BUILD=<dir> …   reuse a build
  *   BUDGET=250 …       a slower machine (CI)
- *   ONLY=landing,nav,redirects,search,chips,timeline,select   some of it
+ *   ONLY=landing,nav,redirects,search,chips,timeline,select,top   some of it
  *
  * Local only: no account, no real data, no network. Exits 1 on any failure.
  * CHROME=<path> overrides the browser; SHOTS=<dir> saves screenshots.
@@ -541,6 +548,174 @@ await section('select', async () => {
   await chrome.key('a', 65, '', MOD);
   check('⌘A selects every card (the grid’s list, not just what’s mounted)', await ready(`Number(document.querySelector('.mc-selbar-count strong')?.textContent.replace(/\\D/g, '')) > 1000`, 4000), await get(`document.querySelector('.mc-selbar-count')?.textContent`));
   await chrome.escape();
+});
+
+/* ---------- Back to top ---------- */
+
+await section('top', async () => {
+  const SCROLLER = `document.querySelector('.mc-shell-main')`;
+  /** What the button is now: shown, out of the way and on top (nothing covers its middle). */
+  const button = () =>
+    get(`(() => {
+      const el = document.querySelector('.mc-back-top');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const hits = [];
+      for (const other of document.querySelectorAll('.mc-ev-field, .mc-selbar, .mc-builder-panel, .mc-builder-tray, .mc-phone-plus, .mc-top')) {
+        const os = getComputedStyle(other);
+        if (os.display === 'none' || os.visibility === 'hidden') continue;
+        const o = other.getBoundingClientRect();
+        if (!o.width || !o.height) continue;
+        if (o.left < r.right && r.left < o.right && o.top < r.bottom && r.top < o.bottom) hits.push(other.className.split(' ')[0]);
+      }
+      const top = r.width ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      return {
+        shown: el.classList.contains('is-shown'), inert: el.inert, ariaHidden: el.getAttribute('aria-hidden'), tab: el.tabIndex,
+        visible: cs.visibility === 'visible', label: el.getAttribute('aria-label'), title: el.title,
+        w: Math.round(r.width), h: Math.round(r.height), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), left: Math.round(r.left),
+        inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, onTop: Boolean(top?.closest('.mc-back-top')), hits,
+        animation: cs.animationName, icon: Boolean(el.querySelector('svg.lucide-arrow-up[aria-hidden="true"]')), phone: innerWidth <= 760,
+      };
+    })()`);
+  const say = (b) => (b ? `shown ${b.shown} visible ${b.visible} inert ${b.inert} aria-hidden ${b.ariaHidden} tab ${b.tab} ${b.w}×${b.h} right ${b.right} bottom ${b.bottom} onTop ${b.onTop} hits [${b.hits}]` : 'no button');
+  const scrollTo = async (top) => {
+    await run(`${SCROLLER}.scrollTop = ${top}`);
+    await sleep(200);
+  };
+  /** Shown, in view, nothing over it or under it, and big enough: 40px to a pointer, 44px on a phone. */
+  const out = (b) => Boolean(b) && b.visible && b.inView && b.onTop && b.hits.length === 0 && Math.min(b.w, b.h) >= (b.phone ? 44 : 40);
+  /** Presses it (a real click) and follows the scroll from the click, each frame, until it reaches the top. */
+  const pressFollowing = async () => {
+    await run(`window.__tops = []; window.__t1 = 0; const s = ${SCROLLER}; document.addEventListener('click', () => { window.__t0 = performance.now(); window.__tops.push(s.scrollTop); const look = () => { window.__tops.push(s.scrollTop); if (s.scrollTop > 0 && performance.now() - window.__t0 < 4000) requestAnimationFrame(look); else window.__t1 = performance.now(); }; requestAnimationFrame(look); }, { once: true });`);
+    const at = await get(`(() => { const r = document.querySelector('.mc-back-top').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+    await chrome.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1 });
+    await chrome.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1 });
+    await ready(`window.__t1`, 5000);
+    return get(`({ tops: window.__tops, ms: Math.round(window.__t1 - window.__t0), screen: ${SCROLLER}.clientHeight, top: ${SCROLLER}.scrollTop })`);
+  };
+
+  // A desktop, the grid
+  await screen(1440);
+  await open(GRID);
+  let b = await button();
+  check('Back to top is there, and hidden at the top of the page: out of the tab order and from screen readers', b && !b.shown && !b.visible && b.inert && b.ariaHidden === 'true' && b.tab === -1, say(b));
+  check('…named “Back to top” (aria-label and title), its arrow hidden from screen readers', b?.label === 'Back to top' && b?.title === 'Back to top' && b?.icon, `${b?.label} · ${b?.title} · icon ${b?.icon}`);
+  await scrollTo(500);
+  b = await button();
+  check('…still hidden 500px down (under a screen)', b && !b.shown && !b.visible, say(b));
+  await scrollTo(1500);
+  b = await button();
+  check('Scrolled past a screen it shows: in the tab order, read out, 40px, bottom right (24px in), nothing over it', b?.shown && !b.inert && b.ariaHidden === null && b.tab === 0 && out(b) && Math.abs(b.right - 24) <= 1 && Math.abs(b.bottom - 24) <= 1, say(b));
+  check('…and settles in (the e-ink settle)', b?.animation === 'hg-eink-settle', b?.animation);
+  await scrollTo(400);
+  b = await button();
+  check('…and goes again back under the line', b && !b.shown && !b.visible && b.inert, say(b));
+  await scrollTo(1500);
+  await run(`document.querySelector('.mc-back-top').focus()`);
+  await scrollTo(0);
+  const kept = await get(`document.activeElement?.id === 'mc-main' ? 'mc-main' : document.activeElement?.tagName`);
+  check('…and going while it has focus leaves focus in the page, not on the body', kept === 'mc-main', kept);
+
+  // Keyboard: Enter on it goes up and lands on the page's heading
+  await scrollTo(1500);
+  await run(`document.querySelector('.mc-back-top').focus()`);
+  await chrome.enter();
+  const up = await until(() => get(`${SCROLLER}.scrollTop === 0`), 4000);
+  await sleep(200);
+  const landed = await get(`({ focus: document.activeElement?.matches('.mc-page h1') ?? false, what: document.activeElement?.outerHTML.slice(0, 80) })`);
+  b = await button();
+  check('Enter on it scrolls to the top, and focus lands on the page’s heading (not stranded on a hidden button)', up && landed.focus && !b.shown && b.inert, `top ${await get(`${SCROLLER}.scrollTop`)} · focus ${landed.what}`);
+
+  // From far down: a jump to a screen away, then a glide
+  await run(`${SCROLLER}.scrollTop = ${SCROLLER}.scrollHeight`);
+  await sleep(400);
+  const far = await get(`${SCROLLER}.scrollTop`);
+  const glide = await pressFollowing();
+  const between = glide.tops.filter((t) => t > 0 && t < glide.screen);
+  check('From far down (more than 3 screens) it jumps to a screen away, then glides to the top', far > 3 * glide.screen && glide.top === 0 && Math.max(...glide.tops) <= glide.screen + 1 && between.length >= 3, `from ${far} · ${glide.tops.length} frames · highest ${Math.max(...glide.tops)} · ${between.length} in between · ${glide.ms}ms`);
+  check('…in under a second', glide.ms < 1000, `${glide.ms}ms`);
+
+  // Reduced motion: one jump, no settle
+  await chrome.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await scrollTo(3000);
+  b = await button();
+  check('With reduced motion it shows with no settle', b?.shown && b.visible && b.animation === 'none', `${say(b)} · ${b?.animation}`);
+  const jump = await pressFollowing();
+  check('…and goes to the top in one jump', jump.top === 0 && jump.tops.filter((t) => t > 0).length <= 1, `${jump.tops.slice(0, 6).join(', ')}`);
+  await chrome.send('Emulation.setEmulatedMedia', { features: [] });
+
+  // The Deck Builder's panel on the right: it stands beside it, over the cards
+  await open(`/everything?view=grid&build=${id(10, 1)}`, `document.querySelector('.mc-builder-panel') && ${LOADED}`);
+  await scrollTo(1500);
+  b = await button();
+  const panel = await get(`Math.round(document.querySelector('.mc-builder-panel').getBoundingClientRect().left)`);
+  check('With the Deck Builder open it moves left of the panel', out(b) && b.left + b.w <= panel - 8, `${say(b)} · panel's left ${panel} · its right ${b ? b.left + b.w : '?'}`);
+  await run(`document.querySelector('.mc-builder-close')?.click(); localStorage.removeItem('memex.builder.open'); localStorage.removeItem('memex.builder.deck')`);
+  await sleep(300);
+
+  // A selection: its bar along the bottom
+  await open(GRID);
+  await run(`document.activeElement?.blur()`);
+  await chrome.key('a', 65, '', MOD);
+  await ready(`document.querySelector('.mc-selbar')`, 4000);
+  await scrollTo(1500);
+  b = await button();
+  check('With the selection bar up it stays clear of it', out(b), say(b));
+  await chrome.escape();
+
+  // To-Read
+  const reading = rows('links').slice(0, 80);
+  reading.forEach((link, i) => Object.assign(link, { to_read_at: new Date(Date.now() - i * 60000).toISOString(), read_at: null }));
+  await open('/everything?show=read', `document.querySelectorAll('.mc-ev-page [data-item-key]').length > 40`);
+  const longEnough = await get(`${SCROLLER}.scrollHeight > ${SCROLLER}.clientHeight * 2`);
+  await scrollTo(1500);
+  b = await button();
+  check('To-Read: it shows past a screen, out of the way', longEnough && b?.shown && out(b), `${say(b)} · long enough ${longEnough}`);
+  const readUp = await pressFollowing();
+  check('…and takes the list back to the top', readUp.top === 0, `${readUp.top}`);
+  reading.forEach((link) => Object.assign(link, { to_read_at: null, read_at: null }));
+
+  // The Timeline scrolls its own feed: nothing to go back up to
+  await open('/everything?view=timeline', `document.querySelector('.jr-scroll')`);
+  await run(`document.querySelector('.jr-scroll').scrollTop = 0`);
+  await sleep(300);
+  b = await button();
+  check('The Timeline has no Back to top', b && !b.visible, say(b));
+
+  // A phone: above Everything's search field, the builder's tray and the selection bar
+  await screen(390);
+  await open(GRID);
+  await scrollTo(1500);
+  b = await button();
+  check('Phone: it shows above the search field along the bottom, 44px, nothing over it', b?.shown && out(b) && Math.abs(b.right - 16) <= 1, say(b));
+  await run(`document.activeElement?.blur()`);
+  await chrome.key('a', 65, '', MOD);
+  await ready(`document.querySelector('.mc-selbar')`, 4000);
+  await scrollTo(1500);
+  b = await button();
+  check('Phone: …and above the selection bar', out(b), say(b));
+  await chrome.escape();
+  await open(`/everything?view=grid&build=${id(10, 1)}`, `document.querySelector('.mc-builder-tray') && ${LOADED}`);
+  await scrollTo(1500);
+  b = await button();
+  check('Phone: …and above the Deck Builder’s tray', out(b), say(b));
+  await run(`document.activeElement?.blur()`);
+  await chrome.key('a', 65, '', MOD);
+  await ready(`document.querySelector('.mc-selbar')`, 4000);
+  await sleep(300);
+  b = await button();
+  check('Phone: …and above the tray and the selection bar together', out(b), say(b));
+  await chrome.escape();
+  await run(`document.querySelector('.mc-builder-tray-toggle')?.click()`);
+  await ready(`document.querySelector('.mc-builder-tray.is-expanded')`, 3000);
+  b = await button();
+  check('Phone: hidden while the tray is opened up over the page', b && !b.visible, say(b));
+  await shot('back-to-top-phone');
+  await run(`document.querySelector('.mc-builder-close')?.click(); localStorage.removeItem('memex.builder.open'); localStorage.removeItem('memex.builder.deck')`);
+  await sleep(300);
+  await screen(1440);
 });
 
 check('No errors in the page', chrome.errors.length === 0, chrome.errors.join(' | '));

@@ -8,6 +8,10 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-19 · The scale migration is in production
+
+*Shipped* (the database only; the web app that uses it is still on `feat/scale-20k`). The owner gave the go-ahead to apply `20261219120000_scale_indexes_and_tombstones.sql` (the entry below, “Scale to 20,000+ links”, said it was not applied). Applied about 11:15 PM ET (04:15 UTC on the 20th), backed up before and after; all 23,733 links intact. Production's current web app ignores the new column and table; the branch's turns on deltas when it is deployed. Detail: [`docs/scale-20k.md`](scale-20k.md) → The migration.
+
 ## 2026-12-19 · Seven tweaks to Everything: Newest saved, Decks with No deck, the builder and the filter together, Inbox and Saved hidden
 
 The owner asked for each of these (*decided*); the details are *default*. Built on `feat/scale-20k`, not merged or deployed; no migration.

@@ -46,7 +46,7 @@ Core `linkSync.ts` (`syncLinks`, shared by any client, tested against the in-mem
 - **A 60-second overlap** (`SYNC_OVERLAP_MS`): each delta asks again for the last minute before the watermark, which covers clock skew and writes still committing when the last read ran.
 - **A full read** (parallel pages, above) when there is no copy, no watermark, no `link_deletions` table yet, the last full read is over **72 hours** old (`FULL_SYNC_MAX_AGE_MS`), or forced.
 - **Self-heal.** After a delta, the merged count is checked against the server's exact count (`repository.counts.get()`, which also keeps the hero's totals fresh). If they disagree (a restore or backfill that ran with triggers off, a copy cut short), everything is read again, at most once every 10 minutes (`MISMATCH_RESYNC_MIN_MS`) so a count that never settles can't loop.
-- **Without the migration** `getDelta` answers `{ supported: false, reason: 'no-tombstones' }` (`link_deletions` missing: PostgREST `42P01` / `PGRST205`; or `changed_at` missing), remembered for the session, and every read is a full parallel read. That is how production runs until the migration is applied.
+- **Without the migration** `getDelta` answers `{ supported: false, reason: 'no-tombstones' }` (`link_deletions` missing: PostgREST `42P01` / `PGRST205`; or `changed_at` missing), remembered for the session, and every read is a full parallel read. That is how production ran until the migration was applied (2026-12-19, below), and how any database without it still runs.
 
 ### Previews still on their way
 
@@ -68,7 +68,7 @@ A link saved from elsewhere (the iOS Shortcut, the share sheet, the extension) a
 
 ## The migration
 
-[`supabase/migrations/20261219120000_scale_indexes_and_tombstones.sql`](../supabase/migrations/20261219120000_scale_indexes_and_tombstones.sql), **additive only, not applied to production**:
+[`supabase/migrations/20261219120000_scale_indexes_and_tombstones.sql`](../supabase/migrations/20261219120000_scale_indexes_and_tombstones.sql), **additive only, applied to production on 2026-12-19, about 11:15 PM ET (04:15 UTC on the 20th), with the owner's go-ahead** (below):
 
 - `idx_links_user_created_id` on `links (user_id, created_at DESC, id)`: the full read's order.
 - `idx_links_user_updated_id` on `links (user_id, updated_at DESC, id)`: reads that sort or filter by `updated_at` (from the plan; the delta itself uses the next one).
@@ -79,7 +79,9 @@ A link saved from elsewhere (the iOS Shortcut, the share sheet, the extension) a
 
 pgTAP: [`supabase/tests/link_deletions.test.sql`](../supabase/tests/link_deletions.test.sql) (23 checks: the schema; `changed_at` is the server's time on an insert dated 2019 and on an update, and `updated_at` keeps the date it was given; a tombstone per delete through RLS and as owner; owner-only reads; direct inserts and deletes refused; another user's delete a no-op; account deletion). It passes 23/23 on production's schema from a backup with the To-Read migration under it (`scripts/test-db.sh --since 20261217000000`, 2026-12-19).
 
-**To apply** (the owner's call): back up (`scripts/backup-supabase.sh`, check `SHA256SUMS`), then `supabase db push` as in [`database-migrations.md`](database-migrations.md). Nothing in the app needs to change: the next read finds the table and devices move from full reads to deltas on their own. Because every existing row's `changed_at` is the moment the migration ran, each device's first delta after it reads every link once (with the hairline), so a copy made before the migration ends up complete; links deleted before it are caught by the count check. Deltas are small from then on.
+**Applied** to production on 2026-12-19, about 11:15 PM ET (04:15 UTC on the 20th), with the owner's go-ahead, as [`database-migrations.md`](database-migrations.md) says: a backup first (`scripts/backup-supabase.sh` → `~/memex-backups/2026-12-20T041520Z/`, `SHA256SUMS` OK; production had none of the migration's objects), `supabase migration list` (this file the only one pending), `supabase db push --dry-run`, `supabase db push`, and a second backup (`~/memex-backups/2026-12-20T041657Z/`, `SHA256SUMS` OK). The two backups compared: all 23,733 links intact (the same ids, every existing column unchanged), `changed_at` set on every row, `link_deletions` empty, no other table's row count changed; the four indexes, both triggers and the policy are in the schema. The backups stay on that machine, outside the repo.
+
+Nothing in the app needs to change: the next read finds the table and devices move from full reads to deltas on their own. Because every existing row's `changed_at` is the moment the migration ran, each device's first delta after it (the first load of this branch's web app once it is deployed) reads every link once (with the hairline), so a copy made before the migration ends up complete; links deleted before it are caught by the count check. Deltas are small from then on. The web app in production today doesn't read `changed_at` or `link_deletions`; the triggers fill them for it all the same.
 
 ## Numbers
 

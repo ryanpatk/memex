@@ -24,11 +24,14 @@
  *     New deck from the builder; ⌘K finds a deck
  *   - a share link: made in the app, the public page works with no session,
  *     then Revoke makes it “This link isn't available.”
+ *   - Back to top on a long deck's page: hidden at the top, shown a screen
+ *     down with nothing over it (above the + on a phone), and back to the
+ *     top with focus on the deck's name
  *
  *   node scripts/check-decks.mjs            (about two minutes)
  *   NO_BUILD=<dir> …   reuse a build (made with VITE_MEMEX_API_URL=http://localhost:5470)
  *   BUDGET=250 …       a slower machine (CI)
- *   ONLY=landing,make,rule deck,share …   some of it (a section's name)
+ *   ONLY=landing,make,rule deck,share,top …   some of it (a section's name)
  *
  * Local only: no account, no real data, no network. Exits 1 on any failure.
  */
@@ -666,6 +669,53 @@ await section('share', async () => {
   check('…and the page says “This link isn’t available.”', await ready(`$has('h1', 'This link isn’t available.')`, 15000));
   await chrome.go(`${app.url}/d/mxd_nope`);
   check('A made-up link reads the same', await ready(`$has('h1', 'This link isn’t available.')`, 15000));
+});
+
+/* ---------- Back to top on a deck's page ---------- */
+
+await section('top', async () => {
+  // A long deck: every link from ten made-up sites (about 200 cards)
+  const LONG = { id: id(10, 70), name: 'mx long deck' };
+  const user = rows('decks')[0].user_id;
+  const at = new Date().toISOString();
+  rows('decks').push({ id: LONG.id, user_id: user, name: LONG.name, space_id: null, kind: 'smart', query: { sites: Array.from({ length: 10 }, (_, i) => `site${i}.example.com`) }, color: null, layout: {}, position: 70, last_opened_at: null, created_at: at, updated_at: at });
+  const SCROLLER = `document.querySelector('.mc-shell-main')`;
+  const button = () =>
+    chrome.evaluate(`(() => {
+      const el = document.querySelector('.mc-back-top');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const hits = [...document.querySelectorAll('.mc-phone-plus, .mc-selbar, .mc-top')].filter((o) => {
+        const s = getComputedStyle(o);
+        const b = o.getBoundingClientRect();
+        return s.display !== 'none' && s.visibility !== 'hidden' && b.width && b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom;
+      }).map((o) => o.className.split(' ')[0]);
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { shown: el.classList.contains('is-shown'), visible: getComputedStyle(el).visibility === 'visible', inert: el.inert, w: Math.round(r.width), right: Math.round(innerWidth - r.right), bottom: Math.round(innerHeight - r.bottom), onTop: Boolean(top?.closest('.mc-back-top')), hits };
+    })()`);
+  const say = (b) => (b ? `shown ${b.shown} visible ${b.visible} ${b.w}px right ${b.right} bottom ${b.bottom} onTop ${b.onTop} hits [${b.hits}]` : 'no button');
+  const longDeck = `$has('h1.mc-deck-name', ${JSON.stringify(LONG.name)}) && document.querySelectorAll('.mc-deck [data-item-key]').length > 40`;
+
+  await open(`/decks/${LONG.id}`, longDeck);
+  let b = await button();
+  check('A deck’s page: Back to top is hidden at the top', b && !b.shown && !b.visible && b.inert, say(b));
+  await run(`${SCROLLER}.scrollTop = 1500`);
+  await sleep(250);
+  b = await button();
+  check('…shows a screen down, bottom right, nothing over it', b?.shown && b.visible && b.onTop && b.hits.length === 0 && b.w >= 40, say(b));
+  await run(`document.querySelector('.mc-back-top').click()`);
+  const up = await until(() => chrome.evaluate(`${SCROLLER}.scrollTop === 0`), 4000);
+  check('…and takes the deck back to the top, focus on its name', up && (await chrome.evaluate(`document.activeElement?.matches('h1.mc-deck-name')`)), await chrome.evaluate(`document.activeElement?.outerHTML.slice(0, 80)`));
+
+  await phone(true);
+  await open(`/decks/${LONG.id}`, longDeck);
+  await run(`${SCROLLER}.scrollTop = 1500`);
+  await sleep(250);
+  b = await button();
+  check('Phone: on a deck’s page it sits above the +, 44px, nothing over it', b?.shown && b.visible && b.onTop && b.hits.length === 0 && b.w >= 44, say(b));
+  await shot('back-to-top-deck-phone');
+  await phone(false);
+  rows('decks').splice(rows('decks').findIndex((d) => d.id === LONG.id), 1);
 });
 
 check('No errors in the page', chrome.errors.length === 0, chrome.errors.join(' | '));

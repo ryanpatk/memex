@@ -1,0 +1,52 @@
+/*
+ * Hypergarden: Back to top (BackToTop.tsx; where it sits is cards/shell.css).
+ * A quiet key on the paper, cornered like a button that stands alone: the
+ * shared hairline and a soft lift so it reads over the cards, never a hard
+ * offset shadow. Nothing moves on hover or press; it settles in like the
+ * rest (eink.css) and goes in one frame.
+ */
+html:root[data-hg] {
+  /* 40px to a pointer, 44px to a finger */
+  & .mc-rb.mc-back-top {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--sc-r-ctl);
+    background: var(--sc-surface);
+    color: var(--sc-ink);
+    box-shadow: var(--mc-sh-pop);
+    transition: none;
+    & svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+  @media (max-width: 760px) {
+    & .mc-rb.mc-back-top {
+      width: var(--mc-hit);
+      height: var(--mc-hit);
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .mc-rb.mc-back-top:hover {
+      background: var(--sc-surface);
+      box-shadow:
+        0 0 0 var(--sc-hair) var(--sc-line-3),
+        var(--mc-sh-pop);
+      transform: none;
+    }
+  }
+  & .mc-rb.mc-back-top:active {
+    background: var(--sc-well);
+    transform: none;
+  }
+  & .mc-rb.mc-back-top:focus-visible {
+    box-shadow:
+      0 0 0 1px var(--sc-blue-line),
+      var(--mc-sh-pop);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:root[data-hg] .mc-back-top.is-shown {
+    animation: hg-eink-settle var(--hg-settle) var(--hg-settle-steps) both;
+  }
+}

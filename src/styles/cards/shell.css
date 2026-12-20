@@ -584,3 +584,71 @@ a.mc-pill {
     display: none;
   }
 }
+
+/* ---------- Back to top (BackToTop.tsx) ---------- */
+
+/* Bottom right, clear of what else sits down there. It comes and goes in one
+   frame (no size or position ever moves) and settles in where the look allows
+   (hypergarden/backtop.css). Hidden, it takes no clicks */
+.mc-back-top {
+  --mc-back-top-right: 24px;
+  --mc-back-top-bottom: 24px;
+  position: fixed;
+  right: calc(var(--mc-back-top-right) + env(safe-area-inset-right));
+  bottom: calc(var(--mc-back-top-bottom) + env(safe-area-inset-bottom));
+  /* Under the bottom bars, trays, toasts and menus; over the cards */
+  z-index: calc(var(--mc-z-bar) - 1);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.mc-back-top.is-shown {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+/* The Timeline scrolls its own feed, newest at the bottom: nothing to go back up to */
+.mc-shell:has(.mc-ev-page.is-timeline) .mc-back-top.is-shown {
+  visibility: hidden;
+}
+@media (min-width: 761px) {
+  /* The Deck Builder's panel on the right: stand beside it, over the cards */
+  .mc-shell:has(.mc-builder-panel) .mc-back-top {
+    --mc-back-top-right: calc(48px + var(--mc-builder-w));
+  }
+  /* The selection bar along the bottom: stand above its line */
+  .mc-shell:has(.mc-selbar) .mc-back-top {
+    --mc-back-top-bottom: 84px;
+  }
+}
+@media (max-width: 760px) {
+  .mc-back-top {
+    --mc-back-top-right: 16px;
+    --mc-back-top-bottom: 16px;
+  }
+  /* Over the + on a deck's page, centred on it */
+  .mc-shell:has(.mc-phone-plus) .mc-back-top {
+    --mc-back-top-right: 18px;
+    --mc-back-top-bottom: 78px;
+  }
+  /* Over Everything's search field */
+  .mc-shell:has(.mc-ev-page) .mc-back-top {
+    --mc-back-top-right: 16px;
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 12px);
+  }
+  /* Over the Deck Builder's tray, or the selection bar, or both */
+  .mc-shell:has(.mc-ev-page .mc-builder-tray) .mc-back-top {
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + var(--mc-builder-tray-h) + 16px);
+  }
+  .mc-shell:has(.mc-ev-page .mc-selbar) .mc-back-top {
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 66px);
+  }
+  .mc-shell:has(.mc-ev-page .mc-selbar):has(.mc-ev-page .mc-builder-tray) .mc-back-top {
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 142px);
+  }
+  /* Not over the tray opened up, or over the keyboard */
+  .mc-shell:has(.mc-builder-tray.is-expanded) .mc-back-top.is-shown,
+  html.has-keyboard .mc-back-top.is-shown {
+    visibility: hidden;
+  }
+}

@@ -357,7 +357,7 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
               }}
             />
           ) : (
-            <h1 id={`deck-${deck.id}`} className="mc-deck-name">
+            <h1 id={`deck-${deck.id}`} className="mc-deck-name" tabIndex={-1}>
               <button type="button" className="mc-deck-name-btn" onClick={() => setRenaming(true)} title="Rename">
                 {deck.name}
               </button>
