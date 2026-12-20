@@ -364,6 +364,7 @@ const LinkMemoryCardBase = ({
     <MemoryCard
       {...shared}
       metaDate={shortDate(link.created_at)}
+      metaDateTime={link.created_at}
       kind={imageUrl ? 'picture' : 'link'}
       previewArrived={previewArrived}
       className={`${says || (held && !isXPost(link)) ? 'has-says' : ''}${held ? ' is-held' : ''}`}
@@ -447,8 +448,10 @@ interface TaskMemoryCardProps {
   onActivate?: (task: TaskWithTags) => void;
   selected?: boolean;
   selectionMode?: boolean;
-  /** Optional time-of-day stamp in the Timeline footer strip. */
+  /** Optional time-of-day stamp in the Timeline footer strip (when the task was saved). */
   metaDate?: string;
+  /** That stamp's ISO time: the task's `created_at`. */
+  metaDateTime?: string;
   /** Skip setting data-item-key when wrapped by an outer EntryShell that already carries it. */
   omitItemKey?: boolean;
 }
@@ -462,6 +465,7 @@ const TaskMemoryCardBase = ({
   selected = false,
   selectionMode = false,
   metaDate,
+  metaDateTime,
   omitItemKey = false,
 }: TaskMemoryCardProps) => (
   <MemoryCard
@@ -470,6 +474,7 @@ const TaskMemoryCardBase = ({
     label={label}
     meta="task"
     metaDate={metaDate}
+    metaDateTime={metaDateTime}
     itemKey={omitItemKey ? undefined : itemKey('task', task.id)}
     onActivate={onActivate ? () => onActivate(task) : undefined}
     selected={selected}

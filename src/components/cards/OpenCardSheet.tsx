@@ -31,7 +31,7 @@ import {
 } from '@memex/core';
 import { Avatar, Linkified } from './PostParts';
 import { toggleToRead } from '../../data/toRead';
-import { postDate, shortDate } from '../../utils/postDates';
+import { dateTitle, postDate, shortDate } from '../../utils/postDates';
 import { useProfiles } from '../../hooks/useProfiles';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
 import { useProfileLinkMembership } from '../../hooks/useProfileLinks';
@@ -204,7 +204,10 @@ const OpenCardSheet = ({
                     </b>
                     <span>
                       {author?.name && author.handle && <span translate="no">@{author.handle} · </span>}
-                      {shortDate(postDate(link))}
+                      {/* When the post was written, said as such: the card's own date is when it was saved (below) */}
+                      <time dateTime={postDate(link)} title={dateTitle('Posted', postDate(link))}>
+                        posted {shortDate(postDate(link))}
+                      </time>
                     </span>
                   </span>
                 </div>
@@ -236,7 +239,10 @@ const OpenCardSheet = ({
                   <ArrowUpRight aria-hidden="true" />
                 </a>
                 <p className="mc-lab">
-                  <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
+                  <span translate="no">{host}</span> ·{' '}
+                  <time dateTime={link.created_at} title={dateTitle('Saved', link.created_at)}>
+                    saved {relativeTime(link.created_at)}
+                  </time>
                 </p>
               </>
             ) : (
@@ -248,7 +254,10 @@ const OpenCardSheet = ({
                   <ArrowUpRight aria-hidden="true" />
                 </a>
                 <p className="mc-lab">
-                  <span translate="no">{host}</span> · saved {relativeTime(link.created_at)}
+                  <span translate="no">{host}</span> ·{' '}
+                  <time dateTime={link.created_at} title={dateTitle('Saved', link.created_at)}>
+                    saved {relativeTime(link.created_at)}
+                  </time>
                 </p>
                 {description && description !== text && <p className="mc-body mc-open-desc">{description}</p>}
                 {text && (

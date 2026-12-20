@@ -11,6 +11,7 @@ import {
   itemTitle,
   nextSort,
   parseSort,
+  shownDate,
   sortItems,
   sortLabel,
   SORT_OPTIONS,
@@ -157,6 +158,42 @@ describe('sortItems', () => {
     const output = sortItems(input, DEFAULT_SORT);
     expect(output).not.toBe(input);
     expect(keys(input)).toEqual(['note:b', 'link:a']);
+  });
+});
+
+describe('shownDate', () => {
+  // A bookmark saved long ago whose row moved today (a resync, a fetched preview)
+  const resynced = linkToItem(link('r', { url: 'https://x.com/a/status/1', created_at: at(1), updated_at: at(9000) }));
+  const items = [
+    resynced,
+    noteToItem(note('n', { created_at: at(2), updated_at: at(8000) })),
+    taskToItem(task('t', { created_at: at(3), updated_at: at(7000) })),
+  ];
+
+  it('is when the item was saved, never when it was last changed', () => {
+    for (const sort of [undefined, null, DEFAULT_SORT, { field: 'saved', direction: 'asc' } as const, { field: 'title', direction: 'asc' } as const, { field: 'source', direction: 'desc' } as const]) {
+      expect(items.map((item) => shownDate(item, sort))).toEqual([
+        { at: at(1), updated: false },
+        { at: at(2), updated: false },
+        { at: at(3), updated: false },
+      ]);
+    }
+  });
+
+  it('is the saved date the default sort orders by', () => {
+    expect(DEFAULT_SORT.field).toBe('saved');
+    expect(items.map((item) => shownDate(item, DEFAULT_SORT).at)).toEqual(items.map(itemSavedAt));
+  });
+
+  it('says it is the updated date under the Recently updated sort only', () => {
+    expect(shownDate(resynced, { field: 'updated', direction: 'desc' })).toEqual({ at: at(9000), updated: true });
+  });
+
+  it('is always the date the List groups a row under', () => {
+    for (const sort of [DEFAULT_SORT, { field: 'saved', direction: 'asc' } as const, { field: 'updated', direction: 'desc' } as const, { field: 'updated', direction: 'asc' } as const]) {
+      const group = groupDateFor(sort)!;
+      for (const item of items) expect(shownDate(item, sort).at).toBe(group(item));
+    }
   });
 });
 

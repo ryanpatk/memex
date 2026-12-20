@@ -43,15 +43,23 @@ A link keeps the words it was saved for (`excerpt`, `content_meta`, `content_sta
 
 | | A post | A page |
 | --- | --- | --- |
-| **Grid, Cozy** | Author line (20 px round avatar or the initial, name, @handle, date), up to 8 lines of the text, the post's picture, a quoted post in a framed block | The picture when it is a real one, title (3 lines), excerpt (3 lines), site |
+| **Grid, Cozy** | Author line (20 px round avatar or the initial, name, @handle, the date it was saved), up to 8 lines of the text, the post's picture, a quoted post in a framed block | The picture when it is a real one, title (3 lines), excerpt (3 lines), site |
 | **Grid, Compact** | Author line, 4 lines, a 56 px thumbnail only when the post has media (beside the words; under them on a phone) | Title, excerpt (2 lines), site and date on the label strip |
-| **List, Dense** | One row (44 px on touch, 34 px with a mouse): X mark, @handle, the text, date | Unchanged |
+| **List, Dense** | One row (44 px on touch, 34 px with a mouse): X mark, @handle, the text, the date it was saved | Unchanged |
 | **Timeline** | Like a message: up to 12 lines with a “more” button, media inline, the quoted post framed | Title, description, the first lines of the excerpt |
-| **Open card** | Author block, the whole text as plain text with its links tappable (new tab, `rel="noopener noreferrer nofollow"`, never opened for you), the quoted post, a quiet source line | The picture, title, the whole excerpt, the source line |
+| **Open card** | Author block (with “posted …”, when the post was written), the whole text as plain text with its links tappable (new tab, `rel="noopener noreferrer nofollow"`, never opened for you), the quoted post, a quiet source line | The picture, title, the whole excerpt, the source line |
 
 - A post has no title of its own: wherever one is needed (List, Table, a deck's rows, ⌘K, the sheet's heading for screen readers) it is the first 80 characters of the text, worked out when drawn.
 - An author's avatar is never the card's picture (`cardPicture` drops it, on old rows too). No like, repost or view numbers anywhere.
 - The text is always drawn as text: markup in it shows as typed, and only `http(s)` addresses become links.
+
+### The date a card shows
+
+Every card and row shows **when the item was saved** (`created_at`; core `shownDate`), the date the default sort (Newest saved), the `saved:` filter and the Timeline's days go by: the label strip (Compact), a post's author line, a List row, the Table's Saved column, a deck's rows, the open card's “saved …”. Each is a `<time>` with the full date as its tooltip (“Saved Dec 3, 2024, 4:05 PM”). For a synced bookmark that is when it was bookmarked on the platform (`savedAt`, [`extension-sync.md`](extension-sync.md)).
+
+- **Never `updated_at`**, which moves whenever a row changes (a resync merging its lists, a fetched preview, an edit) without the item being saved again. It is shown only where it says so: the Table's Updated column, and a List row under the Recently updated sort, which reads “Updated …” so the date matches the group (Today, This week…) the row sits in. A note's editor says “Edited …” and a finished task “Done …”.
+- **A post's own date** (when it was written, `content_meta.created_at`) is in the open card only, as “posted …”. Until 2026-12-20 the post cards and post rows showed it, and List rows showed `updated_at`.
+- Checks: `src/components/cards/cardDates.test.ts` (and a sweep that fails on any new read of an updated date in the interface), core `stream/sort.test.ts` → `shownDate`, `journal/feed.test.ts`; `scripts/check-everything.mjs` → dates.
 - **A card just saved holds its shape.** While `content_status` is `pending` and the card is under two minutes old, it is drawn at a fixed size (a post: 4 lines Cozy, 3 Compact, no picture or quoted block; a page: the small picture block, two title lines, the excerpt lines), with a quiet placeholder where the words will go. The words arrive in that room, so nothing moves; the full card is drawn the next time it mounts. A read that fails or is skipped leaves an ordinary link card.
 - The read behind a save (`src/data/createLinkSaves.ts`) asks memex-scraper once (`POST /api/scrape`), then writes excerpt, content_meta and status in one quiet change ([`instant-save.md`](instant-save.md)). With demo data a stand-in answers (`src/dev/demoScraper.ts`), so nothing leaves the machine.
 - In Timeline a post with words stands on its own; only bare links from one site still fold into a “N saved on …” run.
@@ -114,7 +122,7 @@ Saved views sit **above the content as a row of tabs with counts**. Filters sit 
 - **Opening a tab** applies its filters. A saved view also brings back its layout and sort. Built-ins keep whatever layout you're in.
 - **A saved view's menu** (the ··· on the open tab): Rename…, Update view (saves the current layout and sort into it; offered only when they differ), Delete view (gone at once, Undo for 6 seconds, like every other delete).
 - **Filters.** The type chips (Notes · Links · Tasks) stay. New beside them: **Source** (X, Pinterest, YouTube, Web) and, in the Library, **Space** (Unfiled or any space). Empty = everything, as before. Capturing while the Space filter holds exactly one space files the new item there, the same rule the space pages follow.
-- **Sort** (a menu in the filter row, and the Table's column headers): Newest saved (the default since 2026-12-19; it was Recently updated), Recently updated, Saved date, Title, Type, Source, Space. Grid and List follow it too; List keeps its Today / This week… groups for date sorts and is one plain list otherwise.
+- **Sort** (a menu in the filter row, and the Table's column headers): Newest saved (the default since 2026-12-19; it was Recently updated), Recently updated, Saved date, Title, Type, Source, Space. Grid and List follow it too; List keeps its Today / This week… groups for date sorts and is one plain list otherwise. A row's date is the one its group goes by: when it was saved, or “Updated …” under Recently updated (→ The date a card shows).
 - **Table.** Columns: Title (picture or favicon, or the type glyph), Type, Source, Spaces, Tags (only while tags are shown, `SHOW_TAGS_UI`), Saved, Updated. Click a header to sort, again to flip. Narrow widths drop Type, then Updated, then Source. Done tasks stay in the table, dimmed.
   - Rows behave like the List's: a link row opens its details in place (a row below), a note row opens the editor, a task's check marks it done. Selection, ⌘/Ctrl-click, Shift-click ranges, ⌘/Ctrl A, the selection bar and Undo work exactly as in the grid.
   - Keyboard: ↑/↓ (and Home/End) move between rows, Enter opens, X selects, Delete or Backspace deletes (with Undo).

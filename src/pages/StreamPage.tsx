@@ -38,8 +38,8 @@ import {
 import LibraryTable, { type TableSpace } from '../components/library/LibraryTable';
 import MasonryLayout, { type MasonryItem } from '../components/stream/MasonryLayout';
 import StreamRow from '../components/stream/StreamRow';
+import RowDate from '../components/stream/RowDate';
 import { XMark } from '../components/cards/PostParts';
-import { postDate, shortDate } from '../utils/postDates';
 import NoteEditor from '../components/NoteEditor';
 import { FeedbackToast } from '../components/ui';
 import {
@@ -1416,13 +1416,13 @@ const StreamPage = () => {
                     {handle ? `@${handle}` : 'X'}
                   </span>
                   <span className="memex-row-sep" aria-hidden="true"> · </span>
-                  <span className="memex-row-date">{unsaved ? 'Not saved yet' : shortDate(postDate(link))}</span>
+                  <span className="memex-row-date">{unsaved ? 'Not saved yet' : <RowDate item={item} sort={sort} format="short" />}</span>
                 </>
               ) : (
                 <>
                   <span translate="no">{getHostname(link.url)}</span>
                   <span aria-hidden="true"> · </span>
-                  {unsaved ? 'Not saved yet' : relativeTime(item.updatedAt)}
+                  {unsaved ? 'Not saved yet' : <RowDate item={item} sort={sort} />}
                   {says && <span className="memex-row-excerpt"> · {says.slice(0, 160)}</span>}
                 </>
               )
@@ -1468,7 +1468,7 @@ const StreamPage = () => {
           title={noteDisplayTitle(note)}
           meta={
             <>
-              {relativeTime(item.updatedAt)}
+              <RowDate item={item} sort={sort} />
               {excerpt && <span className="memex-row-excerpt"> · {excerpt}</span>}
             </>
           }
@@ -1509,7 +1509,7 @@ const StreamPage = () => {
           </button>
         }
         title={task.title}
-        meta={task.due_date ? `Due ${relativeTime(dueDateIso(task.due_date))}` : relativeTime(item.updatedAt)}
+        meta={task.due_date ? `Due ${relativeTime(dueDateIso(task.due_date))}` : <RowDate item={item} sort={sort} />}
         onActivate={selectionMode ? () => handleToggleSelect(item) : undefined}
         selectionMode={selectionMode}
         isSelected={isSelected}

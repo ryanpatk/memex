@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { cardAuthor, cardAvatar, type ContentQuoted, type LinkWithTag } from '@memex/core';
-import { postDate, shortDate } from '../../utils/postDates';
+import { dateTitle, shortDate } from '../../utils/postDates';
 
 /*
  * The parts of a card that say what was saved (docs/link-content.md): who
@@ -32,12 +32,16 @@ export const XMark = () => (
   </svg>
 );
 
-/** One line: avatar, name, @handle, date. It keeps its height whatever is missing. */
+/**
+ * One line: avatar, name, @handle, and when it was saved (the card's date, as
+ * on every card; when the post was written is in the open card). It keeps its
+ * height whatever is missing.
+ */
 export const AuthorLine = ({ link, size = 20 }: { link: LinkWithTag; size?: number }) => {
   const author = cardAuthor(link);
   const name = author?.name ?? '';
   const handle = author?.handle ? `@${author.handle}` : '';
-  const date = shortDate(postDate(link));
+  const date = shortDate(link.created_at);
   return (
     <p className="mc-post-by">
       <Avatar src={cardAvatar(link)} name={name || handle || 'X'} size={size} />
@@ -52,7 +56,11 @@ export const AuthorLine = ({ link, size = 20 }: { link: LinkWithTag; size?: numb
         </span>
       )}
       {!name && !handle && <span className="mc-post-handle">A post on X</span>}
-      {date && <time dateTime={postDate(link)}>{date}</time>}
+      {date && (
+        <time dateTime={link.created_at} title={dateTitle('Saved', link.created_at)}>
+          {date}
+        </time>
+      )}
     </p>
   );
 };

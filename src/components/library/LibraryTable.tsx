@@ -25,6 +25,7 @@ import SaveState from '../cards/SaveState';
 import { isUnsaved } from '../../utils/saveState';
 import { handleBackgroundLinkClick } from '../../utils/openUrlInBackgroundTab';
 import { dragAttrs } from '../../utils/itemDrag';
+import { dateTitle } from '../../utils/postDates';
 
 export interface TableSpace {
   id: string;
@@ -60,7 +61,6 @@ interface LibraryTableProps {
   onPreviewError: (linkId: string) => void;
 }
 
-const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const MAX_SPACE_CHIPS = 2;
 
 const isPending = isPendingItem;
@@ -124,8 +124,9 @@ const TypeGlyph = ({ item }: { item: StreamItem }) =>
     <Square aria-hidden="true" />
   );
 
-const DateCell = ({ iso }: { iso: string }) => (
-  <time dateTime={iso} title={fullDate.format(new Date(iso))}>
+/** A Saved or Updated cell: relative, the full date with what it is as its tooltip. */
+const DateCell = ({ iso, word }: { iso: string; word: 'Saved' | 'Updated' }) => (
+  <time dateTime={iso} title={dateTitle(word, iso)}>
     {relativeTime(iso)}
   </time>
 );
@@ -299,9 +300,9 @@ const LibraryTable = ({
           <span className="memex-table-tags">{item.tags.map((tag) => `#${tag.name}`).join(' ')}</span>
         ) : null;
       case 'saved':
-        return <DateCell iso={itemSavedAt(item)} />;
+        return <DateCell iso={itemSavedAt(item)} word="Saved" />;
       case 'updated':
-        return <DateCell iso={item.updatedAt} />;
+        return <DateCell iso={item.updatedAt} word="Updated" />;
     }
   };
 

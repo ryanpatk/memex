@@ -27,6 +27,10 @@
  *     jot shows within 50ms on a slow network, reaches the server once, and
  *     fetches no list again; the search bar filters the feed
  *   - X selects the card under the pointer
+ *   - dates: a card's date is when it was saved (Grid, a post's card, the
+ *     List, the Table's Saved column, the open card's “saved”), never when
+ *     its row last changed or the post was written (“posted”, in the open
+ *     card only); under Recently updated a List row says “Updated …”
  *   - Back to top: hidden (inert, aria-hidden) until a screen down, then
  *     bottom right with nothing over it; Enter goes up and focuses the
  *     heading; going while focused keeps focus in the page; from far down
@@ -38,7 +42,7 @@
  *   node scripts/check-everything.mjs       (about two minutes)
  *   NO_BUILD=<dir> …   reuse a build
  *   BUDGET=250 …       a slower machine (CI)
- *   ONLY=landing,nav,redirects,search,chips,timeline,select,top   some of it
+ *   ONLY=landing,nav,redirects,search,chips,timeline,select,dates,top   some of it
  *
  * Local only: no account, no real data, no network. Exits 1 on any failure.
  * CHROME=<path> overrides the browser; SHOTS=<dir> saves screenshots.
@@ -548,6 +552,61 @@ await section('select', async () => {
   await chrome.key('a', 65, '', MOD);
   check('⌘A selects every card (the grid’s list, not just what’s mounted)', await ready(`Number(document.querySelector('.mc-selbar-count strong')?.textContent.replace(/\\D/g, '')) > 1000`, 4000), await get(`document.querySelector('.mc-selbar-count')?.textContent`));
   await chrome.escape();
+});
+
+/* ---------- The date a card shows ---------- */
+
+await section('dates', async () => {
+  // Two links saved a while ago whose rows changed just now (a resync, a
+  // fetched preview): one a post written years before it was saved
+  const [postRow, pageRow] = [...rows('links')].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const before = [postRow, pageRow].map((row) => ({ ...row }));
+  const now = new Date().toISOString();
+  const WRITTEN = '2019-05-05T12:00:00.000Z';
+  Object.assign(postRow, {
+    url: 'https://x.com/date_sample/status/1860000000000000077', source: 'x', title: 'Date Sample (@date_sample) on X',
+    excerpt: 'A post written long before it was saved.', content_status: 'done',
+    content_meta: { kind: 'x-post', source: 'fxtwitter', author: { name: 'Date Sample', handle: 'date_sample', avatar: null }, created_at: WRITTEN, attempts: 1, fetched_by: 'app' },
+    updated_at: now,
+  });
+  Object.assign(pageRow, { updated_at: now });
+  const card = (row) => `document.querySelector('[data-item-key="link:${row.id}"]')`;
+  const timeOf = (scope, selector) => get(`(() => { const t = ${scope}?.querySelector(${JSON.stringify(selector)}); return t ? { at: t.getAttribute('datetime'), text: t.textContent.trim(), title: t.title } : null; })()`);
+  const say = (t) => (t ? `${t.text} · ${t.at} · “${t.title}”` : 'no <time>');
+
+  // The grid (a desktop's Compact)
+  await screen(1440);
+  await open(GRID, `${card(postRow)} && ${card(pageRow)}`);
+  let t = await timeOf(card(pageRow), '.mc-lb-date time');
+  check('Grid: a link card’s date is when it was saved, not when its row last changed', t?.at === pageRow.created_at && /^Saved /.test(t.title), say(t));
+  t = await timeOf(card(postRow), '.mc-post-by time');
+  check('Grid: a post card’s date is when it was saved, not when the post was written or last changed', t?.at === postRow.created_at && /^Saved /.test(t.title) && !/2019/.test(t.text), say(t));
+
+  // The List (Dense): rows under the default sort, then under Recently updated
+  await open('/everything?view=list', `${card(postRow)} && ${card(pageRow)}`);
+  t = await timeOf(card(pageRow), '.memex-row-meta time');
+  check('List: a row’s date is when it was saved', t?.at === pageRow.created_at && /^Saved /.test(t.title) && t.text !== 'just now', say(t));
+  t = await timeOf(card(postRow), '.memex-row-date time');
+  check('List: a post’s row too', t?.at === postRow.created_at && !/2019/.test(t.text), say(t));
+  await open('/everything?view=list&sort=updated:desc', `${card(pageRow)}`);
+  t = await timeOf(card(pageRow), '.memex-row-meta time');
+  check('List, Recently updated: the row says “Updated …”, the date its group goes by', t?.at === now && /^Updated /.test(t.text) && /^Updated /.test(t.title), say(t));
+
+  // The Table: Saved and Updated, each said
+  await open('/everything?view=table', `${card(pageRow)}`);
+  const cells = await get(`[...${card(pageRow)}.querySelectorAll('time')].map((t) => ({ at: t.getAttribute('datetime'), title: t.title }))`);
+  check('Table: the Saved column is when it was saved, the Updated column says so', cells.some((c) => c.at === pageRow.created_at && /^Saved /.test(c.title)) && cells.some((c) => c.at === now && /^Updated /.test(c.title)), JSON.stringify(cells));
+
+  // The open card: saved …, and a post's own date only as posted …
+  await open(`/everything?view=grid&link=${postRow.id}`, `document.querySelector('.mc-open-by time')`);
+  const posted = await timeOf(`document.querySelector('.mc-open-by')`, 'time');
+  const saved = await timeOf(`document.querySelector('dialog[open] .mc-lab')`, 'time');
+  check('Open card: a post’s own date says “posted”, and when it was saved says “saved”', posted?.at === WRITTEN && /^posted /.test(posted.text) && saved?.at === postRow.created_at && /^saved /.test(saved.text) && /^Saved /.test(saved.title), `${say(posted)} | ${say(saved)}`);
+
+  [postRow, pageRow].forEach((row, i) => {
+    for (const key of Object.keys(row)) if (!(key in before[i])) delete row[key];
+    Object.assign(row, before[i]);
+  });
 });
 
 /* ---------- Back to top ---------- */

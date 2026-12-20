@@ -269,3 +269,17 @@ describe('isVisualLink', () => {
     expect(isVisualLink(only(link('w', { preview_image_url: 'https://img/w.jpg' })))).toBe(false);
   });
 });
+
+describe('the dates the Timeline goes by', () => {
+  it('places and stamps an item when it was saved, never when it last changed', () => {
+    const entries = buildEntries({
+      jots: [jot('j', { created_at: at(1), updated_at: at(9000) })],
+      links: [link('l', { url: 'https://x.com/a/status/2', created_at: at(2), updated_at: at(9000) })],
+      notes: [note('n', { created_at: at(3), updated_at: at(9000) })],
+      tasks: [task('t', { created_at: at(4), updated_at: at(9000) })],
+      spaces: [],
+      membership: noMembership,
+    });
+    expect(Object.fromEntries(entries.map((entry) => [entry.kind, entry.at]))).toEqual({ jot: at(1), link: at(2), note: at(3), task: at(4) });
+  });
+});

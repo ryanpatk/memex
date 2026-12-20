@@ -125,9 +125,9 @@ The same Memory Cards kit ([`../design/README.md`](../design/README.md)): the la
 
 | | A post | Any other page |
 | --- | --- | --- |
-| **Cozy** | Author line (a 20 px round avatar when there is one, name, @handle, date); up to 8 lines of text; the post's own picture if it has one; a quoted post as a framed two-line block (“Quoted · @handle”) | Picture if it is a real one; title (3 lines); excerpt (3 lines); site |
+| **Cozy** | Author line (a 20 px round avatar when there is one, name, @handle, the date it was saved; when the post was written is in the open card, as “posted …”, [`library-views.md`](library-views.md) → The date a card shows); up to 8 lines of text; the post's own picture if it has one; a quoted post as a framed two-line block (“Quoted · @handle”) | Picture if it is a real one; title (3 lines); excerpt (3 lines); site |
 | **Compact** | Author line; 4 lines of text; a 56 px thumbnail only when the post has media | Title; excerpt (2 lines); site and date |
-| **Dense** | One row (44 px on touch, 34 px with a mouse): the X mark, @handle, the text as the title on one line, the date | Unchanged |
+| **Dense** | One row (44 px on touch, 34 px with a mouse): the X mark, @handle, the text as the title on one line, the date it was saved | Unchanged |
 | **Timeline** | Like a message: author line, up to 12 lines with a “more” control, media inline, the quoted post framed | Title, description, the first lines of the excerpt |
 | **Open card** | The whole text, links tappable but never opened on their own; the author; a small neutral source line (“Text from fxtwitter”, “Text from the extension”, “Text from X’s embed (may be shortened)”) | The 1,500-character excerpt; “Text from the page” |
 

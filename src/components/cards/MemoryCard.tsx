@@ -1,6 +1,7 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { Check, Pin, Sparkles } from 'lucide-react';
 import { dragAttrs } from '../../utils/itemDrag';
+import { dateTitle } from '../../utils/postDates';
 import LabelStrip, { type CardLabel } from './LabelStrip';
 
 export type MemoryCardKind = 'picture' | 'link' | 'post' | 'note' | 'jot' | 'task';
@@ -15,6 +16,8 @@ export interface MemoryCardProps {
   metaIcon?: ReactNode;
   /** After the meta in densities that show it (LabelStrip). */
   metaDate?: string;
+  /** When `metaDate` is when the item was saved: its ISO time (a `<time>`, “Saved …” in full as its tooltip). */
+  metaDateTime?: string;
   /** `${type}:${id}`: lets the page resolve ⌘/⇧-clicks, ⌘A and drags. */
   itemKey?: string;
   /** Real destination URL for link cards: enables native Cmd/Ctrl-click and middle-click background tabs. */
@@ -69,6 +72,7 @@ const MemoryCard = ({
   meta,
   metaIcon,
   metaDate,
+  metaDateTime,
   itemKey,
   href,
   onActivate,
@@ -175,7 +179,7 @@ const MemoryCard = ({
         </div>
       )}
       {agent && !textKind && kind !== 'task' && <AgentBadge name={agent} />}
-      {!hideLabelStrip && <LabelStrip label={label} meta={meta} metaIcon={metaIcon} date={metaDate} />}
+      {!hideLabelStrip && <LabelStrip label={label} meta={meta} metaIcon={metaIcon} date={metaDate} dateTime={metaDateTime} dateTitle={metaDateTime ? dateTitle('Saved', metaDateTime) : undefined} />}
       {selectionMode ? (
         <span className={`mc-tick${selected ? '' : ' is-off'}`} aria-hidden="true">
           <Check />

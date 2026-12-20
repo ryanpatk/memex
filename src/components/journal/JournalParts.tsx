@@ -18,6 +18,7 @@ import {
 } from '@memex/core';
 import { getInitials } from '../../utils/streamCardFormat';
 import { dragAttrs } from '../../utils/itemDrag';
+import { dateTitle } from '../../utils/postDates';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../cards/cards';
 import LabelStrip, { type CardLabel } from '../cards/LabelStrip';
 import { SiteIcon } from '../cards/SiteIcons';
@@ -448,6 +449,8 @@ const RunView = ({ run, spaces, handlers, scopeSpaceId }: { run: Run; spaces: Jo
             meta={runBrand ? undefined : run.source.label}
             metaIcon={runBrand ? <SiteIcon brand={runBrand} /> : undefined}
             date={timeFmt.format(new Date(run.at))}
+            dateTime={run.at}
+            dateTitle={dateTitle('Saved', run.at)}
           />
         </div>
         {!handlers.noFiling && (
@@ -659,6 +662,7 @@ const CardsEntry = ({
             task={part.task}
             label={label}
             metaDate={timeFmt.format(new Date(part.at))}
+            metaDateTime={part.at}
             onToggleDone={handlers.onToggleTask}
             omitItemKey
           />

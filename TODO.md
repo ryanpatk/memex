@@ -29,6 +29,14 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 - [x] Inbox hidden (`SHOW_INBOX`): no button, no ⌘K entry, no count worked out on every page; `/inbox` and `inbox_proposals` kept.
 - [ ] **The owner:** decide when the Saved facet and the Inbox come back (flip the flags in `src/constants/modules.ts`).
 
+### A card's date is when it was saved (2026-12-20, same branch)
+
+`docs/library-views.md` → The date a card shows.
+
+- [x] List rows (links, notes, tasks) showed `updated_at`, so a resync or a fetched preview made an old save read “just now”; they show when it was saved, like the grid, and “Updated …” only under the Recently updated sort.
+- [x] Post cards and post rows showed when the post was written; they show when it was saved. The open card keeps the post's date as “posted …”.
+- [x] Every card date is a `<time>` with “Saved …” in full as its tooltip; the Table's tooltips say Saved or Updated.
+
 ### Back to top (2026-12-19, same branch)
 
 `docs/library-views.md` → Back to top.

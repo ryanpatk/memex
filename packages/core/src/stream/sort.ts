@@ -166,6 +166,25 @@ export const sortItems = (
   return keyed.map(({ item }) => item);
 };
 
+/** The date a card or row shows: when the item was saved, or (said as such) when it was last updated. */
+export interface ShownDate {
+  /** ISO time */
+  at: string;
+  /** True only under the Recently updated sort, where the row says “Updated …” */
+  updated: boolean;
+}
+
+/**
+ * The date a card or row shows: when the item was saved (`created_at`), the
+ * date the default sort (Newest saved), the `saved:` filter and the
+ * Timeline's days go by. A resync or a fetched preview moves `updated_at`
+ * without the item being saved again, so it is never the date a card shows;
+ * only the Recently updated sort shows it, labelled “Updated …”, so a List
+ * row's date is always the one its group (Today, This week…) was made from.
+ */
+export const shownDate = (item: StreamItem, sort?: LibrarySort | null): ShownDate =>
+  sort?.field === 'updated' ? { at: item.updatedAt, updated: true } : { at: itemSavedAt(item), updated: false };
+
 /** The date the List groups on for a sort (Today / This week…), or null for an ungrouped list. */
 export const groupDateFor = (sort: LibrarySort): ((item: StreamItem) => string) | null => {
   if (sort.field === 'updated') return (item) => item.updatedAt;
