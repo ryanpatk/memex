@@ -6,8 +6,10 @@ export interface SyncItem extends Omit<CapturePayload, 'list' | 'capturedBy'> {
   url: string;
   sourceId: string;
   lists: string[];
-  /** When you saved it on the platform (ISO), only when the platform says so. Never the post's own date. */
-  savedAt?: string;
+  /** When the post, video, pin or article was published (ISO), when the platform says so. */
+  postedAt?: string;
+  /** When you saved it on the platform (ISO), only when the platform says so (a Pinterest save). Never on X. */
+  platformSavedAt?: string;
 }
 
 /** One page of a list: its items newest first, where the next page starts, and whether this was the last. */

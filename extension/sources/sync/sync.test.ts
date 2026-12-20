@@ -34,6 +34,8 @@ import { SYNC_LIST_MATCHES, syncSiteOf } from '../../utils/syncMatches';
 const NOW = Date.UTC(2026, 11, 18);
 // (ms − X epoch) << 22: invented Snowflakes for known instants.
 const flake = (iso: string) => ((BigInt(Date.parse(iso)) - 1288834974657n) << 22n).toString();
+/** When a post id says it was written. */
+const postedOf = (id: string) => new Date(Number((BigInt(id) >> 22n) + 1288834974657n)).toISOString();
 
 const tweetEntry = (id: string, bookmarkedAt: string | null, extra: Record<string, unknown> = {}) => ({
   entryId: `tweet-${id}`,
@@ -76,7 +78,7 @@ const xAnswer = (entries: unknown[], bottom: string | null = 'cursor-invented-2'
 describe('X Bookmarks walker', () => {
   const postId = flake('2023-07-01T12:00:00.000Z');
 
-  it('reads each bookmarked post with its bookmark time (not the post’s), text, author and picture', () => {
+  it('reads each bookmarked post with its own time (from its id, never sortIndex), text, author and picture', () => {
     const page = parseXBookmarks(xAnswer([tweetEntry(postId, '2024-03-15T09:30:12.345Z')]), NOW);
     expect(page.cursor).toBe('cursor-invented-2');
     expect(page.end).toBe(false);
@@ -91,16 +93,25 @@ describe('X Bookmarks walker', () => {
         authorName: 'Lee Sample',
         authorHandle: 'lee_sample',
         image: 'https://pbs.twimg.com/media/InventedKiln01.jpg',
-        savedAt: '2024-03-15T09:30:12.345Z',
+        postedAt: '2023-07-01T12:00:00.000Z',
       },
     ]);
   });
 
-  it('leaves savedAt out when sortIndex is missing or can’t be a bookmark time', () => {
-    const missing = parseXBookmarks(xAnswer([tweetEntry(postId, null)]), NOW).items[0]!;
-    expect(missing.savedAt).toBeUndefined();
-    const beforePost = parseXBookmarks(xAnswer([tweetEntry(postId, '2020-01-01T00:00:00.000Z')]), NOW).items[0]!;
-    expect(beforePost.savedAt).toBeUndefined();
+  it('never reads sortIndex as a date, and X gives no time a post was bookmarked', () => {
+    for (const sortIndex of [null, '2020-01-01T00:00:00.000Z', '2024-03-15T09:30:12.345Z', '2026-12-17T00:00:00.000Z']) {
+      const item = parseXBookmarks(xAnswer([tweetEntry(postId, sortIndex)]), NOW).items[0]!;
+      expect(item.postedAt).toBe('2023-07-01T12:00:00.000Z');
+      expect(item).not.toHaveProperty('platformSavedAt');
+      expect(item).not.toHaveProperty('savedAt');
+    }
+  });
+
+  it('dates a post older than Snowflakes by its legacy.created_at, and drops one it can’t read', () => {
+    const old = parseXBookmarks(xAnswer([tweetEntry('20', '2024-03-15T09:30:12.345Z', { legacy: { full_text: 'An invented 2006 post.', created_at: 'Tue Mar 21 20:50:14 +0000 2006' } })]), NOW).items[0]!;
+    expect(old.postedAt).toBe('2006-03-21T20:50:14.000Z');
+    const unreadable = parseXBookmarks(xAnswer([tweetEntry('21', null, { legacy: { full_text: 'An invented post.', created_at: 'yesterday' } })]), NOW).items[0]!;
+    expect(unreadable).not.toHaveProperty('postedAt');
   });
 
   it('unwraps visibility wrappers, prefers a long post’s full text, reads the older user shape', () => {
@@ -221,7 +232,7 @@ describe('X Bookmarks walker', () => {
     const json = { data: { bookmarkTimelineV2: { timeline: { instructions: [{ entries: [camelEntry, { entry_id: 'cursor-bottom-9', content: { cursor_type: 'Bottom', value: 'cursor-camel' } }] }] } } } };
     const page = parseXBookmarks(json, NOW);
     expect(page).toMatchObject({ cursor: 'cursor-camel', end: false });
-    expect(page.items[0]).toMatchObject({ sourceId: '1860000000000000007', authorHandle: 'lee_sample', image: 'https://pbs.twimg.com/media/InventedCamel.jpg', savedAt: '2025-07-01T08:00:00.000Z' });
+    expect(page.items[0]).toMatchObject({ sourceId: '1860000000000000007', authorHandle: 'lee_sample', image: 'https://pbs.twimg.com/media/InventedCamel.jpg', postedAt: postedOf('1860000000000000007') });
     expect(page.items[0]?.excerpt ?? page.items[0]?.title).toMatch(/invented camelCase post/);
     const viewer = { data: { viewer: { bookmarkTimeline: { timeline: { instructions: [{ entries: [camelEntry] }] } } } } };
     expect(parseXBookmarks(viewer, NOW).items.map((i) => i.sourceId)).toEqual(['1860000000000000007']);
@@ -234,7 +245,8 @@ describe('X Bookmarks walker', () => {
     });
     const page = parseXBookmarks(json(true), NOW);
     expect(page.items.map((i) => i.sourceId)).toEqual(['1860000000000000011', '1860000000000000010']);
-    expect(page.items[0]?.savedAt).toBe('2025-08-01T00:00:00.000Z');
+    expect(page.items[0]?.postedAt).toBe(postedOf('1860000000000000011'));
+    expect(page.items[0]?.postedAt).not.toBe('2025-08-01T00:00:00.000Z'); // its edge's sortIndex
     expect(page).toMatchObject({ cursor: 'relay-next', end: false });
     expect(parseXBookmarks(json(false), NOW)).toMatchObject({ cursor: null, end: true });
     expect(parseXBookmarks({ data: { bookmarks: { edges: [], pageInfo: { hasNextPage: true, endCursor: 'x' } } } }, NOW)).toEqual({ items: [], cursor: null, end: true });
@@ -292,7 +304,7 @@ describe('X Bookmarks walker', () => {
     const older = { data: { bookmark_timeline: v2.data.bookmark_timeline_v2 } };
     const page = parseXBookmarks(older, NOW);
     expect(page.items.map((i) => i.sourceId)).toEqual(['1860000000000000001']);
-    expect(page.items[0]?.savedAt).toBe('2025-06-01T12:00:00.000Z');
+    expect(page.items[0]?.postedAt).toBe(postedOf('1860000000000000001'));
     expect(page.cursor).toBe('cursor-invented-2');
     expect(page.end).toBe(false);
   });
@@ -332,7 +344,7 @@ describe('Pinterest saved pins walker', () => {
       description: 'An invented description.',
       image: 'https://i.pinimg.com/736x/aa/bb/4400000000000001.jpg',
       authorName: 'Sam Saver',
-      savedAt: '2020-03-05T18:21:33.000Z',
+      platformSavedAt: '2020-03-05T18:21:33.000Z',
     });
   });
 
@@ -352,7 +364,7 @@ describe('Pinterest saved pins walker', () => {
       { username: 'sample_saver', now: NOW },
     );
     expect(page.items.map((i) => i.sourceId)).toEqual(['3']);
-    expect(page.items[0]?.savedAt).toBeUndefined();
+    expect(page.items[0]?.platformSavedAt).toBeUndefined();
     expect(page.end).toBe(true);
   });
 
@@ -465,7 +477,7 @@ describe('YouTube liked videos walker', () => {
       description: 'Invented Channel · 12:34',
       image: 'https://i.ytimg.com/vi/aaaaaaaaaa1/hqdefault.jpg',
     });
-    expect(page.items.every((i) => i.savedAt === undefined)).toBe(true);
+    expect(page.items.every((i) => i.platformSavedAt === undefined && i.postedAt === undefined)).toBe(true);
     expect(page.cursor).toBe('ct-1');
   });
 

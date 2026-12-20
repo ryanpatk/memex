@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker, { type Env } from './index';
-import { candidateFilters } from './store';
+import { candidateFilters, resetCaptureDateColumns } from './store';
 import { linkMatchFor } from '../../packages/core/src/capture';
 
 const USER = '11111111-1111-4111-8111-111111111111';
@@ -10,8 +10,12 @@ const env: Env = { SUPABASE_URL: 'https://db.example.co', SUPABASE_SERVICE_KEY: 
 
 interface Row { [key: string]: unknown }
 
-/** Fake PostgREST holding links; records every request. */
-function fakeDb(existing: Row[] = []) {
+/**
+ * Fake PostgREST holding links; records every request. `withoutDates`: a
+ * database from before migration 20261220120000, which refuses an insert
+ * naming posted_at or platform_saved_at as PostgREST does (PGRST204).
+ */
+function fakeDb(existing: Row[] = [], { withoutDates = false } = {}) {
   const links: Row[] = [...existing];
   const requests: { method: string; url: URL; body?: unknown }[] = [];
   let seq = 0;
@@ -31,6 +35,10 @@ function fakeDb(existing: Row[] = []) {
         return new Response(JSON.stringify(links.filter((l) => or.includes(`source_id.eq."${l.source_id}"`) || or.includes(`url_key.eq."${l.url_key}"`))));
       }
       if (table === 'links' && method === 'POST') {
+        const sent = (Array.isArray(body) ? body : [body]) as Row[];
+        if (withoutDates && sent.some((r) => 'posted_at' in r || 'platform_saved_at' in r)) {
+          return new Response(JSON.stringify({ code: 'PGRST204', message: "Could not find the 'posted_at' column of 'links' in the schema cache" }), { status: 400 });
+        }
         const rows = (Array.isArray(body) ? body : [body]).map((r: Row) => ({ ...r, id: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` }));
         links.push(...rows);
         return new Response(JSON.stringify(rows), { status: 201 });
@@ -47,6 +55,9 @@ const ctx = { waitUntil, passThroughOnException: () => {} } as unknown as Execut
 const post = (body: unknown) =>
   worker.fetch(new Request('https://api.example/api/capture/batch', { method: 'POST', body: JSON.stringify(body), headers: { Authorization: `Bearer ${TOKEN}` } }), env, ctx);
 
+/** When a post id says it was written. */
+const postedOf = (id: string) => new Date(Number((BigInt(id) >> 22n) + 1288834974657n)).toISOString();
+
 const xItem = (id: string, savedAt?: string) => ({
   url: `https://x.com/lee_sample/status/${id}`,
   source: 'x',
@@ -58,6 +69,7 @@ const xItem = (id: string, savedAt?: string) => ({
 });
 
 afterEach(() => {
+  resetCaptureDateColumns();
   vi.unstubAllGlobals();
   waitUntil.mockClear();
 });
@@ -69,8 +81,9 @@ describe('POST /api/capture/batch', () => {
     expect(res.status).toBe(401);
   });
 
-  it('inserts 25 items in one write with savedAt as created_at, captured_by resync, and no scraper fan-out', async () => {
+  it('inserts 25 items in one write, each X post filed under when it was posted, captured_by resync, and no scraper fan-out', async () => {
     const { links, requests } = fakeDb();
+    // An older extension's savedAt (decoded from X's sortIndex) is ignored on X.
     const items = Array.from({ length: 25 }, (_, i) => xItem(`18600000000000001${String(99 - i).padStart(2, "0")}`, new Date(Date.UTC(2025, 0, 25 - i)).toISOString()));
     const res = await post({ items });
     expect(res.status).toBe(200);
@@ -80,7 +93,9 @@ describe('POST /api/capture/batch', () => {
 
     const inserts = requests.filter((r) => r.method === 'POST' && r.url.pathname.endsWith('/links'));
     expect(inserts).toHaveLength(1);
-    expect(links[0]).toMatchObject({ captured_by: 'resync', created_at: '2025-01-25T00:00:00.000Z', updated_at: '2025-01-25T00:00:00.000Z', user_id: USER, project_id: PROJECT });
+    const posted = postedOf('1860000000000000199');
+    expect(links[0]).toMatchObject({ captured_by: 'resync', created_at: posted, updated_at: posted, posted_at: posted, user_id: USER, project_id: PROJECT });
+    expect(links.every((l) => !('platform_saved_at' in l) && !('hg_saved_at' in l))).toBe(true);
     expect(links.every((l) => l.content_status === 'done')).toBe(true);
     // Every row has the same keys (a PostgREST bulk insert needs that).
     const keys = (inserts[0].body as Row[]).map((r) => Object.keys(r).sort().join(','));
@@ -110,6 +125,19 @@ describe('POST /api/capture/batch', () => {
     expect(await res.json()).toEqual({ success: false, error: 'At most 25 items per batch' });
     expect((await post({ url: 'https://example.com' })).status).toBe(400);
     expect(requests.filter((r) => r.method === 'POST')).toEqual([]);
+  });
+
+  it('saves to a database without the date columns yet, leaving them out', async () => {
+    const { links, requests } = fakeDb([], { withoutDates: true });
+    const res = await post({ items: [xItem('1860000000000000301'), xItem('1860000000000000302')] });
+    const { data } = (await res.json()) as { data: { inserted: number } };
+    expect(data.inserted).toBe(2);
+    expect(links.map((l) => l.created_at)).toEqual([postedOf('1860000000000000301'), postedOf('1860000000000000302')]);
+    expect(links.every((l) => !('posted_at' in l))).toBe(true);
+    // The next batch on this isolate leaves them out at once.
+    await post({ items: [xItem('1860000000000000303')] });
+    const inserts = requests.filter((r) => r.method === 'POST' && r.url.pathname.endsWith('/links'));
+    expect(inserts.map((r) => (r.body as Row[]).some((row) => 'posted_at' in row))).toEqual([true, false, false]);
   });
 
   it('refuses a savedAt in the future for that item only', async () => {

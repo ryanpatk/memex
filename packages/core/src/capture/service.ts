@@ -38,15 +38,24 @@ export type LinkContentUpdate = Partial<LinkContentPatch> &
   Partial<Pick<CapturedLink, 'title' | 'description' | 'favicon_url' | 'preview_image_url'>>;
 
 /**
- * A row to insert. `created_at` / `updated_at` are set only when the client
- * said when it was saved (`savedAt`) or a resync orders undated rows; the
- * database's default (now) applies otherwise. `order_index` is set by a batch.
+ * A row to insert. `created_at` / `updated_at` are set only when the
+ * platform said when it was saved (`platformSavedAt`) or a resync files it
+ * (savedAt.ts → resyncCreatedAt); the database's default (now) applies
+ * otherwise. `posted_at` / `platform_saved_at` only when known: a database
+ * without the columns yet (migration 20261220120000) gets the row without
+ * them (the stores retry). `hg_saved_at` is never sent: it is the database's
+ * own time. `order_index` is set by a batch.
  */
 export type NewCapturedLink = Omit<CapturedLink, 'id' | 'created_at'> & {
   created_at?: string;
   updated_at?: string;
   order_index?: number;
+  posted_at?: string;
+  platform_saved_at?: string;
 };
+
+/** The columns migration 20261220120000 adds that a capture writes. */
+export const CAPTURE_DATE_COLUMNS = ['posted_at', 'platform_saved_at'] as const;
 
 /** How to find "the same thing" as a URL. Stores may over-fetch; the service re-checks. */
 export interface LinkMatch {
@@ -304,8 +313,12 @@ export function createCaptureService(store: CaptureStore, options: CaptureServic
           captured_client: input.client,
           url_key: match.urlKey,
           ...content,
-          // When it was saved on the platform: the link sits at that date in every sort.
-          ...(input.savedAt ? { created_at: input.savedAt, updated_at: input.savedAt } : {}),
+          // When it was saved on the platform: the link sits at that date in
+          // every sort. A live capture is otherwise saved now, whenever the
+          // post was published (that's only a resync's fallback).
+          ...(input.platformSavedAt ? { created_at: input.platformSavedAt, updated_at: input.platformSavedAt } : {}),
+          ...(input.postedAt ? { posted_at: input.postedAt } : {}),
+          ...(input.platformSavedAt ? { platform_saved_at: input.platformSavedAt } : {}),
         });
       } catch (err) {
         // Two captures of one item raced; the other one won.

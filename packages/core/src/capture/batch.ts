@@ -13,7 +13,7 @@
 import { decodeHtmlEntities } from '../entities';
 import { identifySource } from './identify';
 import { parseCaptureInput, type CaptureInput, type CaptureList, type ParseCaptureOptions } from './input';
-import { parseSavedAt } from './savedAt';
+import { parseSavedAt, resyncCreatedAt } from './savedAt';
 import {
   CaptureConflictError,
   knownContent,
@@ -41,11 +41,13 @@ export type BatchItem =
   | { index: number; ok: false; error: string };
 
 /**
- * The walk a batch belongs to. `startedAt` dates undated items (YouTube
- * likes): `created_at = startedAt − position ms`, so a run's undated items
- * keep the platform's order in every sort without claiming a date the
- * platform never gave. `orderBase` + position is each new row's order_index.
- * The first batch of a run sends neither; the answer says what to echo.
+ * The walk a batch belongs to. `startedAt` dates items with neither a
+ * platform save time nor a published time (YouTube likes):
+ * `created_at = startedAt − position ms`, so a run's undated items keep the
+ * platform's order in every sort without claiming a date the platform never
+ * gave. `orderBase` + position is each new row's order_index, the list's
+ * own order (an X bookmark's place, never its sortIndex as a date). The
+ * first batch of a run sends neither; the answer says what to echo.
  */
 export interface BatchRun {
   startedAt: string;
@@ -134,7 +136,11 @@ export const undatedCreatedAt = (startedAt: string, position: number) => new Dat
 function newRow(item: Extract<BatchItem, { ok: true }>, match: LinkMatch, run: BatchRun): NewCapturedLink {
   const { input } = item;
   const known = knownContent(input);
-  const at = input.savedAt ?? undatedCreatedAt(run.startedAt, item.position);
+  // platform_saved_at ?? posted_at ?? the run's own time (savedAt.ts)
+  const at = resyncCreatedAt(
+    { postedAt: input.postedAt ?? null, platformSavedAt: input.platformSavedAt ?? null },
+    undatedCreatedAt(run.startedAt, item.position),
+  );
   return {
     url: input.url,
     title: input.title ? decodeHtmlEntities(input.title).trim() || null : null,
@@ -152,6 +158,10 @@ function newRow(item: Extract<BatchItem, { ok: true }>, match: LinkMatch, run: B
     ...(known.text ? { excerpt: known.text, content_meta: knownContentMeta(input.url, known), content_status: 'done' as const } : {}),
     created_at: at,
     updated_at: at,
+    // Only when known, so a row without them is written exactly as before;
+    // hg_saved_at is the database's own time on insert.
+    ...(input.postedAt ? { posted_at: input.postedAt } : {}),
+    ...(input.platformSavedAt ? { platform_saved_at: input.platformSavedAt } : {}),
   };
 }
 

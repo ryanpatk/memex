@@ -5,6 +5,7 @@
  * ownership-checked.
  */
 import {
+  CAPTURE_DATE_COLUMNS,
   CaptureConflictError,
   type CapturedLink,
   type LinkContentUpdate,
@@ -21,6 +22,45 @@ export const LINK_COLUMNS =
 
 /** The only columns the read behind a capture may write (capture/enrich.ts). */
 const CONTENT_COLUMNS = ['excerpt', 'content_meta', 'content_status', 'content_fetched_at', 'title', 'description', 'favicon_url', 'preview_image_url'] as const;
+
+/**
+ * Until migration 20261220120000 is applied, links has no posted_at or
+ * platform_saved_at, and PostgREST refuses an insert that names them
+ * (PGRST204; 42703 from Postgres itself). Such an insert is sent again
+ * without them, and later inserts on this isolate leave them out until this
+ * long has passed, then try them again; reads never name them.
+ */
+const DATE_COLUMNS_RECHECK_MS = 10 * 60_000;
+let dateColumnsMissingAt: number | null = null;
+
+/** Tests: forget that the date columns were missing. */
+export const resetCaptureDateColumns = () => {
+  dateColumnsMissingAt = null;
+};
+
+const isMissingColumn = (err: unknown) => err instanceof DbError && (err.code === 'PGRST204' || err.code === '42703');
+const hasDates = (row: object) => CAPTURE_DATE_COLUMNS.some((column) => column in row);
+const withoutDates = <T extends object>(row: T): T => {
+  const copy = { ...row } as Record<string, unknown>;
+  for (const column of CAPTURE_DATE_COLUMNS) delete copy[column];
+  return copy as T;
+};
+
+/** Insert rows that may carry the date columns, leaving them out where the database has none yet. */
+async function insertWithDates<R, T extends object>(rows: T[], insert: (rows: T[]) => Promise<R>, now: () => number = Date.now): Promise<R> {
+  const missing = dateColumnsMissingAt != null && now() - dateColumnsMissingAt < DATE_COLUMNS_RECHECK_MS;
+  if (!rows.some(hasDates)) return insert(rows);
+  if (missing) return insert(rows.map(withoutDates));
+  try {
+    const out = await insert(rows);
+    dateColumnsMissingAt = null;
+    return out;
+  } catch (err) {
+    if (!isMissingColumn(err)) throw err;
+    dateColumnsMissingAt = now();
+    return insert(rows.map(withoutDates));
+  }
+}
 
 const DEFAULT_PROJECT_NAME = 'Library';
 const MAX_CANDIDATES = 25;
@@ -117,11 +157,9 @@ export function createPostgrestCaptureStore(db: UserDb): CaptureStore {
         limit: '1',
       });
       try {
-        const rows = await db.insert<CapturedLink>('links', {
-          ...link,
-          project_id: project,
-          order_index: (top[0]?.order_index ?? 1) - 1,
-        });
+        const rows = await insertWithDates([{ ...link, project_id: project, order_index: (top[0]?.order_index ?? 1) - 1 }], ([row]) =>
+          db.insert<CapturedLink>('links', row!),
+        );
         return pick(rows[0]);
       } catch (err) {
         if (err instanceof DbError && err.code === '23505') throw new CaptureConflictError();
@@ -165,12 +203,12 @@ export function createPostgrestCaptureStore(db: UserDb): CaptureStore {
         // sent. A bulk insert needs every object to carry the same keys, so a
         // key only some rows have (the excerpt) is null on the others.
         const keys = [...new Set(links.flatMap((link) => Object.keys(link)))];
-        const rows = await db.insert<CapturedLink>(
-          'links',
+        const rows = await insertWithDates(
           links.map((link) => ({
             ...Object.fromEntries(keys.map((key) => [key, (link as Record<string, unknown>)[key] ?? null])),
             project_id: project,
           })),
+          (all) => db.insert<CapturedLink>('links', all),
         );
         return rows.map(pick);
       } catch (err) {

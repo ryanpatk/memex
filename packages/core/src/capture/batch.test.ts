@@ -5,6 +5,8 @@ import { createCaptureService, type CapturedLink, type CaptureStore } from './se
 import { parseCaptureInput } from './input';
 
 const NOW = Date.UTC(2026, 11, 18, 12, 0, 0);
+// (ms − X epoch) << 22: invented Snowflake post ids for known instants.
+const flake = (iso: string) => ((BigInt(Date.parse(iso)) - 1288834974657n) << 22n).toString();
 const OPTIONS = { defaultCapturedBy: 'resync' as const, allowedCapturedBy: ['resync', 'extension'] as const, now: NOW };
 const parse = (body: unknown): ParsedBatch => {
   const r = parseCaptureBatch(body, OPTIONS);
@@ -83,19 +85,21 @@ describe('parseCaptureBatch', () => {
 });
 
 describe('captureBatch', () => {
-  it('inserts new items with savedAt as created_at, newest first in order_index, with no page reads', async () => {
+  it('files X posts under when they were posted, never a sortIndex savedAt, in the list’s order, with no page reads', async () => {
     const store = createMemoryCaptureStore({}, () => new Date(NOW).toISOString());
     const { store: counted, calls } = counting(store);
+    const [a, b, c] = [flake('2023-03-03T00:00:00.000Z'), flake('2021-02-02T00:00:00.000Z'), flake('2025-01-01T00:00:00.000Z')];
+    // Bookmarked newest first; an older extension also sends X's sortIndex as savedAt, which says nothing.
     const result = await captureBatch(
       counted,
-      parse({ items: [xItem('1003', '2026-03-03T00:00:00.000Z'), xItem('1002', '2026-02-02T00:00:00.000Z'), xItem('1001', '2026-01-01T00:00:00.000Z')] }),
+      parse({ items: [xItem(a, '2026-03-03T00:00:00.000Z'), xItem(b, '2026-02-02T00:00:00.000Z'), xItem(c)] }),
     );
     expect(result).toMatchObject({ inserted: 3, skipped: 0, errors: 0 });
-    const rows = store.links as (CapturedLink & { order_index: number; updated_at: string })[];
-    expect(rows.map((r) => [r.source_id, r.created_at, r.updated_at])).toEqual([
-      ['1003', '2026-03-03T00:00:00.000Z', '2026-03-03T00:00:00.000Z'],
-      ['1002', '2026-02-02T00:00:00.000Z', '2026-02-02T00:00:00.000Z'],
-      ['1001', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'],
+    const rows = store.links as (CapturedLink & { order_index: number; updated_at: string; posted_at?: string; platform_saved_at?: string })[];
+    expect(rows.map((r) => [r.source_id, r.created_at, r.updated_at, r.posted_at, r.platform_saved_at])).toEqual([
+      [a, '2023-03-03T00:00:00.000Z', '2023-03-03T00:00:00.000Z', '2023-03-03T00:00:00.000Z', undefined],
+      [b, '2021-02-02T00:00:00.000Z', '2021-02-02T00:00:00.000Z', '2021-02-02T00:00:00.000Z', undefined],
+      [c, '2025-01-01T00:00:00.000Z', '2025-01-01T00:00:00.000Z', '2025-01-01T00:00:00.000Z', undefined],
     ]);
     expect(rows[0].order_index).toBeLessThan(rows[1].order_index);
     expect(rows[1].order_index).toBeLessThan(rows[2].order_index);
@@ -169,12 +173,64 @@ describe('captureBatch', () => {
   });
 });
 
-describe('single capture with savedAt', () => {
-  it('writes savedAt as created_at on a new link and never overwrites it on a repeat', async () => {
+const pinItem = (id: string, dates: Record<string, string> = {}) => ({
+  url: `https://www.pinterest.com/pin/${id}/`,
+  source: 'pinterest',
+  sourceId: id,
+  lists: ['saved'],
+  title: `Invented pin ${id}`,
+  ...dates,
+});
+
+describe('the three dates in a batch', () => {
+  it('files a Pinterest save under when it was saved there, from platformSavedAt or an older extension’s savedAt', async () => {
+    const store = createMemoryCaptureStore({}, () => new Date(NOW).toISOString());
+    await captureBatch(
+      store,
+      parse({
+        items: [
+          pinItem('4400000000000001', { platformSavedAt: '2020-03-05T18:21:33.000Z', savedAt: '2020-03-05T18:21:33.000Z' }),
+          pinItem('4400000000000002', { savedAt: '2019-01-02T03:04:05.000Z' }),
+          pinItem('4400000000000003', { platformSavedAt: '2018-01-01T00:00:00.000Z', postedAt: '2017-06-01T00:00:00.000Z' }),
+        ],
+      }),
+    );
+    const rows = store.links as (CapturedLink & { posted_at?: string; platform_saved_at?: string })[];
+    expect(rows.map((r) => [r.created_at, r.platform_saved_at, r.posted_at])).toEqual([
+      ['2020-03-05T18:21:33.000Z', '2020-03-05T18:21:33.000Z', undefined],
+      ['2019-01-02T03:04:05.000Z', '2019-01-02T03:04:05.000Z', undefined],
+      ['2018-01-01T00:00:00.000Z', '2018-01-01T00:00:00.000Z', '2017-06-01T00:00:00.000Z'],
+    ]);
+  });
+
+  it('files an item with neither date under the run’s own time, keeping its place', async () => {
+    const store = createMemoryCaptureStore({}, () => new Date(NOW).toISOString());
+    const startedAt = '2026-12-18T11:00:00.000Z';
+    // A post older than Snowflakes, with no legacy.created_at read; a YouTube like with a published time.
+    await captureBatch(store, parse({ items: [xItem('20'), { ...ytItem('aaaaaaaaaa1', 1), postedAt: '2015-05-05T05:05:05.000Z' }], run: { startedAt } }));
+    const rows = store.links as (CapturedLink & { posted_at?: string })[];
+    expect(rows.map((r) => [r.created_at, r.posted_at])).toEqual([
+      ['2026-12-18T11:00:00.000Z', undefined],
+      ['2015-05-05T05:05:05.000Z', '2015-05-05T05:05:05.000Z'],
+    ]);
+  });
+
+  it('takes a client’s postedAt for an X post only when its id says nothing', () => {
+    const own = parse({ items: [{ ...xItem(flake('2023-03-03T00:00:00.000Z')), postedAt: '2010-01-01T00:00:00.000Z' }] }).items[0];
+    expect(own).toMatchObject({ ok: true, input: { postedAt: '2023-03-03T00:00:00.000Z', platformSavedAt: null } });
+    const old = parse({ items: [{ ...xItem('20'), postedAt: '2006-03-21T20:50:14.000Z', platformSavedAt: '2026-01-01T00:00:00.000Z' }] }).items[0];
+    expect(old).toMatchObject({ ok: true, input: { postedAt: '2006-03-21T20:50:14.000Z', platformSavedAt: null } });
+    expect(parse({ items: [{ ...pinItem('1'), postedAt: 'yesterday' }] }).items[0]).toMatchObject({ ok: false, error: 'postedAt must be an ISO 8601 date-time with a time zone' });
+    expect(parse({ items: [{ ...pinItem('1'), platformSavedAt: '2004-01-01T00:00:00.000Z' }] }).items[0]).toMatchObject({ ok: false, error: 'platformSavedAt is before 2005-01-01' });
+  });
+});
+
+describe('single capture dates', () => {
+  it('files a Pinterest save under its platform time on a new link and never overwrites it on a repeat', async () => {
     const store = createMemoryCaptureStore({}, () => '2026-12-18T12:00:00.000Z');
     const service = createCaptureService(store);
-    const input = (savedAt: string) => {
-      const r = parseCaptureInput({ ...xItem('2001'), savedAt }, { defaultCapturedBy: 'api', allowedCapturedBy: ['extension'], now: NOW });
+    const input = (platformSavedAt: string) => {
+      const r = parseCaptureInput(pinItem('2001', { platformSavedAt }), { defaultCapturedBy: 'api', allowedCapturedBy: ['extension'], now: NOW });
       if (!r.ok) throw new Error(r.error);
       return r.value;
     };
@@ -183,5 +239,16 @@ describe('single capture with savedAt', () => {
     const again = await service.capture(input('2019-01-01T00:00:00.000Z'));
     expect(again.duplicate).toBe(true);
     expect(store.links[0].created_at).toBe('2025-06-01T08:00:00.000Z');
+  });
+
+  it('saves a live X capture now, recording when the post was written', async () => {
+    const store = createMemoryCaptureStore({}, () => '2026-12-18T12:00:00.000Z');
+    const service = createCaptureService(store);
+    const r = parseCaptureInput({ ...xItem(flake('2019-11-28T10:00:00.000Z')), savedAt: '2024-01-01T00:00:00.000Z' }, { defaultCapturedBy: 'extension', now: NOW });
+    if (!r.ok) throw new Error(r.error);
+    const { link } = await service.capture(r.value);
+    expect(link.created_at).toBe('2026-12-18T12:00:00.000Z');
+    expect(store.links[0]).toMatchObject({ posted_at: '2019-11-28T10:00:00.000Z' });
+    expect(store.links[0]).not.toHaveProperty('platform_saved_at');
   });
 });

@@ -121,7 +121,13 @@ export async function postBatch(s: Settings, items: QueuedItem[], run?: BatchRun
       excerpt: item.excerpt,
       authorName: item.authorName,
       authorHandle: item.authorHandle,
-      savedAt: item.savedAt,
+      postedAt: item.postedAt,
+      platformSavedAt: item.platformSavedAt,
+      // For a memex-api from before the three dates, which files a new link
+      // under savedAt: the same date a newer one picks (platform save, else
+      // published). A newer memex-api reads the two fields above and ignores
+      // this; on X it never reads savedAt at all.
+      savedAt: item.platformSavedAt ?? item.postedAt,
       position: item.position,
       capturedBy: 'resync',
       client: CLIENT(),

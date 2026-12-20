@@ -15,7 +15,8 @@
  *                                    → created (201) or existing (200, duplicate: true) link.
  *                                    Answers at once; the page is read after the answer and
  *                                    its text lands on the link (content_status pending → done).
- *                                    `savedAt` (ISO) dates a new link; an existing one keeps its date
+ *                                    `platformSavedAt` (ISO; legacy `savedAt`) dates a new link,
+ *                                    `postedAt` is recorded; an existing one keeps its dates
  *   POST   /api/capture/batch      { items: [capture body + position?], run?: { startedAt?, orderBase? } }
  *                                    → { inserted, skipped, errors, results, run }: a resync from the
  *                                    extension, at most 25 items, deduped, one insert, no page reads

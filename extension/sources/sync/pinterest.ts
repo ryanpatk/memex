@@ -1,7 +1,8 @@
 // Pinterest saved pins (https://www.pinterest.com/<you>/pins/): the page's
 // own resource answers (`/resource/…Resource/get/`), plus the first page the
 // server put in the HTML. A pin you saved is its own pin object, whose
-// `created_at` is when you saved it; its `board.name` is the board it went to.
+// `created_at` is when you saved it (platformSavedAt); its `board.name` is
+// the board it went to. When the original pin was published isn't given.
 import { isRecord, str, type SyncItem, type SyncPage } from './types';
 
 export const PINTEREST_RESOURCE_RE = /\/resource\/[A-Za-z]+Resource\/get\/?(?:\?|$)/;
@@ -40,7 +41,7 @@ export function pinItem(pin: unknown, { username, now }: PinterestOptions = {}):
   // An ad or a suggestion is not something you saved.
   if (pin.is_promoted === true || pin.promoter) return null;
   const board = isRecord(pin.board) ? str(pin.board.name) : undefined;
-  const savedAt = pinterestDate(pin.created_at, now);
+  const platformSavedAt = pinterestDate(pin.created_at, now);
   const title = str(pin.title) ?? str(pin.grid_title) ?? str(pin.seo_title);
   return {
     url: `https://www.pinterest.com/pin/${id}/`,
@@ -51,7 +52,7 @@ export function pinItem(pin: unknown, { username, now }: PinterestOptions = {}):
     description: str(pin.description)?.slice(0, 2000),
     image: imageOf(pin.images),
     authorName: isRecord(pin.pinner) ? str(pin.pinner.full_name) : undefined,
-    ...(savedAt ? { savedAt } : {}),
+    ...(platformSavedAt ? { platformSavedAt } : {}),
   };
 }
 
@@ -84,7 +85,7 @@ export function parsePinterestInitial(json: unknown, options: PinterestOptions =
   const items = pins
     .map((pin) => pinItem(pin, options))
     .filter((i): i is SyncItem => !!i)
-    .sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''));
+    .sort((a, b) => (b.platformSavedAt ?? '').localeCompare(a.platformSavedAt ?? ''));
   let cursor: string | null = null;
   let ended = false;
   const resources = isRecord(state.resources) ? state.resources : {};

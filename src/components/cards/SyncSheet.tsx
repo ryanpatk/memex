@@ -26,7 +26,13 @@ interface Platform {
 }
 
 const PLATFORMS: readonly Platform[] = [
-  { source: 'x', title: 'X bookmarks', action: 'Sync X bookmarks', icon: Bookmark, fidelity: 'Keeps the date and time you bookmarked each post.' },
+  {
+    source: 'x',
+    title: 'X bookmarks',
+    action: 'Sync X bookmarks',
+    icon: Bookmark,
+    fidelity: 'X doesn’t say when you bookmarked a post, so bookmarks keep their exact order and are dated when each post was written.',
+  },
   { source: 'pinterest', title: 'Pinterest pins', action: 'Sync Pinterest pins', icon: Pin, fidelity: 'Keeps the date you saved each pin, and the board it’s on.' },
   {
     source: 'youtube',

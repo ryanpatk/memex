@@ -1,8 +1,11 @@
 // X Bookmarks (https://x.com/i/history, where x.com/i/bookmarks now leads): the page's own bookmarks GraphQL
-// answers, read as you page through them. Each entry's `sortIndex` is a
-// Snowflake minted when you bookmarked the post, so it decodes to the
-// bookmark's time (savedAt); the post's own `created_at` is never used for it.
-import { xBookmarkTime } from '../../../packages/core/src/sync/snowflake';
+// answers, read as you page through them. X gives no bookmark time: an
+// entry's `sortIndex` only orders the list (it decodes to a date that lags
+// far behind the bookmark), so it is never read as a date, and the list's
+// order is kept by each item's position instead. Each post's own time (its
+// Snowflake id, or `legacy.created_at` for a post older than Snowflakes) is
+// its postedAt (docs/extension-sync.md → Dates).
+import { xCreatedAt, xPostedAt } from '../../../packages/core/src/sync/snowflake';
 import { xCapture } from '../x';
 import { isRecord, str, type SyncItem, type SyncPage } from './types';
 
@@ -111,15 +114,15 @@ function connectionOf(json: unknown): { edges: unknown[]; pageInfo: unknown } | 
   return null;
 }
 
-/** One post as a sync item, from a tweet result (wrapped or not) and its entry's sort index. */
-function itemOf(result: unknown, sortIndex: unknown, now: number): SyncItem | null {
+/** One post as a sync item, from a tweet result (wrapped or not). */
+function itemOf(result: unknown, now: number): SyncItem | null {
   const tweet = tweetOf(result);
   const id = str(pick(tweet, 'rest_id', 'restId'));
   if (!tweet || !id || !/^\d{1,25}$/.test(id)) return null;
   const { handle, name } = userOf(tweet);
   const { url, title, excerpt, authorName, authorHandle, image } = xCapture({ id, handle, name, text: textOf(tweet), image: imageOf(tweet) });
-  const savedAt = xBookmarkTime(sortIndex, { postId: id, now }) ?? undefined;
-  return { url, source: 'x', sourceId: id, lists: ['bookmarked'], title, excerpt, authorName, authorHandle, image, ...(savedAt ? { savedAt } : {}) };
+  const postedAt = xPostedAt(id, now) ?? xCreatedAt(pick(tweet.legacy, 'created_at', 'createdAt') ?? pick(tweet, 'created_at', 'createdAt'), now) ?? undefined;
+  return { url, source: 'x', sourceId: id, lists: ['bookmarked'], title, excerpt, authorName, authorHandle, image, ...(postedAt ? { postedAt } : {}) };
 }
 
 /** Every entry in a Bookmarks answer, in the order X lists them (newest bookmark first). */
@@ -147,7 +150,7 @@ export function parseXBookmarks(json: unknown, now: number = Date.now()): SyncPa
       continue;
     }
     const result = pick(pick(pick(content, 'itemContent', 'item_content'), 'tweet_results', 'tweetResults'), 'result');
-    const item = itemOf(result, pick(entry, 'sortIndex', 'sort_index'), now);
+    const item = itemOf(result, now);
     if (item) items.push(item);
   }
   // X ends the list with a page that has a cursor but no posts.
@@ -162,7 +165,7 @@ function parseConnection(json: unknown, now: number): SyncPage {
   for (const edge of connection.edges) {
     const node = pick(edge, 'node');
     const result = pick(pick(node, 'tweet_results', 'tweetResults'), 'result') ?? pick(node, 'tweet') ?? node;
-    const item = itemOf(result, pick(edge, 'sortIndex', 'sort_index') ?? pick(node, 'sortIndex', 'sort_index'), now);
+    const item = itemOf(result, now);
     if (item) items.push(item);
   }
   const lastEdgeCursor = str(pick(connection.edges[connection.edges.length - 1], 'cursor'));

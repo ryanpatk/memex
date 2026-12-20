@@ -7,7 +7,7 @@ import { decodeHtmlEntities } from '../entities';
 import { capExcerpt, normalizeHandle, POST_EXCERPT_MAX } from '../linkContent';
 import type { SourceKey } from '../sources';
 import { identifySource, isValidSourceId, type PlatformKey } from './identify';
-import { parseSavedAt } from './savedAt';
+import { parseCaptureDates } from './savedAt';
 
 /**
  * Which of your lists on the source held it: bookmarked · saved · liked, or a
@@ -112,10 +112,16 @@ export interface CaptureInput {
   authorName?: string | null;
   authorHandle?: string | null;
   /**
-   * When the person saved it on the platform (ISO, validated by savedAt.ts).
-   * A new link takes it as `created_at`; an existing link keeps its own.
+   * When the post, video, pin or article was published (ISO, savedAt.ts). An
+   * X post's comes from its id.
    */
-  savedAt?: string | null;
+  postedAt?: string | null;
+  /**
+   * When the person saved it on its platform, only when the platform gives a
+   * real time (a Pinterest save; never an X bookmark). A legacy `savedAt` is
+   * read as this, except on X (savedAt.ts).
+   */
+  platformSavedAt?: string | null;
 }
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -127,7 +133,7 @@ export interface ParseCaptureOptions {
   allowedCapturedBy?: readonly CapturedBy[];
   /** Client name to use when the body has none (e.g. the MCP client's name). */
   defaultClient?: string | null;
-  /** The clock `savedAt` is checked against (tests). */
+  /** The clock the dates are checked against (tests). */
   now?: number;
 }
 
@@ -184,8 +190,8 @@ export function parseCaptureInput(body: unknown, options: ParseCaptureOptions): 
   }
   if (lists.size > MAX_LISTS) return fail(`At most ${MAX_LISTS} lists`);
 
-  const savedAt = parseSavedAt(b.savedAt, options.now);
-  if (!savedAt.ok) return fail(savedAt.error);
+  const dates = parseCaptureDates(b, identified, options.now);
+  if (!dates.ok) return fail(dates.error);
 
   const allowed = options.allowedCapturedBy ?? [];
   let capturedBy: CapturedBy = legacyCapturedBy && allowed.includes(legacyCapturedBy) ? legacyCapturedBy : options.defaultCapturedBy;
@@ -243,7 +249,8 @@ export function parseCaptureInput(body: unknown, options: ParseCaptureOptions): 
       excerpt: capExcerpt(b.excerpt, LIMITS.excerpt) || null,
       authorName,
       authorHandle,
-      savedAt: savedAt.value,
+      postedAt: dates.value.postedAt,
+      platformSavedAt: dates.value.platformSavedAt,
     },
   };
 }

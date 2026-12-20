@@ -1,7 +1,7 @@
 // YouTube liked videos (https://www.youtube.com/playlist?list=LL): the first
 // page is the page's own `ytInitialData`, later pages the `youtubei/v1/browse`
 // continuations it loads. Neither says when you liked a video (no liked-at or
-// added-at field), so a like has no savedAt; its place in the list is its
+// added-at field), so a like has no platformSavedAt; its place in the list is its
 // order (docs/extension-sync.md → YouTube).
 import { isRecord, str, type SyncItem, type SyncPage } from './types';
 
