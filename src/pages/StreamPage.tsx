@@ -37,6 +37,9 @@ import {
 } from '../utils/memoryCardEstimates';
 import LibraryTable, { type TableSpace } from '../components/library/LibraryTable';
 import MasonryLayout, { type MasonryItem } from '../components/stream/MasonryLayout';
+import type { MasonryResult } from '../utils/masonry';
+import { useScrollRail, type RailOrder } from '../components/cards/scrollRailFeed';
+import { monotoneTops, railDating } from '../components/cards/scrollRailRules';
 import StreamRow from '../components/stream/StreamRow';
 import RowDate from '../components/stream/RowDate';
 import { XMark } from '../components/cards/PostParts';
@@ -1672,6 +1675,48 @@ const StreamPage = () => {
 
   const mcMasonryItems = useMemo<MasonryItem[]>(() => mcGridKeys.map((key) => ({ key })), [mcGridKeys]);
 
+  // The scroll rail (ScrollRail, in the shell): the grid's cards in order,
+  // dated as the grid is ordered when the sort is by date (the date each card
+  // says, jots by when they were written), and where each card sits. Only the
+  // grid lays out every card, so the List and Table (shown a page at a time)
+  // and the Timeline have none. The dates are read once per order, when the
+  // rail first needs them.
+  const rail = useScrollRail();
+  const railDate = railDating(sort);
+  const railOrder = useMemo<RailOrder | null>(() => {
+    if (view !== 'grid' || readShown || openNoteItem) return null;
+    const keys = mcGridKeys;
+    if (!railDate) return { count: keys.length, dateAt: null };
+    let times: Float64Array | null = null;
+    const timesOf = () => {
+      if (times) return times;
+      times = new Float64Array(keys.length);
+      for (let index = 0; index < keys.length; index += 1) {
+        const key = keys[index];
+        const jot = key.startsWith('jot:') ? mcJotsById.get(key.slice(4)) : undefined;
+        const item = jot ? undefined : itemsByKey.get(key);
+        const at = jot ? jot.created_at : item ? (railDate === 'saved' ? itemCreatedAt(item) : item.updatedAt) : undefined;
+        times[index] = at ? Date.parse(at) : NaN;
+      }
+      return times;
+    };
+    return { count: keys.length, dateAt: (index) => timesOf()[index] };
+  }, [itemsByKey, mcGridKeys, mcJotsById, openNoteItem, railDate, readShown, view]);
+  useEffect(() => rail.setOrder(railOrder), [rail, railOrder]);
+  const onGridLayout = useCallback(
+    (layout: MasonryResult, container: HTMLDivElement) => {
+      let tops: Float64Array | null = null;
+      rail.setPlace({
+        container,
+        topAt: (index) => {
+          tops ??= monotoneTops(layout.y);
+          return tops.length ? tops[Math.min(index, tops.length - 1)] : 0;
+        },
+      });
+    },
+    [rail],
+  );
+
   const rawDisplayOrder = useMemo(() => {
     if (view === 'grid') return mcGridKeys;
     const items = view === 'list' ? listGroups.flatMap((group) => group.items) : filteredItems;
@@ -2407,6 +2452,7 @@ const StreamPage = () => {
           onPrefetch={prefetchCards}
           scrollKey={`mc|${gridQueryKey}`}
           restoreOnKeyChange={navigationType === 'POP'}
+          onLayout={onGridLayout}
           minColumnWidth={density === 'compact' ? GRID_MIN_COLUMN.compact[phone ? 'phone' : 'wide'] : GRID_MIN_COLUMN.cozy.wide}
         />
       );

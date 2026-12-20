@@ -103,6 +103,8 @@ Nothing in the app needs to change: the next read finds the table and devices mo
 
 Mounted cards stay at or under 75 while scrolling. The bench's fixtures answer at once, so it measures the main thread; against a real account the first load's network time comes on top, and is where the five-way paging and the IndexedDB copy save most (a return visit shows the copy at once and reads only a delta).
 
+With the scroll rail (2026-12-20, [`library-views.md`](library-views.md) → Scroll rail), two runs: load 3 long tasks, longest 194–209ms, total blocking 252–312ms, first card 530–606ms, CLS 0.0003; all three scrolls still 60fps, 0 dropped, worst frame 17ms, 0 long tasks. Its ticks cost about 3ms once per order or layout change; a frame's binary search under a microsecond.
+
 ## Measuring again
 
 ```bash

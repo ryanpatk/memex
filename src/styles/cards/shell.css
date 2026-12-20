@@ -587,12 +587,56 @@ a.mc-pill {
 
 /* ---------- Back to top (BackToTop.tsx) ---------- */
 
-/* Bottom right, clear of what else sits down there. It comes and goes in one
-   frame (no size or position ever moves) and settles in where the look allows
-   (hypergarden/backtop.css). Hidden, it takes no clicks */
-.mc-back-top {
+/* Where Back to top stands, set on the shell so the scroll rail above it
+   (below) keeps clear of it too: its inset from the right and the bottom, and
+   its size. Clear of what else sits down there */
+.mc-shell {
   --mc-back-top-right: 24px;
   --mc-back-top-bottom: 24px;
+  --mc-back-top-size: 40px;
+}
+@media (min-width: 761px) {
+  /* The Deck Builder's panel on the right: stand beside it, over the cards */
+  .mc-shell:has(.mc-builder-panel) {
+    --mc-back-top-right: calc(48px + var(--mc-builder-w));
+  }
+  /* The selection bar along the bottom: stand above its line */
+  .mc-shell:has(.mc-selbar) {
+    --mc-back-top-bottom: 84px;
+  }
+}
+@media (max-width: 760px) {
+  .mc-shell {
+    --mc-back-top-right: 16px;
+    --mc-back-top-bottom: 16px;
+    --mc-back-top-size: var(--mc-hit);
+  }
+  /* Over the + on a deck's page, centred on it */
+  .mc-shell:has(.mc-phone-plus) {
+    --mc-back-top-right: 18px;
+    --mc-back-top-bottom: 78px;
+  }
+  /* Over Everything's search field */
+  .mc-shell:has(.mc-ev-page) {
+    --mc-back-top-right: 16px;
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 12px);
+  }
+  /* Over the Deck Builder's tray, or the selection bar, or both */
+  .mc-shell:has(.mc-ev-page .mc-builder-tray) {
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + var(--mc-builder-tray-h) + 16px);
+  }
+  .mc-shell:has(.mc-ev-page .mc-selbar) {
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 66px);
+  }
+  .mc-shell:has(.mc-ev-page .mc-selbar):has(.mc-ev-page .mc-builder-tray) {
+    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 142px);
+  }
+}
+
+/* It comes and goes in one frame (no size or position ever moves) and
+   settles in where the look allows (hypergarden/backtop.css). Hidden, it
+   takes no clicks */
+.mc-back-top {
   position: fixed;
   right: calc(var(--mc-back-top-right) + env(safe-area-inset-right));
   bottom: calc(var(--mc-back-top-bottom) + env(safe-area-inset-bottom));
@@ -611,44 +655,70 @@ a.mc-pill {
 .mc-shell:has(.mc-ev-page.is-timeline) .mc-back-top.is-shown {
   visibility: hidden;
 }
-@media (min-width: 761px) {
-  /* The Deck Builder's panel on the right: stand beside it, over the cards */
-  .mc-shell:has(.mc-builder-panel) .mc-back-top {
-    --mc-back-top-right: calc(48px + var(--mc-builder-w));
-  }
-  /* The selection bar along the bottom: stand above its line */
-  .mc-shell:has(.mc-selbar) .mc-back-top {
-    --mc-back-top-bottom: 84px;
-  }
-}
 @media (max-width: 760px) {
-  .mc-back-top {
-    --mc-back-top-right: 16px;
-    --mc-back-top-bottom: 16px;
-  }
-  /* Over the + on a deck's page, centred on it */
-  .mc-shell:has(.mc-phone-plus) .mc-back-top {
-    --mc-back-top-right: 18px;
-    --mc-back-top-bottom: 78px;
-  }
-  /* Over Everything's search field */
-  .mc-shell:has(.mc-ev-page) .mc-back-top {
-    --mc-back-top-right: 16px;
-    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 12px);
-  }
-  /* Over the Deck Builder's tray, or the selection bar, or both */
-  .mc-shell:has(.mc-ev-page .mc-builder-tray) .mc-back-top {
-    --mc-back-top-bottom: calc(var(--mc-phone-bar) + var(--mc-builder-tray-h) + 16px);
-  }
-  .mc-shell:has(.mc-ev-page .mc-selbar) .mc-back-top {
-    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 66px);
-  }
-  .mc-shell:has(.mc-ev-page .mc-selbar):has(.mc-ev-page .mc-builder-tray) .mc-back-top {
-    --mc-back-top-bottom: calc(var(--mc-phone-bar) + 142px);
-  }
   /* Not over the tray opened up, or over the keyboard */
   .mc-shell:has(.mc-builder-tray.is-expanded) .mc-back-top.is-shown,
   html.has-keyboard .mc-back-top.is-shown {
+    visibility: hidden;
+  }
+}
+
+/* ---------- Scroll rail (ScrollRail.tsx) ---------- */
+
+/* Down the right edge of a long list, in the gutter beside the cards (or
+   between them and the Deck Builder's panel: ScrollRail measures where, into
+   --mc-rail-x), from under the sticky search head (--mc-rail-top) to above
+   Back to top's corner, whether or not the button shows, so the two never
+   meet. 24px wide to a pointer (RAIL_WIDTH), or the width of a gutter a
+   system scrollbar narrows (--mc-rail-w, at least 16px); it comes and goes in
+   one frame. Its look: hypergarden/rail.css */
+.mc-rail {
+  position: fixed;
+  left: var(--mc-rail-x, auto);
+  top: var(--mc-rail-top, 16px);
+  bottom: calc(var(--mc-back-top-bottom) + var(--mc-back-top-size) + 16px + env(safe-area-inset-bottom));
+  width: var(--mc-rail-w, 24px);
+  /* With Back to top: under the bottom bars, trays, toasts and menus; over the cards */
+  z-index: calc(var(--mc-z-bar) - 1);
+  visibility: hidden;
+  pointer-events: none;
+}
+.mc-rail.is-shown {
+  visibility: visible;
+  pointer-events: auto;
+}
+/* Where the system's scrollbars float over the page (they take no room), the
+   rail stands in for them while it shows: hiding them moves nothing */
+.mc-shell-main.has-rail {
+  scrollbar-width: none;
+}
+.mc-shell-main.has-rail::-webkit-scrollbar {
+  display: none;
+}
+/* Scrubbing selects nothing on the page */
+html.mc-rail-scrubbing,
+html.mc-rail-scrubbing * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (max-width: 760px) {
+  /* A finger: on the very edge, and only the thumb takes a touch (the rest of
+     the edge still scrolls the page), while it shows */
+  .mc-rail {
+    left: auto;
+    right: calc(2px + env(safe-area-inset-right));
+    width: 24px;
+  }
+  .mc-rail.is-shown,
+  .mc-rail.is-shown .mc-rail-track {
+    pointer-events: none;
+  }
+  .mc-rail.is-shown.is-active .mc-rail-thumb {
+    pointer-events: auto;
+  }
+  /* Not over the tray opened up, or over the keyboard */
+  .mc-shell:has(.mc-builder-tray.is-expanded) .mc-rail.is-shown,
+  html.has-keyboard .mc-rail.is-shown {
     visibility: hidden;
   }
 }

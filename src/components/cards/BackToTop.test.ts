@@ -94,20 +94,27 @@ describe('Back to top, out of the way', () => {
     expect(base).toContain('z-index: calc(var(--mc-z-bar) - 1);');
   });
 
+  it('keeps where it stands on the shell (inset and size), so the scroll rail above it keeps clear too', () => {
+    // Its size, as backtop.css draws it: 40px, 44px on a phone
+    expect(layout).toMatch(/\.mc-shell \{\s*--mc-back-top-right: 24px;\s*--mc-back-top-bottom: 24px;\s*--mc-back-top-size: 40px;\s*\}/);
+    expect(layout).toMatch(/@media \(max-width: 760px\) \{\s*\.mc-shell \{\s*--mc-back-top-right: 16px;\s*--mc-back-top-bottom: 16px;\s*--mc-back-top-size: var\(--mc-hit\);/);
+  });
+
   it('moves left of the Deck Builder’s panel, and above the selection bar, on a desktop', () => {
-    const desktop = mediaWith(layout, '(min-width: 761px)', '.mc-shell:has(.mc-builder-panel) .mc-back-top');
-    expect(rule(desktop, '.mc-shell:has(.mc-builder-panel) .mc-back-top')).toContain('--mc-back-top-right: calc(48px + var(--mc-builder-w));');
-    expect(rule(desktop, '.mc-shell:has(.mc-selbar) .mc-back-top')).toContain('--mc-back-top-bottom: 84px;');
+    const desktop = mediaWith(layout, '(min-width: 761px)', '.mc-shell:has(.mc-builder-panel) {');
+    expect(rule(desktop, '.mc-shell:has(.mc-builder-panel)')).toContain('--mc-back-top-right: calc(48px + var(--mc-builder-w));');
+    expect(rule(desktop, '.mc-shell:has(.mc-selbar)')).toContain('--mc-back-top-bottom: 84px;');
   });
 
   it('stays clear of a phone’s search field, the builder’s tray, the selection bar and the +', () => {
-    const phone = mediaWith(layout, '(max-width: 760px)', '.mc-shell:has(.mc-phone-plus) .mc-back-top');
-    expect(rule(phone, '.mc-shell:has(.mc-ev-page) .mc-back-top')).toContain('calc(var(--mc-phone-bar) + 12px)');
-    expect(rule(phone, '.mc-shell:has(.mc-ev-page .mc-builder-tray) .mc-back-top')).toContain('calc(var(--mc-phone-bar) + var(--mc-builder-tray-h) + 16px)');
-    expect(rule(phone, '.mc-shell:has(.mc-ev-page .mc-selbar) .mc-back-top')).toContain('calc(var(--mc-phone-bar) + 66px)');
-    expect(rule(phone, '.mc-shell:has(.mc-ev-page .mc-selbar):has(.mc-ev-page .mc-builder-tray) .mc-back-top')).toContain('calc(var(--mc-phone-bar) + 142px)');
-    expect(rule(phone, '.mc-shell:has(.mc-phone-plus) .mc-back-top')).toContain('--mc-back-top-bottom: 78px;');
-    expect(phone).toMatch(/\.mc-shell:has\(\.mc-builder-tray\.is-expanded\) \.mc-back-top\.is-shown,\s*html\.has-keyboard \.mc-back-top\.is-shown \{\s*visibility: hidden;/);
+    const phone = mediaWith(layout, '(max-width: 760px)', '.mc-shell:has(.mc-phone-plus) {');
+    expect(rule(phone, '.mc-shell:has(.mc-ev-page)')).toContain('calc(var(--mc-phone-bar) + 12px)');
+    expect(rule(phone, '.mc-shell:has(.mc-ev-page .mc-builder-tray)')).toContain('calc(var(--mc-phone-bar) + var(--mc-builder-tray-h) + 16px)');
+    expect(rule(phone, '.mc-shell:has(.mc-ev-page .mc-selbar)')).toContain('calc(var(--mc-phone-bar) + 66px)');
+    expect(rule(phone, '.mc-shell:has(.mc-ev-page .mc-selbar):has(.mc-ev-page .mc-builder-tray)')).toContain('calc(var(--mc-phone-bar) + 142px)');
+    expect(rule(phone, '.mc-shell:has(.mc-phone-plus)')).toContain('--mc-back-top-bottom: 78px;');
+    const hidden = mediaWith(layout, '(max-width: 760px)', 'html.has-keyboard .mc-back-top.is-shown');
+    expect(hidden).toMatch(/\.mc-shell:has\(\.mc-builder-tray\.is-expanded\) \.mc-back-top\.is-shown,\s*html\.has-keyboard \.mc-back-top\.is-shown \{\s*visibility: hidden;/);
   });
 
   it('has no Back to top in the Timeline, which scrolls its own feed', () => {

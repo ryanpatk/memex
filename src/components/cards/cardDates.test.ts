@@ -97,7 +97,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   'components/space/SpaceBoard.tsx': { count: 1, why: 'retired space page, unreachable (AGENTS.md → Spaces)' },
   'pages/SpacePage.tsx': { count: 1, why: 'retired space page, unreachable' },
   'pages/StyleguidePage.tsx': { count: 1, why: 'made-up rows for the styleguide' },
-  'pages/StreamPage.tsx': { count: 6, why: 'the grid’s size-cache keys (redraw a card that changed) and weaving jots in under Recently updated; never shown' },
+  'pages/StreamPage.tsx': { count: 7, why: 'the grid’s size-cache keys (redraw a card that changed), weaving jots in under Recently updated, and the scroll rail’s periods under the updated sorts (the sort names the date); never on a card' },
 };
 
 const srcRoot = fileURLToPath(new URL('../../', import.meta.url));

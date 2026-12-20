@@ -1,0 +1,505 @@
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { scrollRailFeed } from './scrollRailFeed';
+import {
+  fractionAt,
+  fractionOf,
+  indexAt,
+  placeTicks,
+  railFormat,
+  railPillDate,
+  railShown,
+  railTimeline,
+  railY,
+  scrollFor,
+  type RailTick,
+  type RailTimeline,
+} from './scrollRailRules';
+
+/** The thumb's height and the rail's width, px (shell.css → Scroll rail sets the same). */
+export const RAIL_THUMB = 24;
+export const RAIL_WIDTH = 24;
+/** The narrowest the rail fills a gutter (a system scrollbar beside it takes room), px. */
+const RAIL_MIN_WIDTH = 16;
+/** A period's start counts as reached within this many px (cards settle a little once drawn). */
+const STEP_SLACK = 24;
+/** How long the rail stays awake (labels and the date pill) after the last scroll, hover or drag, ms. */
+const AWAKE_MS = 1100;
+/** While the cards keep moving (pictures reporting their size), ticks are placed again at most this often, ms. */
+const PLACE_EVERY_MS = 200;
+/** A head that stays at the top while the page scrolls: the rail starts under it, and so does “the top of the screen”. */
+const STICKY_HEADS = '.mc-ev-head';
+/** The Deck Builder's panel on the right: the rail stands between it and the cards. */
+const BUILDER = '.mc-builder-panel';
+const NO_TICKS: readonly RailTick[] = [];
+
+const sameTicks = (a: readonly RailTick[], b: readonly RailTick[]) =>
+  a.length === b.length && a.every((tick, i) => tick.y === b[i].y && tick.label === b[i].label && tick.major === b[i].major);
+
+/**
+ * The scroll rail: a quiet timeline down the right edge of a long list
+ * (Everything's grid, a deck's page, To-Read), so 20,000 cards have a sense
+ * of place. At rest it is hairline ticks and a faint blue notch where you
+ * are; hovered, scrolled or dragged it wakes: the periods' labels (years,
+ * months, weeks or days, picked by the span and the rail's height) and a pill
+ * with the date under the thumb. Press anywhere on it to jump, or drag along
+ * it to scrub; it is a slider to the keyboard (arrows step a period, Page
+ * Up/Down a screen, Home/End the ends).
+ *
+ * The page publishes its order and where its cards sit (`scrollRailFeed`);
+ * the ticks follow the cards, not the calendar (`scrollRailRules`). An order
+ * that isn't by date gets the position alone. It shows only past three
+ * screens of content. One passive scroll listener read once a frame moves the
+ * thumb and pill by writing their transforms; React re-renders only when the
+ * rail comes or goes or the ticks move. Where it sits is CSS (shell.css →
+ * Scroll rail), its look hypergarden/rail.css.
+ */
+const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) => {
+  const [shown, setShown] = useState(false);
+  const [dated, setDated] = useState(false);
+  const [ticks, setTicks] = useState<readonly RailTick[]>(NO_TICKS);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+  const pillTextRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const el = scroller.current;
+    const root = rootRef.current;
+    const track = trackRef.current;
+    const thumb = thumbRef.current;
+    const pill = pillRef.current;
+    const pillText = pillTextRef.current;
+    if (!el || !root || !track || !thumb || !pill || !pillText) return;
+    const format = railFormat();
+    const st = {
+      frame: 0,
+      placeTimer: 0,
+      awakeTimer: 0,
+      shown: false,
+      dated: false,
+      measureDue: true,
+      timelineDue: true,
+      ticksDue: true,
+      /** The scroll area's height, its content's, and how far it scrolls. */
+      viewport: 0,
+      content: 0,
+      max: 0,
+      /** The sticky head's height (Everything's search bar), and where the cards start in the scroll. */
+      lead: 0,
+      containerTop: 0,
+      /** The rail's own height, and where its top is on screen. */
+      height: 0,
+      trackTop: 0,
+      /** The system's scrollbars float over the page (they take no room): the rail stands in for them. */
+      overlay: false,
+      head: null as HTMLElement | null,
+      timeline: null as RailTimeline | null,
+      ticks: NO_TICKS,
+      awake: false,
+      awakeUntil: 0,
+      hover: false,
+      focus: false,
+      dragging: false,
+      grab: RAIL_THUMB / 2,
+      pointerY: NaN,
+      pill: '',
+      valueText: '',
+      now: -1,
+    };
+    track.setAttribute('aria-valuenow', '0');
+
+    /* ---------- Reading the page (only when something changed) ---------- */
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === track) {
+          const height = entry.contentRect.height;
+          if (Math.abs(height - st.height) < 0.5) continue;
+          st.height = height;
+          // The span's labels may fit better at another granularity
+          st.timelineDue = true;
+        }
+        st.measureDue = true;
+        st.ticksDue = true;
+      }
+      schedule();
+    });
+    observer.observe(el);
+    observer.observe(track);
+
+    const measure = () => {
+      st.measureDue = false;
+      st.viewport = el.clientHeight;
+      st.content = el.scrollHeight;
+      st.max = Math.max(0, st.content - st.viewport);
+      if (!el.classList.contains('has-rail')) st.overlay = el.offsetWidth - el.clientWidth === 0;
+      const place = scrollRailFeed.place();
+      if (!place || !place.container.isConnected) return;
+      const box = el.getBoundingClientRect();
+      let lead = 0;
+      let head: HTMLElement | null = null;
+      for (const candidate of el.querySelectorAll<HTMLElement>(STICKY_HEADS)) {
+        const style = getComputedStyle(candidate);
+        if (style.position !== 'sticky') continue;
+        head = candidate;
+        lead = Math.max(lead, (parseFloat(style.top) || 0) + candidate.offsetHeight);
+      }
+      if (head !== st.head) {
+        if (st.head) observer.unobserve(st.head);
+        if (head) observer.observe(head);
+        st.head = head;
+      }
+      st.lead = lead;
+      const cards = place.container.getBoundingClientRect();
+      st.containerTop = cards.top - box.top + el.scrollTop;
+      // In the gutter beside the cards, between them and the scroll area's
+      // edge (a system scrollbar's room left out); filling a narrow one. With
+      // the Deck Builder's panel on the right, just left of it, over the
+      // cards' edge, as Back to top stands. (A phone: on the edge, by CSS.)
+      const panel = document.querySelector<HTMLElement>(BUILDER);
+      const panelLeft = panel ? panel.getBoundingClientRect().left : Infinity;
+      const beside = panelLeft >= cards.right - 1;
+      const edge = Math.min(box.left + el.clientWidth, beside ? panelLeft : Infinity);
+      const room = edge - cards.right;
+      let width = RAIL_WIDTH;
+      let x = edge - RAIL_WIDTH - 4;
+      if (room >= RAIL_WIDTH) x = cards.right + (room - RAIL_WIDTH) / 2;
+      else if (room >= RAIL_MIN_WIDTH && !beside) {
+        width = Math.floor(room);
+        x = cards.right;
+      }
+      root.style.setProperty('--mc-rail-x', `${Math.round(x)}px`);
+      root.style.setProperty('--mc-rail-w', `${width}px`);
+      root.style.setProperty('--mc-rail-top', `${Math.round(box.top + lead + 12)}px`);
+    };
+
+    const retime = () => {
+      st.timelineDue = false;
+      st.ticksDue = true;
+      const order = scrollRailFeed.order();
+      const timeline = order?.dateAt && order.count > 1 ? railTimeline(order.count, order.dateAt, st.height, format) : null;
+      st.timeline = timeline && timeline.buckets.length > 0 ? timeline : null;
+      const nextDated = st.timeline !== null;
+      if (nextDated !== st.dated) {
+        st.dated = nextDated;
+        setDated(nextDated);
+      }
+    };
+
+    /** Card `index`'s top in the scroll area's content. */
+    const topOf = (index: number) => st.containerTop + (scrollRailFeed.place()?.topAt(index) ?? 0);
+
+    const replace = () => {
+      st.ticksDue = false;
+      const timeline = st.timeline;
+      const next = timeline
+        ? placeTicks(timeline.buckets, (index) => railY(fractionOf(scrollFor(topOf(index), st.lead, st.max), st.max), st.height, RAIL_THUMB))
+        : NO_TICKS;
+      if (sameTicks(st.ticks, next)) return;
+      st.ticks = next;
+      setTicks(next);
+    };
+
+    /* ---------- Awake: hovered, scrolled, dragged or focused ---------- */
+
+    const setAwake = (on: boolean) => {
+      if (on === st.awake) return;
+      st.awake = on;
+      root.classList.toggle('is-active', on);
+      if (on) schedule();
+    };
+    const doze = () => {
+      st.awakeTimer = 0;
+      const left = st.awakeUntil - performance.now();
+      if (st.hover || st.dragging || st.focus || left > 16) {
+        st.awakeTimer = window.setTimeout(doze, st.hover || st.dragging || st.focus ? AWAKE_MS : left);
+        return;
+      }
+      setAwake(false);
+    };
+    const wake = () => {
+      if (!st.shown) return;
+      st.awakeUntil = performance.now() + AWAKE_MS;
+      setAwake(true);
+      if (!st.awakeTimer) st.awakeTimer = window.setTimeout(doze, AWAKE_MS);
+    };
+
+    /* ---------- Once a frame ---------- */
+
+    const paint = () => {
+      const top = el.scrollTop;
+      const fraction = fractionOf(top, st.max);
+      const y = railY(fraction, st.height, RAIL_THUMB);
+      thumb.style.transform = `translate3d(0, ${(y - RAIL_THUMB / 2).toFixed(1)}px, 0)`;
+      const now = Math.round(fraction * 100);
+      if (now !== st.now) {
+        st.now = now;
+        track.setAttribute('aria-valuenow', String(now));
+      }
+      if (!st.awake && !st.focus) return;
+      const order = scrollRailFeed.order();
+      const place = scrollRailFeed.place();
+      let text = '';
+      let valueText = `${now}%`;
+      if (order && place && order.count > 0) {
+        const index = Math.max(0, indexAt(order.count, place.topAt, top + st.lead - st.containerTop));
+        const date = st.timeline && order.dateAt ? railPillDate(order.dateAt(index), st.timeline.granularity, format) : '';
+        const position = `${format.count(index + 1)} of ${format.count(order.count)}`;
+        text = date || position;
+        valueText = date ? `${date}, ${position}` : position;
+      }
+      if (text !== st.pill) {
+        st.pill = text;
+        pillText.textContent = text;
+      }
+      pill.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+      if (valueText !== st.valueText) {
+        st.valueText = valueText;
+        track.setAttribute('aria-valuetext', valueText);
+      }
+    };
+
+    const frame = () => {
+      st.frame = 0;
+      if (st.measureDue) measure();
+      const order = scrollRailFeed.order();
+      const place = scrollRailFeed.place();
+      const next = Boolean(order && order.count > 0 && place?.container.isConnected) && railShown(st.content, st.viewport);
+      if (next !== st.shown) {
+        st.shown = next;
+        setShown(next);
+        el.classList.toggle('has-rail', next && st.overlay);
+        if (!next) {
+          stopDrag();
+          st.hover = false;
+          setAwake(false);
+          return;
+        }
+        st.timelineDue = true;
+      }
+      if (!st.shown) return;
+      if (st.timelineDue) retime();
+      if (st.ticksDue) replace();
+      if (st.dragging) scrub();
+      paint();
+    };
+    function schedule() {
+      if (!st.frame) st.frame = requestAnimationFrame(frame);
+    }
+
+    /** Scrubbing: where the pointer is on the rail is where the page goes (once a frame while it moves). */
+    const scrub = () => {
+      if (Number.isNaN(st.pointerY)) return;
+      el.scrollTop = Math.round(fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab) * st.max);
+      st.pointerY = NaN;
+    };
+
+    const onScroll = () => {
+      wake();
+      schedule();
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+
+    const unsubscribe = scrollRailFeed.subscribe((change) => {
+      if (change === 'order') {
+        st.timelineDue = true;
+        st.measureDue = true;
+        st.ticksDue = true;
+        schedule();
+        return;
+      }
+      // The cards moved: at most every PLACE_EVERY_MS while they keep moving
+      if (st.placeTimer) return;
+      st.placeTimer = window.setTimeout(
+        () => {
+          st.placeTimer = 0;
+          st.measureDue = true;
+          st.ticksDue = true;
+          schedule();
+        },
+        st.shown ? PLACE_EVERY_MS : 0,
+      );
+    });
+
+    /* ---------- Pointer: press to jump, drag to scrub ---------- */
+
+    const stopDrag = (pointerId?: number) => {
+      if (!st.dragging) return;
+      // A move still waiting for its frame lands first
+      if (st.shown) scrub();
+      st.dragging = false;
+      st.pointerY = NaN;
+      root.classList.remove('is-dragging');
+      document.documentElement.classList.remove('mc-rail-scrubbing');
+      if (pointerId !== undefined && track.hasPointerCapture(pointerId)) track.releasePointerCapture(pointerId);
+      wake();
+    };
+    const down = (event: PointerEvent) => {
+      if (!st.shown || event.button !== 0) return;
+      const onThumb = event.target instanceof Node && thumb.contains(event.target);
+      // A finger works the thumb only: the rest of the edge still scrolls the page
+      if (event.pointerType === 'touch' && !onThumb) return;
+      // No text selection, no focus moving off the search field
+      event.preventDefault();
+      track.setPointerCapture(event.pointerId);
+      st.dragging = true;
+      root.classList.add('is-dragging');
+      document.documentElement.classList.add('mc-rail-scrubbing');
+      const rect = track.getBoundingClientRect();
+      st.trackTop = rect.top;
+      const thumbTop = railY(fractionOf(el.scrollTop, st.max), st.height, RAIL_THUMB) - RAIL_THUMB / 2;
+      const into = event.clientY - rect.top - thumbTop;
+      // Held where it was taken; pressed off it, the thumb's middle jumps to the pointer
+      st.grab = onThumb && into >= 0 && into <= RAIL_THUMB ? into : RAIL_THUMB / 2;
+      st.pointerY = event.clientY - rect.top;
+      // The press jumps at once, however quick the click
+      scrub();
+      wake();
+      schedule();
+    };
+    const move = (event: PointerEvent) => {
+      if (!st.dragging) return;
+      st.pointerY = event.clientY - st.trackTop;
+      schedule();
+    };
+    const up = (event: PointerEvent) => stopDrag(event.pointerId);
+    const enter = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      st.hover = true;
+      wake();
+    };
+    const leave = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      st.hover = false;
+      wake();
+    };
+    track.addEventListener('pointerdown', down);
+    track.addEventListener('pointermove', move);
+    track.addEventListener('pointerup', up);
+    track.addEventListener('pointercancel', up);
+    track.addEventListener('lostpointercapture', up);
+    track.addEventListener('pointerenter', enter);
+    track.addEventListener('pointerleave', leave);
+
+    /* ---------- Keyboard: a slider ---------- */
+
+    /** The scroll offset of the next period's start below (1) or above (-1) the current one. */
+    const periodStep = (direction: 1 | -1): number | null => {
+      const timeline = st.timeline;
+      if (!timeline) return null;
+      const top = el.scrollTop;
+      const stops = timeline.buckets.map((bucket) => scrollFor(topOf(bucket.index), st.lead, st.max));
+      if (direction > 0) return stops.find((stop) => stop > top + STEP_SLACK) ?? st.max;
+      for (let i = stops.length - 1; i >= 0; i -= 1) if (stops[i] < top - STEP_SLACK) return stops[i];
+      return 0;
+    };
+    const key = (event: KeyboardEvent) => {
+      if (!st.shown || event.altKey || event.ctrlKey || event.metaKey) return;
+      const top = el.scrollTop;
+      const screen = Math.max(40, st.viewport - st.lead - 48);
+      const nudge = Math.max(40, st.max * 0.02);
+      let target: number;
+      switch (event.key) {
+        case 'Home':
+          target = 0;
+          break;
+        case 'End':
+          target = st.max;
+          break;
+        case 'PageDown':
+          target = top + screen;
+          break;
+        case 'PageUp':
+          target = top - screen;
+          break;
+        case 'ArrowDown':
+        case 'ArrowRight':
+          target = periodStep(1) ?? top + nudge;
+          break;
+        case 'ArrowUp':
+        case 'ArrowLeft':
+          target = periodStep(-1) ?? top - nudge;
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+      el.scrollTo({ top: Math.min(st.max, Math.max(0, target)), behavior: 'instant' });
+      wake();
+      schedule();
+    };
+    const focus = () => {
+      st.focus = track.matches(':focus-visible');
+      wake();
+      schedule();
+    };
+    const blur = () => {
+      st.focus = false;
+      wake();
+    };
+    track.addEventListener('keydown', key);
+    track.addEventListener('focus', focus);
+    track.addEventListener('blur', blur);
+
+    schedule();
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      track.removeEventListener('pointerdown', down);
+      track.removeEventListener('pointermove', move);
+      track.removeEventListener('pointerup', up);
+      track.removeEventListener('pointercancel', up);
+      track.removeEventListener('lostpointercapture', up);
+      track.removeEventListener('pointerenter', enter);
+      track.removeEventListener('pointerleave', leave);
+      track.removeEventListener('keydown', key);
+      track.removeEventListener('focus', focus);
+      track.removeEventListener('blur', blur);
+      unsubscribe();
+      observer.disconnect();
+      if (st.frame) cancelAnimationFrame(st.frame);
+      window.clearTimeout(st.placeTimer);
+      window.clearTimeout(st.awakeTimer);
+      el.classList.remove('has-rail');
+      document.documentElement.classList.remove('mc-rail-scrubbing');
+    };
+  }, [scroller]);
+
+  return (
+    <div
+      ref={rootRef}
+      className={`mc-rail${shown ? ' is-shown' : ''}${dated ? ' has-dates' : ''}`}
+      aria-hidden={shown ? undefined : true}
+      inert={!shown}
+    >
+      <div
+        ref={trackRef}
+        className="mc-rail-track"
+        role="slider"
+        tabIndex={shown ? 0 : -1}
+        aria-label="Scroll through the cards"
+        aria-orientation="vertical"
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <ol className="mc-rail-ticks" aria-hidden="true">
+          {ticks.map((tick) => (
+            <li
+              key={tick.y}
+              className={`mc-rail-tick${tick.major ? ' is-major' : ''}${tick.label ? ' has-label' : ''}`}
+              style={{ transform: `translateY(${tick.y}px)` }}
+            >
+              {tick.label && <span className="mc-rail-label">{tick.label}</span>}
+            </li>
+          ))}
+        </ol>
+        <div ref={thumbRef} className="mc-rail-thumb" aria-hidden="true" />
+        <div ref={pillRef} className="mc-rail-pill" aria-hidden="true">
+          <span ref={pillTextRef} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ScrollRail;

@@ -63,6 +63,11 @@ interface MasonryLayoutProps {
   minColumnWidth?: number;
   /** Changing this value animates every card to its new position (e.g. the expanded key). */
   animateKey?: string | null;
+  /**
+   * Hears each new layout (every card's position, measured or estimated) and
+   * the grid's element, e.g. for the scroll rail. At most once a frame.
+   */
+  onLayout?: (layout: MasonryResult, container: HTMLDivElement) => void;
   className?: string;
 }
 
@@ -190,6 +195,7 @@ const MasonryLayout = ({
   queryTop,
   minColumnWidth = 232,
   animateKey,
+  onLayout,
   className,
 }: MasonryLayoutProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -316,6 +322,13 @@ const MasonryLayout = ({
   }, [items, geometry, version, estimateHeight, sizeToken, indexOf]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+
+  const onLayoutRef = useRef(onLayout);
+  onLayoutRef.current = onLayout;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (el && layout.y.length > 0) onLayoutRef.current?.(layout, el);
+  }, [layout]);
 
   /** One re-layout per frame at most, however many cards report in it. */
   const frameRef = useRef(0);

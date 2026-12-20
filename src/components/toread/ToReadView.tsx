@@ -1,4 +1,4 @@
-import { useMemo, type MouseEvent } from 'react';
+import { useMemo, useRef, type MouseEvent } from 'react';
 import { BookOpen, Check, RotateCcw, X } from 'lucide-react';
 import {
   DENSITIES,
@@ -22,6 +22,7 @@ import { setDeviceDensity } from '../../utils/density';
 import { cue } from '../../utils/sound';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import { ToggleGroup } from '../cards/Controls';
+import { useScrollRailRows, type RailOrder } from '../cards/scrollRailFeed';
 
 interface ToReadViewProps {
   /** The links the search and chips show: the reading list is the ones on it. */
@@ -52,6 +53,13 @@ const ToReadView = ({ links, allCount, searching, density, onDetails, flash, dis
   const read = useMemo(() => readItems(links), [links]);
   const n = unread.length;
   const work = density !== 'cozy';
+
+  // The scroll rail (ScrollRail) down a long list: where you are only, since
+  // the list runs by when each was added and its Read part by when each was
+  // read, no one date to label it by
+  const sectionRef = useRef<HTMLElement>(null);
+  const railOrder = useMemo<RailOrder>(() => ({ count: unread.length + read.length, dateAt: null }), [read.length, unread.length]);
+  useScrollRailRows(sectionRef, '.mc-deck-row', railOrder);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -142,7 +150,7 @@ const ToReadView = ({ links, allCount, searching, density, onDetails, flash, dis
   const empty = n === 0 && read.length === 0;
 
   return (
-    <section className={`mc-deck hg-to-read hg-eink hg-eink-dither mc-density-${density}${work ? ' is-work' : ''}`} aria-labelledby="hg-to-read-title">
+    <section ref={sectionRef} className={`mc-deck hg-to-read hg-eink hg-eink-dither mc-density-${density}${work ? ' is-work' : ''}`} aria-labelledby="hg-to-read-title">
       <header className="mc-deck-head">
         <div className="mc-deck-titles">
           <p className="mc-lab mc-shared-kicker">

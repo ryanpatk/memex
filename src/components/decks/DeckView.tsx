@@ -28,7 +28,10 @@ import {
   type LinkWithTag,
   type QueryNames,
   type StreamItem,
+  itemSavedAt,
 } from '@memex/core';
+import { useScrollRailRows, type RailOrder } from '../cards/scrollRailFeed';
+import { isChronological } from '../cards/scrollRailRules';
 import { addToDeck, freezeDeck, hideInDeck, markDeckOpened, putBackInDeck, removeFromDeck, renameDeck, reorderDeck, setDeckRowHidden, unhideInDeck, updateDeck } from '../../data/writes';
 import { EVERYTHING_PATH, LIBRARY_PATH, NOTE_PARAM } from '../../constants/modules';
 import { usePhone } from '../../hooks/usePhone';
@@ -133,6 +136,16 @@ const DeckView = ({ deck, contents, rows, color, names, matchesRule, linkById, f
   const entries = contents.entries;
   const links = useMemo(() => deckLinkEntries(contents).map((entry) => entry.item.link), [contents]);
   const rule = contents.rule;
+
+  // The scroll rail (ScrollRail) down a long deck: dated by when each card was
+  // saved only while the deck runs in that order (a rule's matches, newest
+  // first); hand-placed cards leading it make it a position rail
+  const railOrder = useMemo<RailOrder>(() => {
+    const times = entries.map((entry) => Date.parse(itemSavedAt(entry.item)));
+    const dateAt = (index: number) => times[index] ?? NaN;
+    return { count: entries.length, dateAt: isChronological(times.length, dateAt) ? dateAt : null };
+  }, [entries]);
+  useScrollRailRows(listRef, ':scope > li', railOrder);
 
   useEffect(() => {
     if (renaming) nameRef.current?.select();

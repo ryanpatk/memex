@@ -8,6 +8,7 @@ import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useItemDragSource } from '../hooks/useItemDragSource';
 import CardsTopBar from './cards/CardsTopBar';
 import BackToTop from './cards/BackToTop';
+import ScrollRail from './cards/ScrollRail';
 import DropTray from './cards/DropTray';
 import PhoneCapture from './cards/PhoneCapture';
 import LaunchSheet from './decks/LaunchSheet';
@@ -20,7 +21,7 @@ import Breath from './ui/Breath';
 /**
  * The signed-in frame: the top bar over the current page (an Outlet, or the
  * Everything), one scrolling column. Also hosts what works on every page:
- * ⌘/Ctrl K (Go to), item drags (and the drop tray they open), Back to top, the offline line, and what to say about changes that didn't save
+ * ⌘/Ctrl K (Go to), item drags (and the drop tray they open), Back to top, the scroll rail down a long list's edge, the offline line, and what to say about changes that didn't save
  * (ShellNotices).
  */
 const MemexShell = ({ children }: { children?: ReactNode }) => {
@@ -70,6 +71,7 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
       </div>
       <GoToPalette />
       <DropTray />
+      <ScrollRail scroller={mainRef} />
       <BackToTop scroller={mainRef} />
       <LaunchSheet say={notices.publish} />
       {phone && <PhoneCapture />}

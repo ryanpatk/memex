@@ -8,6 +8,14 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-20 · A scroll rail for long lists
+
+The owner asked for it (*decided*); the details are *default*. Built on `feat/scale-20k`, not merged or deployed; no migration.
+
+- **A timeline in the scrollbar's place.** On 20,000 cards a native thumb is a few pixels tall and tells you nothing. Past three screens, Everything's grid, a deck's page and To-Read get a rail down the right edge: under a date sort, ticks for years, months, weeks or days at the point where each period's cards start (the layout's own positions, so busy years take more of the rail and empty ones none); under any other sort, and in To-Read, a plain position rail with “n of N”. *Why:* knowing where you are, and getting to 2023, in a list too long to scroll through.
+- **Worked out once, read once a frame.** Ticks are computed when the order or layout changes; scrolling does a binary search and a transform. 60fps at 20,046 cards unchanged.
+- **Choices the owner can reverse:** listed in [`library-views.md`](library-views.md) → Choices the owner can reverse → Scroll rail.
+
 ## 2026-12-19 · The scale migration is in production
 
 *Shipped* (the database only; the web app that uses it is still on `feat/scale-20k`). The owner gave the go-ahead to apply `20261219120000_scale_indexes_and_tombstones.sql` (the entry below, “Scale to 20,000+ links”, said it was not applied). Applied about 11:15 PM ET (04:15 UTC on the 20th), backed up before and after; all 23,733 links intact. Production's current web app ignores the new column and table; the branch's turns on deltas when it is deployed. Detail: [`docs/scale-20k.md`](scale-20k.md) → The migration.

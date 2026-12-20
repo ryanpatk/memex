@@ -1,0 +1,176 @@
+/*
+ * Hypergarden: the scroll rail (ScrollRail.tsx; where it sits is
+ * cards/shell.css → Scroll rail). Quiet at rest: a hairline down the edge,
+ * hairline ticks where the periods start, and a thin blue notch where you
+ * are, faint enough to recede behind the cards (still 3:1 on the paper).
+ * Awake (hovered, scrolled, dragged, focused), the periods' labels and the
+ * date pill settle in like the rest of the page (eink.css), in Geist Mono:
+ * small surface chips with a hairline edge and, for the pill, the soft lift
+ * Back to top has. Never a hard offset shadow. Nothing moves on hover.
+ */
+html:root[data-hg] {
+  & .mc-rail-track {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--sc-r-ctl);
+    cursor: pointer;
+    touch-action: none;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  & .mc-rail-track:focus-visible {
+    box-shadow: 0 0 0 1px var(--sc-blue-line);
+  }
+  /* The rail's line, down its right side */
+  & .mc-rail-track::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 4px;
+    width: var(--sc-hair);
+    background: var(--sc-line);
+  }
+  & .mc-rail-ticks {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+  }
+  /* A period: a hairline off the line, longer where it is named, longest at a new year */
+  & .mc-rail-tick {
+    position: absolute;
+    top: 0;
+    right: 4px;
+    width: 5px;
+    height: var(--sc-hair);
+    background: var(--sc-line-2);
+  }
+  & .mc-rail-tick.has-label {
+    width: 8px;
+  }
+  & .mc-rail-tick.is-major {
+    width: 12px;
+    background: var(--sc-line-3);
+  }
+  & .mc-rail-label {
+    position: absolute;
+    top: 0;
+    right: 16px;
+    translate: 0 -50%;
+    padding: 2px 4px;
+    border-radius: var(--sc-r-in);
+    background: var(--sc-surface);
+    box-shadow: 0 0 0 var(--sc-hair) var(--sc-line);
+    color: var(--sc-ink-2);
+    font: 500 10.5px / 1.2 var(--sc-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+  }
+  & .mc-rail-tick.is-major .mc-rail-label {
+    color: var(--sc-ink);
+    font-weight: 600;
+  }
+  /* Where you are: a thin notch on the line, the brand's blue */
+  & .mc-rail-thumb {
+    position: absolute;
+    top: 0;
+    right: 3px;
+    width: 3px;
+    height: 24px;
+    border-radius: 2px;
+    background: var(--sc-blue-ink);
+    opacity: 0.65;
+    touch-action: none;
+    will-change: transform;
+  }
+  /* Easier to take than to see */
+  & .mc-rail-thumb::before {
+    content: '';
+    position: absolute;
+    inset: -10px -3px -10px -18px;
+  }
+  & .mc-rail-pill {
+    position: absolute;
+    top: 0;
+    right: 18px;
+    translate: 0 -50%;
+    padding: 5px 8px;
+    border-radius: var(--sc-r-ctl);
+    background: var(--sc-surface);
+    box-shadow:
+      0 0 0 var(--sc-hair) var(--sc-line-2),
+      var(--mc-sh-pop);
+    color: var(--sc-ink);
+    font: 500 12px / 1 var(--sc-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    will-change: transform;
+  }
+  & .mc-rail.is-active .mc-rail-label,
+  & .mc-rail.is-active .mc-rail-pill {
+    opacity: 1;
+    visibility: visible;
+  }
+  & .mc-rail.is-active .mc-rail-thumb {
+    opacity: 1;
+  }
+  & .mc-rail.is-dragging .mc-rail-track {
+    cursor: grabbing;
+  }
+
+  /* A phone: nothing on the edge at rest. While the page scrolls the thumb
+     and its date come, to take and scrub (44px to a finger); the periods
+     show while scrubbing */
+  @media (max-width: 760px) {
+    & .mc-rail-track::before,
+    & .mc-rail-ticks {
+      visibility: hidden;
+    }
+    & .mc-rail.is-dragging .mc-rail-track::before,
+    & .mc-rail.is-dragging .mc-rail-ticks {
+      visibility: visible;
+    }
+    & .mc-rail-thumb {
+      right: 2px;
+      width: 4px;
+      height: 24px;
+      opacity: 0;
+    }
+    & .mc-rail-thumb::before {
+      inset: -10px -2px -10px -40px;
+    }
+    & .mc-rail.is-active .mc-rail-thumb {
+      opacity: 1;
+    }
+    & .mc-rail-pill {
+      right: 22px;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Settling in, in the e-ink's few steps; going, the same, then gone */
+  html:root[data-hg] .mc-rail-label,
+  html:root[data-hg] .mc-rail-pill {
+    transition:
+      opacity var(--hg-settle) var(--hg-settle-steps),
+      visibility 0s linear var(--hg-settle);
+  }
+  html:root[data-hg] .mc-rail.is-active .mc-rail-label,
+  html:root[data-hg] .mc-rail.is-active .mc-rail-pill {
+    transition:
+      opacity var(--hg-settle) var(--hg-settle-steps),
+      visibility 0s;
+  }
+  html:root[data-hg] .mc-rail-thumb {
+    transition: opacity var(--hg-settle) var(--hg-settle-steps);
+  }
+}

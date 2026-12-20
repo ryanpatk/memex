@@ -29,6 +29,14 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 - [x] Inbox hidden (`SHOW_INBOX`): no button, no ⌘K entry, no count worked out on every page; `/inbox` and `inbox_proposals` kept.
 - [ ] **The owner:** decide when the Saved facet and the Inbox come back (flip the flags in `src/constants/modules.ts`).
 
+### Scroll rail (2026-12-20, same branch)
+
+`docs/library-views.md` → Scroll rail.
+
+- [x] A timeline down the right edge of Everything's grid, a deck's page and To-Read once the list is over three screens: years, months, weeks or days by the span, each tick where that period's cards start, labels that never touch. Quiet at rest (hairline ticks, a blue notch); hovered, scrolled or dragged it shows the labels and a pill with the period. Press to jump, drag to scrub, keys as a slider.
+- [x] Non-date sorts and To-Read get a position rail (“1,204 of 20,046”), never dates. None in the List, Table or Timeline.
+- [x] Left of the Deck Builder's panel, above Back to top and the selection bar; on a phone only while scrolling, a 44px notch, clear of edge swipes. 60fps scrolling at 20,046 cards unchanged.
+
 ### A card's date is when it was saved (2026-12-20, same branch)
 
 `docs/library-views.md` → The date a card shows.
