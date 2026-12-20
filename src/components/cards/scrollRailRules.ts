@@ -309,3 +309,18 @@ export const railY = (fraction: number, height: number, thumb: number): number =
 /** The fraction for a pointer `y` px down the rail, holding the thumb `grab` px below its top (its middle when the rail was pressed off the thumb). */
 export const fractionAt = (y: number, height: number, thumb: number, grab = thumb / 2): number =>
   height > thumb ? clamp((y - grab) / (height - thumb), 0, 1) : 0;
+
+/** What a press on the rail took hold of: its thumb, the date pill beside it, or the bare rail. */
+export type RailHold = 'thumb' | 'pill' | 'track';
+
+/**
+ * How far below the thumb's top the pointer holds it, for a press `into` px
+ * below the thumb's top. The thumb and the pill are held exactly where they
+ * were taken (so a press, and the drag after it, never jumps); a press on
+ * the bare rail brings the thumb's middle to the pointer.
+ */
+export const railGrab = (hold: RailHold, into: number, thumb: number): number => {
+  if (hold === 'pill') return into;
+  if (hold === 'thumb' && into >= 0 && into <= thumb) return into;
+  return thumb / 2;
+};

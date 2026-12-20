@@ -7,6 +7,10 @@
  * date pill settle in like the rest of the page (eink.css), in Geist Mono:
  * small surface chips with a hairline edge and, for the pill, the soft lift
  * Back to top has. Never a hard offset shadow. Nothing moves on hover.
+ * Awake, the pill is a handle (ScrollRail: take it and drag): a 2×3 grip of
+ * hairline dots in quiet ink, the grab hand, and the brand's blue on its
+ * edge and grip while hovered or held. At rest it takes no pointer, so it
+ * never covers a card.
  */
 html:root[data-hg] {
   & .mc-rail-track {
@@ -96,11 +100,15 @@ html:root[data-hg] {
     inset: -10px -3px -10px -18px;
   }
   & .mc-rail-pill {
+    --mc-rail-grip: var(--sc-ink-3);
     position: absolute;
     top: 0;
     right: 18px;
     translate: 0 -50%;
-    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px 5px 7px;
     border-radius: var(--sc-r-ctl);
     background: var(--sc-surface);
     box-shadow:
@@ -111,9 +119,35 @@ html:root[data-hg] {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
     opacity: 0;
     visibility: hidden;
     will-change: transform;
+  }
+  /* The grip: two columns of three hairline dots */
+  & .mc-rail-pill::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 9px;
+    background: radial-gradient(circle, var(--mc-rail-grip) 0.75px, transparent 1.05px) 0 0 / 3px 3px;
+  }
+  /* Awake, it is a handle: it takes the pointer (and a finger) and nothing under it does */
+  & .mc-rail.is-active .mc-rail-pill {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: grab;
+  }
+  & .mc-rail.is-active .mc-rail-pill:hover,
+  & .mc-rail.is-dragging .mc-rail-pill {
+    --mc-rail-grip: var(--sc-blue-ink);
+    box-shadow:
+      0 0 0 var(--sc-hair) var(--sc-blue-line),
+      var(--mc-sh-pop);
+  }
+  & .mc-rail.is-dragging .mc-rail-pill {
+    cursor: grabbing;
   }
   & .mc-rail.is-active .mc-rail-label,
   & .mc-rail.is-active .mc-rail-pill {

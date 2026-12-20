@@ -13,6 +13,7 @@ import {
   railDating,
   railFormat,
   railGranularity,
+  railGrab,
   railPillDate,
   railShown,
   railSpan,
@@ -278,5 +279,23 @@ describe('where you are', () => {
     expect(scrollFor(1_200, 140, 50_000)).toBe(1_060);
     expect(scrollFor(100, 140, 50_000)).toBe(0);
     expect(scrollFor(60_000, 140, 50_000)).toBe(50_000);
+  });
+});
+
+describe('where a drag takes hold', () => {
+  it('keeps the pill where it was taken: the page follows from there, no jump', () => {
+    expect(railGrab('pill', -40, 24)).toBe(-40);
+    expect(railGrab('pill', 60, 24)).toBe(60);
+  });
+
+  it('keeps the thumb where it was taken, on the thumb', () => {
+    expect(railGrab('thumb', 5, 24)).toBe(5);
+    expect(railGrab('thumb', 24, 24)).toBe(24);
+  });
+
+  it('takes the thumb by its middle from anywhere else (the track, or a hit area past the thumb)', () => {
+    expect(railGrab('track', 300, 24)).toBe(12);
+    expect(railGrab('thumb', -8, 24)).toBe(12);
+    expect(railGrab('thumb', 30, 24)).toBe(12);
   });
 });

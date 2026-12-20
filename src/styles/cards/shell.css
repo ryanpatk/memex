@@ -702,7 +702,7 @@ html.mc-rail-scrubbing * {
   user-select: none;
 }
 @media (max-width: 760px) {
-  /* A finger: on the very edge, and only the thumb takes a touch (the rest of
+  /* A finger: on the very edge, and only the thumb and its date pill take a touch (the rest of
      the edge still scrolls the page), while it shows */
   .mc-rail {
     left: auto;
@@ -713,7 +713,8 @@ html.mc-rail-scrubbing * {
   .mc-rail.is-shown .mc-rail-track {
     pointer-events: none;
   }
-  .mc-rail.is-shown.is-active .mc-rail-thumb {
+  .mc-rail.is-shown.is-active .mc-rail-thumb,
+  .mc-rail.is-shown.is-active .mc-rail-pill {
     pointer-events: auto;
   }
   /* Not over the tray opened up, or over the keyboard */

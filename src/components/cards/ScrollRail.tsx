@@ -9,6 +9,7 @@ import {
   railPillDate,
   railShown,
   railTimeline,
+  railGrab,
   railY,
   scrollFor,
   type RailTick,
@@ -42,8 +43,10 @@ const sameTicks = (a: readonly RailTick[], b: readonly RailTick[]) =>
  * are; hovered, scrolled or dragged it wakes: the periods' labels (years,
  * months, weeks or days, picked by the span and the rail's height) and a pill
  * with the date under the thumb. Press anywhere on it to jump, or drag along
- * it to scrub; it is a slider to the keyboard (arrows step a period, Page
- * Up/Down a screen, Home/End the ends).
+ * it to scrub; the pill is a handle too while it shows (take it and drag;
+ * a press alone stays put, and nothing under it is clicked), and keeps the
+ * rail awake while the pointer rests on it. It is a slider to the keyboard
+ * (arrows step a period, Page Up/Down a screen, Home/End the ends).
  *
  * The page publishes its order and where its cards sit (`scrollRailFeed`);
  * the ticks follow the cards, not the calendar (`scrollRailRules`). An order
@@ -337,11 +340,14 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     };
     const down = (event: PointerEvent) => {
       if (!st.shown || event.button !== 0) return;
-      const onThumb = event.target instanceof Node && thumb.contains(event.target);
-      // A finger works the thumb only: the rest of the edge still scrolls the page
-      if (event.pointerType === 'touch' && !onThumb) return;
-      // No text selection, no focus moving off the search field
+      const target = event.target instanceof Node ? event.target : null;
+      // The date pill takes the pointer only while it shows (rail.css), so a press on it is meant
+      const hold = target && pill.contains(target) ? 'pill' : target && thumb.contains(target) ? 'thumb' : 'track';
+      // A finger works the thumb and the pill only: the rest of the edge still scrolls the page
+      if (event.pointerType === 'touch' && hold === 'track') return;
+      // No text selection, no focus moving off the search field, nothing under the pill pressed
       event.preventDefault();
+      if (hold === 'pill') event.stopPropagation();
       track.setPointerCapture(event.pointerId);
       st.dragging = true;
       root.classList.add('is-dragging');
@@ -349,14 +355,24 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       const rect = track.getBoundingClientRect();
       st.trackTop = rect.top;
       const thumbTop = railY(fractionOf(el.scrollTop, st.max), st.height, RAIL_THUMB) - RAIL_THUMB / 2;
-      const into = event.clientY - rect.top - thumbTop;
       // Held where it was taken; pressed off it, the thumb's middle jumps to the pointer
-      st.grab = onThumb && into >= 0 && into <= RAIL_THUMB ? into : RAIL_THUMB / 2;
-      st.pointerY = event.clientY - rect.top;
-      // The press jumps at once, however quick the click
-      scrub();
+      st.grab = railGrab(hold, event.clientY - rect.top - thumbTop, RAIL_THUMB);
+      if (hold === 'track') {
+        st.pointerY = event.clientY - rect.top;
+        // The press jumps at once, however quick the click
+        scrub();
+      } else {
+        // The thumb or the pill taken: the page stays put until the pointer moves
+        st.pointerY = NaN;
+      }
       wake();
       schedule();
+    };
+    /* The pill is drawn over the cards: a click on it (pressed and let go
+       without moving, or the end of a drag) never reaches anything else */
+    const swallow = (event: MouseEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
     };
     const move = (event: PointerEvent) => {
       if (!st.dragging) return;
@@ -381,6 +397,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     track.addEventListener('lostpointercapture', up);
     track.addEventListener('pointerenter', enter);
     track.addEventListener('pointerleave', leave);
+    pill.addEventListener('click', swallow);
 
     /* ---------- Keyboard: a slider ---------- */
 
@@ -452,6 +469,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       track.removeEventListener('lostpointercapture', up);
       track.removeEventListener('pointerenter', enter);
       track.removeEventListener('pointerleave', leave);
+      pill.removeEventListener('click', swallow);
       track.removeEventListener('keydown', key);
       track.removeEventListener('focus', focus);
       track.removeEventListener('blur', blur);

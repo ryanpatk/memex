@@ -84,8 +84,17 @@ describe('the scroll rail, for scrolling 20,000 cards', () => {
     expect(rail).toMatch(/\/\/ The press jumps at once, however quick the click\s*scrub\(\);/);
     expect(rail).toMatch(/\/\/ A move still waiting for its frame lands first\s*if \(st\.shown\) scrub\(\);/);
     expect(layout).toMatch(/html\.mc-rail-scrubbing,\s*html\.mc-rail-scrubbing \* \{\s*-webkit-user-select: none;\s*user-select: none;/);
-    // A finger takes the thumb only; the rest of the edge still scrolls the page
-    expect(rail).toContain(`if (event.pointerType === 'touch' && !onThumb) return;`);
+    // A finger takes the thumb or its pill only; the rest of the edge still scrolls the page
+    expect(rail).toContain(`if (event.pointerType === 'touch' && hold === 'track') return;`);
+  });
+
+  it('takes its date pill as a handle: no jump at the grab, and nothing under it is pressed or clicked', () => {
+    expect(rail).toContain(`const hold = target && pill.contains(target) ? 'pill' : target && thumb.contains(target) ? 'thumb' : 'track';`);
+    expect(rail).toContain('st.grab = railGrab(hold, event.clientY - rect.top - thumbTop, RAIL_THUMB);');
+    expect(rail).toMatch(/if \(hold === 'track'\) \{[^}]*scrub\(\);\s*\} else \{[^}]*st\.pointerY = NaN;/);
+    expect(rail).toContain(`if (hold === 'pill') event.stopPropagation();`);
+    expect(rail).toContain(`pill.addEventListener('click', swallow);`);
+    expect(rail).toContain(`pill.removeEventListener('click', swallow);`);
   });
 
   it('is published by Everything’s grid (dated by the sort), a deck (dated while it runs by date) and To-Read (position only)', () => {
@@ -128,9 +137,9 @@ describe('the scroll rail, out of the way', () => {
     expect(rule(look, '  & .mc-rail-thumb')).toContain('height: 24px;');
   });
 
-  it('on a phone: on the very edge, only the thumb takes a touch, and not over the keyboard or the opened tray', () => {
+  it('on a phone: on the very edge, only the thumb and its pill take a touch, and not over the keyboard or the opened tray', () => {
     expect(layout).toMatch(/\.mc-rail \{\s*left: auto;\s*right: calc\(2px \+ env\(safe-area-inset-right\)\);/);
-    expect(layout).toMatch(/\.mc-rail\.is-shown\.is-active \.mc-rail-thumb \{\s*pointer-events: auto;/);
+    expect(layout).toMatch(/\.mc-rail\.is-shown\.is-active \.mc-rail-thumb,\s*\.mc-rail\.is-shown\.is-active \.mc-rail-pill \{\s*pointer-events: auto;/);
     expect(layout).toMatch(/\.mc-shell:has\(\.mc-builder-tray\.is-expanded\) \.mc-rail\.is-shown,\s*html\.has-keyboard \.mc-rail\.is-shown \{\s*visibility: hidden;/);
     // 44px to a finger
     expect(look).toContain('inset: -10px -2px -10px -40px;');
@@ -161,6 +170,15 @@ describe('the scroll rail, in the HyperGarden look', () => {
     expect(look).toContain('0 0 0 var(--sc-hair) var(--sc-line-2),\n      var(--mc-sh-pop);');
     expect(look).not.toMatch(/box-shadow:[^;]*\b[1-9]\d*px [1-9]\d*px 0(px)? /);
     expect(look).toMatch(/& \.mc-rail\.is-active \.mc-rail-label,\s*& \.mc-rail\.is-active \.mc-rail-pill \{\s*opacity: 1;\s*visibility: visible;/);
+  });
+
+  it('makes the awake pill a handle: a grip, a hand to grab, the blue only under the pointer; at rest it takes nothing', () => {
+    expect(rule(look, '  & .mc-rail-pill')).toContain('pointer-events: none;');
+    expect(rule(look, '  & .mc-rail-pill')).toContain('--mc-rail-grip: var(--sc-ink-3);');
+    expect(rule(look, '  & .mc-rail-pill::before')).toContain('radial-gradient(circle, var(--mc-rail-grip)');
+    expect(look).toMatch(/& \.mc-rail\.is-active \.mc-rail-pill \{\s*pointer-events: auto;\s*touch-action: none;\s*cursor: grab;/);
+    expect(look).toMatch(/& \.mc-rail\.is-active \.mc-rail-pill:hover,\s*& \.mc-rail\.is-dragging \.mc-rail-pill \{\s*--mc-rail-grip: var\(--sc-blue-ink\);/);
+    expect(look).toMatch(/& \.mc-rail\.is-dragging \.mc-rail-pill \{\s*cursor: grabbing;/);
   });
 
   it('settles in the e-ink steps only for those who don’t ask for less motion; only opacity moves', () => {

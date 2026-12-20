@@ -57,6 +57,7 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 - [x] A timeline down the right edge of Everything's grid, a deck's page and To-Read once the list is over three screens: years, months, weeks or days by the span, each tick where that period's cards start, labels that never touch. Quiet at rest (hairline ticks, a blue notch); hovered, scrolled or dragged it shows the labels and a pill with the period. Press to jump, drag to scrub, keys as a slider.
 - [x] Non-date sorts and To-Read get a position rail (“1,204 of 20,046”), never dates. None in the List, Table or Timeline.
 - [x] Left of the Deck Builder's panel, above Back to top and the selection bar; on a phone only while scrolling, a 44px notch, clear of edge swipes. 60fps scrolling at 20,046 cards unchanged.
+- [x] The date pill is a handle while it shows: a dot grip and a grab cursor, hover keeps it, a drag on it scrubs from where it was taken, and a press on it never clicks the card under it; at rest it takes no pointer. A finger can take it on a phone.
 
 ### A card's date is when it was saved (2026-12-20, same branch)
 

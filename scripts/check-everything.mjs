@@ -925,12 +925,80 @@ await section('rail', async () => {
   check('…selecting no text while it drags (even off the rail)', scrubbing && (await get(`getSelection().toString()`)) === '' && !r.scrubbing, `scrubbing ${scrubbing} · selection “${await get(`getSelection().toString()`)}”`);
   check('…the pill still a date, the value near three quarters', r && PILL_DATE.test(r.pill) && Math.abs(r.now - 75) <= 3, say(r));
 
+  // The date pill is a handle while it shows: it covers the cards (a press on
+  // it presses nothing under it), hovering it keeps it, a drag on it scrubs
+  // from where it was taken; at rest it takes no pointer at all
+  await rest();
+  await run(`window.__underClicks = 0; document.addEventListener('click', (e) => { if (e.target.closest?.('[data-item-key], a')) window.__underClicks += 1; }, true)`);
+  await run(`${SCROLLER}.scrollTop = 1200`);
+  await sleep(150);
+  const pillAt = () => get(`(() => { const p = document.querySelector('.mc-rail-pill').getBoundingClientRect(); return { x: Math.round(p.left + p.width / 2), y: Math.round(p.top + p.height / 2), left: Math.round(p.left) }; })()`);
+  let handle = await pillAt();
+  const under = await get(`(() => { const el = document.elementFromPoint(${handle.x}, ${handle.y}); return { pill: Boolean(el?.closest('.mc-rail-pill')), card: Boolean(el?.closest('[data-item-key]')) }; })()`);
+  // Behind the pill there is a card (the pill's own box, looked under)
+  const card = await get(`(() => { const pill = document.querySelector('.mc-rail-pill'); pill.style.visibility = 'hidden'; const el = document.elementFromPoint(${handle.x}, ${handle.y}); pill.style.visibility = ''; return Boolean(el?.closest('[data-item-key]')); })()`);
+  check('Pill: shown, it is what the pointer meets, over a card', under.pill && !under.card && card, `pill ${under.pill} · card on top ${under.card} · card behind ${card}`);
+  await mouse('mouseMoved', handle.x - 60, handle.y);
+  await mouse('mouseMoved', handle.x, handle.y);
+  const cursor = await get(`getComputedStyle(document.querySelector('.mc-rail-pill')).cursor`);
+  const lit = await get(`getComputedStyle(document.querySelector('.mc-rail-pill')).boxShadow`);
+  await sleep(1800); // past the 1,100ms it stays awake after a scroll
+  r = await rail();
+  check('…hovered it stays (past the fade), a hand to grab, its edge the brand’s blue', r?.active && r.pillShown && cursor === 'grab' && /rgb\((1, 53, 225|125, 155, 255)\)/.test(lit), `active ${r?.active} · pill shown ${r?.pillShown} · cursor ${cursor} · ${lit}`);
+  const url0 = await get('location.pathname + location.search');
+  let s0 = (await at()).top;
+  handle = await pillAt();
+  await mouse('mousePressed', handle.x, handle.y);
+  await mouse('mouseReleased', handle.x, handle.y);
+  await sleep(300);
+  s = await at();
+  check('…pressed and let go, the page stays put and nothing under it is clicked', Math.abs(s.top - s0) <= 1 && (await get('window.__underClicks')) === 0 && (await get('location.pathname + location.search')) === url0 && !(await get(`Boolean(document.querySelector('.mc-open-card, [role="dialog"]'))`)), `${s0} → ${s.top} · clicks under ${await get('window.__underClicks')} · ${await get('location.pathname + location.search')}`);
+  // Taken and dragged 240px down: the page follows from where it was, no jump at the grab
+  r = await rail();
+  s0 = (await at()).top;
+  handle = await pillAt();
+  await mouse('mousePressed', handle.x, handle.y);
+  const held = (await at()).top;
+  const grabbing = await get(`getComputedStyle(document.querySelector('.mc-rail-pill')).cursor`);
+  const pillPath = [];
+  for (let i = 1; i <= 12; i += 1) {
+    await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: handle.x - 20, y: handle.y + 20 * i, button: 'left', buttons: 1 });
+    await sleep(34);
+    pillPath.push((await at()).top);
+  }
+  await mouse('mouseReleased', handle.x - 20, handle.y + 240);
+  await sleep(300);
+  s = await at();
+  const wanted = s0 / s.max + 240 / (r.h - 24);
+  check('…dragged, it scrubs from where it was taken: no jump at the grab, step by step, the hand closed', held === s0 && Math.abs(s.top / s.max - wanted) < 0.01 && pillPath.every((top, i) => i === 0 || top > pillPath[i - 1]) && grabbing === 'grabbing', `${Math.round((s0 / s.max) * 1000) / 10}% → ${Math.round((s.top / s.max) * 1000) / 10}% for ${Math.round(wanted * 1000) / 10}% · held ${held === s0} · ${new Set(pillPath).size} steps · cursor ${grabbing}`);
+  check('…and nothing under it clicked, nothing opened, nothing selected', (await get('window.__underClicks')) === 0 && (await get('location.pathname + location.search')) === url0 && (await get(`getSelection().toString()`)) === '', `clicks under ${await get('window.__underClicks')} · ${await get('location.pathname + location.search')}`);
+  // At rest (back where a card is behind it): the pill takes no pointer, the card under it does
+  await run(`${SCROLLER}.scrollTop = 1200`);
+  await sleep(150);
+  await rest();
+  handle = await pillAt();
+  const restUnder = await get(`(() => { const el = document.elementFromPoint(${handle.x}, ${handle.y}); return { rail: Boolean(el?.closest('.mc-rail')), card: Boolean(el?.closest('[data-item-key]')), events: getComputedStyle(document.querySelector('.mc-rail-pill')).pointerEvents }; })()`);
+  await mouse('mouseMoved', handle.x, handle.y);
+  await sleep(150);
+  const stillAsleep = !(await rail())?.active;
+  await mouse('mousePressed', handle.x, handle.y);
+  await mouse('mouseReleased', handle.x, handle.y);
+  await sleep(300);
+  const clicked = await get('window.__underClicks');
+  check('…at rest it takes no pointer: the card under where it was is clicked', !restUnder.rail && restUnder.card && restUnder.events === 'none' && stillAsleep && clicked === 1, `${JSON.stringify(restUnder)} · asleep ${stillAsleep} · clicks under ${clicked}`);
+  // Whatever that click opened, closed again
+  if ((await get('location.pathname + location.search')) !== url0) {
+    await chrome.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await chrome.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await until(async () => (await get('location.pathname + location.search')) === url0, 3000);
+  }
+  if ((await get('location.pathname + location.search')) !== url0) await open(GRID);
+
   // Scrolling wakes it; it goes quiet again a moment after
   await rest();
   await run(`${SCROLLER}.scrollTop = 900`);
-  await sleep(120);
-  r = await rail();
-  const woke = r?.active && r.pillShown;
+  // Awake at once; the pill settles in over the e-ink's 140ms
+  const woke = await until(async () => { const now = await rail(); return now?.active && now.pillShown; }, 1000);
   const slept = await until(async () => !(await rail()).active, 3000);
   check('Scrolling wakes it (labels and pill), and it rests again a moment after', woke && slept, `woke ${woke} · rested ${slept}`);
 
@@ -968,6 +1036,7 @@ await section('rail', async () => {
   await sleep(300);
   r = await rail();
   check('…its pill says which card of how many', r?.pillShown && /^[\d,]+ of [\d,]+$/.test(r.pill), say(r));
+  check('…and is the same handle', await get(`(() => { const p = getComputedStyle(document.querySelector('.mc-rail-pill')); return p.pointerEvents === 'auto' && p.cursor === 'grab'; })()`), await get(`getComputedStyle(document.querySelector('.mc-rail-pill')).pointerEvents`));
   await rest();
 
   // A short list: none
@@ -1063,8 +1132,8 @@ await section('rail', async () => {
   await run(`${SCROLLER}.scrollTop += 400`);
   await sleep(400);
   r = await rail();
-  const finger = await get(`(() => { const t = document.querySelector('.mc-rail-thumb').getBoundingClientRect(); const hit = (x, y) => Boolean(document.elementFromPoint(x, y)?.closest('.mc-rail-thumb')); const cx = t.left + t.width / 2, cy = t.top + t.height / 2; return { w: [...Array(60)].filter((_, i) => hit(t.right - i, cy)).length, h: [...Array(60)].filter((_, i) => hit(cx, t.top - 18 + i)).length, right: Math.round(innerWidth - t.right) }; })()`);
-  check('Phone: scrolling brings the thumb and its date pill, a 44px target on the very edge', r?.active && r.thumbShown && r.pillShown && finger.w >= 44 && finger.h >= 44 && finger.right <= 8, `${say(r)} · thumb shown ${r?.thumbShown} (${r?.thumbOpacity}) · pill shown ${r?.pillShown} · target ${finger.w}×${finger.h}, ${finger.right}px from the edge`);
+  const finger = await get(`(() => { const t = document.querySelector('.mc-rail-thumb').getBoundingClientRect(); const hit = (x, y) => Boolean(document.elementFromPoint(x, y)?.closest('.mc-rail-thumb, .mc-rail-pill')); const cx = t.left + t.width / 2, cy = t.top + t.height / 2; return { w: [...Array(60)].filter((_, i) => hit(t.right - i, cy)).length, h: [...Array(60)].filter((_, i) => hit(cx, t.top - 18 + i)).length, right: Math.round(innerWidth - t.right) }; })()`);
+  check('Phone: scrolling brings the thumb and its date pill, a 44px target on the very edge (the thumb or its pill)', r?.active && r.thumbShown && r.pillShown && finger.w >= 44 && finger.h >= 44 && finger.right <= 8, `${say(r)} · thumb shown ${r?.thumbShown} (${r?.thumbOpacity}) · pill shown ${r?.pillShown} · target ${finger.w}×${finger.h}, ${finger.right}px from the edge`);
   const button390 = await get(`(() => { const b = document.querySelector('.mc-back-top'); const r = b.getBoundingClientRect(); return { shown: b.classList.contains('is-shown'), top: Math.round(r.top) }; })()`);
   const field = await get(`Math.round(document.querySelector('.mc-ev-field')?.getBoundingClientRect().top ?? innerHeight)`);
   check('Phone: the rail ends above Back to top and the search field', button390.shown && r.bottom <= button390.top - 8 && r.bottom <= field && r.hits.length === 0, `${say(r)} · Back to top at ${button390.top} · field at ${field}`);
@@ -1082,6 +1151,24 @@ await section('rail', async () => {
   const after = (await at()).top;
   await chrome.send('Emulation.setTouchEmulationEnabled', { enabled: false });
   check('Phone: a finger on the thumb scrubs the page', after > before + 2000, `${before} → ${after}`);
+  // A finger on the date pill: taken where it is, scrubs, opens nothing under it
+  await run(`${SCROLLER}.scrollTop -= 400`);
+  await sleep(300);
+  const phoneUrl = await get('location.pathname + location.search');
+  await chrome.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  const pillAt390 = await get(`(() => { const p = document.querySelector('.mc-rail-pill').getBoundingClientRect(); return { x: p.left + p.width / 2, y: p.top + p.height / 2, top: document.querySelector('.mc-shell-main').scrollTop }; })()`);
+  await chrome.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pillAt390.x, y: pillAt390.y }] });
+  await sleep(40);
+  const pressed = (await at()).top;
+  for (let i = 1; i <= 8; i += 1) {
+    await chrome.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: pillAt390.x, y: pillAt390.y + i * 30 }] });
+    await sleep(40);
+  }
+  await chrome.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(300);
+  const pillAfter = (await at()).top;
+  await chrome.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  check('Phone: a finger on the date pill scrubs from where it was taken, opening nothing under it', Math.abs(pressed - pillAt390.top) <= 1 && pillAfter > pressed + 2000 && (await get('location.pathname + location.search')) === phoneUrl, `${pillAt390.top} → ${pressed} → ${pillAfter} · ${await get('location.pathname + location.search')}`);
   await shot('rail-phone');
   await screen(1440);
 });
