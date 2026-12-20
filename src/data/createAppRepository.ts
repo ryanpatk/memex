@@ -27,7 +27,9 @@ export const createAppRepository = ({ fixtures, env }: { fixtures: string | unde
       : fixtures === 'many-decks' ? withManyDecks(createDemoData(), 29)
       : bulk > 0 ? withBulkItems(createDemoData(), bulk)
       : createDemoData();
-    return { repository: createMemoryRepository(data, { signedOut: fixtures === 'signed-out' }), configError: null };
+    // VITE_MEMEX_FIXTURE_PAGE_MS: links read in slow pages, to see a first load's progress (docs/scale-20k.md)
+    const linkPageDelayMs = Number(env.VITE_MEMEX_FIXTURE_PAGE_MS) || 0;
+    return { repository: createMemoryRepository(data, { signedOut: fixtures === 'signed-out', linkPageDelayMs }), configError: null };
   }
   try {
     const { url, anonKey } = readSupabaseConfig(env);

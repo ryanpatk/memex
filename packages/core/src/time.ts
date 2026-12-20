@@ -52,22 +52,24 @@ export type TimeGroupLabel = 'Today' | 'This week' | 'This month' | 'Earlier';
 
 const GROUP_ORDER: TimeGroupLabel[] = ['Today', 'This week', 'This month', 'Earlier'];
 
-export const timeGroupFor = (iso: string, now = new Date()): TimeGroupLabel => {
-  const date = new Date(iso);
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const time = date.getTime();
+const startOfDay = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+const groupAt = (time: number, startOfToday: number): TimeGroupLabel => {
   if (time >= startOfToday) return 'Today';
   if (time >= startOfToday - 6 * 86400000) return 'This week';
   if (time >= startOfToday - 30 * 86400000) return 'This month';
   return 'Earlier';
 };
 
+export const timeGroupFor = (iso: string, now = new Date()): TimeGroupLabel => groupAt(new Date(iso).getTime(), startOfDay(now));
+
 /** Group already-sorted items by recency bucket, preserving order. */
 export const groupByTime = <T>(items: T[], getDate: (item: T) => string) => {
-  const now = new Date();
+  // Today's start once for the lot, not once per item (a List of 20,000)
+  const startOfToday = startOfDay(new Date());
   const map = new Map<TimeGroupLabel, T[]>();
   items.forEach((item) => {
-    const label = timeGroupFor(getDate(item), now);
+    const label = groupAt(Date.parse(getDate(item)), startOfToday);
     const list = map.get(label);
     if (list) list.push(item);
     else map.set(label, [item]);

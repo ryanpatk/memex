@@ -1,6 +1,20 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-17 (live preview, To-Read data) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+Working checklist to keep memex moving. Updated 2026-12-19 (scale to 20,000+ links) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+
+## ⚡ Scale to 20,000+ links (built 2026-12-19 on `feat/scale-20k`, not merged or deployed)
+
+What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.md` → “Scale to 20,000+ links”.
+
+- [x] Links read five pages at a time with an explicit column list; `links.getByIds`; a pending preview re-reads only its rows.
+- [x] This device's copy in IndexedDB (`src/data/localCache.ts`), per account, schema-versioned; the localStorage persister and its two packages are gone.
+- [x] Delta sync (core `linkSync.ts`): only what changed (`links.changed_at`, the server's time; a resync's backdated `updated_at` can't be missed) since the watermark, a 60 s overlap, a count check that heals, a full read every 72 hours or when `link_deletions` is missing.
+- [x] “Loading 6,000 of 23,694…” and a royal-blue hairline while the first load runs.
+- [x] Grid and filters: no `flushSync`, one relayout per frame, memoized estimates and URL helpers. 20,046 cards: 60fps scrolling (was 11–16), no long tasks on filter toggles or typing.
+- [ ] **The owner:** review, then merge and deploy the web app. It works without the migration (every read is then a full, parallel one).
+- [ ] **The owner:** apply `20261219120000_scale_indexes_and_tombstones.sql` (additive; back up first) to turn on deltas. Its pgTAP test (`supabase/tests/link_deletions.test.sql`) passes 23/23 on production's schema from a backup (`scripts/test-db.sh --since 20261217000000`).
+- [ ] **Already failing before this branch:** `deck_rules.test.sql` #36 (“a signed-in user can’t run the fold”) on production's schema; the same on `457c356`.
+- [ ] **Known limit:** a tag changed on another device shows here at the next full read (≤ 72 hours); the tag interface is hidden.
 
 ## Live preview and To-Read data (2026-12-17)
 

@@ -61,7 +61,7 @@ export const parse = <T>(value: string | null): T | null => {
   }
 };
 
-/** A change matters more than the cached lists: if storage is full, those go. */
+/** A change matters more than anything else in localStorage: if it's full, the old cached lists go (localCache.ts keeps them in IndexedDB now). */
 export const keep = (key: string, value: string) => {
   try {
     localStorage.setItem(key, value);

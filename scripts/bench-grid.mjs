@@ -7,7 +7,9 @@
  * size), fast scrolling down and back up (frames, drops, long tasks, cards
  * that move against the rest on screen, blank frames), filter toggles and
  * search typing (the matcher reads every card's words too: excerpt and
- * author). Prints JSON. No dependencies: Node's own WebSocket.
+ * author), then a hard refresh: how soon the cards are back from this
+ * browser's IndexedDB copy (docs/scale-20k.md) and what that load costs.
+ * Prints JSON. No dependencies: Node's own WebSocket.
  *
  *   node scripts/bench-grid.mjs http://localhost:4173/everything?view=grid [label]
  *   node scripts/bench-grid.mjs "http://localhost:4173/everything?view=timeline" [label]
@@ -24,6 +26,7 @@
  * (SHIFTS=reload: after a second, warm load). DENSITY=cozy|compact|dense
  * sets this device's density first (docs/decks.md → Density; a desktop's
  * default is compact); Dense is the List, sampled the same way.
+ * HYDRATE=0 skips the hard refresh.
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -67,6 +70,12 @@ await send('Page.enable');
 await send('Runtime.enable');
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   ${process.env.DENSITY ? `try { localStorage.setItem('memex.density', ${JSON.stringify(process.env.DENSITY)}) } catch {}` : ''}
+  window.__firstCardAt = null; window.__countAt = null;
+  new MutationObserver((_, mo) => {
+    if (window.__firstCardAt === null && document.querySelector('[data-item-key]')) window.__firstCardAt = Math.round(performance.now());
+    if (window.__countAt === null && document.querySelector('.mc-ev-count strong, .mc-ev-count-inline strong:not(.mc-ev-loaded)')) window.__countAt = Math.round(performance.now());
+    if (window.__firstCardAt !== null && window.__countAt !== null) mo.disconnect();
+  }).observe(document, { childList: true, subtree: true });
   window.__lt = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__lt.push(Math.round(e.duration)))).observe({ type: 'longtask', buffered: true });
   window.__cls = 0; window.__shifts = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) { window.__cls += e.value; window.__shifts.push({ t: Math.round(e.startTime), v: +e.value.toFixed(4), src: e.sources.map((s) => { const n = s.node; return [n ? (n.className || n.nodeName).toString().slice(0, 60) : '?', Math.round(s.previousRect.y), Math.round(s.currentRect.y), Math.round(s.previousRect.height), Math.round(s.currentRect.height)]; }) }); } })).observe({ type: 'layout-shift', buffered: true });
 ` });
@@ -81,15 +90,19 @@ if (process.env.SHIFTS) {
   chrome.kill();
   process.exit(0);
 }
-results.load = await evaluate(`(async () => {
+const LOAD = `(async () => {
   const lts = window.__lt;
   const lcp = performance.getEntriesByType('largest-contentful-paint').map((e) => Math.round(e.startTime)).pop();
+  const mark = (name) => { const m = performance.getEntriesByName(name).pop(); return m ? { at: Math.round(m.startTime), ...m.detail } : null; };
   return { longTasks: lts.length, longestTask: Math.max(0, ...lts), totalBlockingMs: lts.reduce((s, d) => s + Math.max(0, d - 50), 0), lcp, cls: +window.__cls.toFixed(4),
+    firstCardAt: window.__firstCardAt, countAt: window.__countAt,
+    cacheRestored: mark('hypergarden:cache-restored'), linksSynced: mark('hypergarden:links-synced'),
     domNodes: document.querySelectorAll('*').length, mountedCards: document.querySelectorAll('[data-item-key]').length,
     // Cards that say what was saved (docs/link-content.md): posts with their words, pages with the first of their text
     cardsWithWords: document.querySelectorAll('[data-item-key] .mc-post-text, [data-item-key] .mc-card-says, .memex-row.is-post, [data-item-key] .memex-row-excerpt').length,
     layout: ['grid', 'list', 'table', 'timeline'].find((v) => document.querySelector('.mc-ev-page')?.classList.contains('is-' + v)), count: document.querySelector('.mc-ev-count')?.textContent ?? null };
-})()`);
+})()`;
+results.load = await evaluate(LOAD);
 
 // 2. Scrolling: frames, drops, long tasks, visible shifts (cards moving against the rest), blank frames
 const scrollBench = (step, ms) => evaluate(`(async () => {
@@ -160,6 +173,18 @@ for (const ch of 'kitchen') {
 }
 await sleep(1200);
 results.search = await evaluate(`(() => ({ slowEvents: window.__ev, worstEventMs: Math.max(0, ...window.__ev.map((e) => e[1])), longTasks: window.__lt.slice(), value: ${SEARCH}.value, count: document.querySelector('.mc-ev-count, .mc-ev-count-inline')?.textContent ?? null, cards: document.querySelectorAll('[data-item-key]').length }))()`);
+
+// 5. A hard refresh (no HTTP cache): the cards come back from this browser's IndexedDB copy
+if (process.env.HYDRATE !== '0') {
+  await evaluate(`${SEARCH}.blur()`);
+  await sleep(2500); // the copy is written a moment after the last change (localCache.ts)
+  // The address as first opened (the search typed above is in the URL now), nothing from the HTTP cache
+  await send('Network.enable');
+  await send('Network.setCacheDisabled', { cacheDisabled: true });
+  await send('Page.navigate', { url });
+  await sleep(6000);
+  results.hardRefresh = await evaluate(LOAD);
+}
 
 console.log(JSON.stringify(results, null, 1));
 ws.close();

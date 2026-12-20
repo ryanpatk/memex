@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-19 · Scale to 20,000+ links
+
+*Default* (an agent's choices, the owner can reverse them); built on `feat/scale-20k`, not merged or deployed. The migration is additive and not applied. Detail and numbers: [`docs/scale-20k.md`](scale-20k.md).
+
+- **The device keeps a copy in IndexedDB**, per account, one row per link, instead of React Query's localStorage blob, which stopped saving at about 3,500 links. A cache, never the truth: any failure reads from the network.
+- **Only what changed, after the first time.** A delta reads links whose `changed_at` is since the watermark (less 60 s) and tombstones from a new `link_deletions` table filled by an `AFTER DELETE` trigger. `changed_at` is a new column the server sets on every insert and update; `updated_at` can't serve, because a resync's `savedAt` dates it years back (or minutes ahead). A full read when there is no copy, no tombstone table, the last full read is over 72 hours old, or the merged count disagrees with the server's.
+- **A full read is five pages at a time** with an explicit column list (no unused `projects` join).
+- **The grid does one relayout a frame** and never `flushSync`; per-card estimates and URL parsing are memoized.
+- **Choices the owner can reverse:** the 72-hour full read; signing out forgets the device's copy; five pages at a time; the explicit column list (a new `links` column must be added to it); the 600 ms quiet period before a delta shows the hairline; tombstones are never pruned.
+
 ## 2026-12-18 · Extension sync: X bookmarks, Pinterest pins, YouTube likes
 
 Built on `feat/extension-sync`, not merged or deployed; no migration. Spec: [`docs/extension-sync.md`](extension-sync.md).

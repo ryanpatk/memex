@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { repository } from '../data/repository';
+import { ITEM_COUNTS_KEY } from '../data/cacheKeys';
 import { useAllLinks } from './useLinks';
 import { useAllNotes } from './useNotes';
 import { useAllSelfMessages } from './useSelfMessages';
 import { useAllTasks } from './useTasks';
 import { patchCounts } from '../utils/patchCounts';
 
-export const itemCountKeys = { all: ['item-counts'] as const };
+export const itemCountKeys = { all: ITEM_COUNTS_KEY };
 
 /**
  * Exact item counts, for the Cards hero's total (core stream/cardsCount.ts).

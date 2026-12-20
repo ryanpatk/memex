@@ -71,6 +71,52 @@
   border-radius: 6px;
   vertical-align: middle;
 }
+/* A first load counting up (“Loading 6,000 of 23,694…”): the number so far
+   holds the total's width, so nothing beside it moves while it climbs */
+.mc-ev-loaded {
+  display: inline-block;
+  text-align: right;
+}
+
+/* ---------- The read, as one hairline (EverythingBar LoadLine) ----------
+   Royal blue along the head's lower edge, over the head's own hairline: it
+   fills as a first load's pages arrive; a sync behind the cards is a short
+   segment drifting along it. Drawn with transforms only, outside the flow. */
+.mc-ev-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.mc-ev-page.has-builder:not(.is-timeline) .mc-ev-progress {
+  right: calc(var(--mc-builder-w) + var(--mc-builder-gap) + var(--mc-page-x));
+}
+.mc-ev-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--sc-blue-line, var(--mc-pri));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--mc-m-write) var(--mc-ease);
+}
+.mc-ev-progress.is-indeterminate .mc-ev-progress-fill {
+  width: 24%;
+  transform: translateX(-100%);
+  transition: none;
+  animation: mc-ev-progress-drift 1.6s var(--mc-ease-sheet) infinite;
+}
+@keyframes mc-ev-progress-drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(420%);
+  }
+}
 .mc-ev-tools {
   display: flex;
   align-items: center;
@@ -212,7 +258,8 @@
   padding-bottom: 0;
 }
 .mc-ev-page.is-timeline .mc-ev-head {
-  position: static;
+  /* In the flow here; relative only to hold the read's hairline */
+  position: relative;
   flex: none;
 }
 .mc-ev-page.is-timeline .memex-stream-body.mc-stream {
@@ -389,7 +436,8 @@
 
 @media (max-width: 760px) {
   .mc-ev-head {
-    position: static;
+    /* Relative only to hold the read's hairline (no offset, no stacking) */
+    position: relative;
     margin: -12px -16px 0;
     padding: 8px 16px 8px;
   }
@@ -516,5 +564,15 @@
   }
   .mc-ev-facet {
     transition: none;
+  }
+  /* The line steps instead of gliding; a sync is a still, quieter full line */
+  .mc-ev-progress-fill {
+    transition: none;
+  }
+  .mc-ev-progress.is-indeterminate .mc-ev-progress-fill {
+    width: 100%;
+    transform: none;
+    opacity: 0.45;
+    animation: none;
   }
 }

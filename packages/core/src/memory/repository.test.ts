@@ -131,3 +131,73 @@ describe('memory repository: creates with a client-chosen id', () => {
     expect((await repo.notes.getAll()).filter((n) => n.id === note.id)).toHaveLength(1);
   });
 });
+
+describe('memory repository: reading links at scale', () => {
+  it('reads some links by id, leaving out ids it doesn’t have', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const all = await repo.links.getAll();
+    const picked = await repo.links.getByIds([all[0].id, all[2].id, 'not-a-link']);
+    expect(picked.map((l) => l.id).sort()).toEqual([all[0].id, all[2].id].sort());
+  });
+
+  it('reports one progress step for a whole read', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const seen: unknown[] = [];
+    const all = await repo.links.getAll({ onProgress: (progress) => seen.push(progress) });
+    expect(seen).toEqual([{ loaded: all.length, total: all.length }]);
+  });
+
+  it('gives a delta: links changed since, deletions as tombstones, and the newest time seen', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const all = await repo.links.getAll();
+    const since = new Date(Date.now() - 1000).toISOString();
+    const before = await repo.links.getDelta(new Date(Date.now() + 60_000).toISOString());
+    expect(before).toEqual({ supported: true, upserts: [], deletedIds: [], watermark: null });
+
+    await repo.links.update(all[1].id, { title: '[test] renamed' });
+    await repo.links.delete(all[2].id);
+    await repo.links.delete('not-a-link');
+    const delta = await repo.links.getDelta(since);
+    if (!delta.supported) throw new Error('memory deltas are always supported');
+    expect(delta.upserts.map((l) => l.id)).toContain(all[1].id);
+    expect(delta.upserts.find((l) => l.id === all[1].id)?.title).toBe('[test] renamed');
+    expect(delta.deletedIds).toEqual([all[2].id]);
+    expect(delta.watermark).not.toBeNull();
+    expect(Date.parse(delta.watermark as string)).toBeGreaterThanOrEqual(Date.parse(since));
+  });
+
+  it('orders links newest first, then by id, like the server', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const all = await repo.links.getAll();
+    for (let i = 1; i < all.length; i += 1) {
+      const a = Date.parse(all[i - 1].created_at);
+      const b = Date.parse(all[i].created_at);
+      expect(a > b || (a === b && all[i - 1].id < all[i].id)).toBe(true);
+    }
+  });
+});
+
+describe('memory repository: tags on links', () => {
+  it('shows a link’s tags as last set, even when one is swapped for another', async () => {
+    const repo = createMemoryRepository(createDemoData());
+    const [link] = await repo.links.getAll();
+    const first = await repo.tags.create({ name: '[test] one', color: '#0135e1' });
+    const second = await repo.tags.create({ name: '[test] two', color: '#7d9bff' });
+    await repo.links.setTags(link.id, [first.id]);
+    const tagNames = async () => (await repo.links.getAll()).find((l) => l.id === link.id)?.link_tags?.map((lt) => lt.tag?.name);
+    expect(await tagNames()).toEqual(['[test] one']);
+    await repo.links.setTags(link.id, [second.id]);
+    expect(await tagNames()).toEqual(['[test] two']);
+    await repo.tags.delete(second.id);
+    expect(await tagNames()).toEqual([]);
+  });
+});
+
+describe('memory repository: a slow first read', () => {
+  it('reads links in pages with progress when asked, like a slow network', async () => {
+    const repo = createMemoryRepository(createDemoData(), { linkPageDelayMs: 1 });
+    const seen: { loaded: number; total: number | null }[] = [];
+    const all = await repo.links.getAll({ onProgress: (progress) => seen.push(progress) });
+    expect(seen.at(-1)).toEqual({ loaded: all.length, total: all.length });
+  });
+});

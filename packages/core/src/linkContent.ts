@@ -124,9 +124,35 @@ export const capExcerpt = (raw: unknown, max: number, atWord = false): string =>
 
 const X_HOSTS = new Set(['x.com', 'twitter.com', 'mobile.twitter.com', 'mobile.x.com']);
 
-/** An X post's address in parts; null for anything else. `handle` is null for `/i/web/status/<id>`. */
-export const xPostRef = (rawUrl: string | null | undefined): { handle: string | null; id: string } | null => {
-  if (!rawUrl) return null;
+/*
+ * The grid asks these for every card on every layout (20,000+ at scale), so
+ * each answers from a plain string test when it can and remembers the rest:
+ * `new URL(…)` costs microseconds, and thousands of them per frame drop frames.
+ */
+
+/** A bounded string → answer memo (oldest out first). The answer depends on the string alone. */
+export const memoByString = <T>(limit: number, compute: (value: string) => T) => {
+  const cache = new Map<string, T>();
+  return (value: string): T => {
+    const hit = cache.get(value);
+    if (hit !== undefined || cache.has(value)) return hit as T;
+    const answer = compute(value);
+    if (cache.size >= limit) cache.delete(cache.keys().next().value as string);
+    cache.set(value, answer);
+    return answer;
+  };
+};
+const MEMO_LIMIT = 50_000;
+
+/**
+ * No X host can be in a string without one of these: the parser could only
+ * find one through `%` escapes, non-ASCII look-alikes, or the tabs and line
+ * breaks it drops (anything outside printable ASCII).
+ */
+const MAYBE_X_HOST = /x\.com|twitter\.com|%|[^ -~]/i;
+
+const parseXPostRef = (rawUrl: string): { handle: string | null; id: string } | null => {
+  if (!MAYBE_X_HOST.test(rawUrl)) return null;
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -137,20 +163,23 @@ export const xPostRef = (rawUrl: string | null | undefined): { handle: string | 
   const parts = url.pathname.split('/').filter(Boolean);
   if (parts[0] === 'i') {
     const id = parts[1] === 'web' && parts[2] === 'status' ? parts[3] : parts[1] === 'status' ? parts[2] : undefined;
-    return id && /^\d{1,20}$/.test(id) ? { handle: null, id } : null;
+    return id && /^\d{1,20}$/.test(id) ? Object.freeze({ handle: null, id }) : null;
   }
   if (parts.length < 3 || (parts[1] !== 'status' && parts[1] !== 'statuses')) return null;
   const handle = normalizeHandle(parts[0]);
-  return handle && /^\d{1,20}$/.test(parts[2]) ? { handle, id: parts[2] } : null;
+  return handle && /^\d{1,20}$/.test(parts[2]) ? Object.freeze({ handle, id: parts[2] }) : null;
 };
+const xPostRefOf = memoByString(MEMO_LIMIT, parseXPostRef);
 
-/**
- * A profile picture on X's image host (any size: `_normal`, `_bigger`,
- * `_400x400`, none). On a post with no photo, X's `og:image` is this, so it
- * must never be a card's picture.
- */
-export const isAvatarUrl = (rawUrl: string | null | undefined): boolean => {
-  if (!rawUrl) return false;
+/** An X post's address in parts; null for anything else. `handle` is null for `/i/web/status/<id>`. (Shared, frozen answers.) */
+export const xPostRef = (rawUrl: string | null | undefined): { handle: string | null; id: string } | null =>
+  rawUrl ? xPostRefOf(rawUrl) : null;
+
+/** Only a string naming X's image host (or hiding a host behind escapes) can be an avatar. */
+const MAYBE_TWIMG = /twimg|%|[^ -~]/i;
+
+const parseAvatarUrl = (rawUrl: string): boolean => {
+  if (!MAYBE_TWIMG.test(rawUrl)) return false;
   try {
     const url = new URL(rawUrl);
     return url.hostname.toLowerCase() === 'pbs.twimg.com' && /^\/(profile_images|default_profile_images)\//.test(url.pathname);
@@ -158,6 +187,14 @@ export const isAvatarUrl = (rawUrl: string | null | undefined): boolean => {
     return false;
   }
 };
+const isAvatarUrlOf = memoByString(MEMO_LIMIT, parseAvatarUrl);
+
+/**
+ * A profile picture on X's image host (any size: `_normal`, `_bigger`,
+ * `_400x400`, none). On a post with no photo, X's `og:image` is this, so it
+ * must never be a card's picture.
+ */
+export const isAvatarUrl = (rawUrl: string | null | undefined): boolean => (rawUrl ? isAvatarUrlOf(rawUrl) : false);
 
 /** The 400 px form of an avatar that came as `_normal`, `_bigger` or `_mini`. */
 export const upgradeAvatarUrl = (url: string): string => (isAvatarUrl(url) ? url.replace(/_(normal|bigger|mini)(\.[a-z0-9]+)?$/i, '_400x400$2') : url);
@@ -355,12 +392,25 @@ export const linkContentMeta = (link: { content_meta?: unknown }): LinkContentMe
   return parsed;
 };
 
+/*
+ * Per row: a row is never changed in place (a change makes a new object), so
+ * an answer kept against the row object stays right, and goes when the row
+ * does. The grid asks these for every card on every layout.
+ */
+const isPostMemo = new WeakMap<object, boolean>();
+const cardTextMemo = new WeakMap<object, string>();
+
 /** An X post: read as one, saved from X, or an X status address. */
 export const isXPost = (link: Pick<CardLink, 'url' | 'source' | 'content_meta'>): boolean => {
+  const known = isPostMemo.get(link);
+  if (known !== undefined) return known;
   const kind = linkContentMeta(link)?.kind;
-  if (kind === 'x-post') return true;
-  if (xPostRef(link.url)) return true;
-  return (link.source === 'x' || link.source === 'x:bookmark') && kind !== 'page' && /(^|\.)(x|twitter)\.com$/.test(getHostname(link.url));
+  const answer =
+    kind === 'x-post' ||
+    Boolean(xPostRef(link.url)) ||
+    ((link.source === 'x' || link.source === 'x:bookmark') && kind !== 'page' && /(^|\.)(x|twitter)\.com$/.test(getHostname(link.url)));
+  isPostMemo.set(link, answer);
+  return answer;
 };
 
 /**
@@ -369,10 +419,12 @@ export const isXPost = (link: Pick<CardLink, 'url' | 'source' | 'content_meta'>)
  * to plain text at read time so older stored rows render cleanly immediately.
  */
 export const cardText = (link: CardLink): string => {
+  const known = cardTextMemo.get(link);
+  if (known !== undefined) return known;
   const excerpt = link.excerpt?.trim();
-  if (excerpt) return decodeHtmlEntities(excerpt);
-  if (isXPost(link)) return decodeHtmlEntities(link.description?.trim() ?? '');
-  return '';
+  const answer = excerpt ? decodeHtmlEntities(excerpt) : isXPost(link) ? decodeHtmlEntities(link.description?.trim() ?? '') : '';
+  cardTextMemo.set(link, answer);
+  return answer;
 };
 
 /** A link's description, decoded to plain text for display and search. */
@@ -390,7 +442,7 @@ export const cardAuthor = (link: CardLink): ContentAuthor | null => {
 /** The author's handle, lower case, for `from:`. */
 export const authorHandle = (link: CardLink): string | null => cardAuthor(link)?.handle?.toLowerCase() ?? null;
 
-/** The card's picture: the preview image, unless that is somebody's avatar. */
+/** The card's picture: the preview image, unless that is somebody's avatar. (isAvatarUrl remembers each URL.) */
 export const cardPicture = (link: Pick<CardLink, 'preview_image_url'>): string | null =>
   link.preview_image_url && !isAvatarUrl(link.preview_image_url) ? link.preview_image_url : null;
 

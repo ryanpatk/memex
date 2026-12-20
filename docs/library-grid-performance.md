@@ -17,7 +17,7 @@ Not causes: scroll listeners (there were none on the grid), date or URL parsing 
 ## How it works now
 
 - **Virtualized masonry** (`MasonryLayout`, geometry in `src/utils/masonry.ts`). Every card gets a position from its measured height, or an estimate until measured. Only cards within a window around the viewport are mounted: 1 screen behind and 1.5 ahead in the direction of travel, with 800/1,400px floors for short phone screens. A layout pass over 2,400 cards is plain arithmetic (well under a millisecond), so nothing off screen touches the DOM. The scroll handler is passive and re-renders at most every quarter screen.
-- **Measured heights** come from one `ResizeObserver` (border-box sizes, no forced layout), applied with `flushSync` so a resized card never overlaps its neighbours for a frame. They're kept per session (`sessionStorage`), so returning from a note, Back/Forward or a reload lands on real sizes. Each height is tied to a size token (content version, picture ratio, caption mode), and a stale one falls back to the estimate.
+- **Measured heights** come from one `ResizeObserver` (border-box sizes, no forced layout). Since 2026-12-19 a measurement marks only its own card dirty (one within 0.5px of the drawn height is skipped) and one `requestAnimationFrame` re-lays out once per frame; the old `flushSync` per measurement caused re-render storms at 20,000 cards ([`scale-20k.md`](scale-20k.md)). They're kept per session (`sessionStorage`), so returning from a note, Back/Forward or a reload lands on real sizes. Each height is tied to a size token (content version, picture ratio, caption mode), and a stale one falls back to the estimate.
 - **Estimates** (`src/utils/cardEstimates.ts`) follow the card anatomy: title lines and excerpt lines from text length, or picture height from the aspect ratio. Text cards land within a line.
 - **Pictures reserve their box before they load** (`src/utils/imageRatios.ts`, `hooks/useImageRatio.ts`, `hooks/useShownRatio.ts`):
   - the aspect ratio is remembered in `localStorage` once seen, and guessed by source before that (YouTube 16:9, Pinterest 1.4, most others the 1.91:1 og:image);
@@ -54,6 +54,8 @@ The remaining first-visit CLS comes from the app shell, not the grid: the sideba
 
 **2026-11-17, Memory Cards only** (the classic look retired; same bench, `large` fixture, one run): scrolling at 3,000, 8,400 and 6,000px/s all **60fps, 0 dropped frames**, worst frame 17ms, 0 long tasks, 0 cards moving, 0 blank frames; ≤28 cards mounted; load: one 78ms task, 28ms total blocking, CLS 0.0006, 277 DOM nodes at rest; pill toggles 15–30ms to paint, worst frame 17–33ms; search keystroke worst 48ms, no long tasks. The Memory Cards grid has bigger cards (340px minimum column), so fewer are mounted than in the classic numbers above.
 
+**2026-12-19, 20,046 cards** (`large:20000`; the whole comparison is in [`scale-20k.md`](scale-20k.md) → Numbers): scrolling at 3,000, 8,400 and 6,000px/s all **60fps, 0 dropped frames** (were 16, 11 and 41–43fps), worst frame 17ms, 0 long tasks, 0 cards moving; ≤75 cards mounted; load: 3 long tasks, longest 193–197ms, 254–277ms total blocking (was 2,424–2,454ms); Loose toggles 21–52ms to paint, no long tasks; search keystroke worst 32–48ms, no long tasks.
+
 ## Measuring again
 
 ```bash
@@ -64,7 +66,13 @@ VITE_MEMEX_FIXTURES=large npm run dev
 VITE_MEMEX_FIXTURES=large npx vite build --mode bench --outDir /tmp/memex-bench
 npx vite preview --outDir /tmp/memex-bench --port 4173
 node scripts/bench-grid.mjs http://localhost:4173/everything?view=grid
+
+# 20,000 cards, and a first load's progress in slow pages (docs/scale-20k.md)
+VITE_MEMEX_FIXTURES=large:20000 npx vite build --mode bench --outDir /tmp/memex-bench
+VITE_MEMEX_FIXTURES=large:20000 VITE_MEMEX_FIXTURE_PAGE_MS=700 npm run dev
 ```
+
+The bench also measures a hard refresh (the app's IndexedDB copy read back, then a delta); `HYDRATE=0` skips it.
 
 The fixture photos live in `scripts/fixture-images/` and are served only by the dev and preview servers (`vite.config.ts`). Never point the benchmark at a signed-in production account.
 

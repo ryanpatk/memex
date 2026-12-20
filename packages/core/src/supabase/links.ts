@@ -1,16 +1,72 @@
 // Supabase adapter (see ../repository.ts). The queries are the web app's,
 // moved here unchanged from src/hooks/*.ts on 2026-11-01.
 import { getErrorMessage, isUniqueViolation, withStatus } from '../errors'
-import type { LinksRepository } from '../repository'
+import type { LinkDelta, LinkReadOptions, LinksRepository } from '../repository'
 import type { CreateLinkData, Link, LinkWithTag, UpdateLinkData } from '../types'
 import type { MemexSupabaseClient } from './client'
 import { requireUser } from './user'
 import { selectAllPages } from './paging'
+import { isMissingTable, linkSelect, missingLinkColumns } from './linkColumns'
+
+/** A page of link rows: the select string is built at run time, so supabase-js can't infer the row type. */
+type Page<Row> = PromiseLike<{ data: Row[] | null; error: unknown; count?: number | null }>
+type LinkPage = Page<LinkWithTag>
+/** A link as a delta reads it: with the server's change time (migration 20261219120000). */
+type ChangedLink = LinkWithTag & { changed_at?: string | null }
+
+/** The link alone: changed_at is the sync's business, not a field of the link. */
+const withoutChangedAt = (row: ChangedLink): LinkWithTag => {
+  const link: ChangedLink = { ...row }
+  delete link.changed_at
+  return link
+}
+
+/** Ids per `in.(…)` request: about 3.7 KB of address, well inside any proxy's limit. */
+const ID_BATCH = 100
+
+/** One row per id, the first kept (a page boundary can shift while rows are added). */
+const uniqueById = <Row extends { id: string }>(rows: Row[]): Row[] => {
+  const seen = new Set<string>()
+  const out: Row[] = []
+  for (const row of rows) {
+    if (seen.has(row.id)) continue
+    seen.add(row.id)
+    out.push(row)
+  }
+  return out.length === rows.length ? rows : out
+}
 
 
 export const createLinksRepository = (client: MemexSupabaseClient): LinksRepository => {
   /** The hidden Library project's id, per user: looked up once, not on every save. */
   const libraryIds = new Map<string, string>()
+  /** Optional columns this database turned out not to have (linkColumns.ts), for the rest of the session. */
+  const missingColumns = new Set<string>()
+  /** link_tags isn't there (a very old database): tags come from the single tag only. */
+  let linkTagsMissing = false
+  /** link_deletions isn't there yet (migration 20261219120000): no deltas this session. */
+  let tombstonesMissing = false
+
+  /**
+   * Reads link rows with the explicit select, dropping what this database
+   * doesn't have yet and trying again: an optional column it says doesn't
+   * exist, or the link_tags join.
+   */
+  const readLinks = async <T>(run: (select: string) => PromiseLike<T>): Promise<T> => {
+    for (;;) {
+      try {
+        return await run(linkSelect(missingColumns, !linkTagsMissing))
+      } catch (error: unknown) {
+        if (!linkTagsMissing && linksApi.isMissingRelationError(error, 'link_tags')) {
+          linkTagsMissing = true
+          continue
+        }
+        const gone = missingLinkColumns(error).filter((column) => !missingColumns.has(column))
+        if (gone.length === 0) throw error
+        gone.forEach((column) => missingColumns.add(column))
+      }
+    }
+  }
 
   const linksApi = {
     isMissingRelationError: (error: unknown, relation: string) => {
@@ -84,37 +140,99 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
       }
     },
 
-    getAll: async (): Promise<LinkWithTag[]> => {
-      try {
-        // Every row, past the API's row cap (paging.ts)
-        return await selectAllPages((from, to, withCount) =>
-          client
-            .from('links')
-            .select(`
-            *,
-            tag:tags(*),
-            link_tags:link_tags(tag:tags(*)),
-            project:projects(id, name)
-          `, withCount ? { count: 'exact' } : undefined)
-            .order('created_at', { ascending: false }).order('id')
-            .range(from, to),
-        )
-      } catch (error: unknown) {
-        if (linksApi.isMissingRelationError(error, 'link_tags')) {
-          // Every row, past the API's row cap (paging.ts)
-          return await selectAllPages((from, to, withCount) =>
+    getAll: async (options: LinkReadOptions = {}): Promise<LinkWithTag[]> =>
+      // Every row, past the API's row cap, pages in parallel (paging.ts)
+      uniqueById(
+        await readLinks((select) =>
+          selectAllPages<LinkWithTag>(
+            (from, to, withCount) =>
+              client
+                .from('links')
+                .select(select, withCount ? { count: 'exact' } : undefined)
+                .order('created_at', { ascending: false })
+                .order('id')
+                .range(from, to) as unknown as LinkPage,
+            { onProgress: options.onProgress },
+          ),
+        ),
+      ),
+
+    getByIds: async (ids: readonly string[]): Promise<LinkWithTag[]> => {
+      const wanted = [...new Set(ids)].filter(Boolean)
+      if (wanted.length === 0) return []
+      const batches: string[][] = []
+      for (let i = 0; i < wanted.length; i += ID_BATCH) batches.push(wanted.slice(i, i + ID_BATCH))
+      const answers = await Promise.all(
+        batches.map((batch) =>
+          readLinks(async (select) => {
+            const { data, error, status } = await client.from('links').select(select).in('id', batch)
+            if (error) throw withStatus(error, status)
+            return (data ?? []) as unknown as LinkWithTag[]
+          }),
+        ),
+      )
+      return answers.flat()
+    },
+
+    getDelta: async (since: string, options: LinkReadOptions = {}): Promise<LinkDelta> => {
+      if (tombstonesMissing) return { supported: false, reason: 'no-tombstones' }
+      // By changed_at, the server's own time (migration 20261219120000), never
+      // updated_at: a capture with savedAt inserts rows whose updated_at is
+      // years back (or minutes ahead), which a delta by updated_at would miss
+      const changed = readLinks((select) =>
+        selectAllPages<ChangedLink>(
+          (from, to, withCount) =>
             client
               .from('links')
-              .select(`
-              *,
-              tag:tags(*),
-              project:projects(id, name)
-            `, withCount ? { count: 'exact' } : undefined)
-              .order('created_at', { ascending: false }).order('id')
-              .range(from, to),
-          )
-        }
+              .select(`${select}, changed_at`, withCount ? { count: 'exact' } : undefined)
+              .gte('changed_at', since)
+              .order('changed_at', { ascending: false })
+              .order('id')
+              .range(from, to) as unknown as Page<ChangedLink>,
+          { onProgress: options.onProgress },
+        ),
+      ).catch((error: unknown) => {
+        // link_deletions without changed_at can't happen with one migration; if it does, read everything
+        if (/changed_at/.test(getErrorMessage(error)) && /does not exist|could not find/i.test(getErrorMessage(error))) return null
         throw error
+      })
+      const deleted = selectAllPages<{ link_id: string; deleted_at: string }>((from, to, withCount) =>
+        client
+          .from('link_deletions')
+          .select('link_id, deleted_at', withCount ? { count: 'exact' } : undefined)
+          .gte('deleted_at', since)
+          .order('deleted_at', { ascending: false })
+          .order('id')
+          .range(from, to),
+      ).then(
+        (rows) => rows,
+        (error: unknown) => {
+          if (isMissingTable(error, 'link_deletions')) return null
+          throw error
+        },
+      )
+      const [upserts, tombstones] = await Promise.all([changed, deleted])
+      if (tombstones === null || upserts === null) {
+        // Until migration 20261219120000 is applied: the caller reads everything
+        tombstonesMissing = true
+        return { supported: false, reason: 'no-tombstones' }
+      }
+      let watermark: string | null = null
+      let newest = -Infinity
+      const consider = (at: string | null | undefined) => {
+        const ms = at ? Date.parse(at) : NaN
+        if (ms > newest) {
+          newest = ms
+          watermark = at as string
+        }
+      }
+      upserts.forEach((row) => consider(row.changed_at))
+      tombstones.forEach((row) => consider(row.deleted_at))
+      return {
+        supported: true,
+        upserts: uniqueById(upserts).map(withoutChangedAt),
+        deletedIds: [...new Set(tombstones.map((row) => row.link_id))],
+        watermark,
       }
     },
 
@@ -156,39 +274,12 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
       }
     },
 
-    getById: async (id: string): Promise<LinkWithTag | null> => {
-      try {
-        const { data, error, status } = await client
-          .from('links')
-          .select(`
-            *,
-            tag:tags(*),
-            link_tags:link_tags(tag:tags(*)),
-            project:projects(id, name)
-          `)
-          .eq('id', id)
-          .single()
-
+    getById: async (id: string): Promise<LinkWithTag | null> =>
+      readLinks(async (select) => {
+        const { data, error, status } = await client.from('links').select(select).eq('id', id).maybeSingle()
         if (error) throw withStatus(error, status)
-        return data
-      } catch (error: unknown) {
-        if (linksApi.isMissingRelationError(error, 'link_tags')) {
-          const { data, error: fallbackError } = await client
-            .from('links')
-            .select(`
-              *,
-              tag:tags(*),
-              project:projects(id, name)
-            `)
-            .eq('id', id)
-            .single()
-
-          if (fallbackError) throw fallbackError
-          return data
-        }
-        throw error
-      }
-    },
+        return (data ?? null) as unknown as LinkWithTag | null
+      }),
 
     // Get links by tag across all projects
     getByTag: async (tagId: string): Promise<LinkWithTag[]> => {
@@ -377,6 +468,8 @@ export const createLinksRepository = (client: MemexSupabaseClient): LinksReposit
   return {
     getAll: linksApi.getAll,
     getById: linksApi.getById,
+    getByIds: linksApi.getByIds,
+    getDelta: linksApi.getDelta,
     getByTag: linksApi.getByTag,
     getByProject: linksApi.getByProject,
     getByProjects: linksApi.getByProjects,

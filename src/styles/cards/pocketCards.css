@@ -3416,8 +3416,9 @@ html:root .mc-auth-wm .memex-wordmark {
     --mc-page-x: 12px;
     padding: 10px 12px calc(var(--mc-phone-bar) + 28px + env(safe-area-inset-bottom));
   }
+  /* Not sticky on a phone; relative only to hold the read's hairline (.mc-ev-progress) */
   html:root .mc-ev-head {
-    position: static;
+    position: relative;
     margin: -10px -12px 0;
     padding: 6px 12px 6px;
   }

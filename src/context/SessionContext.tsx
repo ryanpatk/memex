@@ -2,6 +2,14 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { AuthSession } from "@memex/core";
 import { repository } from "../data/repository";
 import { setChangesOwner } from "../data/linkSaves";
+import { localCache } from "../data/queryClient";
+
+/**
+ * Whose copy of the lists this device shows and keeps (data/localCache.ts).
+ * Called the moment a session is read, before React renders with it, so a
+ * page's first read finds that account's copy already on its way in.
+ */
+const showCopyOf = (session: AuthSession | null) => localCache.setOwner(session?.user.id ?? null);
 
 type SessionContextValue = {
   session: AuthSession | null;
@@ -33,6 +41,7 @@ export const SessionProvider = ({ children }: Props) => {
     repository.auth
       .getSession()
       .then((s) => {
+        showCopyOf(s);
         setSession(s);
         setAuthHydrated(true);
       })
@@ -43,6 +52,7 @@ export const SessionProvider = ({ children }: Props) => {
       });
 
     const unsubscribe = repository.auth.onAuthStateChange((s) => {
+      showCopyOf(s);
       setSession(s);
       setAuthHydrated(true);
     });

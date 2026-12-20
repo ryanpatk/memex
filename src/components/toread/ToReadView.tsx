@@ -200,4 +200,64 @@ const ToReadView = ({ links, allCount, searching, density, onDetails, flash, dis
   );
 };
 
+/** Rows the placeholder holds: few enough to fit any screen, so no scrollbar comes and goes. */
+const SKELETON_ROWS = 3;
+
+/**
+ * Loading: the reading list's own panel (the same section, header and row
+ * classes, so the same margins and heights) with grey rows, until the links
+ * are in. The generic rows placeholder sat 8px higher (the panel's top margin
+ * collapses through the canvas) and ran past the screen, so a scrollbar came
+ * and went when the list arrived.
+ */
+export const ToReadSkeleton = ({ density }: { density: Density }) => (
+  <section
+    className={`mc-deck hg-to-read is-loading mc-density-${density}${density !== 'cozy' ? ' is-work' : ''}`}
+    role="status"
+    aria-label="Loading your reading list…"
+  >
+    <header className="mc-deck-head" aria-hidden="true" inert>
+      <div className="mc-deck-titles">
+        <p className="mc-lab mc-shared-kicker">
+          <span className="mc-shared-count-badge" style={{ visibility: 'hidden' }}>
+            0 to read
+          </span>
+          <span>Your reading list</span>
+        </p>
+        <h2 className="mc-deck-name">To-Read</h2>
+      </div>
+      <div className="mc-deck-actions">
+        <button type="button" className="mc-btn is-primary mc-deck-open" disabled>
+          Open 0 tabs
+        </button>
+        <button type="button" className="mc-btn" disabled>
+          Copy links
+        </button>
+        <button type="button" className="mc-btn is-quiet" disabled>
+          Copy as Markdown
+        </button>
+        <ToggleGroup<Density> label="Density" value={density} options={DENSITIES.map((value) => ({ value, label: DENSITY_LABELS[value] }))} onChange={() => {}} />
+      </div>
+    </header>
+    <ol className="mc-deck-rows" aria-hidden="true">
+      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+        <li key={i} className="mc-deck-row hg-read-row">
+          <span className="mc-deck-row-link">
+            <span className="mc-deck-n">{i + 1}</span>
+            <span className="mc-deck-fav" />
+            <span className="mc-deck-text">
+              <span className="mc-deck-title">
+                <span className="mc-sk" style={{ display: 'inline-block', width: `${[46, 62, 38][i % 3]}%`, height: '0.9em', verticalAlign: 'middle' }} />
+              </span>
+              <span className="mc-deck-host">
+                <span className="mc-sk" style={{ display: 'inline-block', width: '7em', height: '0.9em', verticalAlign: 'middle' }} />
+              </span>
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  </section>
+);
+
 export default ToReadView;

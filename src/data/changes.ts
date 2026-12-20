@@ -1,6 +1,7 @@
 import { applyChanges, createChangeLog, createChangeSender, rolledBackMessage, staysOnScreen, touches, CHANGE_TABLES, type AppliedChange, type Change, type ChangeTable } from '@memex/core';
 import { repository } from './repository';
 import { queryClient } from './queryClient';
+import { CACHE_KEYS } from './cacheKeys';
 import { changeStorage, onAbandoned } from './changeStorage';
 import { onLinkSaved } from './linkSavedHook';
 import { notices } from '../utils/notices';
@@ -12,21 +13,7 @@ import { notices } from '../utils/notices';
  * lays the changes still on their way over them.
  */
 
-/** Where each table's rows are in the React Query cache. */
-export const CACHE_KEYS: Record<ChangeTable, readonly string[]> = {
-  jots: ['self-messages', 'list'],
-  links: ['links', 'list'],
-  notes: ['notes', 'list'],
-  tasks: ['tasks', 'list'],
-  spaces: ['profiles', 'list'],
-  views: ['saved-views', 'list'],
-  proposals: ['proposals', 'pending'],
-  decks: ['decks', 'list'],
-  deckLinks: ['deck-links', 'list'],
-  spaceLinks: ['profile-links', 'list', 'membership'],
-  spaceNotes: ['profile-notes', 'list', 'membership'],
-  spaceTasks: ['profile-tasks', 'list', 'membership'],
-};
+export { CACHE_KEYS } from './cacheKeys';
 
 /** It's on the server: the cached rows have it now. */
 const keepInCache = (change: AppliedChange) => {

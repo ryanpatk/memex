@@ -34,8 +34,6 @@
     "@supabase/supabase-js": "^2.49.4",
     "@tailwindcss/postcss": "^4.1.11",
     "@tailwindcss/typography": "^0.5.16",
-    "@tanstack/query-persist-client-core": "^5.91.10",
-    "@tanstack/query-sync-storage-persister": "^5.90.13",
     "@tanstack/react-query": "^5.83.0",
     "@tanstack/react-virtual": "^3.13.12",
     "autoprefixer": "^10.4.21",

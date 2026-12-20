@@ -21,6 +21,7 @@ import Menu, { type MenuEntry } from './Menu';
 import PasteButton from './PasteButton';
 import { orderFilterDecks } from '../../utils/deckBuilder';
 import Breath from '../ui/Breath';
+import type { LinkLoad } from '../../data/linkLoad';
 
 /*
  * Everything's head (docs/library-views.md → The bar): the search field is
@@ -74,10 +75,57 @@ interface EverythingBarProps {
   onToggleBuilder?: () => void;
   /** Briefly true right after a save lands: shows a springy check on +. */
   justSaved?: boolean;
+  /** The cards' read while it shows (data/linkLoad.ts): a first load's progress, or a sync running behind the cards. */
+  load?: LinkLoad | null;
 }
 
+/**
+ * A first load's count so far, as “Loading 6,000 of 23,694…”. The number
+ * so far keeps the total's width, so the words beside it hold still while
+ * it climbs.
+ */
+const LoadingCount = ({ loaded, total, short }: { loaded: number; total: number; short?: boolean }) => {
+  const of = numberFormat.format(total);
+  return (
+    <span className="mc-ev-loading">
+      {short ? null : 'Loading '}
+      <strong className="mc-ev-loaded" style={{ minWidth: `${of.length}ch` }}>
+        {numberFormat.format(Math.min(loaded, total))}
+      </strong>{' '}
+      of {of}
+      {short ? null : '…'}
+    </span>
+  );
+};
+
+/**
+ * One royal-blue hairline along the head's lower edge while the cards are
+ * read: it fills as a first load's pages come in; a sync behind the cards
+ * (or a first page still on its way) is a short calm segment instead.
+ */
+const LoadLine = ({ load }: { load: LinkLoad }) => {
+  const determinate = load.mode === 'full' && load.total !== null && load.total > 0;
+  const fraction = determinate ? Math.min(1, load.loaded / (load.total as number)) : 0;
+  return (
+    <div
+      className={`mc-ev-progress${determinate ? '' : ' is-indeterminate'}`}
+      role="progressbar"
+      aria-label={load.phase === 'loading' ? 'Loading your cards' : 'Bringing your cards up to date'}
+      aria-valuemin={determinate ? 0 : undefined}
+      aria-valuemax={determinate ? (load.total as number) : undefined}
+      aria-valuenow={determinate ? Math.min(load.loaded, load.total as number) : undefined}
+    >
+      <span className="mc-ev-progress-fill" style={determinate ? { transform: `scaleX(${fraction})` } : undefined} />
+    </div>
+  );
+};
+
 const EverythingBar = (props: EverythingBarProps) => {
-  const { query, onQuery, count } = props;
+  const { query, onQuery, count, load } = props;
+  // A first load counts up honestly instead of showing whatever arrived first
+  const loadingCount = count === undefined && load?.phase === 'loading' && load.mode === 'full' && load.total !== null && load.loaded < load.total
+    ? { loaded: load.loaded, total: load.total }
+    : null;
   const typed = props.value.trim().length > 0;
 
   const typeEntry = (type: (typeof TYPES)[number]): MenuEntry => ({ id: type, label: typeLabel(type), checked: query.types.includes(type), onSelect: () => onQuery({ ...query, types: toggle(query.types, type) }) });
@@ -128,6 +176,7 @@ const EverythingBar = (props: EverythingBarProps) => {
   return (
     <div className="mc-ev-head">
       <Breath />
+      {load && <LoadLine load={load} />}
       <div className="mc-ev-bar">
         <form
           className={`mc-field mc-ev-field${typed ? '' : ' is-empty'}`}
@@ -192,7 +241,14 @@ const EverythingBar = (props: EverythingBarProps) => {
         </form>
         <div className="mc-ev-meta">
           <p className="mc-ev-count" aria-live="polite">
-            {count === undefined ? (
+            {loadingCount ? (
+              <>
+                <span className="mc-sr-only">Loading your cards…</span>
+                <span aria-hidden="true">
+                  <LoadingCount {...loadingCount} />
+                </span>
+              </>
+            ) : count === undefined ? (
               <span className="mc-sk mc-ev-count-sk" aria-hidden="true" />
             ) : (
               <>
@@ -224,7 +280,15 @@ const EverythingBar = (props: EverythingBarProps) => {
       <div className="mc-ev-chips" role="group" aria-label="Filters">
         {/* On a phone the count rides at the head of this row (the one beside the field is hidden there) */}
         <p className="mc-ev-count-inline" aria-hidden="true">
-          {count === undefined ? <span className="mc-sk mc-ev-count-sk" /> : <><strong>{numberFormat.format(count)}</strong> {count === 1 ? props.noun[0] : props.noun[1]}</>}
+          {loadingCount ? (
+            <LoadingCount {...loadingCount} short />
+          ) : count === undefined ? (
+            <span className="mc-sk mc-ev-count-sk" />
+          ) : (
+            <>
+              <strong>{numberFormat.format(count)}</strong> {count === 1 ? props.noun[0] : props.noun[1]}
+            </>
+          )}
         </p>
         {props.chips.map((chip) => (
           <span key={chip.id} className="mc-ev-chip" data-chip={chip.id}>

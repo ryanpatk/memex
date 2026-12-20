@@ -9,12 +9,15 @@ import {
   type FocusEvent,
   type ReactNode,
 } from 'react';
-import { flushSync } from 'react-dom';
 import {
   anchorIn,
+  boxAt,
   boxesInRange,
-  layoutMasonry,
+  EMPTY_LAYOUT,
+  itemSpan,
+  layoutFromHeights,
   masonryGeometry,
+  spanWidth,
   type MasonryEntry,
   type MasonryGeometry,
   type MasonryResult,
@@ -39,8 +42,12 @@ interface MasonryLayoutProps {
    * appears settled instead of shuffling.
    */
   isPending?: (key: string) => boolean;
-  /** Lets estimates change (an image ratio learned off-screen) re-lay out the grid. */
-  subscribeEstimates?: (onChange: () => void) => () => void;
+  /**
+   * Lets estimates change (an image ratio learned off-screen) re-lay out the
+   * grid: with the keys whose estimate changed, only those are worked out
+   * again; with none, every card is.
+   */
+  subscribeEstimates?: (onChange: (keys?: readonly string[]) => void) => () => void;
   /** Cards near (but not yet in) the render window, for warming their pictures. */
   onPrefetch?: (keys: string[]) => void;
   /**
@@ -196,9 +203,7 @@ const MasonryLayout = ({
   const [animating, setAnimating] = useState(false);
   const [settled, setSettled] = useState(!isPending);
 
-  // Latest callbacks without re-laying out when the parent re-renders
-  const estimateRef = useRef(estimateHeight);
-  estimateRef.current = estimateHeight;
+  // Latest callbacks for the observers (the layout itself re-runs when they change)
   const tokenRef = useRef(sizeToken);
   tokenRef.current = sizeToken;
   const pendingRef = useRef(isPending);
@@ -242,26 +247,86 @@ const MasonryLayout = ({
 
   /* ---------- Layout (every card, cheap: no DOM) ---------- */
 
-  const layout: MasonryResult = useMemo(
-    () =>
-      geometry.columnWidth > 0
-        ? layoutMasonry(items, geometry, (key, itemWidth) => {
-            const measured = heights.current.get(key);
-            // A mounted card's measurement is live (its observer keeps it
-            // current); a remembered one counts while its token matches
-            return measured &&
-              Math.abs(measured.width - itemWidth) < 0.5 &&
-              (nodes.current.has(key) || measured.token === (tokenRef.current?.(key) ?? ''))
-              ? measured.height
-              : estimateRef.current(key, itemWidth);
-          })
-        : { boxes: [], height: 0 },
-    // version: measured heights / estimates changed
+  // Each card's height as the layout uses it (measured, else estimated),
+  // kept between layouts: a measurement or a learned picture size works out
+  // only the cards it touched again, then one arithmetic pass places all of
+  // them. A new item set, a new width or new estimators start afresh.
+  const resolvedRef = useRef<{
+    items: readonly MasonryItem[];
+    geometry: MasonryGeometry;
+    estimate: MasonryLayoutProps['estimateHeight'];
+    token: MasonryLayoutProps['sizeToken'];
+    values: Float64Array;
+  } | null>(null);
+  /** Cards to work out again at the next layout (a measurement, a picture's size); `all`: every card. */
+  const dirtyRef = useRef<{ keys: Set<string>; all: boolean }>({ keys: new Set(), all: false });
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  /** Item index by key, for the current items (built when first needed). */
+  const indexRef = useRef<{ items: readonly MasonryItem[]; map: Map<string, number> } | null>(null);
+  const indexOf = useCallback((key: string): number | undefined => {
+    const current = itemsRef.current;
+    let entry = indexRef.current;
+    if (!entry || entry.items !== current) {
+      const map = new Map<string, number>();
+      for (let i = 0; i < current.length; i += 1) map.set(current[i].key, i);
+      entry = { items: current, map };
+      indexRef.current = entry;
+    }
+    return entry.map.get(key);
+  }, []);
+
+  const layout: MasonryResult = useMemo(() => {
+    if (geometry.columnWidth <= 0) return EMPTY_LAYOUT;
+    const heightFor = (key: string, itemWidth: number) => {
+      const measured = heights.current.get(key);
+      // A mounted card's measurement is live (its observer keeps it
+      // current); a remembered one counts while its token matches
+      return measured &&
+        Math.abs(measured.width - itemWidth) < 0.5 &&
+        (nodes.current.has(key) || measured.token === (sizeToken?.(key) ?? ''))
+        ? measured.height
+        : estimateHeight(key, itemWidth);
+    };
+    const dirty = dirtyRef.current;
+    let cache = resolvedRef.current;
+    if (
+      !cache ||
+      dirty.all ||
+      cache.items !== items ||
+      cache.geometry !== geometry ||
+      cache.estimate !== estimateHeight ||
+      cache.token !== sizeToken
+    ) {
+      const values = new Float64Array(items.length);
+      for (let i = 0; i < items.length; i += 1) values[i] = heightFor(items[i].key, spanWidth(geometry, itemSpan(items[i], geometry)));
+      cache = { items, geometry, estimate: estimateHeight, token: sizeToken, values };
+      resolvedRef.current = cache;
+    } else if (dirty.keys.size) {
+      for (const key of dirty.keys) {
+        const i = indexOf(key);
+        if (i !== undefined) cache.values[i] = heightFor(key, spanWidth(geometry, itemSpan(items[i], geometry)));
+      }
+    }
+    dirty.keys.clear();
+    dirty.all = false;
+    return layoutFromHeights(items, geometry, cache.values);
+    // version: measured heights / estimates changed (dirtyRef says which)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, geometry, version],
-  );
+  }, [items, geometry, version, estimateHeight, sizeToken, indexOf]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
+
+  /** One re-layout per frame at most, however many cards report in it. */
+  const frameRef = useRef(0);
+  const relayoutSoon = useCallback(() => {
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      setVersion((v) => v + 1);
+    });
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(frameRef.current), []);
 
   /* ---------- Viewport tracking ---------- */
 
@@ -309,7 +374,7 @@ const MasonryLayout = ({
   const lastItemsForScrollRef = useRef(items);
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller || (layout.boxes.length === 0 && items.length > 0)) return;
+    if (!scroller || (layout.y.length === 0 && items.length > 0)) return;
     if (!restoredRef.current) {
       // First layout with real geometry: come back to where this grid was left
       restoredRef.current = true;
@@ -345,14 +410,13 @@ const MasonryLayout = ({
     const scroller = scrollerRef.current;
     // Only height changes: a new item set or a resized grid lays out afresh
     if (!prev || !scroller || prev.items !== items || prev.geometry !== geometry) return;
-    if (prev.layout.boxes.length !== layout.boxes.length) return;
+    if (prev.layout.y.length !== layout.y.length) return;
     const vp = readViewport();
     if (!vp || vp.top <= 0) return;
-    const visible = boxesInRange(prev.layout.boxes, vp.top, vp.top + vp.height);
-    const anchor = anchorIn(prev.layout.boxes, visible, vp.top, vp.top + vp.height);
-    if (!anchor) return;
-    const index = prev.layout.boxes.indexOf(anchor);
-    const delta = layout.boxes[index].y - anchor.y;
+    const visible = boxesInRange(prev.layout, vp.top, vp.top + vp.height);
+    const anchor = anchorIn(prev.layout, visible, vp.top, vp.top + vp.height);
+    if (anchor === -1) return;
+    const delta = layout.y[anchor] - prev.layout.y[anchor];
     if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
   }, [geometry, items, layout, readViewport]);
 
@@ -363,6 +427,7 @@ const MasonryLayout = ({
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       let changed = false;
+      const current = layoutRef.current;
       for (const entry of entries) {
         const key = keyOfNode.current.get(entry.target);
         if (!key) continue;
@@ -379,15 +444,19 @@ const MasonryLayout = ({
           continue;
         }
         heights.current.set(key, { height, width: cellWidth, token });
+        // Drawn at this height already (a good estimate, a remembered size): nothing moves
+        const index = indexOf(key);
+        if (index !== undefined && index < current.heights.length && Math.abs(current.heights[index] - height) < 0.5) continue;
+        dirtyRef.current.keys.add(key);
         changed = true;
       }
-      // Re-place in this same frame, before paint, so a resized card never
-      // overlaps its neighbours for a frame
-      if (changed) flushSync(() => setVersion((v) => v + 1));
+      // Many cards report in one frame while scrolling: one re-layout for all
+      // of them, on the next frame (no synchronous re-render in here)
+      if (changed) relayoutSoon();
     });
     cardObserver.current = observer;
     return () => observer.disconnect();
-  }, []);
+  }, [indexOf, relayoutSoon]);
 
   const refCallbacks = useRef(new Map<string, (node: HTMLDivElement | null) => void>());
   const setNodeRef = useCallback((key: string) => {
@@ -411,22 +480,17 @@ const MasonryLayout = ({
   }, []);
 
   // Estimates that change off-screen (a picture's size learned ahead of the
-  // window) re-lay out once per frame at most
+  // window) re-lay out once per frame at most, working out only those cards
   useEffect(() => {
     if (!subscribeEstimates) return;
-    let frame = 0;
-    const unsubscribe = subscribeEstimates(() => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        setVersion((v) => v + 1);
-      });
+    return subscribeEstimates((keys) => {
+      if (keys) {
+        if (keys.length === 0) return;
+        keys.forEach((key) => dirtyRef.current.keys.add(key));
+      } else dirtyRef.current.all = true;
+      relayoutSoon();
     });
-    return () => {
-      unsubscribe();
-      cancelAnimationFrame(frame);
-    };
-  }, [subscribeEstimates]);
+  }, [relayoutSoon, subscribeEstimates]);
 
   /* ---------- Expand animation ---------- */
 
@@ -449,37 +513,37 @@ const MasonryLayout = ({
   const windowTop = viewport.top - (goingUp ? ahead : behind);
   const windowBottom = viewport.top + screen + (goingUp ? behind : ahead);
   const indices = useMemo(() => {
-    const inRange = boxesInRange(layout.boxes, windowTop, windowBottom);
+    const inRange = boxesInRange(layout, windowTop, windowBottom);
     // Keep the focused card in the DOM so keyboard focus survives scrolling
     if (focusKey) {
-      const focusIndex = layout.boxes.findIndex((box) => box.key === focusKey);
-      if (focusIndex !== -1 && !inRange.includes(focusIndex)) {
+      const focusIndex = indexOf(focusKey);
+      if (focusIndex !== undefined && focusIndex < layout.y.length && !inRange.includes(focusIndex)) {
         inRange.push(focusIndex);
         inRange.sort((a, b) => a - b);
       }
     }
     return inRange;
-  }, [focusKey, layout, windowBottom, windowTop]);
+  }, [focusKey, indexOf, layout, windowBottom, windowTop]);
 
   // Warm pictures further out, both ways, so they know their size before arriving
   useEffect(() => {
-    if (!onPrefetch || layout.boxes.length === 0) return;
+    if (!onPrefetch || layout.y.length === 0) return;
     const far = screen * PREFETCH_AHEAD;
     const near = screen * PREFETCH_AHEAD * 0.5;
-    const below = boxesInRange(layout.boxes, windowBottom, windowBottom + (goingUp ? near : far));
-    const above = boxesInRange(layout.boxes, windowTop - (goingUp ? far : near), windowTop).reverse();
+    const below = boxesInRange(layout, windowBottom, windowBottom + (goingUp ? near : far));
+    const above = boxesInRange(layout, windowTop - (goingUp ? far : near), windowTop).reverse();
     // Nearest first, the way the reader is heading first
-    const keys = (goingUp ? [...above, ...below] : [...below, ...above]).map((index) => layout.boxes[index].key);
+    const keys = (goingUp ? [...above, ...below] : [...below, ...above]).map((index) => layout.items[index].key);
     if (keys.length) onPrefetch(keys);
   }, [goingUp, layout, onPrefetch, screen, windowBottom, windowTop]);
 
   /* ---------- First screen settles before it shows ---------- */
 
   useEffect(() => {
-    if (settled || layout.boxes.length === 0) return;
+    if (settled || layout.y.length === 0) return;
     const pending = pendingRef.current;
-    const onScreen = boxesInRange(layout.boxes, Math.max(0, viewport.top), viewport.top + screen);
-    if (!pending || !onScreen.some((index) => pending(layout.boxes[index].key))) setSettled(true);
+    const onScreen = boxesInRange(layout, Math.max(0, viewport.top), viewport.top + screen);
+    if (!pending || !onScreen.some((index) => pending(layout.items[index].key))) setSettled(true);
   }, [layout, screen, settled, viewport.top]);
 
   useEffect(() => {
@@ -511,7 +575,7 @@ const MasonryLayout = ({
       onBlur={handleBlur}
     >
       {indices.map((index) => {
-        const box = layout.boxes[index];
+        const box = boxAt(layout, index);
         return (
           <div
             key={box.key}

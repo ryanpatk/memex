@@ -52,11 +52,19 @@ export interface MemoryData {
   decks?: Deck[];
   deckLinks?: DeckLink[];
   deckShares?: DeckShare[];
+  /** Deleted links' tombstones, as migration 20261219120000's trigger records them (optional: older seeds have none). */
+  linkDeletions?: { link_id: string; deleted_at: string }[];
 }
 
 export interface MemoryRepositoryOptions {
   /** Start signed out (to check the sign-in redirect). */
   signedOut?: boolean;
+  /**
+   * Read every link the way a slow network would: 1,000 rows a page, five
+   * pages at a time, this long each (ms), with progress. For seeing a first
+   * load's progress on the bar; 0 or unset answers at once.
+   */
+  linkPageDelayMs?: number;
 }
 
 /** Plain data only, so a JSON round trip is a full copy (and works in every runtime). */
@@ -69,10 +77,10 @@ const newId = () => {
 };
 const now = () => new Date().toISOString();
 
-export const createMemoryRepository = (seed: MemoryData, options: MemoryRepositoryOptions = {}): Repository => {
+export const createMemoryRepository = (seed: MemoryData, repoOptions: MemoryRepositoryOptions = {}): Repository => {
   const db: MemoryData = clone(seed);
   const userId = db.user.id;
-  let session: AuthSession | null = options.signedOut
+  let session: AuthSession | null = repoOptions.signedOut
     ? null
     : { user: db.user, access_token: 'memory', expires_at: Math.floor(Date.now() / 1000) + 86400 };
   const listeners = new Set<(session: AuthSession | null) => void>();
@@ -86,8 +94,28 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
   };
 
   const tagById = (id: string) => db.tags.find((tag) => tag.id === id);
-  const tagsFor = (pairs: [string, string][], itemId: string) =>
-    pairs.filter(([, id]) => id === itemId).map(([tagId]) => tagById(tagId)).filter((tag): tag is Tag => Boolean(tag));
+  /*
+   * Tag ids by item, built once and rebuilt after any change to a join list
+   * (`tagEdits` counts them). Looking each item up by filtering the whole
+   * list made reading 20,000 links in the large fixtures quadratic: a third
+   * of a second before anything drew.
+   */
+  let tagEdits = 0;
+  const tagIndexes = new WeakMap<[string, string][], { edits: number; byItem: Map<string, string[]> }>();
+  const tagsFor = (pairs: [string, string][], itemId: string) => {
+    let index = tagIndexes.get(pairs);
+    if (!index || index.edits !== tagEdits) {
+      const byItem = new Map<string, string[]>();
+      for (const [tagId, id] of pairs) {
+        const list = byItem.get(id);
+        if (list) list.push(tagId);
+        else byItem.set(id, [tagId]);
+      }
+      index = { edits: tagEdits, byItem };
+      tagIndexes.set(pairs, index);
+    }
+    return (index.byItem.get(itemId) ?? []).map((tagId) => tagById(tagId)).filter((tag): tag is Tag => Boolean(tag));
+  };
 
   const withLinkTags = (link: Link): LinkWithTag => ({
     ...link,
@@ -121,7 +149,9 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
     })),
   });
 
-  const byCreatedDesc = <T extends { created_at: string }>(a: T, b: T) => (a.created_at < b.created_at ? 1 : -1);
+  /** Newest first, then by id: the order the Supabase adapter reads links in. */
+  const byCreatedDesc = <T extends { created_at: string; id: string }>(a: T, b: T) =>
+    a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
   const find = <T extends { id: string }>(list: T[], id: string): T => {
     const row = list.find((entry) => entry.id === id);
@@ -141,6 +171,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
   };
 
   const setTags = (pairs: [string, string][], itemId: string, tagIds: string[]) => {
+    tagEdits += 1;
     for (let i = pairs.length - 1; i >= 0; i -= 1) if (pairs[i][1] === itemId) pairs.splice(i, 1);
     tagIds.forEach((tagId) => pairs.push([tagId, itemId]));
   };
@@ -200,8 +231,36 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
     },
 
     links: {
-      getAll: () => wait([...db.links].sort(byCreatedDesc).map(withLinkTags)),
+      getAll: async (options) => {
+        const rows = [...db.links].sort(byCreatedDesc).map(withLinkTags);
+        const delay = repoOptions.linkPageDelayMs ?? 0;
+        if (delay > 0) {
+          // Pages of 1,000, five in flight: as many waits as rounds of five
+          const pages = Math.max(1, Math.ceil(rows.length / 1000));
+          for (let page = 0; page < pages; page += 5) {
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            options?.onProgress?.({ loaded: Math.min(rows.length, (page + 5) * 1000), total: rows.length });
+          }
+        } else options?.onProgress?.({ loaded: rows.length, total: rows.length });
+        return wait(rows);
+      },
       getById: (id) => wait(db.links.find((link) => link.id === id) ? withLinkTags(find(db.links, id)) : null),
+      getByIds: (ids) => {
+        const wanted = new Set(ids);
+        return wait(db.links.filter((link) => wanted.has(link.id)).map(withLinkTags));
+      },
+      getDelta: (since, options) => {
+        // updated_at stands in for the server's changed_at: this store sets it on every write
+        const from = Date.parse(since);
+        const upserts = db.links.filter((link) => Date.parse(link.updated_at) >= from).map(withLinkTags);
+        const tombstones = (db.linkDeletions ?? []).filter((row) => Date.parse(row.deleted_at) >= from);
+        let watermark: string | null = null;
+        for (const at of [...upserts.map((link) => link.updated_at), ...tombstones.map((row) => row.deleted_at)]) {
+          if (watermark === null || Date.parse(at) > Date.parse(watermark)) watermark = at;
+        }
+        options?.onProgress?.({ loaded: upserts.length, total: upserts.length });
+        return wait({ supported: true as const, upserts, deletedIds: [...new Set(tombstones.map((row) => row.link_id))], watermark });
+      },
       getByTag: (tagId) => wait(db.links.filter((link) => link.tag_id === tagId).map(withLinkTags)),
       getByProject: () => wait([]),
       getByProjects: () => wait(db.links.map(withLinkTags)),
@@ -212,6 +271,8 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       },
       update: (id, updates) => wait(patch(db.links, id, updates)),
       delete: (id) => {
+        // What migration 20261219120000's trigger does: a deleted link leaves a tombstone
+        if (db.links.some((link) => link.id === id)) (db.linkDeletions ??= []).push({ link_id: id, deleted_at: now() });
         remove(db.links, id);
         db.spaceLinks = db.spaceLinks.filter((row) => row.link_id !== id);
         db.deckLinks = (db.deckLinks ?? []).filter((row) => row.link_id !== id);
@@ -304,6 +365,7 @@ export const createMemoryRepository = (seed: MemoryData, options: MemoryReposito
       update: (id, updates) => wait(patch(db.tags, id, updates)),
       delete: (id) => {
         remove(db.tags, id);
+        tagEdits += 1;
         [db.linkTags, db.noteTags, db.taskTags].forEach((pairs) => {
           for (let i = pairs.length - 1; i >= 0; i -= 1) if (pairs[i][0] === id) pairs.splice(i, 1);
         });

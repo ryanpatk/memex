@@ -40,6 +40,7 @@ export * from './tokens/spaceColors';
 export * from './tokens/pastelSky';
 export * from './tokens/memoryCards';
 export * from './repository';
+export * from './linkSync';
 export * from './account';
 export * from './capture';
 export * from './sync';

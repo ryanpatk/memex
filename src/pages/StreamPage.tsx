@@ -11,7 +11,7 @@ import { openAll } from '../utils/openAll';
 import SaveAsDeck from '../components/decks/SaveAsDeck';
 import DeckPicker from '../components/decks/DeckPicker';
 import DeckBuilderPanel from '../components/decks/DeckBuilderPanel';
-import ToReadView from '../components/toread/ToReadView';
+import ToReadView, { ToReadSkeleton } from '../components/toread/ToReadView';
 import { useEinkSettle } from '../utils/eink';
 import { pageTitle } from '../constants/brand';
 import { consumeBackgroundTabTip, readBuilderPreference, resolveBuilderDeck, writeBuilderDeckId, writeBuilderOpen } from '../utils/deckBuilder';
@@ -171,6 +171,7 @@ import { cue } from '../utils/sound';
 import { isPhone } from '../utils/phone';
 import { setDeviceDensity, useDeviceDensity, useWorkMode } from '../utils/density';
 import { useArriving } from '../hooks/useArriving';
+import { useShownLinkLoad } from '../data/linkLoad';
 import { loadStateOf } from '../utils/loadState';
 import { useSpaceColors } from '../hooks/useSpaceColors';
 import { useShownCount } from '../hooks/useShownCount';
@@ -239,6 +240,31 @@ const noteExcerptLength = (note: NoteWithTags) => {
   return length;
 };
 
+/*
+ * A card's estimated height and size token, kept against its row object (a
+ * change to a row makes a new object), so laying out 20,000 cards again (a
+ * picture's size learned, a filter toggled, one card saved) works out only
+ * the cards whose inputs changed. Each entry is checked against what else
+ * the answer depends on: the width and density, the picture shown and its
+ * ratio, the deck label.
+ */
+interface EstimateMemo {
+  width: number;
+  mode: number;
+  url: string | null;
+  ratio: number;
+  value: number;
+}
+const estimateMemo = new WeakMap<object, EstimateMemo>();
+interface TokenMemo {
+  prefix: string;
+  label: unknown;
+  url: string | null;
+  ratio: number | undefined;
+  value: string;
+}
+const tokenMemo = new WeakMap<object, TokenMemo>();
+
 /** The URL params a Library filter set writes (the app's names for core's FilterParams). */
 const FILTER_PARAM_NAMES = {
   type: TYPE_PARAM,
@@ -268,6 +294,8 @@ const QUERY_KEYS = Object.keys(QUERY_PARAM_NAMES) as (keyof QueryParams)[];
 const EXPLICIT_OPERATOR = /(^|\s)-?(site|type|deck|saved|in|is|source|from|space):\S/i;
 const LAST_TOKEN_OPERATOR = /(^|\s)(site|type|deck|saved|in|is|source|from|space):[^\s"]+$/i;
 const NO_LINKS: LinkWithTag[] = [];
+const NO_TABS: ViewPanelTab[] = [];
+const NO_GROUPS: { label: string; items: StreamItem[] }[] = [];
 
 /**
  * Everything (`/everything`): one searchable view of every card. The search
@@ -306,6 +334,8 @@ const StreamPage = () => {
   /** First load with nothing cached yet: the grid shows its skeleton, never the empty state. */
   const itemsPending = loadState === 'loading';
   const arriving = useArriving();
+  /** The cards' read, for the bar's count and hairline (data/linkLoad.ts). */
+  const linkLoadShown = useShownLinkLoad();
   const { refetch: refetchLinks } = linksQuery;
   const { refetch: refetchNotes } = notesQuery;
   const { refetch: refetchTasks } = tasksQuery;
@@ -1138,7 +1168,11 @@ const StreamPage = () => {
     [sort, viewParam],
   );
 
+  const [viewPanelOpen, setViewPanelOpen] = useState(false);
+  // Each saved view's count runs its filters over every card: worked out only
+  // while the View panel is open (it draws nothing when closed)
   const viewTabs = useMemo<ViewPanelTab[]>(() => {
+    if (!viewPanelOpen) return NO_TABS;
     const context = { spacesOf };
     const known = {
       spaceIds: new Set((profiles ?? []).map((p) => p.id)),
@@ -1151,7 +1185,7 @@ const StreamPage = () => {
         href: viewHref(candidate),
       }))
       .filter((tab) => !isHideableWhenEmpty(tab.view) || tab.count > 0 || tab.view.id === activeView?.id);
-  }, [activeView, allItems, libraryViews, profiles, spacesOf, tags, viewHref]);
+  }, [activeView, allItems, libraryViews, profiles, spacesOf, tags, viewHref, viewPanelOpen]);
 
   // Selection survives switching views, like any other filter change
   const handleOpenView = useCallback((target: LibraryView) => {
@@ -1497,12 +1531,14 @@ const StreamPage = () => {
 
   // Date sorts keep the Today / This week… groups (oldest first flips them);
   // any other sort is one list under its own name
+  // Only the List groups by time: no pass over every card in the other layouts
   const listGroups = useMemo(() => {
+    if (view !== 'list') return NO_GROUPS;
     const groupDate = groupDateFor(sort);
     if (!groupDate) return openItems.length ? [{ label: sortLabel(sort), items: openItems }] : [];
     const groups = groupByTime(openItems, groupDate);
     return sort.direction === 'asc' ? groups.reverse() : groups;
-  }, [openItems, sort]);
+  }, [openItems, sort, view]);
 
   /* ---------- Table ---------- */
 
@@ -1604,7 +1640,6 @@ const StreamPage = () => {
     saveNow(searchQuery);
     setSearchQuery('');
   };
-  const [viewPanelOpen, setViewPanelOpen] = useState(false);
   const viewButtonRef = useRef<HTMLButtonElement>(null);
 
   // Jots join the grid only in date order, newest first (cardsGrid.ts); a
@@ -1671,40 +1706,53 @@ const StreamPage = () => {
   );
 
   const compact = density === 'compact';
+  /** Density and phone as one number, for the estimate memo. */
+  const estimateMode = (compact ? 1 : 0) | (phone ? 2 : 0);
   const mcEstimate = useCallback(
     (key: string, width: number) => {
-      if (compact) {
-        if (key.startsWith('jot:')) return compactCardHeight(width, false, mcJotsById.get(key.slice(4))?.body.length ?? 40);
-        const item = itemsByKey.get(key);
-        if (!item) return 0;
-        if (item.type === 'task') return compactCardHeight(width, false, item.task.title.length);
-        if (item.type === 'note') return compactCardHeight(width, false, noteDisplayTitle(item.note).length);
+      const jot = key.startsWith('jot:') ? mcJotsById.get(key.slice(4)) : undefined;
+      const item = jot ? undefined : itemsByKey.get(key);
+      const row: object | undefined = jot ?? (item?.type === 'link' ? item.link : item?.type === 'task' ? item.task : item?.type === 'note' ? item.note : undefined);
+      if (!row) return key.startsWith('jot:') ? (compact ? compactCardHeight(width, false, 40) : jotCardHeight(width, 40)) : 0;
+      const url = item?.type === 'link' ? previewUrlOf(item) : null;
+      // Compact pictures are square: only whether there is one matters
+      const ratio = url && item?.type === 'link' && !compact ? layoutRatio(url, item.link.url, item.link.source) : -1;
+      const memo = estimateMemo.get(row);
+      if (memo && memo.width === width && memo.mode === estimateMode && memo.url === url && memo.ratio === ratio) return memo.value;
+      let value: number;
+      if (jot) {
+        value = compact ? compactCardHeight(width, false, jot.body.length) : jotCardHeight(width, jot.body.length);
+      } else if (item?.type === 'task') {
+        value = compact
+          ? compactCardHeight(width, false, item.task.title.length)
+          : taskCardHeight(width, item.task.title.length, Boolean(item.task.due_date));
+      } else if (item?.type === 'note') {
+        value = compact
+          ? compactCardHeight(width, false, noteDisplayTitle(item.note).length)
+          : noteCardHeight(width, noteDisplayTitle(item.note).length, Math.min(220, noteExcerptLength(item.note)));
+      } else if (item?.type === 'link') {
         const says = cardText(item.link);
-        if (says && isXPost(item.link)) {
-          return compactPostHeight(width, withoutBlankLines(says), { hasPicture: Boolean(previewUrlOf(item)), quoted: linkContentMeta(item.link)?.quoted?.text, narrow: phone });
+        const post = Boolean(says) && isXPost(item.link);
+        if (compact) {
+          value = post
+            ? compactPostHeight(width, withoutBlankLines(says), { hasPicture: Boolean(url), quoted: linkContentMeta(item.link)?.quoted?.text, narrow: phone })
+            : compactCardHeight(width, Boolean(url), getLinkTitle(item.link).length, says.length);
+        } else if (post) {
+          value = postCardHeight(width, withoutBlankLines(says), {
+            pictureRatio: url ? ratio : null,
+            quoted: linkContentMeta(item.link)?.quoted?.text,
+          });
+        } else {
+          const titleLength = getLinkTitle(item.link).length;
+          value = url ? pictureCardHeight(width, ratio, titleLength, says.length) : linkCardHeight(width, titleLength, says.length);
         }
-        return compactCardHeight(width, Boolean(previewUrlOf(item)), getLinkTitle(item.link).length, says.length);
+      } else {
+        return 0;
       }
-      if (key.startsWith('jot:')) return jotCardHeight(width, mcJotsById.get(key.slice(4))?.body.length ?? 40);
-      const item = itemsByKey.get(key);
-      if (!item) return 0;
-      if (item.type === 'task') return taskCardHeight(width, item.task.title.length, Boolean(item.task.due_date));
-      if (item.type === 'note') {
-        return noteCardHeight(width, noteDisplayTitle(item.note).length, Math.min(220, noteExcerptLength(item.note)));
-      }
-      const url = previewUrlOf(item);
-      const says = cardText(item.link);
-      if (says && isXPost(item.link)) {
-        return postCardHeight(width, withoutBlankLines(says), {
-          pictureRatio: url ? layoutRatio(url, item.link.url, item.link.source) : null,
-          quoted: linkContentMeta(item.link)?.quoted?.text,
-        });
-      }
-      const titleLength = getLinkTitle(item.link).length;
-      if (url) return pictureCardHeight(width, layoutRatio(url, item.link.url, item.link.source), titleLength, says.length);
-      return linkCardHeight(width, titleLength, says.length);
+      estimateMemo.set(row, { width, mode: estimateMode, url, ratio, value });
+      return value;
     },
-    [compact, itemsByKey, mcJotsById, phone, previewUrlOf],
+    [compact, estimateMode, itemsByKey, mcJotsById, phone, previewUrlOf],
   );
 
   // A card measured at one density is a different size at another
@@ -1718,16 +1766,57 @@ const StreamPage = () => {
       const item = itemsByKey.get(key);
       if (!item) return `${sizePrefix}mc|`;
       const label = labelFor(key);
+      const row = item.type === 'link' ? item.link : item.type === 'task' ? item.task : item.note;
+      const url = item.type === 'link' ? previewUrlOf(item) : null;
+      const ratio = url ? getShownRatio(url) ?? getImageRatio(url) : undefined;
+      const memo = tokenMemo.get(row);
+      if (memo && memo.prefix === sizePrefix && memo.label === label && memo.url === url && memo.ratio === ratio) return memo.value;
       const labelToken = `${label.name ?? ''}+${label.extra}`;
-      if (item.type === 'task') return `${sizePrefix}mc|t|${item.task.updated_at}|${labelToken}|${unsavedToken(item.task.save_state)}`;
-      if (item.type === 'note') return `${sizePrefix}mc|n|${item.note.updated_at}|${labelToken}|${unsavedToken(item.note.save_state)}`;
-      const url = previewUrlOf(item);
-      // A page's words arrive quietly (no “updated” bump): they're part of what sizes the card
-      const saysToken = `${item.link.content_status ?? ''}${item.link.excerpt?.length ?? 0}`;
-      if (!url) return `${sizePrefix}mc|l|${item.link.updated_at}|${labelToken}|${unsavedToken(item.link.save_state)}|${saysToken}`;
-      return `${sizePrefix}mc|p|${item.link.updated_at}|${getShownRatio(url) ?? getImageRatio(url) ?? '?'}|${labelToken}|${saysToken}`;
+      let value: string;
+      if (item.type === 'task') value = `${sizePrefix}mc|t|${item.task.updated_at}|${labelToken}|${unsavedToken(item.task.save_state)}`;
+      else if (item.type === 'note') value = `${sizePrefix}mc|n|${item.note.updated_at}|${labelToken}|${unsavedToken(item.note.save_state)}`;
+      else {
+        // A page's words arrive quietly (no “updated” bump): they're part of what sizes the card
+        const saysToken = `${item.link.content_status ?? ''}${item.link.excerpt?.length ?? 0}`;
+        value = url
+          ? `${sizePrefix}mc|p|${item.link.updated_at}|${ratio ?? '?'}|${labelToken}|${saysToken}`
+          : `${sizePrefix}mc|l|${item.link.updated_at}|${labelToken}|${unsavedToken(item.link.save_state)}|${saysToken}`;
+      }
+      tokenMemo.set(row, { prefix: sizePrefix, label, url, ratio, value });
+      return value;
     },
     [itemsByKey, labelFor, mcJotsById, previewUrlOf, sizePrefix],
+  );
+
+  // A picture's size learned (often ahead of the window) re-estimates only
+  // the cards showing that picture, not the whole grid
+  const gridItemsRef = useRef({ keys: mcGridKeys, itemsByKey, previewUrlOf });
+  gridItemsRef.current = { keys: mcGridKeys, itemsByKey, previewUrlOf };
+  const keysByPictureRef = useRef<{ source: typeof gridItemsRef.current; map: Map<string, string[]> } | null>(null);
+  const subscribeEstimates = useCallback(
+    (onChange: (keys?: readonly string[]) => void) =>
+      subscribeImageRatios((url) => {
+        if (!url) {
+          onChange();
+          return;
+        }
+        const source = gridItemsRef.current;
+        let entry = keysByPictureRef.current;
+        if (!entry || entry.source.keys !== source.keys || entry.source.itemsByKey !== source.itemsByKey || entry.source.previewUrlOf !== source.previewUrlOf) {
+          const map = new Map<string, string[]>();
+          for (const key of source.keys) {
+            const picture = source.previewUrlOf(source.itemsByKey.get(key));
+            if (!picture) continue;
+            const keys = map.get(picture);
+            if (keys) keys.push(key);
+            else map.set(picture, [key]);
+          }
+          entry = { source, map };
+          keysByPictureRef.current = entry;
+        }
+        onChange(entry.map.get(url) ?? []);
+      }),
+    [],
   );
 
   const toggleTaskCard = useStableCallback(handleToggleTaskDone);
@@ -1886,12 +1975,17 @@ const StreamPage = () => {
   );
   /** The selection's links in the order they're shown (any hidden by the filters after). */
   const selectedLinks = useMemo(() => {
+    if (selectedItemKeys.length === 0) return NO_LINKS;
     const chosen = new Set(selectedItemKeys);
     const shown = displayOrder.filter((key) => chosen.has(key));
     const shownSet = new Set(shown);
     return linksAmong([...shown, ...selectedItemKeys.filter((key) => !shownSet.has(key))]);
   }, [displayOrder, linksAmong, selectedItemKeys]);
-  const shownLinks = useMemo(() => linksAmong(displayOrder), [displayOrder, linksAmong]);
+  // Open all (the View panel's footer, while searching) is the only reader: no walk over every card otherwise
+  const shownLinks = useMemo(
+    () => (viewPanelOpen && searching ? linksAmong(displayOrder) : NO_LINKS),
+    [displayOrder, linksAmong, searching, viewPanelOpen],
+  );
   const openLinks = useCallback(
     (links: LinkWithTag[], name: string) => openAll(links, { name, say: flash }),
     [flash],
@@ -2309,7 +2403,7 @@ const StreamPage = () => {
           estimateHeight={mcEstimate}
           sizeToken={mcSizeToken}
           isPending={isCardPending}
-          subscribeEstimates={subscribeImageRatios}
+          subscribeEstimates={subscribeEstimates}
           onPrefetch={prefetchCards}
           scrollKey={`mc|${gridQueryKey}`}
           restoreOnKeyChange={navigationType === 'POP'}
@@ -2334,6 +2428,7 @@ const StreamPage = () => {
               {mcHeroName}
             </h1>
             <EverythingBar
+              load={linkLoadShown}
               fieldRef={fieldRef}
               value={searchQuery}
               onChange={setSearchQuery}
@@ -2454,7 +2549,7 @@ const StreamPage = () => {
               {readShown ? (
                 <div className="memex-stream-body mc-stream hg-read-canvas">
                   {loadState === 'loading' ? (
-                    <CardsSkeleton view="list" />
+                    <ToReadSkeleton density={density} />
                   ) : (
                     <ToReadView
                       links={filteredLinks}

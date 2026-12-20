@@ -13,6 +13,7 @@ import {
   isAvatarUrl,
   isXPost,
   linkCardTitle,
+  memoByString,
   normalizeHandle,
   parseContentMeta,
   postTitle,
@@ -288,5 +289,81 @@ describe('linkCardTitle', () => {
     });
     expect(linkCardTitle(preB1Page)).toBe(`Notes – What we've learned`);
     expect(scoreLink(preB1Page, ["we've", "don't"])).toBeGreaterThan(0);
+  });
+});
+
+describe('per-card answers at 20,000 cards', () => {
+  it('reads an X address the same through the fast path, the slow path and the memo', () => {
+    const forms = [
+      'https://x.com/lee_sample/status/1234567890',
+      'https://twitter.com/lee_sample/status/1234567890?s=20',
+      'https://X.COM/lee_sample/status/1234567890',
+      'https://x.com/lee_sample/status/1234567890'.replace('x.com', 'x%2Ecom'),
+      'https://example.test/x.com/lee_sample/status/1',
+      'https://example.test/a-page',
+      'not a url',
+    ];
+    for (const url of forms) expect(xPostRef(url)).toEqual(xPostRef(url));
+    expect(xPostRef('https://x.com/lee_sample/status/1234567890')).toEqual({ handle: 'lee_sample', id: '1234567890' });
+    expect(xPostRef('https://example.test/a-page')).toBeNull();
+    // The parser drops tabs and line breaks, so the fast path must not skip them
+    expect(xPostRef('https://x\t.com/lee_sample/status/12')).toEqual({ handle: 'lee_sample', id: '12' });
+    // an answer handed out twice can't be changed by whoever got it first
+    const ref = xPostRef('https://x.com/lee_sample/status/1234567890');
+    expect(Object.isFrozen(ref)).toBe(true);
+  });
+
+  it('skips parsing an address that can’t be an avatar, and still finds one that is', () => {
+    expect(isAvatarUrl('https://img.example.test/profile_images/1/a_normal.jpg')).toBe(false);
+    expect(isAvatarUrl(AVATAR)).toBe(true);
+    expect(isAvatarUrl(AVATAR)).toBe(true);
+    expect(isAvatarUrl(PHOTO)).toBe(false);
+  });
+
+  it('answers a card’s text and kind once per row object, and again for a changed row', () => {
+    const row = link('l-memo', { url: 'https://x.com/lee_sample/status/77', excerpt: '[test] first words', source: 'x' });
+    expect(cardText(row)).toBe('[test] first words');
+    expect(isXPost(row)).toBe(true);
+    const changed = { ...row, excerpt: '[test] second words' };
+    expect(cardText(changed)).toBe('[test] second words');
+    expect(cardText(row)).toBe('[test] first words');
+  });
+
+  it('keeps a bounded memo, oldest out first', () => {
+    let calls = 0;
+    const memo = memoByString(2, (value) => {
+      calls += 1;
+      return value.length;
+    });
+    memo('a');
+    memo('bb');
+    memo('a');
+    expect(calls).toBe(2);
+    memo('ccc');
+    memo('a');
+    expect(calls).toBe(4);
+  });
+
+  it('parses no URL for 20,000 ordinary links', () => {
+    // Core has no DOM types: URL is the class src/runtime.d.ts declares
+    const scope = globalThis as unknown as { URL: typeof URL };
+    const real = scope.URL;
+    let parsed = 0;
+    scope.URL = class extends real {
+      constructor(url: string, base?: string) {
+        parsed += 1;
+        super(url, base);
+      }
+    };
+    try {
+      for (let i = 0; i < 20_000; i += 1) {
+        const url = `https://example.test/articles/${i}`;
+        xPostRef(url);
+        isAvatarUrl(`https://img.example.test/${i}.jpg`);
+      }
+    } finally {
+      scope.URL = real;
+    }
+    expect(parsed).toBe(0);
   });
 });

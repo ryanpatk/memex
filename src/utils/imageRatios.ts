@@ -11,7 +11,7 @@ const STORAGE_KEY = 'memex.imageRatios.v1';
 const MAX_ENTRIES = 6000;
 
 /** FNV-1a: short, stable keys, so thousands of entries stay a few tens of KB. */
-const hashUrl = (url: string) => {
+const fnv = (url: string) => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < url.length; i += 1) {
     hash ^= url.charCodeAt(i);
@@ -20,8 +20,25 @@ const hashUrl = (url: string) => {
   return (hash >>> 0).toString(36);
 };
 
+/* The grid asks for every card's ratio when it lays out 20,000 cards, so a
+   URL's key is worked out once (a bounded memo, oldest out first). */
+const HASH_MEMO_LIMIT = 50_000;
+const hashes = new Map<string, string>();
+const hashUrl = (url: string) => {
+  let hash = hashes.get(url);
+  if (hash === undefined) {
+    hash = fnv(url);
+    if (hashes.size >= HASH_MEMO_LIMIT) hashes.delete(hashes.keys().next().value as string);
+    hashes.set(url, hash);
+  }
+  return hash;
+};
+
+/** Hears which picture's ratio changed (listeners that take no argument hear every change). */
+export type ImageRatioListener = (url: string) => void;
+
 let ratios: Map<string, number> | null = null;
-const listeners = new Set<() => void>();
+const listeners = new Set<ImageRatioListener>();
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 const load = (): Map<string, number> => {
@@ -69,10 +86,10 @@ export const setImageRatio = (url: string, width: number, height: number) => {
   map.delete(key); // re-insert so the newest entries survive trimming
   map.set(key, ratio);
   scheduleSave();
-  listeners.forEach((listener) => listener());
+  listeners.forEach((listener) => listener(url));
 };
 
-export const subscribeImageRatios = (listener: () => void) => {
+export const subscribeImageRatios = (listener: ImageRatioListener) => {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
@@ -84,12 +101,29 @@ export const subscribeImageRatios = (listener: () => void) => {
  * came from: YouTube thumbnails are 16:9, pins run tall, and most other
  * previews are 1.91:1 og:images.
  */
-export const guessImageRatio = (url: string, source?: string | null): number => {
+const guessFor = (url: string, source?: string | null): number => {
   const where = `${source ?? ''} ${url}`.toLowerCase();
   if (/youtube|youtu\.be/.test(where)) return 0.5625;
   if (/pinterest|pinimg/.test(where)) return 1.4;
   if (/(^|[\s/.])x(\.com|:|\s|$)|twitter/.test(where)) return 0.5625;
   return 0.525;
+};
+/** Guesses by source, then by link URL (a few regexes each, asked for every unmeasured card). */
+const guesses = new Map<string, Map<string, number>>();
+export const guessImageRatio = (url: string, source?: string | null): number => {
+  const sourceKey = source ?? '';
+  let bySource = guesses.get(sourceKey);
+  if (!bySource) {
+    bySource = new Map();
+    guesses.set(sourceKey, bySource);
+  }
+  let guess = bySource.get(url);
+  if (guess === undefined) {
+    guess = guessFor(url, source);
+    if (bySource.size >= HASH_MEMO_LIMIT) bySource.delete(bySource.keys().next().value as string);
+    bySource.set(url, guess);
+  }
+  return guess;
 };
 
 /* Warming pictures ahead of the grid's render window, so they report their

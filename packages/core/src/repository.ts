@@ -110,10 +110,40 @@ export interface AuthRepository {
   signOut(): Promise<AuthResult>;
 }
 
+/** How far a long read has got (supabase/paging.ts): rows in, and the total once known. */
+export interface LinkReadProgress {
+  loaded: number;
+  total: number | null;
+}
+
+export interface LinkReadOptions {
+  /** Called as pages arrive, for an honest “Loading 6,000 of 23,694…”. */
+  onProgress?: (progress: LinkReadProgress) => void;
+}
+
+/**
+ * What changed in the links since a moment (linkSync.ts). `watermark` is the
+ * newest server time seen in the answer (a row's `updated_at` or a
+ * tombstone's `deleted_at`), the next `since`; null when nothing came back.
+ * `supported: false` means this database can't say what was deleted
+ * (migration 20261219120000 not applied yet): read everything instead.
+ */
+export type LinkDelta =
+  | { supported: true; upserts: LinkWithTag[]; deletedIds: string[]; watermark: string | null }
+  | { supported: false; reason: 'no-tombstones' };
+
 export interface LinksRepository {
-  /** Every link, newest first, with tags and project. */
-  getAll(): Promise<LinkWithTag[]>;
+  /** Every link, newest first (created_at, then id), with tags. Pages in parallel past the row cap. */
+  getAll(options?: LinkReadOptions): Promise<LinkWithTag[]>;
   getById(id: string): Promise<LinkWithTag | null>;
+  /** These links (any order; missing ids are left out), for re-reading a few rows without the whole list. */
+  getByIds(ids: readonly string[]): Promise<LinkWithTag[]>;
+  /**
+   * Links changed (`changed_at >= since`: the server's time on every insert and
+   * update, never a client's updated_at) and deleted (`deleted_at >= since`)
+   * since an ISO time. Unsupported until migration 20261219120000.
+   */
+  getDelta(since: string, options?: LinkReadOptions): Promise<LinkDelta>;
   /** Links carrying the legacy single tag, in manual order. */
   getByTag(tagId: string): Promise<LinkWithTag[]>;
   /** Legacy (pre-spaces) project views, in manual order. */

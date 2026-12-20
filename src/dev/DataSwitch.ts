@@ -1,4 +1,4 @@
-import { QUERY_CACHE_KEY } from '../data/queryClient';
+import { localCache, QUERY_CACHE_KEY } from '../data/queryClient';
 import { chosenSet, DATA_SETS } from './chosenData';
 
 /*
@@ -29,7 +29,8 @@ for (const set of DATA_SETS) {
       .forEach((key) => localStorage.removeItem(key));
     const url = new URL(window.location.href);
     url.searchParams.set('data', set.id);
-    window.location.assign(url);
+    // This device's copy (IndexedDB) too, before the page goes
+    void localCache.clearAll().finally(() => window.location.assign(url));
   };
   bar.append(button);
 }
