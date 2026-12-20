@@ -58,6 +58,20 @@ export const toggleShow = (value: string | null | undefined, pane: Pane, on?: bo
   const ordered = PANES.filter((one) => next.includes(one));
   return ordered.length ? ordered.join(',') : null;
 };
+/**
+ * An address's search with one pane turned on or off and every other param
+ * left as it was, as `?…` (or '' when nothing is left). Leaving To-Read keeps
+ * Everything's words, filters, sort and layout, so you come back to the
+ * Everything you left.
+ */
+export const searchWithPane = (search: string, pane: Pane, on?: boolean): string => {
+  const params = new URLSearchParams(search);
+  const show = toggleShow(params.get(SHOW_PARAM), pane, on);
+  if (show) params.set(SHOW_PARAM, show);
+  else params.delete(SHOW_PARAM);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+};
 /** Everything showing only cards that are in a deck (the “In a deck” filter): where Decks went. */
 export const IN_A_DECK_PATH = `${EVERYTHING_PATH}?in=deck`;
 /** Everything as the reading list. */
@@ -78,7 +92,7 @@ export const UNTAGGED_PARAM = 'untagged';
 export const SOURCE_PARAM = 'source';
 /** Query param for the Library's Space filter (space ids and `unfiled`). */
 export const SPACE_PARAM = 'space';
-/** Query param for the Library sort (`<field>:<asc|desc>`; absent = recently updated). */
+/** Query param for the Library sort (`<field>:<asc|desc>`; absent = newest saved, core DEFAULT_SORT). */
 export const SORT_PARAM = 'sort';
 /** Query param that opens a note in the in-stack editor. */
 export const NOTE_PARAM = 'note';
@@ -125,3 +139,18 @@ export const SHOW_TAGS_UI = false;
  * suggestions back.
  */
 export const SHOW_FILING_SUGGESTIONS = false;
+
+/**
+ * The Saved facet (a saved-date range) is off the chip row for now (decision
+ * 2026-12-19). The `saved:` operator and `?saved=` still filter, and an
+ * active one still shows as a chip with its ✕; flip to bring the menu back.
+ */
+export const SHOW_SAVED_FACET = false;
+
+/**
+ * The Inbox is hidden for now (decision 2026-12-19): no button in the top
+ * bar, no entry in ⌘K, and nothing works out its count in the background
+ * (`useInboxSummary` reads every link, note, task and jot). `/inbox` still
+ * opens the page and `inbox_proposals` keeps its rows; flip to bring it back.
+ */
+export const SHOW_INBOX = false;

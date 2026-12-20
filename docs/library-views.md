@@ -25,7 +25,7 @@ Typed in the bar, parsed in core (`packages/core/src/query.ts`), and the same in
 
 An operator filters as soon as it is typed. It **stacks as a chip** under the bar when you press space after a `key:value`, or Enter when the text has an operator in it; Enter with plain words saves instead. Backspace in an empty field removes the last chip; each chip has its own ✕.
 
-**Facet chips** sit under the bar (they scroll sideways on a phone) and write the same address: **All types ▾** (Links, Posts, Notes, Tasks, Images, Videos), **Site ▾** (where it was saved from, and your most saved sites), **Saved ▾**, **In a deck ▾**, **Loose** (in no deck). They are worked out from what you have: site, type, source, saved date, deck. There is no tag facet. **Save as deck** (S) is at the end of the row.
+**Facet chips** sit under the bar (they scroll sideways on a phone) and write the same address: **All types ▾** (Links, Posts, Notes, Tasks, Images, Videos), **Site ▾** (where it was saved from, and your most saved sites), **Decks ▾** (In any deck, **No deck** = `in:loose`, then each deck; it stays while the Deck Builder is open, to build a deck from an old one). They are worked out from what you have: site, type, source, deck. There is no tag facet. The **Saved ▾** facet is hidden for now (`SHOW_SAVED_FACET`, 2026-12-19); `saved:`, the date words and `?saved=` still filter and show as a chip. **Save as deck** (S) is at the end of the row. Leaving To-Read keeps all of it: the Everything link drops only `show=read`.
 
 They replaced the space pill row and the View panel's Show, From and Unfiled.
 
@@ -73,7 +73,7 @@ Old addresses redirect and keep their query (`src/router/redirects.ts`): `/libra
 
 ## Choices the owner can reverse
 
-In [`decks.md`](decks.md) → “Choices the owner can reverse” and [`DECISIONS.md`](DECISIONS.md): the landing layouts, bare date words as operators, when an operator stacks, the phone's bar at the top, no selection in Timeline, jots dropping out of filtered searches, the “Unfiled” tab replaced by Loose.
+In [`decks.md`](decks.md) → “Choices the owner can reverse” and [`DECISIONS.md`](DECISIONS.md): the landing layouts, bare date words as operators, when an operator stacks, the phone's bar at the top, no selection in Timeline, jots dropping out of filtered searches, the “Unfiled” tab replaced by Loose (now No deck in the Decks menu), the default sort (Newest saved since 2026-12-19).
 
 Link content (Milestone B1, 2026-12-13):
 
@@ -106,7 +106,7 @@ Saved views sit **above the content as a row of tabs with counts**. Filters sit 
 - **Opening a tab** applies its filters. A saved view also brings back its layout and sort. Built-ins keep whatever layout you're in.
 - **A saved view's menu** (the ··· on the open tab): Rename…, Update view (saves the current layout and sort into it; offered only when they differ), Delete view (gone at once, Undo for 6 seconds, like every other delete).
 - **Filters.** The type chips (Notes · Links · Tasks) stay. New beside them: **Source** (X, Pinterest, YouTube, Web) and, in the Library, **Space** (Unfiled or any space). Empty = everything, as before. Capturing while the Space filter holds exactly one space files the new item there, the same rule the space pages follow.
-- **Sort** (a menu in the filter row, and the Table's column headers): Recently updated (the default, unchanged), Saved date, Title, Type, Source, Space. Grid and List follow it too; List keeps its Today / This week… groups for date sorts and is one plain list otherwise.
+- **Sort** (a menu in the filter row, and the Table's column headers): Newest saved (the default since 2026-12-19; it was Recently updated), Recently updated, Saved date, Title, Type, Source, Space. Grid and List follow it too; List keeps its Today / This week… groups for date sorts and is one plain list otherwise.
 - **Table.** Columns: Title (picture or favicon, or the type glyph), Type, Source, Spaces, Tags (only while tags are shown, `SHOW_TAGS_UI`), Saved, Updated. Click a header to sort, again to flip. Narrow widths drop Type, then Updated, then Source. Done tasks stay in the table, dimmed.
   - Rows behave like the List's: a link row opens its details in place (a row below), a note row opens the editor, a task's check marks it done. Selection, ⌘/Ctrl-click, Shift-click ranges, ⌘/Ctrl A, the selection bar and Undo work exactly as in the grid.
   - Keyboard: ↑/↓ (and Home/End) move between rows, Enter opens, X selects, Delete or Backspace deletes (with Undo).
@@ -114,7 +114,7 @@ Saved views sit **above the content as a row of tabs with counts**. Filters sit 
 
 ## State and storage
 
-- URL: `?type=`, `?tags=`, `?untagged=1` (unchanged), `?source=x,youtube`, `?space=unfiled,<spaceId>`, `?sort=title:asc` (absent = recently updated), `?view=table` (absent = grid; `list` as before). Every view is a deep link.
+- URL: `?type=`, `?tags=`, `?untagged=1` (unchanged), `?source=x,youtube`, `?space=unfiled,<spaceId>`, `?sort=title:asc` (absent = newest saved; Recently updated is written as `sort=updated:desc`), `?view=table` (absent = grid; `list` as before). Every view is a deep link.
 - Saved views live in Supabase table `saved_views` (migration `20261101200000_add_saved_views.sql`): `id`, `user_id`, `name`, `definition` (JSON: `{ filters, sort, layout }`), `position`, timestamps, RLS like every other table. Not localStorage, because a saved view is something you made: the walk-away guarantee needs it in the vault (`views/<id>.json`, ROADMAP §3.3) and on every device.
 - Logic (definitions, matching, the active tab, counts, suggested names, sorting, columns) is pure TS in `@memex/core` (`stream/views.ts`, `stream/sort.ts`, `stream/table.ts`) with tests. The Repository gained `views`.
 

@@ -54,7 +54,7 @@ Still never a colour edge down a side or a band along the top. Every menu, panel
 
 ## Navigation
 
-- **Desktop:** a top bar (wordmark, Everything · Decks, the gold Pinned button, Inbox with its count, account) over one scrolling column. Timeline and Tasks are in the account menu and ⌘K.
+- **Desktop:** a top bar (wordmark, Everything · Decks, the gold Pinned button, account; the Inbox is hidden for now) over one scrolling column. Timeline and Tasks are in the account menu and ⌘K.
 - **Phone:** a bottom tab bar (Everything · Decks) with + beside it.
 - **Every device opens on Everything:** a phone in Timeline, a desktop in the Compact grid, then the layout it used last.
 - **The search bar is the hero:** typing filters; Enter or + saves; operators stack as chips under it; facet chips beside them; the count and sort beside the bar ([`docs/library-views.md`](../docs/library-views.md)).

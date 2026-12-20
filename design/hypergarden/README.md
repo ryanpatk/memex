@@ -71,7 +71,7 @@ Speed **and** grace, in two beats:
 One page, Everything, on a desktop and a phone. The top bar is **Everything · To-Read**: Everything is a link home (it also clears what's shown); To-Read is a toggle (`aria-pressed`) that turns the canvas into the reading list, in the URL as `?show=read`.
 
 - **Everything / Timeline**: the canvas, with the search bar and its inline +.
-- **Decks have no tab.** A deck is seen as context right on the grid: the **In a deck** filter (a chip, `?deck=` / `?in=deck`). The **Deck Builder** opens on the right on a desktop (a tray on a phone); its **Details** (Open details on a phone) opens the deck's page, `/decks/:id`, and remembers the Everything it came from. The either/or rule holds: while the builder is open, the "In a deck" filter is not offered.
+- **Decks have no tab.** A deck is seen as context right on the grid: the **In a deck** filter (a chip, `?deck=` / `?in=deck`). The **Deck Builder** opens on the right on a desktop (a tray on a phone); its **Details** (Open details on a phone) opens the deck's page, `/decks/:id`, and remembers the Everything it came from. The filter (now **Decks**, with No deck) stays while the builder is open, to build a deck from an old one, and a drag then goes to the builder: no drop tray opens (2026-12-19; the either/or rule is gone).
 - **A deck's details** (`/decks/:id`): **← Everything** on top (Lucide ArrowLeft, with the e-ink settle) returns to the exact Everything you left (the browser's Back, so filters and scroll come back); opened cold, it goes to Everything.
 - **To-Read**: the reading list in the canvas (below).
 

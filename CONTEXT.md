@@ -57,11 +57,11 @@ A set of cards you keep together and open as tabs, and the only way to organise 
 _Avoid_: collection, folder, playlist, smart deck and manual deck (in copy: there is one kind), session (as the product word; `kind: 'session'` is reserved for decks made from a browser window), tab group (the browser's own thing)
 
 **Loose**:
-In no deck. A normal state.
+In no deck. A normal state. The interface says “No deck” (the Decks filter's choice and its chip); `in:loose` in the search.
 _Avoid_: unfiled, unsorted, orphaned
 
 **Chip**:
-One filter on Everything, shown under the search bar and removable: an operator you typed (`site:`, `type:`, `from:`, `deck:`, `-word`, `"a phrase"`, `today`) or a choice from a facet (type, including Posts; site; saved; In a deck; Loose).
+One filter on Everything, shown under the search bar and removable: an operator you typed (`site:`, `type:`, `from:`, `deck:`, `-word`, `"a phrase"`, `today`) or a choice from a facet (type, including Posts; site; Decks, whose No deck is Loose).
 _Avoid_: pill (pills were spaces), tag, token
 
 **Density**:

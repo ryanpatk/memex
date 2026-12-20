@@ -9,7 +9,7 @@ An account of about 23,700 links (mostly from the extension's resync) showed fiv
 1. **A slow first load.** Every link was read in 24 requests of 1,000 rows, one after another, each with a join nothing used (`project:projects(id, name)`).
 2. **The copy on the device stopped at about 3,500 links.** React Query's persister wrote one JSON blob to `localStorage`, whose ~5 MB quota it passed silently. A reload past that started from nothing, and every visit read everything again.
 3. **Misleading counts while loading.** The count showed whatever had arrived so far.
-4. **Filter toggles lagged** (long tasks of 115–130ms on Loose on 20,000 cards).
+4. **Filter toggles lagged** (long tasks of 115–130ms on Loose on 20,000 cards; Loose is now No deck in the Decks menu, and the bench picks it there).
 5. **Scrolling was choppy** (11–16fps going down). The grid re-estimated every card on any change, `new URL` ran in per-card helpers (`getHostname`, `cardText`, `isAvatarUrl`, the X checks), and every measured card height forced a synchronous re-render with `flushSync`, many per frame.
 
 ## How links are read now
@@ -64,6 +64,7 @@ A link saved from elsewhere (the iOS Shortcut, the share sheet, the extension) a
 - **No `new URL` in hot helpers.** `getHostname`, `getLinkTitle`, `xPostRef`, `isAvatarUrl`, `isXPost` and `cardText` are memoized (core `links.ts`, `linkContent.ts`, bounded string memos and `WeakMap`s). The X and twimg checks try a cheap regex first and parse only what might match. `hashUrl` and `guessImageRatio` in `imageRatios.ts` are memoized.
 - **Lazy panels.** The View panel's tabs and its shown-links list are built only while the panel is open; the selection's links only when something is selected; the List's day groups only in the List.
 - `groupByTime` (core `time.ts`) works out today's start once per call.
+- **No Inbox count on every page** (2026-12-19). While the Inbox is hidden (`SHOW_INBOX`), the top bar and ⌘K don't call `useInboxSummary`, which held a settled copy of every link, note, task and jot and re-rendered the top bar when any of them changed.
 
 ## The migration
 

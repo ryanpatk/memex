@@ -8,6 +8,20 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-19 · Seven tweaks to Everything: Newest saved, Decks with No deck, the builder and the filter together, Inbox and Saved hidden
+
+The owner asked for each of these (*decided*); the details are *default*. Built on `feat/scale-20k`, not merged or deployed; no migration.
+
+1. **The Decks filter stays while the Deck Builder is open.** *Supersedes* the either/or rule (2026-12-17, item 1 below). *Why:* building a new deck from the contents of old ones: narrow the grid to an old deck, then click + or drag its cards into the builder.
+2. **No drop tray while the builder is open.** A drag that starts while the builder is on screen (its panel, or its tray on a phone) opens no tray of every deck over the page; the builder is the drop target. The builder says it's on screen through the store (`deckBuilderShown`); `dropTrayLinkIds` in `utils/itemDrag.ts` keeps the tray shut. Pinning by drag waits until the builder is closed.
+3. **The default sort is Newest saved** (`DEFAULT_SORT` in core `stream/sort.ts`), not Recently updated. A sort someone chose is kept: in the address (`?sort=updated:desc` now that Recently updated isn't the default) and in saved views (they store their sort). An address with no `sort=` now opens newest saved first. The Sort menu and the View panel put Newest saved first.
+4. **Leaving To-Read keeps Everything as it was.** The Everything link drops only `show=read` and keeps the words, chips, sort and layout (`searchWithPane` in `src/constants/modules.ts`); it used to be a plain link to `/everything`, which dropped them all. The wordmark is still a plain link home.
+5. **The Loose chip is gone; No deck is in the Decks menu.** The facet is now **Decks ▾**: In any deck, No deck, then each deck. No deck is `in:loose` underneath, and its active chip reads “No deck”. `in:loose`, `?in=loose` and deck rules using it are unchanged.
+6. **The Saved facet is hidden** for now (`SHOW_SAVED_FACET = false`). `saved:`, the date words and `?saved=` still filter and still show as a chip with its ✕.
+7. **The Inbox is hidden** for now (`SHOW_INBOX = false`): no button in the top bar and no entry in ⌘K, and nothing works out its count, so `useInboxSummary` (which reads every link, note, task and jot) no longer runs on every page. `/inbox` still opens the page, and `inbox_proposals` keeps its rows.
+
+- **Choices the owner can reverse:** the facet's name, **Decks** (it was In a deck); the active chip's words, “No deck”; the order In any deck, No deck, then decks; the wordmark still resetting Everything; no Pin by drag while the builder is open; both flags.
+
 ## 2026-12-19 · Scale to 20,000+ links
 
 *Default* (an agent's choices, the owner can reverse them); built on `feat/scale-20k`, not merged or deployed. The migration is additive and not applied. Detail and numbers: [`docs/scale-20k.md`](scale-20k.md).
@@ -32,7 +46,7 @@ Built on `feat/extension-sync`, not merged or deployed; no migration. Spec: [`do
 
 The owner reviewed the Hypergarden build (“a really good foundation”) and asked for four changes. Status: *decided* (the owner asked for each; the details are *default*). Supersedes items 2 and the mark in the entry below.
 
-1. **No Decks tab or strip.** The top bar is Everything · To-Read. A deck is seen as context on the grid through the **In a deck** filter; the **Deck Builder** (right on a desktop, a tray on a phone) opens a deck's details through **Details**; a deck's page has **← Everything**. `/decks` redirects to Everything, and an old `?show=decks` is dropped from any address. The builder and the In a deck filter stay either/or. *Why:* a separate strip duplicated the builder and the filter.
+1. **No Decks tab or strip.** The top bar is Everything · To-Read. A deck is seen as context on the grid through the **In a deck** filter; the **Deck Builder** (right on a desktop, a tray on a phone) opens a deck's details through **Details**; a deck's page has **← Everything**. `/decks` redirects to Everything, and an old `?show=decks` is dropped from any address. The builder and the In a deck filter stay either/or (*superseded* 2026-12-19: the Decks filter stays while the builder is open). *Why:* a separate strip duplicated the builder and the filter.
 2. **No pictorial mark.** The pixel sprout is gone everywhere. Icons (favicon, PWA icons, apple-touch-icon, OG image) are an **HG** monogram: bold H, regular G, royal blue on e-ink paper.
 3. **The wordmark is “HyperGarden”**: Hyper bold, Garden regular, no space, royal blue (`#0135e1` light, `#7d9bff` dark, both 7.1:1). The name is written HyperGarden in titles, the manifest and meta tags.
 4. **The canvas breathes**: three soft focal points drift on slow, out-of-step loops (19 to 27s), transform and opacity only, still under reduced motion, faint enough that text on bare canvas stays AA. [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas.

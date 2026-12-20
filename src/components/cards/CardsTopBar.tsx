@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BookOpen, CheckSquare, History, Keyboard, LogOut, Settings } from 'lucide-react';
-import { EVERYTHING_PATH, INBOX_PATH, SHOW_PARAM, TASKS_PATH, TIMELINE_PATH, parseShow, toggleShow, type Pane } from '../../constants/modules';
+import { EVERYTHING_PATH, INBOX_PATH, SHOW_INBOX, SHOW_PARAM, TASKS_PATH, TIMELINE_PATH, parseShow, searchWithPane, type Pane } from '../../constants/modules';
 import { BRAND_NAME } from '../../constants/brand';
 import { useInboxSummary } from '../../hooks/useJournal';
 import { useSession } from '../../context/SessionContext';
@@ -18,25 +18,49 @@ import { useShortcutsKey } from './useShortcutsKey';
 import { useNotNow } from './journal/notNow';
 
 /**
+ * The Inbox button with its count. Its own component so that, while the Inbox
+ * is hidden (SHOW_INBOX), nothing works the count out: the summary reads every
+ * link, note, task and jot, which at 20,000 cards is real work on every page.
+ */
+const InboxButton = () => {
+  const { inbox, proposals } = useInboxSummary();
+  const { notNow } = useNotNow();
+  // Suggestions put away with “Not now” leave the count, as on the Inbox page
+  const inboxCount = proposals.length + inbox.filter((item) => !notNow.has(item.entry.id)).length;
+  return (
+    <NavLink
+      to={INBOX_PATH}
+      className={({ isActive }) => `mc-btn mc-inbox-btn${isActive ? ' is-primary' : ''}`}
+      aria-label={inboxCount > 0 ? `Inbox, ${inboxCount} waiting` : 'Inbox'}
+    >
+      Inbox
+      {inboxCount > 0 && (
+        <span className="mc-badge" aria-hidden="true">
+          {inboxCount > 99 ? '99+' : inboxCount}
+        </span>
+      )}
+    </NavLink>
+  );
+};
+
+/**
  * The top bar: the HyperGarden wordmark, the one layout's switch
  * (Everything · To-Read), the Pinned button (it opens the launcher of pinned
- * sites; PinnedButton), the Inbox with its count, and the account button
- * (Timeline, Tasks, Settings, Keys, Sign out).
+ * sites; PinnedButton), the Inbox with its count (hidden for now:
+ * SHOW_INBOX), and the account button (Timeline, Tasks, Settings, Keys, Sign
+ * out).
  *
  * There is one page, Everything (design/hypergarden/README.md → One layout).
  * Everything is a link home; To-Read is a toggle that turns its canvas into
- * the reading list (`?show=read`). Decks have no tab: the “In a deck” filter
- * shows a deck as context on the grid, and the Deck Builder opens a deck's
- * details. On phones the two become the tab row, + beside it.
+ * the reading list (`?show=read`). Leaving To-Read, by either, keeps
+ * Everything's search, filters, sort and layout. Decks have no tab: the
+ * Decks filter shows a deck as context on the grid, and the Deck Builder
+ * opens a deck's details. On phones the two become the tab row, + beside it.
  */
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { inbox, proposals } = useInboxSummary();
-  const { notNow } = useNotNow();
-  // Suggestions put away with “Not now” leave the count, as on the Inbox page
-  const inboxCount = proposals.length + inbox.filter((item) => !notNow.has(item.entry.id)).length;
   const { session } = useSession();
   const user = session?.user ?? null;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -55,12 +79,17 @@ const CardsTopBar = () => {
       navigate(`${EVERYTHING_PATH}?${SHOW_PARAM}=${pane}`);
       return;
     }
-    const next = new URLSearchParams(search);
-    const show = toggleShow(next.get(SHOW_PARAM), pane);
-    if (show) next.set(SHOW_PARAM, show);
-    else next.delete(SHOW_PARAM);
-    const query = next.toString();
-    navigate({ pathname, search: query ? `?${query}` : '' }, { replace: true });
+    navigate({ pathname, search: searchWithPane(search, pane) }, { replace: true });
+  };
+
+  // Everything, from To-Read, is the Everything you left: the same words,
+  // filters, sort and layout, only the reading list closed (a plain link to
+  // /everything dropped them all)
+  const everythingTo = readShown ? { pathname: EVERYTHING_PATH, search: searchWithPane(search, 'read', false) } : EVERYTHING_PATH;
+  const leaveReading = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    togglePane('read');
   };
 
   // Pressing the page you're on takes you back to its top, as a tab bar does;
@@ -86,10 +115,10 @@ const CardsTopBar = () => {
       </Link>
       <nav className="mc-seg hg-switch" aria-label="Main">
         <NavLink
-          to={EVERYTHING_PATH}
+          to={everythingTo}
           className={everythingActive ? 'is-on' : ''}
           aria-current={everythingActive ? 'page' : undefined}
-          onClick={toTopIfHere(EVERYTHING_PATH)}
+          onClick={readShown ? leaveReading : toTopIfHere(EVERYTHING_PATH)}
         >
           Everything
         </NavLink>
@@ -101,18 +130,7 @@ const CardsTopBar = () => {
       </nav>
       <div className="mc-top-right">
         <PinnedButton />
-        <NavLink
-          to={INBOX_PATH}
-          className={({ isActive }) => `mc-btn mc-inbox-btn${isActive ? ' is-primary' : ''}`}
-          aria-label={inboxCount > 0 ? `Inbox, ${inboxCount} waiting` : 'Inbox'}
-        >
-          Inbox
-          {inboxCount > 0 && (
-            <span className="mc-badge" aria-hidden="true">
-              {inboxCount > 99 ? '99+' : inboxCount}
-            </span>
-          )}
-        </NavLink>
+        {SHOW_INBOX && <InboxButton />}
         <Menu
           label="Account"
           entries={[

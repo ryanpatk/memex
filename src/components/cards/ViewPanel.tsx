@@ -61,16 +61,16 @@ const LAYOUTS: { value: LibraryLayout; label: string; icon: ReactNode }[] = [
 ];
 
 const QUICK_SORTS: LibrarySort[] = [
-  { field: 'updated', direction: 'desc' },
   { field: 'saved', direction: 'desc' },
+  { field: 'updated', direction: 'desc' },
   { field: 'title', direction: 'asc' },
 ];
-const QUICK_LABELS = ['Updated', 'Saved', 'Title'];
+const QUICK_LABELS = ['Saved', 'Updated', 'Title'];
 const numberFormat = new Intl.NumberFormat();
 
 /**
  * The View panel (d06), behind •••. Four layout tiles (Cards · List · Table
- * · Timeline), Density, then chips for Sort (Updated · Saved · Title ·
+ * · Timeline), Density, then chips for Sort (Saved · Updated · Title ·
  * More…) and Saved views. What to show (type, site, saved date, decks) is
  * the chip row under the search bar now (EverythingBar) (each a link; ••• to rename, update or delete;
  * + Save view). A non-modal popover: Esc or a click outside closes it and

@@ -16,6 +16,19 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 - [ ] **Already failing before this branch:** `deck_rules.test.sql` #36 (“a signed-in user can’t run the fold”) on production's schema; the same on `457c356`.
 - [ ] **Known limit:** a tag changed on another device shows here at the next full read (≤ 72 hours); the tag interface is hidden.
 
+### Seven tweaks (2026-12-19, same branch)
+
+`docs/DECISIONS.md` → “Seven tweaks to Everything”.
+
+- [x] No drop tray while the Deck Builder is open; the builder takes the drop.
+- [x] The Decks filter stays while the builder is open (building from an old deck; the either/or rule is gone).
+- [x] Newest saved is the default sort; a chosen sort (address, saved view) is kept.
+- [x] Leaving To-Read keeps Everything's words, chips, sort and layout.
+- [x] Loose chip → No deck in the Decks menu (`in:loose` underneath).
+- [x] Saved facet hidden (`SHOW_SAVED_FACET`); `saved:` still filters.
+- [x] Inbox hidden (`SHOW_INBOX`): no button, no ⌘K entry, no count worked out on every page; `/inbox` and `inbox_proposals` kept.
+- [ ] **The owner:** decide when the Saved facet and the Inbox come back (flip the flags in `src/constants/modules.ts`).
+
 ## Live preview and To-Read data (2026-12-17)
 
 - [x] **A saved link's preview shows without a reload.** The card drawn while the save was `pending` was keeping its first shape, so the picture stayed in the favicon slot until a refresh. It now shows as it arrives (`data-preview-arrived`), and a row left `pending` by another client is re-read for at most two minutes. `docs/link-content.md`.
@@ -55,7 +68,7 @@ What it is and every default: [`design/hypergarden/README.md`](design/hypergarde
 
 - [x] Look: royal blue on cool e-ink paper (`src/styles/hypergarden/`), WCAG AA checked by `tokens.test.ts`; the e-ink transition (`eink.css`, `utils/eink.ts`).
 - [x] Brand: the mark (a pixel sprout on a hyperlink's underline), wordmark, favicon, PNG icons, OG image, manifest, titles and user-facing words.
-- [x] One layout: Everything · To-Read; `/decks` and `/read` redirect; the builder's either/or rule kept.
+- [x] One layout: Everything · To-Read; `/decks` and `/read` redirect; the builder's either/or rule kept (dropped 2026-12-19: the Decks filter stays while the builder is open).
 - [x] Owner review (2026-12-17): no Decks tab or strip (the In a deck filter shows a deck on the grid; the Deck Builder's Details opens it; ← Everything on a deck); the pixel-sprout mark scrapped for an HG monogram on icons; the wordmark “HyperGarden”, Hyper bold, Garden regular, royal blue; the canvas breathes (three slow focal points, compositor only, still with reduced motion).
 - [x] To-Read view on the `to_read_at` / `read_at` contract (`docs/to-read.md`); from a card's sheet or a selection; mark read, unread and take off with Undo; Copy links and Copy as Markdown.
 - [x] A saved link's preview arriving live settles in Hypergarden's e-ink steps (`data-preview-arrived`, `eink.css`).

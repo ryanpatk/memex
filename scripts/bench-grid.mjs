@@ -17,8 +17,10 @@
  * The page scrolls in `.mc-shell-main` (the Timeline in its own feed,
  * `.jr-scroll`, which opens at the newest entry: it is scrolled up first,
  * then down), search is Everything's search bar and the filter toggles are
- * the Loose chip under it, pressed four times (on, off, on, off). The
- * classic Library this once measured is the tag `classic-design-final`.
+ * No deck in the Decks chip's menu under it (`in:loose`, the Loose chip that
+ * was), picked four times (on, off, on, off): the menu opens untimed, the
+ * pick is timed. The classic Library this once measured is the tag
+ * `classic-design-final`.
  *
  * Point it at fixture data only (`VITE_MEMEX_FIXTURES=large`), never at a
  * signed-in production account. CHROME=<path> overrides the browser.
@@ -148,11 +150,16 @@ await sleep(1500);
 
 // 3. Filter toggles: time to next paint, long tasks, worst frame in the following 700ms
 results.filters = await evaluate(`(async () => {
-  // The Loose chip under the search bar, pressed four times (on, off, on, off)
-  const chip = () => [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet[aria-pressed]')].find((b) => b.textContent.trim() === 'Loose');
-  const labels = ['Loose on', 'Loose off', 'Loose on', 'Loose off'];
+  // Decks → No deck under the search bar, picked four times (on, off, on, off); opening the menu isn't timed
+  const facet = () => [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('Decks'));
+  const noDeck = () => [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].find((b) => b.textContent.trim().startsWith('No deck'));
+  const chip = () => noDeck();
+  const labels = ['No deck on', 'No deck off', 'No deck on', 'No deck off'];
   const out = [];
   for (const label of labels) {
+    if (!noDeck()) facet().click();
+    for (let i = 0; i < 120 && !noDeck(); i++) await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => setTimeout(r, 300));
     const lts = []; const po = new PerformanceObserver((l) => l.getEntries().forEach((e) => lts.push(Math.round(e.duration)))); po.observe({ type: 'longtask' });
     const deltas = []; let last = performance.now(); let stop = false; const f = (ts) => { deltas.push(ts - last); last = ts; if (!stop) requestAnimationFrame(f); }; requestAnimationFrame(f);
     await new Promise((r) => setTimeout(r, 100));

@@ -9,7 +9,7 @@ import { useFeedbackToast } from '../../hooks/useFeedbackToast';
 import { usePins } from '../../hooks/usePins';
 import { addToDeck, createDeck, deleteDeck, removeFromDeck } from '../../data/writes';
 import { deckPath } from '../../constants/modules';
-import { ITEM_DRAG_TYPE, parseDragKeys } from '../../utils/itemDrag';
+import { ITEM_DRAG_TYPE, dropTrayLinkIds, parseDragKeys } from '../../utils/itemDrag';
 import { cue } from '../../utils/sound';
 import { FeedbackToast } from '../ui';
 import DeckPicker from '../decks/DeckPicker';
@@ -40,10 +40,13 @@ export const POINTER_TRAY_HOVER_EVENT = 'memex:tray-pointer-hover';
  * first) inside an auto-scrolling strip, plus pinned “+ New deck”, “Pin”, and
  * (when there are many decks) an “All decks…” overflow target that opens the
  * searchable picker. Only links go in a deck, so the tray opens only when the
- * drag carries one. Works for both desktop mouse drags and touch pointer drags.
+ * drag carries one, and never while the Deck Builder is open (the builder is
+ * the drop target then). Works for both desktop mouse drags and touch pointer
+ * drags.
  */
 const DropTray = () => {
   const itemDrag = useAppStore((state) => state.itemDrag);
+  const builderShown = useAppStore((state) => state.deckBuilderShown);
   const navigate = useNavigate();
   const { decks, index } = useDeckData();
   const colorOf = useDeckColor();
@@ -57,7 +60,8 @@ const DropTray = () => {
   const rafRef = useRef<number | null>(null);
 
   const keys = itemDrag?.keys ?? [];
-  const linkIds = keys.map((key) => parseItemKey(key)).filter((k) => k.type === 'link').map((k) => k.id);
+  // Shut while the Deck Builder is on screen: it's the drop target then
+  const linkIds = dropTrayLinkIds(keys, builderShown);
   const open = linkIds.length > 0;
   const hasOverflow = ordered.length > OVERFLOW_THRESHOLD;
 

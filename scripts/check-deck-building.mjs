@@ -6,15 +6,17 @@
  *   1. Drag-to-deck tray lists all 29 decks (recent first), auto-scrolls near
  *      edges during drag, pins All decks… / New deck / Pin, and All decks…
  *      opens the searchable picker.
- *   2. Everything's "In a deck" filter lists all 29 decks, shows type-to-filter
- *      when >8 decks, and pins selected decks at the top.
+ *   2. Everything's Decks filter lists In any deck, No deck and all 29 decks,
+ *      shows type-to-filter when >8 decks, and pins selected decks at the top.
  *   3. No Decks tab or strip (HyperGarden): /decks and an old ?show=decks
  *      land on Everything; the top bar is Everything · To-Read. From the
  *      Deck Builder (desktop panel, phone tray) Details opens the deck's
  *      page at its top, and “← Everything” returns with the builder open.
  *   4. Building-deck mode: desktop optional sticky right-hand panel (click +,
  *      drag, reorder, remove, remembers state across reload) + phone compact
- *      expandable bottom tray at 375 and 390 px.
+ *      expandable bottom tray at 375 and 390 px. With the builder open the
+ *      Decks filter still narrows the grid to an old deck, and a real drag
+ *      goes to the builder without opening the drop tray.
  *   5. Hover-zoom extension simulation: a listener watching mouseover/mousemove
  *      on <img> and <a><img> never triggers when hovering card images, alt text
  *      stays intact, and dragging from the image center opens the tray and drops.
@@ -231,15 +233,15 @@ try {
   await key('Escape');
 
   // ── 2. Deck filter dropdown in Everything ─────────────────────────────────
-  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck')).click()`);
+  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('Decks')).click()`);
   await sleep(300);
   const filterInfo = await evaluate(`(() => {
-    const menu = document.querySelector('[role="menu"][aria-label="In a deck"]');
+    const menu = document.querySelector('[role="menu"][aria-label="Decks"]');
     const search = menu?.querySelector('.mc-menu-search');
     const items = [...(menu?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].map((b) => b.textContent.replace('✓', '').trim());
     return { hasSearch: Boolean(search), count: items.length, overscroll: getComputedStyle(menu.querySelector('.mc-menu-items')).overscrollBehaviorY };
   })()`);
-  check('2. Deck filter lists all 29 decks (+ In any deck) with type-to-filter', filterInfo.hasSearch && filterInfo.count === 30, JSON.stringify(filterInfo));
+  check('2. Deck filter lists all 29 decks (+ In any deck, No deck) with type-to-filter', filterInfo.hasSearch && filterInfo.count === 31, JSON.stringify(filterInfo));
 
   // Filter for "Vintage camera dials" (one of the last decks) and select it
   await evaluate(`(() => {
@@ -254,11 +256,11 @@ try {
   await evaluate(`document.querySelector('[role="menu"] [role="menuitemcheckbox"]')?.click()`);
   await sleep(300);
 
-  // Reopen deck filter: selected deck must be pinned at the top (index 1 after "In any deck")
-  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck')).click()`);
+  // Reopen deck filter: selected deck must be pinned at the top (index 2, after "In any deck" and "No deck")
+  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('Decks')).click()`);
   await sleep(250);
-  const topDecks = await evaluate(`[...document.querySelectorAll('[role="menu"] [role="menuitemcheckbox"]')].slice(0, 3).map((b) => b.textContent.trim())`);
-  check('2. Selected deck is pinned at the top of the deck filter', topDecks[1]?.includes('Vintage camera dials'), topDecks.join(' · '));
+  const topDecks = await evaluate(`[...document.querySelectorAll('[role="menu"] [role="menuitemcheckbox"]')].slice(0, 4).map((b) => b.textContent.trim())`);
+  check('2. Selected deck is pinned at the top of the deck filter', topDecks[0]?.includes('In any deck') && topDecks[1]?.includes('No deck') && topDecks[2]?.includes('Vintage camera dials'), topDecks.join(' · '));
   await key('Escape');
   await evaluate(`[...document.querySelectorAll('.mc-ev-facet.is-quiet')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
   await sleep(300);
@@ -298,13 +300,78 @@ try {
   const panelOpen = await evaluate(`Boolean(document.querySelector('.mc-builder-panel')) && localStorage.getItem('memex.builder.open') === '1'`);
   check('4. Desktop: Build deck toggles open the right-hand panel and remembers state', panelOpen);
 
-  // Either/or product rule: while the builder is open, the top "In a deck" dropdown is suppressed
-  const deckDropdownWhileBuilderOpen = await evaluate(`(() => {
-    const btn = [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck'));
-    const menu = document.querySelector('[role="menu"][aria-label="In a deck"]');
-    return { hasBtn: Boolean(btn), hasMenu: Boolean(menu) };
+  // Building from an old deck (2026-12-19, superseding the either/or rule): the Decks filter stays while the builder is open
+  const gridBefore = await evaluate(`document.querySelectorAll('.mc-grid [data-item-key]').length`);
+  /** A link card on screen that isn't in the deck being built yet: where a drag starts. */
+  const dragSource = () => evaluate(`(() => {
+    const card = [...document.querySelectorAll('.mc-grid [data-item-key^="link:"]')].find((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top > 120 && r.top + 60 < innerHeight - 40 && r.width > 80 && !el.querySelector('.mc-card-build-btn.is-in');
+    });
+    if (!card) return null;
+    card.scrollIntoView({ block: 'nearest' });
+    const r = card.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + Math.min(r.height / 2, 60), key: card.dataset.itemKey };
   })()`);
-  check('4b. Product rule: top "In a deck" dropdown is suppressed while builder is open', !deckDropdownWhileBuilderOpen.hasBtn && !deckDropdownWhileBuilderOpen.hasMenu, JSON.stringify(deckDropdownWhileBuilderOpen));
+  // Old decks in the menu's order until one has a card the builder's deck hasn't
+  let oldDeck = { menu: false, name: null };
+  let narrowed = null;
+  let dragFrom = null;
+  for (let nth = 0; nth < 8 && !dragFrom; nth++) {
+    await evaluate(`[...document.querySelectorAll('.mc-ev-facet.is-quiet')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
+    await sleep(300);
+    await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('Decks'))?.click()`);
+    await sleep(300);
+    oldDeck = await evaluate(`(() => {
+      const menu = document.querySelector('[role="menu"][aria-label="Decks"]');
+      const active = document.querySelector('.mc-builder-panel .mc-builder-pick-btn')?.textContent.trim() ?? '';
+      const pick = [...(menu?.querySelectorAll('[role="menuitemcheckbox"]') ?? [])].slice(2).filter((b) => !active.includes(b.textContent.trim()))[${nth}];
+      const name = pick?.textContent.trim() ?? null;
+      pick?.click();
+      return { menu: Boolean(menu), name };
+    })()`);
+    await sleep(500);
+    if (await evaluate(`Boolean(document.querySelector('[role="menu"]'))`)) await key('Escape');
+    narrowed = await evaluate(`({ deck: new URLSearchParams(location.search).get('deck'), cards: document.querySelectorAll('.mc-grid [data-item-key]').length, builder: Boolean(document.querySelector('.mc-builder-panel')), tray: Boolean(document.querySelector('.mc-tray')) })`);
+    dragFrom = await dragSource();
+  }
+  check('4b. With the builder open, the Decks filter opens and narrows the grid to an old deck', oldDeck.menu && oldDeck.name && narrowed?.deck && narrowed.cards > 0 && narrowed.cards <= gridBefore && narrowed.builder, JSON.stringify({ ...oldDeck, ...narrowed, gridBefore }));
+  await sleep(300);
+  dragFrom = await dragSource();
+
+  // A real drag from the old deck's grid: the drop tray stays shut, the builder takes the drop
+  const builderRows = () => evaluate(`document.querySelectorAll('.mc-builder-panel .mc-builder-row').length`);
+  const rowsBeforeDrag = await builderRows();
+  const panelAt = await evaluate(`(() => { const r = document.querySelector('.mc-builder-panel').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  dragData = null;
+  await send('Input.setInterceptDrags', { enabled: true });
+  if (dragFrom) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dragFrom.x, y: dragFrom.y });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: dragFrom.x, y: dragFrom.y, button: 'left', buttons: 1, clickCount: 1 });
+    for (let i = 1; i <= 8; i++) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: dragFrom.x + i * 6, y: dragFrom.y - i * 4, button: 'left', buttons: 1 });
+      await sleep(25);
+    }
+  }
+  await sleep(350);
+  const whileDragging = await evaluate(`({ dragging: document.documentElement.classList.contains('is-item-dragging'), tray: Boolean(document.querySelector('.mc-tray')) })`);
+  check('4b. With the builder open, dragging a card starts a drag but no drop tray opens', Boolean(dragFrom) && Boolean(dragData) && whileDragging.dragging && !whileDragging.tray, JSON.stringify({ dragFrom, started: Boolean(dragData), ...whileDragging }));
+  if (dragData) {
+    await send('Input.dispatchDragEvent', { type: 'dragEnter', x: panelAt.x, y: panelAt.y, data: dragData });
+    await send('Input.dispatchDragEvent', { type: 'dragOver', x: panelAt.x, y: panelAt.y, data: dragData });
+    await sleep(80);
+    await send('Input.dispatchDragEvent', { type: 'drop', x: panelAt.x, y: panelAt.y, data: dragData });
+  }
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: panelAt.x, y: panelAt.y, button: 'left', buttons: 0, clickCount: 1 });
+  await send('Input.setInterceptDrags', { enabled: false });
+  await sleep(400);
+  const rowsAfterDrag = await builderRows();
+  check('4b. …and the card dropped on the builder joins the deck being built', rowsAfterDrag === rowsBeforeDrag + 1 && !(await evaluate(`Boolean(document.querySelector('.mc-tray'))`)), `${rowsBeforeDrag} → ${rowsAfterDrag}`);
+  // Put it back as it was, and clear the filter
+  await evaluate(`document.querySelector('.mc-builder-panel .mc-builder-row .mc-builder-icon.is-remove')?.click()`);
+  await sleep(300);
+  await evaluate(`[...document.querySelectorAll('.mc-ev-facet.is-quiet')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
+  await sleep(300);
 
   const countBefore = await evaluate(`document.querySelectorAll('.mc-builder-row').length`);
   // Click + on a card not yet in the active deck
@@ -356,16 +423,16 @@ try {
     check(`3. Phone (${w}px): “← Everything” is a 44px target`, phoneDeck.backH >= 44, JSON.stringify(phoneDeck));
   }
 
-  // Turn off builder mode and confirm remembered, and verify top "In a deck" dropdown returns and opens
+  // Turn off builder mode and confirm remembered; the Decks filter is there either way
   await size(1440, 900, false);
   await go('/everything?view=grid');
   await evaluate(`document.querySelector('.mc-ev-build')?.click()`);
   await sleep(250);
   check('4. Toggling building-deck mode off closes it and remembers', !(await evaluate(`Boolean(document.querySelector('.mc-builder-panel'))`)) && (await evaluate(`localStorage.getItem('memex.builder.open')`)) === null);
-  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck'))?.click()`);
+  await evaluate(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('Decks'))?.click()`);
   await sleep(250);
-  const deckDropdownRestored = await evaluate(`Boolean(document.querySelector('[role="menu"][aria-label="In a deck"]'))`);
-  check('4b. Product rule: closing builder restores the top "In a deck" dropdown', deckDropdownRestored);
+  const deckDropdownShut = await evaluate(`Boolean(document.querySelector('[role="menu"][aria-label="Decks"]'))`);
+  check('4b. With the builder closed, the Decks filter opens as before', deckDropdownShut);
   await key('Escape');
 
   // ── 6. Native card links, Cmd/Ctrl-click, Open in background + tip ────────

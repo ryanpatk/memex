@@ -20,6 +20,8 @@ import {
 import Menu, { type MenuEntry } from './Menu';
 import PasteButton from './PasteButton';
 import { orderFilterDecks } from '../../utils/deckBuilder';
+import { deckFacetEntries, deckFacetOn } from '../../utils/deckFacet';
+import { SHOW_SAVED_FACET } from '../../constants/modules';
 import Breath from '../ui/Breath';
 import type { LinkLoad } from '../../data/linkLoad';
 
@@ -27,9 +29,12 @@ import type { LinkLoad } from '../../data/linkLoad';
  * Everything's head (docs/library-views.md → The bar): the search field is
  * the hero, with the result count and the sort beside it, then one row of
  * chips. The chips that are on (anything typed as an operator, or picked
- * from a facet) come first, each with a ✕; the facets follow: type, site,
- * saved, In a deck, Loose. Everything here writes the URL; the page reads it
- * back (core query.ts), so the field, the chips and a shared link agree.
+ * from a facet) come first, each with a ✕; the facets follow: type, site and
+ * Decks (In any deck, No deck, then each deck). The Saved facet is hidden for
+ * now (SHOW_SAVED_FACET; `saved:` still filters and shows as a chip). The
+ * Decks facet stays while the Deck Builder is open, to build a deck from an
+ * old one. Everything here writes the URL; the page reads it back (core
+ * query.ts), so the field, the chips and a shared link agree.
  */
 
 const numberFormat = new Intl.NumberFormat();
@@ -149,11 +154,7 @@ const EverythingBar = (props: EverythingBarProps) => {
     ...SAVED_RANGES.map((range): MenuEntry => ({ id: range, label: SAVED_LABELS[range], checked: query.saved === range, onSelect: () => onQuery({ ...query, saved: query.saved === range ? null : range }) })),
   ];
   const orderedDecks = orderFilterDecks(props.decks, query.decks);
-  const deckEntries: MenuEntry[] = [
-    { id: 'any', label: 'In any deck', checked: query.in === 'deck', onSelect: () => onQuery({ ...query, in: query.in === 'deck' ? null : 'deck' }) },
-    ...(orderedDecks.length ? [{ kind: 'separator', id: 'sep' } as MenuEntry] : []),
-    ...orderedDecks.map((deck): MenuEntry => ({ id: deck.id, label: deck.name, color: deck.color, checked: query.decks.includes(deck.id), onSelect: () => onQuery({ ...query, in: query.in === 'deck' ? null : query.in, decks: toggle(query.decks, deck.id) }) })),
-  ];
+  const deckEntries: MenuEntry[] = deckFacetEntries(query, orderedDecks, onQuery);
 
   const facet = (label: string, on: boolean, entries: MenuEntry[], options?: { searchable?: boolean; searchPlaceholder?: string }) => (
     <Menu
@@ -300,15 +301,12 @@ const EverythingBar = (props: EverythingBarProps) => {
         ))}
         {facet(typeName, typeOn > 0, typeEntries)}
         {facet('Site', query.sites.length + query.sources.length > 0, siteEntries)}
-        {facet('Saved', query.saved !== null, savedEntries)}
-        {!props.builderOpen &&
-          facet('In a deck', query.in === 'deck' || query.decks.length > 0, deckEntries, {
-            searchable: props.decks.length > 8,
-            searchPlaceholder: 'Filter decks…',
-          })}
-        <button type="button" className={`mc-ev-facet${query.in === 'loose' ? ' is-on' : ''}`} aria-pressed={query.in === 'loose'} onClick={() => onQuery({ ...query, in: query.in === 'loose' ? null : 'loose', decks: query.in === 'loose' ? query.decks : [] })}>
-          Loose
-        </button>
+        {SHOW_SAVED_FACET && facet('Saved', query.saved !== null, savedEntries)}
+        {/* Offered with the Deck Builder open too: narrow the grid to an old deck, then drag its cards into the new one */}
+        {facet('Decks', deckFacetOn(query), deckEntries, {
+          searchable: props.decks.length > 8,
+          searchPlaceholder: 'Filter decks…',
+        })}
         {(props.chips.length > 0 || typed) && (
           <button type="button" className="mc-ev-facet is-quiet" onClick={props.onClear}>
             Clear

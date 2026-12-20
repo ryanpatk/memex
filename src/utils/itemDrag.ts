@@ -1,3 +1,5 @@
+import { parseItemKey } from '@memex/core';
+
 /*
  * Drag an item onto a space to file it (ROADMAP.md Phase 1, “drag to a
  * space”). Anything that renders an item marks itself with `data-item-key`
@@ -62,3 +64,17 @@ export const dragAttrs = (key: string, title: string) =>
  * the window, which no dragend reports.
  */
 export const endsItemDrag = (event: { buttons: number }) => event.buttons === 0;
+
+/**
+ * The links a drag offers the drop tray (components/cards/DropTray.tsx), which
+ * opens only when there are some. Only links go in a deck. None while the
+ * Deck Builder is on screen: the builder is the drop target then, and a tray
+ * of every deck over the top of the page would only be in the way.
+ */
+export const dropTrayLinkIds = (keys: readonly string[], builderShown: boolean): string[] => {
+  if (builderShown) return [];
+  return keys.flatMap((key) => {
+    const parsed = parseItemKey(key);
+    return parsed.type === 'link' ? [parsed.id] : [];
+  });
+};

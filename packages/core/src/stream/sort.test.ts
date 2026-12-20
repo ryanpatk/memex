@@ -39,6 +39,8 @@ describe('parseSort / formatSort', () => {
   it('formats the default as null so the param drops', () => {
     expect(formatSort(DEFAULT_SORT)).toBeNull();
     expect(formatSort({ field: 'updated', direction: 'asc' })).toBe('updated:asc');
+    // Recently updated is a choice now, so it stays in the URL
+    expect(formatSort({ field: 'updated', direction: 'desc' })).toBe('updated:desc');
     expect(formatSort({ field: 'title', direction: 'desc' })).toBe('title:desc');
   });
 
@@ -48,9 +50,21 @@ describe('parseSort / formatSort', () => {
     });
   });
 
-  it('knows the default', () => {
-    expect(isDefaultSort({ field: 'updated', direction: 'desc' })).toBe(true);
-    expect(isDefaultSort({ field: 'updated', direction: 'asc' })).toBe(false);
+  it('knows the default: newest saved first', () => {
+    expect(DEFAULT_SORT).toEqual({ field: 'saved', direction: 'desc' });
+    expect(isDefaultSort({ field: 'saved', direction: 'desc' })).toBe(true);
+    expect(isDefaultSort({ field: 'updated', direction: 'desc' })).toBe(false);
+    expect(isDefaultSort({ field: 'saved', direction: 'asc' })).toBe(false);
+  });
+
+  it('keeps a sort someone chose, from the URL or a saved view', () => {
+    expect(parseSort('updated:desc')).toEqual({ field: 'updated', direction: 'desc' });
+    expect(parseSort('updated')).toEqual({ field: 'updated', direction: 'desc' });
+    expect(parseSort(formatSort({ field: 'title', direction: 'asc' }))).toEqual({ field: 'title', direction: 'asc' });
+  });
+
+  it('puts the default first in the menu', () => {
+    expect(SORT_OPTIONS[0]).toEqual(DEFAULT_SORT);
   });
 });
 
@@ -68,7 +82,8 @@ describe('nextSort', () => {
 
 describe('sortLabel', () => {
   it('names dates by recency and words by A–Z', () => {
-    expect(sortLabel(DEFAULT_SORT)).toBe('Recently updated');
+    expect(sortLabel(DEFAULT_SORT)).toBe('Newest saved');
+    expect(sortLabel({ field: 'updated', direction: 'desc' })).toBe('Recently updated');
     expect(sortLabel({ field: 'saved', direction: 'asc' })).toBe('Oldest saved');
     expect(sortLabel({ field: 'title', direction: 'asc' })).toBe('Title A–Z');
     expect(sortLabel({ field: 'space', direction: 'desc' })).toBe('Space Z–A');
@@ -101,8 +116,12 @@ describe('sortItems', () => {
   const d = taskToItem(task('d', { title: 'cherry 9', created_at: at(4), updated_at: at(20) }));
   const items = [a, b, c, d];
 
-  it('defaults to recently updated, ties by key', () => {
-    expect(keys(sortItems(items, DEFAULT_SORT))).toEqual(['link:a', 'task:c', 'task:d', 'note:b']);
+  it('defaults to newest saved', () => {
+    expect(keys(sortItems(items, DEFAULT_SORT))).toEqual(['task:d', 'task:c', 'note:b', 'link:a']);
+  });
+
+  it('sorts by recently updated, ties by key', () => {
+    expect(keys(sortItems(items, { field: 'updated', direction: 'desc' }))).toEqual(['link:a', 'task:c', 'task:d', 'note:b']);
   });
 
   it('sorts by saved date either way', () => {
@@ -144,7 +163,8 @@ describe('sortItems', () => {
 describe('groupDateFor', () => {
   it('groups date sorts on their date and nothing else', () => {
     const item = noteToItem(note('n', { created_at: at(1), updated_at: at(2) }));
-    expect(groupDateFor(DEFAULT_SORT)?.(item)).toBe(at(2));
+    expect(groupDateFor({ field: 'updated', direction: 'desc' })?.(item)).toBe(at(2));
+    expect(groupDateFor(DEFAULT_SORT)?.(item)).toBe(at(1));
     expect(groupDateFor({ field: 'saved', direction: 'asc' })?.(item)).toBe(at(1));
     expect(groupDateFor({ field: 'title', direction: 'asc' })).toBeNull();
   });

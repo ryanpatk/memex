@@ -157,7 +157,7 @@ describe('the URL', () => {
 describe('chips', () => {
   it('lists the operators, not the plain words', () => {
     const chips = queryChips(parseQueryText('type:link site:a.com today deck:d1 in:loose "exact" -nope ramen'), { deck: () => 'Dinner' });
-    expect(chips.map((chip) => chip.label)).toEqual(['Links', 'a.com', 'Saved today', 'Deck: Dinner', 'Loose', '“exact”', 'Not nope']);
+    expect(chips.map((chip) => chip.label)).toEqual(['Links', 'a.com', 'Saved today', 'Deck: Dinner', 'No deck', '“exact”', 'Not nope']);
   });
 
   it('takes one off', () => {

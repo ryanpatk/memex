@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragAttrs, dragGhostLabel, endsItemDrag, isFileableKey, parseDragKeys, resolveDragKeys } from './itemDrag';
+import { dragAttrs, dragGhostLabel, endsItemDrag, isFileableKey, parseDragKeys, resolveDragKeys, dropTrayLinkIds } from './itemDrag';
 
 describe('isFileableKey', () => {
   it('accepts links, notes, tasks and jots', () => {
@@ -94,5 +94,16 @@ describe('endsItemDrag', () => {
 
   it('ends it on the first move with nothing pressed (after a drop outside the window)', () => {
     expect(endsItemDrag({ buttons: 0 })).toBe(true);
+  });
+});
+
+describe('dropTrayLinkIds', () => {
+  it('offers the tray only the links a drag carries', () => {
+    expect(dropTrayLinkIds(['link:a', 'note:b', 'link:c', 'task:d'], false)).toEqual(['a', 'c']);
+    expect(dropTrayLinkIds(['note:b'], false)).toEqual([]);
+  });
+
+  it('keeps the tray shut while the Deck Builder is on screen', () => {
+    expect(dropTrayLinkIds(['link:a', 'link:c'], true)).toEqual([]);
   });
 });

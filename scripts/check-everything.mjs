@@ -18,8 +18,11 @@
  *     -word, a "quoted phrase" and a date word stack on Enter; a chip's ×
  *     and Backspace take one off; Esc clears the selection, then the text,
  *     then the chips
- *   - the chips under the bar (type, site, saved, In a deck, Loose) write
- *     the address, and the address alone restores them; type:task shows tasks
+ *   - the sort starts at Newest saved; To-Read and back to Everything keeps
+ *     the words, chips, sort and layout; ⌘K has no Inbox (hidden for now)
+ *   - the chips under the bar (type, site, Decks with No deck; the Saved
+ *     facet is hidden, saved: typed still filters) write the address, and
+ *     the address alone restores them; type:task shows tasks
  *   - the Timeline: renders, newest at the bottom, its composer docked; a
  *     jot shows within 50ms on a slow network, reaches the server once, and
  *     fetches no list again; the search bar filters the feed
@@ -205,7 +208,8 @@ await section('nav', async () => {
   check('An old ?show=decks is dropped and nothing extra shows', await ready(`!location.search.includes('show=') && location.search.includes('view=grid')`, 8000) && (await get(`!document.querySelector('.hg-deck-strip')`)), await get('location.pathname + location.search'));
   await open(GRID);
   check('…with no Journal or Tasks anywhere in the bar', !/Journal|Tasks/.test(await get(`document.querySelector('.mc-top').textContent`)));
-  check('…and the gold Pinned button, the Inbox and the account', await get(`Boolean($('.mc-top .mc-pins-btn')) && Boolean($('.mc-top .mc-inbox-btn')) && Boolean($('.mc-top .mc-avatar'))`));
+  check('…and the gold Pinned button and the account', await get(`Boolean($('.mc-top .mc-pins-btn')) && Boolean($('.mc-top .mc-avatar'))`));
+  check('…with the Inbox hidden for now (SHOW_INBOX), its page still at /inbox', await get(`!$('.mc-top .mc-inbox-btn') && !/Inbox/.test($('.mc-top').textContent)`));
 
   await run(`$('.mc-avatar').click()`);
   await ready(`document.querySelector('[role="menu"][aria-label="Account"]')`);
@@ -230,6 +234,46 @@ await section('nav', async () => {
     await chrome.enter();
     check(`⌘K finds ${word}, and Enter opens ${what}`, found && (await ready(there, 8000)), await get('location.pathname + location.search'));
   }
+
+  // The Inbox is hidden for now (SHOW_INBOX): ⌘K doesn't offer it either
+  await open(GRID);
+  await chrome.key('k', 75, '', MOD);
+  await ready(`document.querySelector('dialog.mc-goto[open] input')`);
+  await chrome.paste('Inbox');
+  await sleep(500);
+  check('⌘K offers no Inbox while it’s hidden', await get(`![...document.querySelectorAll('.mc-goto-row')].some((el) => /^Inbox/.test(el.textContent.trim()))`), await get(`[...document.querySelectorAll('.mc-goto-row')].map((el) => el.textContent.trim()).join(' · ')`));
+  await chrome.escape();
+  await sleep(300);
+
+  // The default sort: newest saved first, with nothing in the address
+  await open(GRID);
+  const sortLabel = () => get(`$('.mc-ev-sort')?.textContent.trim()`);
+  check('The sort starts at Newest saved, with no sort= in the address', (await sortLabel()) === 'Newest saved' && (await get(`$param('sort')`)) === null, `${await sortLabel()} · ${await get('location.search')}`);
+  const newest = await get(`document.querySelector('.mc-grid [data-item-key]')?.dataset.itemKey`);
+  const savedAt = new Map([
+    ...rows('links').map((r) => [`link:${r.id}`, r.created_at]),
+    ...rows('notes').map((r) => [`note:${r.id}`, r.created_at]),
+    ...rows('tasks').filter((t) => !t.is_done).map((r) => [`task:${r.id}`, r.created_at]),
+    ...rows('self_messages').map((r) => [`jot:${r.id}`, r.created_at]),
+  ]);
+  const newestAt = Math.max(...[...savedAt.values()].map((at) => Date.parse(at)));
+  check('…and the first card is the one saved last', Date.parse(savedAt.get(newest)) === newestAt, `${newest} at ${savedAt.get(newest)} vs ${new Date(newestAt).toISOString()}`);
+
+  // To-Read and back: Everything as you left it (a plain link home used to drop it all)
+  const keptThere = `document.querySelector('.mc-ev-page') && $count() !== null`;
+  const keptParams = `$param('q') === 'copper' && $param('type') === 'link' && $param('in') === 'loose' && $param('sort') === 'updated:desc' && $param('view') === 'list'`;
+  await open('/everything?view=list&q=copper&type=link&in=loose&sort=updated%3Adesc', keptThere);
+  check('A sort you chose (Recently updated) shows as chosen', (await sortLabel()) === 'Recently updated', await sortLabel());
+  await run(`$('.mc-top .hg-switch-toggle').click()`);
+  const reading = await ready(`$param('show') === 'read' && document.querySelector('.mc-ev-page.is-reading')`, 6000);
+  check('To-Read keeps Everything’s words, filters, sort and layout in the address', reading && (await get(keptParams)), await get('location.search'));
+  const everythingHref = await get(`new URL($('.mc-top .mc-seg a').href).search`);
+  check('…and the Everything link names that address without show=, for a new tab too', /q=copper/.test(everythingHref) && /in=loose/.test(everythingHref) && /sort=updated/.test(everythingHref) && !/show=/.test(everythingHref), everythingHref);
+  await run(`$('.mc-top .mc-seg a').click()`);
+  const back = await ready(`$param('show') === null && !document.querySelector('.mc-ev-page.is-reading')`, 6000);
+  check('…and Everything brings them all back', back && (await get(keptParams)), await get('location.search'));
+  await sleep(400);
+  check('…the words in the bar, the chips and the sort as they were', (await value()).trim() === 'copper' && JSON.stringify((await chips()).sort()) === JSON.stringify(['in:loose', 'type:link']) && (await sortLabel()) === 'Recently updated' && (await get('$layout()')) === 'list', `“${await value()}” · ${(await chips()).join(', ')} · ${await sortLabel()} · ${await get('$layout()')}`);
 
   for (const width of [375, 390, 430]) {
     await screen(width);
@@ -371,7 +415,8 @@ await section('chips', async () => {
   await open(GRID);
   const total = await settled();
   const facets = await get(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].map((b) => b.textContent.trim().replace(/S$/, ''))`);
-  check('Under the bar: All types, Site, Saved, In a deck, Loose', ['All types', 'Site', 'Saved', 'In a deck', 'Loose'].every((t) => facets.some((f) => f.startsWith(t))) && !facets.some((f) => /tag/i.test(f)), facets.join(' · '));
+  check('Under the bar: All types, Site, Decks', ['All types', 'Site', 'Decks'].every((t) => facets.some((f) => f.startsWith(t))) && !facets.some((f) => /tag/i.test(f)), facets.join(' · '));
+  check('…with no Loose chip and no Saved facet (hidden for now)', !facets.some((f) => /^(Loose|Saved|In a deck)/.test(f)), facets.join(' · '));
 
   const pick = async (facet, entry) => {
     await run(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(facet)})).click()`);
@@ -395,27 +440,34 @@ await section('chips', async () => {
   await chrome.escape();
   await sleep(300);
 
-  await run(`$has('.mc-ev-chips .mc-ev-facet[aria-pressed]', 'Loose').click()`);
-  await sleep(300);
+  await pick('Decks', 'No deck');
   const loose = await settled();
   const inDecks = new Set(rows('deck_links').filter((r) => !r.hidden).map((r) => r.link_id)).size;
   // Jots can't go in a deck, so they leave any search that asks about decks
   const deckable = rows('links').length + rows('notes').length + rows('tasks').filter((t) => !t.is_done).length;
-  check('Loose: in=loose in the address, the cards in no deck', (await get(`$param('in')`)) === 'loose' && loose === deckable - inDecks && loose < total, `${await get('location.search')} · ${deckable} − ${inDecks} = ${loose}`);
-  await run(`$has('.mc-ev-chips .mc-ev-facet[aria-pressed]', 'Loose').click()`);
+  check('Decks → No deck: in=loose in the address, the cards in no deck', (await get(`$param('in')`)) === 'loose' && loose === deckable - inDecks && loose < total, `${await get('location.search')} · ${deckable} − ${inDecks} = ${loose}`);
+  check('…with a “No deck” chip, and the Decks facet on', (await get(`$('.mc-ev-chip[data-chip="in:loose"] .mc-ev-chip-label')?.textContent`)) === 'No deck' && (await get(`$has('.mc-ev-chips .mc-ev-facet', 'Decks').classList.contains('is-on')`)));
+  await run(`document.querySelector('.mc-ev-chip[data-chip="in:loose"] .mc-ev-chip-x').click()`);
+  await sleep(300);
+  check('…and its ✕ takes it off', (await get(`$param('in')`)) === null && (await settled()) === total, await get('location.search'));
+  await type('in:loose ');
+  check('in:loose typed in the bar is the same No deck', (await get(`$param('in')`)) === 'loose' && (await settled()) === loose, `${await get('location.search')} · ${await count()}`);
+  await run(`${FIELD}.focus()`);
+  await chrome.escape();
   await sleep(300);
 
-  await pick('In a deck', 'Morning tabs');
+  await pick('Decks', 'Morning tabs');
   const deck = await settled();
-  check('In a deck → a deck: deck= in the address, that deck’s cards', (await get(`$param('deck')`)) === id(10, 3) && deck === rows('deck_links').filter((r) => r.deck_id === id(10, 3) && !r.hidden).length, `${await get('location.search')} · ${deck}`);
+  check('Decks → a deck: deck= in the address, that deck’s cards', (await get(`$param('deck')`)) === id(10, 3) && deck === rows('deck_links').filter((r) => r.deck_id === id(10, 3) && !r.hidden).length, `${await get('location.search')} · ${deck}`);
   check('…with a “Deck: Morning tabs” chip', await get(`[...document.querySelectorAll('.mc-ev-chip-label')].some((el) => el.textContent === 'Deck: Morning tabs')`));
   await run(`${FIELD}.focus()`);
   await chrome.escape();
   await sleep(300);
 
-  await pick('Saved', 'Last week');
+  // The Saved facet is hidden for now; saved: typed in the bar still filters
+  await type('saved:week ');
   const week = await settled();
-  check('Saved → Last week: saved=week in the address', (await get(`$param('saved')`)) === 'week' && week > 0 && week < total, `${await get('location.search')} · ${week}`);
+  check('saved:week typed: saved=week in the address, a “Saved last week” chip', (await get(`$param('saved')`)) === 'week' && week > 0 && week < total && (await get(`$('.mc-ev-chip[data-chip="saved:week"] .mc-ev-chip-label')?.textContent`)) === 'Saved last week', `${await get('location.search')} · ${week}`);
   await pick('Site', 'site1.example.com');
   const both = await settled();
   check('Site → a site: site= in the address, and the chips add up', (await get(`$param('site')`)) === 'site1.example.com' && both <= week && (await chips()).length === 2, `${await get('location.search')} · ${both}`);

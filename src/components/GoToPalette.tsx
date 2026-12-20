@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckSquare, FileText, Globe, PenLine, Search, Star } from 'lucide-react';
-import { IN_A_DECK_PATH, EVERYTHING_PATH, TO_READ_PATH, INBOX_PATH, LINK_PARAM, NOTE_PARAM, TASKS_PATH, TIMELINE_PATH, TYPE_PARAM, deckPath, timelineJotPath } from '../constants/modules';
+import { IN_A_DECK_PATH, EVERYTHING_PATH, TO_READ_PATH, INBOX_PATH, SHOW_INBOX, LINK_PARAM, NOTE_PARAM, TASKS_PATH, TIMELINE_PATH, TYPE_PARAM, deckPath, timelineJotPath } from '../constants/modules';
 import { useDeckData } from '../hooks/useDecks';
 import { useDeckColor } from '../hooks/useDeckColor';
 import { markDeckOpened } from '../data/writes';
@@ -9,6 +9,7 @@ import { openAll, openOne } from '../utils/openAll';
 import { useAllNotes } from '../hooks/useNotes';
 import { notices } from '../utils/notices';
 import { useInboxSummary } from '../hooks/useJournal';
+import { useProfiles } from '../hooks/useProfiles';
 import { useAllTasks } from '../hooks/useTasks';
 import { useAllSelfMessages } from '../hooks/useSelfMessages';
 import { useAllLinks } from '../hooks/useLinks';
@@ -110,11 +111,18 @@ const GoToPalette = () => {
   }, []);
 
   if (!open) return null;
-  return <GoToDialog onClose={() => setOpen(false)} />;
+  const close = () => setOpen(false);
+  return SHOW_INBOX ? <GoToDialogWithInbox onClose={close} /> : <GoToDialog onClose={close} inboxCount={null} />;
+};
+
+/** The palette with the Inbox and its count; only while the Inbox is shown (SHOW_INBOX), as the count reads everything. */
+const GoToDialogWithInbox = ({ onClose }: { onClose: () => void }) => {
+  const { inboxCount } = useInboxSummary();
+  return <GoToDialog onClose={onClose} inboxCount={inboxCount} />;
 };
 
 /** ⌘K: a big field in a sheet, then the results in groups: Decks, what you saved, Go to (the pages) and Pinned sites. */
-const GoToDialog = ({ onClose }: { onClose: () => void }) => {
+const GoToDialog = ({ onClose, inboxCount }: { onClose: () => void; /** Null while the Inbox is hidden: no entry. */ inboxCount: number | null }) => {
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -122,7 +130,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
   const listId = useId();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const { spaces, inboxCount } = useInboxSummary();
+  const { data: spaces } = useProfiles();
   const { data: tasks } = useAllTasks();
   const { data: jots } = useAllSelfMessages();
   const { data: links } = useAllLinks();
@@ -165,7 +173,9 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       { key: 'to-read', label: 'To-Read', to: TO_READ_PATH, icon: null, aliases: 'reading list read later queue', group: 'go' },
       { key: 'tasks', label: 'Tasks', to: TASKS_PATH, icon: null, aliases: 'todo to-do', group: 'go' },
       { key: 'tasks-everything', label: 'Tasks in Everything', to: `${EVERYTHING_PATH}?${TYPE_PARAM}=task`, icon: null, aliases: 'todo type:task', group: 'go' },
-      { key: 'inbox', label: 'Inbox', to: INBOX_PATH, icon: null, meta: inboxCount > 0 ? String(inboxCount) : undefined, aliases: 'agents proposals file', group: 'go' },
+      ...(inboxCount === null
+        ? []
+        : [{ key: 'inbox', label: 'Inbox', to: INBOX_PATH, icon: null, meta: inboxCount > 0 ? String(inboxCount) : undefined, aliases: 'agents proposals file', group: 'go' } satisfies Destination]),
     ];
     const pinned: Destination[] = globalPins(links ?? []).map((link) => ({
       key: `pin-${link.id}`,
@@ -176,7 +186,7 @@ const GoToDialog = ({ onClose }: { onClose: () => void }) => {
       aliases: link.url,
       group: 'pinned',
     }));
-    const spaceName = new Map(spaces.map((space) => [space.id, space.name]));
+    const spaceName = new Map((spaces ?? []).map((space) => [space.id, space.name]));
     const found: Destination[] =
       q.length >= 2
         ? searchJots(jots ?? [], q).map((jot) => ({

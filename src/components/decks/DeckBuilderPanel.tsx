@@ -33,6 +33,7 @@ import { ITEM_DRAG_TYPE, parseDragKeys } from '../../utils/itemDrag';
 import { openAll } from '../../utils/openAll';
 import { orderFilterDecks } from '../../utils/deckBuilder';
 import { cue } from '../../utils/sound';
+import { useAppStore } from '../../store';
 import type { ToastAction } from '../../hooks/useFeedbackToast';
 import Menu, { type MenuEntry } from '../cards/Menu';
 
@@ -83,6 +84,13 @@ const DeckBuilderPanel = ({
 
   const [expanded, setExpanded] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+
+  // While the builder is on screen it is the drop target: the drop tray stays shut (DropTray)
+  const setDeckBuilderShown = useAppStore((state) => state.setDeckBuilderShown);
+  useEffect(() => {
+    setDeckBuilderShown(true);
+    return () => setDeckBuilderShown(false);
+  }, [setDeckBuilderShown]);
 
   const recent = useMemo(() => decksByRecent(decks), [decks]);
   const orderedDecks = useMemo(

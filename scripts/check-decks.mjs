@@ -17,8 +17,10 @@
  *     once, and fetches no list again
  *   - a desktop and a phone both land on Everything; there is no Decks tab
  *     or strip (/decks lands on Everything, the bar is Everything · To-Read);
- *     the In a deck filter shows a deck as context on the grid; the Deck
- *     Builder's Details opens a deck's page, whose “← Everything” returns;
+ *     the Decks filter shows a deck as context on the grid, with the Deck
+ *     Builder open too, where a drag goes to the builder and opens no drop
+ *     tray; the Deck Builder's Details opens a deck's page, whose
+ *     “← Everything” returns;
  *     New deck from the builder; ⌘K finds a deck
  *   - a share link: made in the app, the public page works with no session,
  *     then Revoke makes it “This link isn't available.”
@@ -214,15 +216,71 @@ await section('decks page', async () => {
   check('/decks is Everything, with no deck strip', await chrome.evaluate(`location.pathname === '/everything' && !new URLSearchParams(location.search).has('show') && !document.querySelector('.hg-deck-strip')`), await chrome.evaluate('location.href'));
   await open('/everything?view=grid&show=decks', `location.pathname === '/everything'`);
   check('An old ?show=decks is dropped from the address', await ready(`!new URLSearchParams(location.search).has('show') && new URLSearchParams(location.search).get('view') === 'grid'`, 5000), await chrome.evaluate('location.href'));
-  // A deck as context on the grid: the In a deck filter
+  // A deck as context on the grid: the Decks filter
   await open(EVERYTHING, GRID);
   const all = await chrome.evaluate(`document.querySelectorAll('.mc-grid [data-item-key]').length`);
-  await press(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('In a deck')).click()`, `$has('[role="menu"] [role="menuitemcheckbox"]', ${JSON.stringify(DECK.name)})`);
+  await press(`[...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((b) => b.textContent.trim().startsWith('Decks')).click()`, `$has('[role="menu"] [role="menuitemcheckbox"]', ${JSON.stringify(DECK.name)})`);
   await press(`$has('[role="menu"] [role="menuitemcheckbox"]', ${JSON.stringify(DECK.name)}).click()`, `new URLSearchParams(location.search).has('deck')`);
   // (Not Escape: on Everything it clears the filters, after closing the menu)
   await sleep(500);
   const narrowed = await chrome.evaluate(`document.querySelectorAll('.mc-grid [data-item-key]').length`);
-  check('The In a deck filter shows one deck as context on the grid', narrowed > 0 && narrowed < all && narrowed <= 6, `${all} → ${narrowed} ` + (await chrome.evaluate('location.search')));
+  check('The Decks filter shows one deck as context on the grid', narrowed > 0 && narrowed < all && narrowed <= 6, `${all} → ${narrowed} ` + (await chrome.evaluate('location.search')));
+
+  // Building a deck from an old one: with the Deck Builder open, the Decks
+  // filter is still there, and dragging a card doesn't open the drop tray
+  // (the builder is the drop target)
+  await open(BUILDER(DECK.id), `document.querySelector('.mc-builder-panel') && ${GRID}`);
+  const unfiltered = await chrome.evaluate(`document.querySelectorAll('.mc-grid [data-item-key]').length`);
+  check('With the Deck Builder open, the Decks filter is still offered', await chrome.evaluate(`Boolean($has('.mc-ev-chips .mc-ev-facet', 'Decks'))`));
+  await press(`$has('.mc-ev-chips .mc-ev-facet', 'Decks').click()`, `$has('[role="menu"] [role="menuitemcheckbox"]', ${JSON.stringify(RULE.name)})`);
+  await press(`$has('[role="menu"] [role="menuitemcheckbox"]', ${JSON.stringify(RULE.name)}).click()`, `new URLSearchParams(location.search).get('deck')`);
+  await sleep(500);
+  const oldDeck = await chrome.evaluate(`document.querySelectorAll('.mc-grid [data-item-key]').length`);
+  check('…and narrows the grid to an old deck, the builder still open', oldDeck > 0 && oldDeck < unfiltered && (await chrome.evaluate(`Boolean(${builderShown})`)), `${unfiltered} → ${oldDeck} ${await chrome.evaluate('location.search')}`);
+  const inBuilt = new Set(rows('deck_links').filter((r) => r.deck_id === DECK.id && !r.hidden).map((r) => r.link_id));
+  const candidates = JSON.stringify(rows('links').filter((l) => !inBuilt.has(l.id)).map((l) => `link:${l.id}`));
+  const builtBefore = inBuilt.size;
+  const dragged = await chrome.evaluate(`(() => {
+    const ok = new Set(${candidates});
+    const card = [...document.querySelectorAll('.mc-grid [data-item-key]')].find((el) => ok.has(el.dataset.itemKey));
+    if (!card) return null;
+    window.__dt = new DataTransfer();
+    window.__dragged = card;
+    card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: window.__dt }));
+    return card.dataset.itemKey;
+  })()`);
+  const dragging = await ready(`document.documentElement.classList.contains('is-item-dragging')`, 3000);
+  await sleep(400);
+  check('A card dragged with the builder open starts a drag, and the drop tray stays shut', Boolean(dragged) && dragging && (await chrome.evaluate(`!document.querySelector('.mc-tray')`)), `${dragged} · dragging ${dragging} · tray ${await chrome.evaluate(`Boolean(document.querySelector('.mc-tray'))`)}`);
+  await run(`
+    const panel = document.querySelector('.mc-builder-panel[data-builder-drop]') ?? document.querySelector('.mc-builder-panel [data-builder-drop]');
+    const r = panel.getBoundingClientRect();
+    const at = { bubbles: true, cancelable: true, dataTransfer: window.__dt, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    panel.dispatchEvent(new DragEvent('dragenter', at));
+    panel.dispatchEvent(new DragEvent('dragover', at));
+    panel.dispatchEvent(new DragEvent('drop', at));
+    window.__dragged.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__dt }));
+  `);
+  const added = await until(() => rows('deck_links').some((r) => r.deck_id === DECK.id && !r.hidden && `link:${r.link_id}` === dragged), 8000);
+  check('…and dropping it on the builder puts it in the deck being built', added && rows('deck_links').filter((r) => r.deck_id === DECK.id && !r.hidden).length === builtBefore + 1, `${dragged} · ${builtBefore} → ${rows('deck_links').filter((r) => r.deck_id === DECK.id && !r.hidden).length}`);
+  await synced();
+  // Undo, so the sections after this one find the deck as it was
+  await run(`$has('.mc-toast button', 'Undo')?.click()`);
+  const undone = await until(() => !rows('deck_links').some((r) => r.deck_id === DECK.id && `link:${r.link_id}` === dragged), 8000);
+  check('…and the toast’s Undo takes it out again', undone, `${rows('deck_links').filter((r) => r.deck_id === DECK.id && !r.hidden).length} in the deck`);
+  await synced();
+  // The same drag with the builder shut opens the tray, as ever
+  await closeBuilder();
+  await open(EVERYTHING, GRID);
+  await run(`
+    const card = document.querySelector('.mc-grid [data-item-key^="link:"]');
+    window.__dt = new DataTransfer();
+    window.__dragged = card;
+    card.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: window.__dt }));
+  `);
+  check('With the builder shut, a drag opens the drop tray', await ready(`document.querySelector('.mc-tray')`, 3000));
+  await run(`window.__dragged.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__dt }))`);
+  await ready(`!document.querySelector('.mc-tray')`, 3000);
   // What a deck is, on its page
   await open(`/decks/${RULE.id}`, `$has('h1.mc-deck-name', ${JSON.stringify(RULE.name)})`);
   check('A deck with a rule says what it follows', await chrome.evaluate(`/Follows/.test($('.mc-deck-head')?.textContent ?? '')`), await chrome.evaluate(`$('.mc-deck-head')?.textContent`));

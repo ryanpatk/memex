@@ -112,9 +112,9 @@ const CASES = [
     trigger: '__window', popover: '[role="menu"][aria-label="All types"]', menu: true,
   },
   {
-    name: 'deck-chip', note: 'Everything “In a deck” chip (a menu of every deck)', path: '/everything?view=grid',
-    open: `(() => { const b = [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((x) => x.textContent.trim().startsWith('In a deck')); window.__trigger = b; b.click(); })()`,
-    trigger: '__window', popover: '[role="menu"][aria-label="In a deck"]', menu: true,
+    name: 'deck-chip', note: 'Everything “Decks” chip (In any deck, No deck, then every deck)', path: '/everything?view=grid',
+    open: `(() => { const b = [...document.querySelectorAll('.mc-ev-chips .mc-ev-facet')].find((x) => x.textContent.trim().startsWith('Decks')); window.__trigger = b; b.click(); })()`,
+    trigger: '__window', popover: '[role="menu"][aria-label="Decks"]', menu: true,
   },
   {
     name: 'sort', note: 'Everything sort, beside the count', path: '/everything?view=grid',

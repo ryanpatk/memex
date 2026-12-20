@@ -6,9 +6,10 @@ import type { StreamItem } from './items';
 
 /*
  * Library sort (docs/library-views.md): one order for every layout. The
- * default, recently updated first, is what the Library has always shown;
+ * default is newest saved first (it was recently updated until 2026-12-19);
  * the Table's column headers and the Sort menu pick another. In the URL as
- * `?sort=<field>:<asc|desc>`; absent means the default.
+ * `?sort=<field>:<asc|desc>`; absent means the default, so a sort someone
+ * chose (Recently updated included) is always written out.
  */
 
 export type SortField = 'updated' | 'saved' | 'title' | 'type' | 'source' | 'space';
@@ -34,7 +35,7 @@ export const SORT_FIELDS: readonly SortFieldDef[] = [
   { key: 'space', label: 'Space', defaultDirection: 'asc' },
 ];
 
-export const DEFAULT_SORT: LibrarySort = { field: 'updated', direction: 'desc' };
+export const DEFAULT_SORT: LibrarySort = { field: 'saved', direction: 'desc' };
 
 const fieldDef = (field: SortField) => SORT_FIELDS.find((def) => def.key === field)!;
 
@@ -70,16 +71,16 @@ const DATE_LABELS: Record<'updated' | 'saved', Record<SortDirection, string>> = 
   saved: { desc: 'Newest saved', asc: 'Oldest saved' },
 };
 
-/** How the Sort menu names a sort: “Recently updated”, “Title A–Z”, “Source Z–A”. */
+/** How the Sort menu names a sort: “Newest saved”, “Recently updated”, “Title A–Z”, “Source Z–A”. */
 export const sortLabel = (sort: LibrarySort): string => {
   if (sort.field === 'updated' || sort.field === 'saved') return DATE_LABELS[sort.field][sort.direction];
   return `${fieldDef(sort.field).label} ${sort.direction === 'asc' ? 'A–Z' : 'Z–A'}`;
 };
 
-/** The menu's choices, in order. */
+/** The menu's choices, in order: the default first. */
 export const SORT_OPTIONS: readonly LibrarySort[] = [
-  { field: 'updated', direction: 'desc' },
   { field: 'saved', direction: 'desc' },
+  { field: 'updated', direction: 'desc' },
   { field: 'saved', direction: 'asc' },
   { field: 'title', direction: 'asc' },
   { field: 'type', direction: 'asc' },

@@ -26,7 +26,9 @@ describe('ariaSortFor', () => {
   const tags = TABLE_COLUMNS.find((c) => c.id === 'tags')!;
 
   it('marks only the sorted column', () => {
-    expect(ariaSortFor(updated, DEFAULT_SORT)).toBe('descending');
+    expect(ariaSortFor(updated, { field: 'updated', direction: 'desc' })).toBe('descending');
+    expect(ariaSortFor(updated, DEFAULT_SORT)).toBe('none');
+    expect(ariaSortFor(TABLE_COLUMNS.find((c) => c.id === 'saved')!, DEFAULT_SORT)).toBe('descending');
     expect(ariaSortFor(title, DEFAULT_SORT)).toBe('none');
     expect(ariaSortFor(title, { field: 'title', direction: 'asc' })).toBe('ascending');
     expect(ariaSortFor(tags, DEFAULT_SORT)).toBe('none');

@@ -30,6 +30,13 @@ interface AppState {
   // space pills can show themselves as drop targets. Not persisted.
   itemDrag: { keys: string[] } | null;
   setItemDrag: (drag: { keys: string[] } | null) => void;
+  /**
+   * The Deck Builder is on screen (its panel, or its tray on a phone): it is
+   * the drop target then, so the drop tray stays shut. Set by the builder
+   * itself while it's mounted. Not persisted.
+   */
+  deckBuilderShown: boolean;
+  setDeckBuilderShown: (shown: boolean) => void;
 
   /** The Edit spaces sheet (docs/spaces-row.md), opened from More and Settings. */
   editSpacesOpen: boolean;
@@ -88,6 +95,8 @@ export const useAppStore = create<AppState>()(
       clearItemSelection: () => set({ selectedItemKeys: [] }),
       itemDrag: null,
       setItemDrag: (drag) => set({ itemDrag: drag }),
+      deckBuilderShown: false,
+      setDeckBuilderShown: (shown) => set((state) => (state.deckBuilderShown === shown ? state : { deckBuilderShown: shown })),
       editSpacesOpen: false,
       setEditSpacesOpen: (open) => set({ editSpacesOpen: open }),
       spaceRowFit: null,

@@ -28,7 +28,7 @@ One link can be in many decks. Deleting a link takes it out of every deck; delet
 | `/decks/:id` | One deck's details, opened from the Deck Builder's **Details** (or ⌘K, or a link). **← Everything** on top returns to the Everything you left (the browser's Back, so filters and scroll come back); opened cold it goes to Everything. Deleting the deck that's open stays on the page so its Undo works. |
 | `/d/:token` | A deck's private read-only share link (below). Public, outside sign-in. |
 
-The top bar reads **Everything · Decks · To-Read** (Decks and To-Read are toggles; on a phone the same three are a row under the wordmark). **⌘K** lists decks: Enter opens the deck's page, **⌘↵ (Ctrl+↵) opens its tabs**. On Everything, the **In a deck ▾** chip filters to one deck or to any deck, **Loose** shows cards in no deck, `deck:<name>` does the same from the keyboard, and each card's label strip names the first deck that shows it (“+N” for more; “Loose” for none).
+The top bar reads **Everything · Decks · To-Read** (Decks and To-Read are toggles; on a phone the same three are a row under the wordmark). **⌘K** lists decks: Enter opens the deck's page, **⌘↵ (Ctrl+↵) opens its tabs**. On Everything, the **Decks ▾** chip filters to one deck, to any deck, or to **No deck** (`in:loose`; it was the Loose chip), and stays while the Deck Builder is open (a drag then goes to the builder, with no drop tray), `deck:<name>` does the same from the keyboard, and each card's label strip names the first deck that shows it (“+N” for more; “Loose” for none).
 
 A deck's **colour** is its own (`decks.color`, eight colours under •••), else the colour of the space it came from, else neutral. It goes on the label strip and dots, never on an edge or a band.
 

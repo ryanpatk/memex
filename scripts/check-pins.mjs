@@ -4,7 +4,7 @@
  * Pinned sites check (components/cards/PinnedButton.tsx, PinLauncher.tsx;
  * docs/pinned-sites.md), on the demo data's seven global pins:
  *   - the top bar: the nav is only Everything · Decks · To-Read; one gold
- *     pin button sits beside the Inbox, and hovering it moves nothing else
+ *     pin button sits beside the account, and hovering it moves nothing else
  *   - the launcher: opens from the button with all seven in their order,
  *     inside the window and on top, focus on the first site, Esc closes and
  *     returns focus to the button
@@ -126,8 +126,9 @@ try {
   await go('/everything?view=grid');
   const pill = await evaluate(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())`);
   check('nav is just Everything · To-Read', JSON.stringify(pill) === JSON.stringify(['Everything', 'To-Read']), pill.join(' · '));
-  const btn = await evaluate(`(() => { const b = document.querySelector(${JSON.stringify(BTN)}); if (!b) return null; const next = b.parentElement.querySelector('.mc-inbox-btn'); return { label: b.getAttribute('aria-label'), bg: getComputedStyle(b).backgroundColor, beforeInbox: Boolean(next) && (b.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 }; })()`);
-  check('one gold pin button, beside the Inbox', btn && btn.beforeInbox && btn.bg === 'rgb(255, 201, 40)' && btn.label === 'Pinned, 7 sites', JSON.stringify(btn));
+  const btn = await evaluate(`(() => { const b = document.querySelector(${JSON.stringify(BTN)}); if (!b) return null; const next = b.parentElement.querySelector('.mc-avatar'); return { label: b.getAttribute('aria-label'), bg: getComputedStyle(b).backgroundColor, beforeAccount: Boolean(next) && (b.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 }; })()`);
+  // The Inbox is hidden for now (SHOW_INBOX); the pin button sits beside the account
+  check('one gold pin button, beside the account', btn && btn.beforeAccount && btn.bg === 'rgb(255, 201, 40)' && btn.label === 'Pinned, 7 sites', JSON.stringify(btn));
   check('no pins or +N in the bar', (await evaluate(`document.querySelectorAll('.mc-top a[target="_blank"]').length`)) === 0);
   const barBefore = await evaluate(`JSON.stringify([...document.querySelectorAll('.mc-top .mc-seg, .mc-top .mc-inbox-btn, .mc-top .mc-avatar')].map((e) => e.getBoundingClientRect()))`);
   const c = await centre(BTN);

@@ -355,7 +355,7 @@ export const queryChips = (query: SearchQuery, names: QueryNames = {}): QueryChi
     ...query.sources.map((source) => chip('source', source, `From ${SOURCE_LABELS[source]}`)),
     ...(query.saved ? [chip('saved', query.saved, `Saved ${SAVED_LABELS[query.saved].toLowerCase()}`)] : []),
     ...query.decks.map((deck) => chip('deck', deck, `Deck: ${names.deck?.(deck) ?? deck}`)),
-    ...(query.in ? [chip('in', query.in, query.in === 'loose' ? 'Loose' : 'In a deck')] : []),
+    ...(query.in ? [chip('in', query.in, query.in === 'loose' ? 'No deck' : 'In a deck')] : []),
     ...query.spaces.map((space) => chip('space', space, space === UNFILED ? 'Not in a space' : `Space: ${names.space?.(space) ?? 'gone'}`)),
     ...query.tagIds.map((tag) => chip('tag', tag, `Tag: ${names.tag?.(tag) ?? 'gone'}`)),
     ...(query.untagged ? [chip('untagged', '1', 'Untagged')] : []),
