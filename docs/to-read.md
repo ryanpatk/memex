@@ -4,7 +4,7 @@ The owner's reading list. A link is on it, or it has been read. This file is the
 
 ## The columns
 
-`links.lists` is the wrong place. It records which of the *source's* lists held the link (`bookmarked`, `saved`, `liked`). Capture merges into it. To-Read is ours, and it needs an order and a history, so it is two nullable timestamps (migration `20261217120000_add_to_read.sql`, additive, not applied to production from the branch that added it):
+`links.lists` is the wrong place. It records which of the *source's* lists held the link (`bookmarked`, `saved`, `liked`). Capture merges into it. To-Read is ours, and it needs an order and a history, so it is two nullable timestamps (migration `20261217120000_add_to_read.sql`, additive; not applied from the branch that added it, but in production's migration history as of 2026-12-20):
 
 | Column | Meaning |
 | --- | --- |

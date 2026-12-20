@@ -20,11 +20,12 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 
 `docs/extension-sync.md` → Dates, `docs/DECISIONS.md` → “Three timestamps on a link”.
 
-- [x] Migration `20261220120000_add_three_timestamps.sql` (additive, **not applied**): `links.posted_at`, `platform_saved_at`, `hg_saved_at` (the database's time on insert, never changed once set, by trigger). pgTAP `supabase/tests/three_timestamps.test.sql` 48/48 on production's schema from a backup.
+- [x] Migration `20261220120000_add_three_timestamps.sql` (additive): `links.posted_at`, `platform_saved_at`, `hg_saved_at` (the database's time on insert, never changed once set, by trigger). pgTAP `supabase/tests/three_timestamps.test.sql` 48/48 on production's schema from a backup.
 - [x] X's `sortIndex` is only the list's order, never a date. A synced X bookmark is filed under its post's time (the id's Snowflake, or `legacy.created_at` for a post older than Snowflakes); Pinterest under the pin's save time; otherwise the sync's time. A live capture stays filed under now.
 - [x] memex-api writes the date columns only when the database has them (retries without on `PGRST204`/`42703`); the web app reads none of them, so it works the same before the migration. Extension 0.4.7 sends `postedAt`, `platformSavedAt` and a compat `savedAt`.
 - [x] `scripts/backfill-three-timestamps.mjs`: dry run by default; rehearsed on a local restore (matched the dry run, a second run wrote nothing); read-only dry run against production: 23,736 rows, 16,294 synced X bookmarks re-dated by their post, 0 non-X links touched, `updated_at` and `order_index` untouched.
-- [ ] **The owner, in this order:** (1) `scripts/backup-supabase.sh` and check it; (2) `supabase db push` of `20261220120000_add_three_timestamps.sql`; (3) `node scripts/backfill-three-timestamps.mjs` (dry run) then `--apply --confirm <project-ref> --backup <that backup>`; (4) deploy memex-api; (5) reload the extension (0.4.7) from `extension/.output/chrome-mv3`.
+- [x] **Applied to production on 2026-12-20, about 1:30 PM ET (18:30 UTC), with the owner's go-ahead.** Backed up before and after (`~/memex-backups/2026-12-20T182723Z/` and `~/memex-backups/2026-12-20T183140Z/`, checksums OK); `supabase db push` of that one file (the only one pending); the backfill's dry run, then `--apply`, then a dry run that found nothing left to write. 23,743 links, none lost: `hg_saved_at` on every row (0 NULL), `posted_at` on 16,348, `platform_saved_at` on 5,956, `created_at` moved on 16,294 synced X bookmarks and nothing else; comparing the two backups row by row, only `created_at` (those 16,294) and `changed_at` (every row) changed, `updated_at` and `order_index` none. Every row's `changed_at` moved, so each device re-reads its links once in its next delta.
+- [ ] **The owner:** deploy memex-api (it then writes `posted_at` / `platform_saved_at` on new captures; until then the extension's compat `savedAt` dates new syncs the same way), and reload the extension (0.4.7) from `extension/.output/chrome-mv3` if it isn't already.
 - [ ] **The owner:** decide whether Recently updated should follow the new dates (the backfill leaves `updated_at` alone, so 16,294 bookmarks keep the sync's date there).
 
 ### Seven tweaks (2026-12-19, same branch)
@@ -65,8 +66,8 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 ## Live preview and To-Read data (2026-12-17)
 
 - [x] **A saved link's preview shows without a reload.** The card drawn while the save was `pending` was keeping its first shape, so the picture stayed in the favicon slot until a refresh. It now shows as it arrives (`data-preview-arrived`), and a row left `pending` by another client is re-read for at most two minutes. `docs/link-content.md`.
-- [x] **To-Read data layer.** `to_read_at` / `read_at`, migration `20261217120000_add_to_read.sql` (additive, not applied). `useToRead`, `addToRead`, `removeFromRead`, `markLinkRead`, `toggleToRead`. `docs/to-read.md`.
-- [ ] **The owner:** apply the migration when you want To-Read to persist (backup first; it is not applied from this branch). *(2026-12-20: production's `links` already has `to_read_at` and `read_at`, seen in a read-only check; confirm and tick this.)* The list UI is Hypergarden's To-Read view (below).
+- [x] **To-Read data layer.** `to_read_at` / `read_at`, migration `20261217120000_add_to_read.sql` (additive; in production's migration history, found 2026-12-20). `useToRead`, `addToRead`, `removeFromRead`, `markLinkRead`, `toggleToRead`. `docs/to-read.md`.
+- [x] **The owner:** apply the migration when you want To-Read to persist. *(Done: `supabase migration list` on 2026-12-20 shows `20261217120000` applied to production, and `links` has `to_read_at` and `read_at`; when it was applied isn't recorded here.)* The list UI is Hypergarden's To-Read view (below).
 
 ## 🔄 Extension sync (built 2026-12-18 on `feat/extension-sync`, not merged or deployed)
 
