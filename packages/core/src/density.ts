@@ -44,3 +44,12 @@ export const GRID_MIN_COLUMN: Record<Exclude<Density, 'dense'>, { phone: number;
   cozy: { phone: 340, wide: 340 },
   compact: { phone: 150, wide: 220 },
 };
+
+/**
+ * The grid's minimum column width for a density on this device: the one
+ * number Everything's grid and its loading placeholder both use, so the
+ * placeholder has the columns the cards arrive in. Compact has its own;
+ * anything else lays out as Cozy.
+ */
+export const gridMinColumn = (density: Density, phone: boolean): number =>
+  density === 'compact' ? GRID_MIN_COLUMN.compact[phone ? 'phone' : 'wide'] : GRID_MIN_COLUMN.cozy.wide;

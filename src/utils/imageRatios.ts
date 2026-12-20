@@ -176,8 +176,9 @@ export const prefetchImageRatios = (urls: readonly string[]) => {
 /* The ratio each picture's card is actually showing this session. A card
    only takes up a newly learned ratio while it sits below the viewport
    (useShownRatio): resizing anything at or above the screen would move the
-   cards on screen. The grid lays out unmounted cards by this too, so a card
-   scrolled off the top keeps the size it was shown at. */
+   cards on screen. A card that mounts again starts at the picture's known
+   ratio (useShownRatio), so the grid lays out unmounted cards the same way
+   (layoutRatio): its estimate is what the card will mount at. */
 const shownRatios = new Map<string, number>();
 
 export const getShownRatio = (url: string | null | undefined): number | undefined =>
@@ -187,6 +188,10 @@ export const setShownRatio = (url: string, ratio: number) => {
   shownRatios.set(url, ratio);
 };
 
-/** The ratio a card should lay out at: what it shows, else what is known, else a guess. */
+/**
+ * The ratio an unmounted card lays out at: the one it will mount at
+ * (useShownRatio's first state): the picture's known ratio, else what it
+ * showed last, else a guess.
+ */
 export const layoutRatio = (url: string, linkUrl: string, source?: string | null) =>
-  getShownRatio(url) ?? getImageRatio(url) ?? guessImageRatio(linkUrl, source);
+  getImageRatio(url) ?? getShownRatio(url) ?? guessImageRatio(linkUrl, source);

@@ -17,7 +17,7 @@ Not causes: scroll listeners (there were none on the grid), date or URL parsing 
 ## How it works now
 
 - **Virtualized masonry** (`MasonryLayout`, geometry in `src/utils/masonry.ts`). Every card gets a position from its measured height, or an estimate until measured. Only cards within a window around the viewport are mounted: 1 screen behind and 1.5 ahead in the direction of travel, with 800/1,400px floors for short phone screens. A layout pass over 2,400 cards is plain arithmetic (well under a millisecond), so nothing off screen touches the DOM. The scroll handler is passive and re-renders at most every quarter screen.
-- **Measured heights** come from one `ResizeObserver` (border-box sizes, no forced layout). Since 2026-12-19 a measurement marks only its own card dirty (one within 0.5px of the drawn height is skipped) and one `requestAnimationFrame` re-lays out once per frame; the old `flushSync` per measurement caused re-render storms at 20,000 cards ([`scale-20k.md`](scale-20k.md)). They're kept per session (`sessionStorage`), so returning from a note, Back/Forward or a reload lands on real sizes. Each height is tied to a size token (content version, picture ratio, caption mode), and a stale one falls back to the estimate.
+- **Measured heights** come from one `ResizeObserver` (border-box sizes, no forced layout). Since 2026-12-19 a measurement marks only its own card dirty (one within 0.5px of the drawn height is skipped) and one `requestAnimationFrame` re-lays out once per frame; the old `flushSync` per measurement caused re-render storms at 20,000 cards ([`scale-20k.md`](scale-20k.md)). Since 2026-12-20 they're kept in IndexedDB (`src/utils/gridHeights.ts`, database `hypergarden-grid-heights`), one set per density and pixel width (so switching density or opening the Deck Builder and back finds each set again), read back at start for the widths this device used last, so returning from a note, Back/Forward, a reload or a new tab lands on real sizes. `sessionStorage` held them before and silently stopped saving past a few thousand cards (its ~5 MB quota). Each height is tied to a hash of its size token (content version, picture ratio, caption mode), and a stale one falls back to the estimate.
 - **Estimates** (`src/utils/cardEstimates.ts`) follow the card anatomy: title lines and excerpt lines from text length, or picture height from the aspect ratio. Text cards land within a line.
 - **Pictures reserve their box before they load** (`src/utils/imageRatios.ts`, `hooks/useImageRatio.ts`, `hooks/useShownRatio.ts`):
   - the aspect ratio is remembered in `localStorage` once seen, and guessed by source before that (YouTube 16:9, Pinterest 1.4, most others the 1.91:1 og:image);
@@ -25,11 +25,15 @@ Not causes: scroll listeners (there were none on the grid), date or URL parsing 
   - **a card only changes size while it's below the viewport.** A picture whose size arrives while its card is on screen or above it crops to its box (`object-fit: cover`, as before) until the card is below the screen again. Masonry would otherwise carry the change into the cards on screen;
   - pictures fade in over the card's neutral fill once decoded (`img.decode()`, so the fade never runs over blank pixels), over 450ms with a slow start and soft landing (opacity only; off under reduced motion), and load when their card mounts (no `loading="lazy"`; the window is the lazy loading). `decoding="async"` stays.
 - **The first screen settles before it shows.** On a first visit the grid waits up to 450ms for on-screen pictures to report their size, then fades in (200ms).
-- **Scroll anchoring.** When heights change above the first card on screen, the scroll offset absorbs the change. The browser's own anchoring is off for the grid (`overflow-anchor: none`), since it can't see transforms. `scrollbar-gutter: stable` keeps the grid's width from flipping when results get short enough to drop the scrollbar.
+- **Stable while scrolling** (2026-12-20, `feat/masonry-stability`). Shortest-column masonry places each card by the heights above it, so a height that changed (a card measured, a picture's size learned, words arriving) used to re-deal every card after it, and cards on screen jumped to other columns: 899 column hops in three seconds of scrolling up after a leap into the middle of 20,000 cards. Now:
+  - **A card keeps its column once the reader reaches it.** Every card up to the last one in the render window is pinned to the column it was placed in (`pins` in `layoutFromHeights`, `pinThrough`), before that window first paints. A height change then moves only the cards under it, in its own column, never across. Cards beyond the window still take the shortest column, so the columns stay balanced where new cards are placed. Pins start afresh on a new width, column count, density or query; a card saved or deleted keeps every other card's column (`carryPins`); a new sort starts afresh.
+  - **Per-column anchoring.** A change above the screen is taken up by that column's offset (`shifts`): each column holds its first card on screen still (`columnAnchors`, `holdAnchors`), so nothing on screen moves. The offsets ease back to 0 in proportion as the reader scrolls up (`easeShifts`): a column moves a pixel or so in a frame against its neighbours while the page moves 100px, and every column starts at the top when the top shows. This replaced moving the scroll offset by the first card's change, which could hold one column and shove the others. The browser's own anchoring is off for the grid (`overflow-anchor: none`), since it can't see transforms.
+  - **An unmounted card is estimated at the size it will mount at.** `layoutRatio` and the size token use the picture's known ratio first, as a mounting card does (`useShownRatio`); they used the ratio last shown, so a card coming back from above mounted at another height.
+  - Checked by a simulation in `src/utils/masonry.test.ts` (a big list scrolled down, then a leap and back up: 0 hops, 0 moves on screen) and in the browser by `scripts/check-masonry-stability.mjs` (below).
 - **Scroll memory** per query (filters, search and sort): a new query starts at the top, while returning to the grid (closing a note, another page, a reload) or Back/Forward lands where you were.
 - **Rendering.** Cards are `memo` components with stable handlers (`hooks/useStableCallback.ts`). Search filters the grid on a 120ms-debounced, deferred value and the palette on a deferred one, so the input never waits. A new set of results fades in from 0.35 opacity (220ms, Web Animations, off under reduced motion) instead of snapping.
 - **Keyboard and selection.** DOM order is item order, so Tab order is unchanged, and the focused card stays mounted while scrolled away. ⌘A and Shift-click ranges use the grid's full order, mounted or not.
-- **Loading.** A card-shaped skeleton replaces the empty state while the first load is pending. The pinned-sites row keeps its height while loading if the last visit had one.
+- **Loading.** A card-shaped skeleton replaces the empty state while the first load is pending, in exactly the grid's columns (2026-12-20): `CardsSkeleton` is an element with the grid's classes in the grid's place and works its columns out with the grid's own hook (`useGridGeometry` → `masonryGeometry`, the minimum column width from core `gridMinColumn`). It was a fixed CSS grid of 3 columns at 1100px and up, so a desktop's Compact grid (4–7 columns) jumped when the cards came. Both reserve 1.2 screens of height before they know their width, so a system scrollbar that takes room is already there when they measure. The pinned-sites row keeps its height while loading if the last visit had one.
 
 ## Numbers
 
@@ -54,6 +58,8 @@ The remaining first-visit CLS comes from the app shell, not the grid: the sideba
 
 **2026-11-17, Memory Cards only** (the classic look retired; same bench, `large` fixture, one run): scrolling at 3,000, 8,400 and 6,000px/s all **60fps, 0 dropped frames**, worst frame 17ms, 0 long tasks, 0 cards moving, 0 blank frames; ≤28 cards mounted; load: one 78ms task, 28ms total blocking, CLS 0.0006, 277 DOM nodes at rest; pill toggles 15–30ms to paint, worst frame 17–33ms; search keystroke worst 48ms, no long tasks. The Memory Cards grid has bigger cards (340px minimum column), so fewer are mounted than in the classic numbers above.
 
+**2026-12-20, 20,046 cards, stable columns** (`feat/masonry-stability`, `bench-grid.mjs` beside the same build of `main`): scrolling at 3,000, 8,400 and 6,000px/s all **60fps, 0 dropped frames**, worst frame 17ms, 0 long tasks, 0 cards moving, 0 blank frames, ≤75 cards mounted, the same as before. `check-masonry-stability.mjs`: column hops scrolling up after a leap 899 → 0, slow scroll up 139 → 0, fast scroll up 95 → 0; cards moving on screen 404 → 0 (only the 1–2px easing on the way up).
+
 **2026-12-19, 20,046 cards** (`large:20000`; the whole comparison is in [`scale-20k.md`](scale-20k.md) → Numbers): scrolling at 3,000, 8,400 and 6,000px/s all **60fps, 0 dropped frames** (were 16, 11 and 41–43fps), worst frame 17ms, 0 long tasks, 0 cards moving; ≤75 cards mounted; load: 3 long tasks, longest 193–197ms, 254–277ms total blocking (was 2,424–2,454ms); Loose toggles 21–52ms to paint, no long tasks; search keystroke worst 32–48ms, no long tasks.
 
 ## Measuring again
@@ -72,6 +78,16 @@ VITE_MEMEX_FIXTURES=large:20000 npx vite build --mode bench --outDir /tmp/memex-
 VITE_MEMEX_FIXTURES=large:20000 VITE_MEMEX_FIXTURE_PAGE_MS=700 npm run dev
 ```
 
+Stability and the placeholder (exits 1 on a column hop, a card moving on screen, or a placeholder whose columns differ from the grid's at 375–1728px in Compact and Cozy):
+
+```bash
+VITE_MEMEX_FIXTURES=large:20000 npx vite build --mode bench --outDir /tmp/memex-bench
+npx vite preview --outDir /tmp/memex-bench --port 4173
+VITE_MEMEX_FIXTURES=large:3000 VITE_MEMEX_FIXTURE_PAGE_MS=700 npx vite build --mode bench --outDir /tmp/memex-skel
+npx vite preview --outDir /tmp/memex-skel --port 4175
+SKELETON=http://localhost:4175 node scripts/check-masonry-stability.mjs http://localhost:4173
+```
+
 The bench also measures a hard refresh (the app's IndexedDB copy read back, then a delta); `HYDRATE=0` skips it.
 
 The fixture photos live in `scripts/fixture-images/` and are served only by the dev and preview servers (`vite.config.ts`). Never point the benchmark at a signed-in production account.
@@ -81,6 +97,8 @@ The fixture photos live in `scripts/fixture-images/` and are served only by the 
 - **Cropping instead of moving.** A picture whose real size arrives while its card is on screen keeps its reserved box and crops until the card is next below the screen. The alternative is a visible jump. Storing image dimensions at capture (below) makes this rare.
 - **The first-visit wait.** Up to 450ms of blank grid on a first visit, so the first screen appears settled. Remove `isPending` in `StreamPage` to show cards at once and let them settle in view.
 - **Scrollbar gutter.** `scrollbar-gutter: stable` on the grid's scroller. Invisible with macOS overlay scrollbars; with always-on scrollbars it reserves the gutter even when the results fit.
+- **Pinned columns** (2026-12-20). A card never changes column once reached; the price is columns that can end a little uneven where the estimates were far off, and a column easing a pixel or so a frame on the way up after a leap. To go back to free placement, stop passing `pins` to `layoutFromHeights` in `MasonryLayout`.
+- **The placeholder and grid reserve 1.2 screens before measuring.** With always-on scrollbars a library shorter than a screen measures once with the scrollbar, then once without (one reflow); a big one measures right the first time.
 
 ## Next
 

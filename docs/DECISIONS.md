@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-20 · Cards keep their column; the loading placeholder has the grid's columns
+
+The owner reported cards rearranging while scrolling a 20,000-card list, and a 3-column placeholder before a 4-column grid (*decided*: fix both); how is *default*. Built on `feat/masonry-stability`, not merged or deployed; no migration.
+
+- **A card keeps its column once the reader reaches it.** Shortest-column placement re-dealt every card after any card whose height settled, so cards on screen jumped across columns (899 hops in three seconds of scrolling up after a leap on 20,046 cards). Every card up to the end of the render window is now pinned to its column before it first paints; a later height change moves only the cards under it in that column. *Why:* a card the eye has found must not move sideways.
+- **Per-column anchoring, eased back on the way up.** A change above the screen goes into that column's offset so the cards on screen hold still; the offsets shrink in proportion as the reader scrolls up and are 0 when the top shows (a pixel or so a frame against the page's 100). It replaced moving the scroll offset by the first card's change, which held one column and shoved the others. *Why:* with pinned columns, columns change independently; one scroll offset can't hold them all.
+- **Measured heights in IndexedDB**, per density and width: `sessionStorage` silently stopped saving past a few thousand cards.
+- **The placeholder uses the grid's own geometry**: an element with the grid's classes in its place, the same hook and formula (`useGridGeometry` → `masonryGeometry`) and the same minimum column (core `gridMinColumn`). It was a fixed 3-column CSS grid. *Why:* the same number of columns, as wide, at every width, density and with the Deck Builder open.
+- 60fps and 0 dropped frames at 20,046 cards unchanged. Checked by `scripts/check-masonry-stability.mjs` and unit tests (`src/utils/masonry.test.ts`, `gridSkeleton.test.ts`). Choices the owner can reverse: [`library-grid-performance.md`](library-grid-performance.md) → Choices Ryan can reverse.
+
 ## 2026-12-20 · Three timestamps on a link; X bookmarks dated by their post
 
 The owner chose the model and the fallback (*decided*); the details are *default*. Built on `feat/scale-20k`, not merged or deployed. *Shipped to the database:* with the owner's go-ahead, the migration (`20261220120000_add_three_timestamps.sql`, additive) and the backfill were applied to production on 2026-12-20 at about 1:30 PM ET (18:30 UTC), backed up before and after; the numbers are under The backfill below. memex-api isn't redeployed yet. Detail: [`docs/extension-sync.md`](extension-sync.md) → Dates.

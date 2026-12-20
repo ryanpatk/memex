@@ -27,6 +27,6 @@ describe('MasonryLayout measuring', () => {
 
   it('works out again only the cards that changed between layouts', () => {
     expect(source).toMatch(/dirty\.keys\.size/);
-    expect(source).toMatch(/layoutFromHeights\(items, geometry, cache\.values\)/);
+    expect(source).toMatch(/layoutFromHeights\(items, geometry, cache\.values, placement\)/);
   });
 });

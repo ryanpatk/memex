@@ -21,13 +21,14 @@ describe('image ratios', () => {
     unsubscribe();
   });
 
-  it('lays a card out at what it shows, then what is known, then a guess', () => {
+  it('lays an unmounted card out at the ratio it will mount at: known, then shown, then a guess', () => {
     const url = 'https://img.example/c.jpg';
     expect(layoutRatio(url, 'https://www.youtube.com/watch?v=c')).toBe(0.5625);
-    setImageRatio(url, 100, 100);
-    expect(layoutRatio(url, 'https://www.youtube.com/watch?v=c')).toBe(1);
     setShownRatio(url, 0.75);
     expect(getShownRatio(url)).toBe(0.75);
     expect(layoutRatio(url, 'https://www.youtube.com/watch?v=c')).toBe(0.75);
+    // useShownRatio mounts a card at the picture's known ratio first
+    setImageRatio(url, 100, 100);
+    expect(layoutRatio(url, 'https://www.youtube.com/watch?v=c')).toBe(1);
   });
 });

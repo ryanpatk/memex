@@ -1059,7 +1059,8 @@ await section('rail', async () => {
   await sleep(1600);
   r = await rail();
   check('Phone: nothing on the edge at rest', r?.shown && !r.thumbShown && r.ticks >= 0 && !r.labelShown, say(r));
-  await run(`${SCROLLER}.scrollTop = 1500`);
+  // A scroll from wherever the grid came back to (its remembered place, which it now keeps exactly)
+  await run(`${SCROLLER}.scrollTop += 400`);
   await sleep(400);
   r = await rail();
   const finger = await get(`(() => { const t = document.querySelector('.mc-rail-thumb').getBoundingClientRect(); const hit = (x, y) => Boolean(document.elementFromPoint(x, y)?.closest('.mc-rail-thumb')); const cx = t.left + t.width / 2, cy = t.top + t.height / 2; return { w: [...Array(60)].filter((_, i) => hit(t.right - i, cy)).length, h: [...Array(60)].filter((_, i) => hit(cx, t.top - 18 + i)).length, right: Math.round(innerWidth - t.right) }; })()`);

@@ -98,7 +98,7 @@ import {
   findSavedLink,
   cardsCount,
   isDoneTask,
-  GRID_MIN_COLUMN,
+  gridMinColumn,
   cardAuthor,
   cardPicture,
   cardText,
@@ -1813,7 +1813,8 @@ const StreamPage = () => {
       const label = labelFor(key);
       const row = item.type === 'link' ? item.link : item.type === 'task' ? item.task : item.note;
       const url = item.type === 'link' ? previewUrlOf(item) : null;
-      const ratio = url ? getShownRatio(url) ?? getImageRatio(url) : undefined;
+      // The same order as layoutRatio: a card's token says the size it will mount at
+      const ratio = url ? getImageRatio(url) ?? getShownRatio(url) : undefined;
       const memo = tokenMemo.get(row);
       if (memo && memo.prefix === sizePrefix && memo.label === label && memo.url === url && memo.ratio === ratio) return memo.value;
       const labelToken = `${label.name ?? ''}+${label.extra}`;
@@ -2344,7 +2345,7 @@ const StreamPage = () => {
         />
       );
     } else if (arriving || (itemsPending && nothingToShow)) {
-      body = <CardsSkeleton view={view} />;
+      body = <CardsSkeleton view={view} minColumnWidth={gridMinColumn(density, phone)} compact={density === 'compact'} />;
     } else if (emptyLibrary) {
       body = (
         <EmptySlot
@@ -2453,7 +2454,8 @@ const StreamPage = () => {
           scrollKey={`mc|${gridQueryKey}`}
           restoreOnKeyChange={navigationType === 'POP'}
           onLayout={onGridLayout}
-          minColumnWidth={density === 'compact' ? GRID_MIN_COLUMN.compact[phone ? 'phone' : 'wide'] : GRID_MIN_COLUMN.cozy.wide}
+          minColumnWidth={gridMinColumn(density, phone)}
+          measureScope={density === 'compact' ? 'compact' : 'cozy'}
         />
       );
     }

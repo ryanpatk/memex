@@ -10,18 +10,24 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  anchorIn,
   boxAt,
   boxesInRange,
+  carryPins,
+  columnAnchors,
+  easeShifts,
   EMPTY_LAYOUT,
+  freePins,
+  holdAnchors,
   itemSpan,
   layoutFromHeights,
-  masonryGeometry,
+  pinThrough,
   spanWidth,
   type MasonryEntry,
   type MasonryGeometry,
   type MasonryResult,
 } from '../../utils/masonry';
+import { heightBucket, heightsIn, openHeights, setHeight, subscribeHeights, tokenHash, type MeasuredHeight } from '../../utils/gridHeights';
+import { useGridGeometry } from './useGridGeometry';
 
 export type MasonryItem = MasonryEntry;
 
@@ -61,6 +67,11 @@ interface MasonryLayoutProps {
   queryTop?: () => number;
   /** Columns are added while each can stay at least this wide. */
   minColumnWidth?: number;
+  /**
+   * What else decides a card's size (the density): measured heights are kept
+   * per scope and width (utils/gridHeights), so each density finds its own.
+   */
+  measureScope?: string;
   /** Changing this value animates every card to its new position (e.g. the expanded key). */
   animateKey?: string | null;
   /**
@@ -81,11 +92,6 @@ const MIN_BEHIND_PX = 800;
 const MIN_AHEAD_PX = 1400;
 /** Pictures further out than the window are warmed this far ahead. */
 const PREFETCH_AHEAD = 4;
-
-const parsePx = (value: string) => {
-  const n = parseFloat(value);
-  return Number.isFinite(n) ? n : 0;
-};
 
 /* Scroll positions per grid identity, for coming back from a note, another
    page, a reload, or Back/Forward. Session-scoped like browser history. */
@@ -119,44 +125,6 @@ const rememberScroll = (key: string, top: number) => {
   }, 300);
 };
 
-/* Measured card heights, shared across mounts (back from a note, another
-   page) and kept for the session, so a restored scroll position lands on
-   real sizes instead of estimates. Each entry holds the width it was
-   measured at and the card's size token. */
-const HEIGHTS_STORAGE_KEY = 'memex.gridHeights.v1';
-type MeasuredHeight = { height: number; width: number; token: string };
-let heightCache: Map<string, MeasuredHeight> | null = null;
-const measuredHeights = () => {
-  if (heightCache) return heightCache;
-  heightCache = new Map();
-  try {
-    const raw = window.sessionStorage.getItem(HEIGHTS_STORAGE_KEY);
-    if (raw) {
-      for (const [key, [height, width, token]] of Object.entries(JSON.parse(raw) as Record<string, [number, number, string]>)) {
-        heightCache.set(key, { height, width, token });
-      }
-    }
-  } catch {
-    /* storage unavailable: memory only */
-  }
-  const persist = () => {
-    try {
-      const out: Record<string, [number, number, string]> = {};
-      heightCache?.forEach((entry, key) => {
-        out[key] = [Math.round(entry.height * 10) / 10, Math.round(entry.width * 10) / 10, entry.token];
-      });
-      window.sessionStorage.setItem(HEIGHTS_STORAGE_KEY, JSON.stringify(out));
-    } catch {
-      /* quota or private mode: memory only */
-    }
-  };
-  window.addEventListener('pagehide', persist);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') persist();
-  });
-  return heightCache;
-};
-
 const scrollParentOf = (el: HTMLElement | null): HTMLElement | null => {
   let node = el?.parentElement ?? null;
   while (node) {
@@ -176,11 +144,15 @@ interface Viewport {
  * Virtualized shortest-column masonry. Every card gets a position from its
  * measured (or estimated) height, but only the cards within a generous
  * window around the viewport are in the DOM, so a Library of thousands
- * scrolls like one of dozens. Cards are absolutely placed with transforms:
- * when one changes size, neighbours glide (around `animateKey` changes) or
- * settle in the same frame, and the first card on screen stays put
- * (scroll anchoring), so nothing visible jumps. Gaps come from the
- * container's CSS `column-gap` / `row-gap`, keeping spacing on theme tokens.
+ * scrolls like one of dozens. Cards are absolutely placed with transforms.
+ * Nothing on screen jumps (docs/library-grid-performance.md → Stable while
+ * scrolling): a card keeps the column it was first placed in once the
+ * reader reaches it (pins), so a size that settles later moves only the
+ * cards under it in its own column; a change above the screen is taken up
+ * by that column's offset so the cards on screen hold still (per-column
+ * anchoring), and the offsets ease back to 0 on the way up to the top.
+ * Gaps come from the container's CSS `column-gap` / `row-gap`, keeping
+ * spacing on theme tokens.
  */
 const MasonryLayout = ({
   items,
@@ -194,14 +166,13 @@ const MasonryLayout = ({
   restoreOnKeyChange = false,
   queryTop,
   minColumnWidth = 232,
+  measureScope = '',
   animateKey,
   onLayout,
   className,
 }: MasonryLayoutProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLElement | null>(null);
-  const [width, setWidth] = useState(0);
-  const [gaps, setGaps] = useState({ column: 12, row: 12 });
   /** Bumped when a measured height or an estimate changes. */
   const [version, setVersion] = useState(0);
   const [viewport, setViewport] = useState<Viewport>({ top: 0, height: 0 });
@@ -219,37 +190,17 @@ const MasonryLayout = ({
   const scrollKeyRef = useRef(scrollKey);
   scrollKeyRef.current = scrollKey;
 
-  /** Measured border-box heights (shared across mounts, see measuredHeights). */
-  const heights = useRef(measuredHeights());
   /** Mounted cells by key. */
   const nodes = useRef(new Map<string, HTMLDivElement>());
+  const scopeRef = useRef(measureScope);
+  scopeRef.current = measureScope;
 
   /* ---------- Container width + gaps ---------- */
 
   useLayoutEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    scrollerRef.current = scrollParentOf(el);
-    const read = () => {
-      const style = getComputedStyle(el);
-      setGaps((prev) => {
-        const column = parsePx(style.columnGap);
-        const row = parsePx(style.rowGap);
-        return prev.column === column && prev.row === row ? prev : { column, row };
-      });
-      setWidth(el.clientWidth);
-    };
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-    // minColumnWidth: a density change changes the gaps without resizing the grid
-  }, [minColumnWidth]);
-
-  const geometry = useMemo(
-    () => masonryGeometry(width, minColumnWidth, gaps.column, gaps.row),
-    [gaps.column, gaps.row, minColumnWidth, width],
-  );
+    scrollerRef.current = scrollParentOf(containerRef.current);
+  }, []);
+  const geometry = useGridGeometry(containerRef, minColumnWidth);
 
   /* ---------- Layout (every card, cheap: no DOM) ---------- */
 
@@ -262,6 +213,7 @@ const MasonryLayout = ({
     geometry: MasonryGeometry;
     estimate: MasonryLayoutProps['estimateHeight'];
     token: MasonryLayoutProps['sizeToken'];
+    scope: string;
     values: Float64Array;
   } | null>(null);
   /** Cards to work out again at the next layout (a measurement, a picture's size); `all`: every card. */
@@ -282,44 +234,147 @@ const MasonryLayout = ({
     return entry.map.get(key);
   }, []);
 
+  // Which column each card keeps, and each column's offset. A new width,
+  // density or column count, or a new list for a new query or sort, starts
+  // afresh; the same list with a card added or removed keeps every other
+  // card's column. `generation` tells a layout from an earlier set of pins.
+  const pinRef = useRef<{
+    generation: number;
+    items: readonly MasonryItem[];
+    columns: number;
+    columnWidth: number;
+    minColumnWidth: number;
+    scrollKey: string;
+    animateKey: string | null | undefined;
+    pins: Int16Array;
+    /** Every card up to here is pinned. */
+    frontier: number;
+    shifts: Float64Array;
+  } | null>(null);
+  /** The layout on screen, with the offsets and pins it was made with (for per-column anchoring). */
+  const committedRef = useRef<{ layout: MasonryResult; shifts: Float64Array; generation: number } | null>(null);
+  const settledRef = useRef(settled);
+  settledRef.current = settled;
+  const animatingRef = useRef(animating);
+  animatingRef.current = animating;
+
+  const readViewportRef = useRef<() => Viewport | null>(() => null);
+
   const layout: MasonryResult = useMemo(() => {
     if (geometry.columnWidth <= 0) return EMPTY_LAYOUT;
+    // Measured heights for this density at each width a card takes (one, or two columns)
+    const sets = new Map<number, Map<string, MeasuredHeight>>();
+    const measuredAt = (itemWidth: number) => {
+      let set = sets.get(itemWidth);
+      if (!set) {
+        set = heightsIn(heightBucket(measureScope, itemWidth));
+        sets.set(itemWidth, set);
+      }
+      return set;
+    };
     const heightFor = (key: string, itemWidth: number) => {
-      const measured = heights.current.get(key);
+      const measured = measuredAt(itemWidth).get(key);
       // A mounted card's measurement is live (its observer keeps it
       // current); a remembered one counts while its token matches
       return measured &&
         Math.abs(measured.width - itemWidth) < 0.5 &&
-        (nodes.current.has(key) || measured.token === (sizeToken?.(key) ?? ''))
+        (nodes.current.has(key) || measured.token === tokenHash(sizeToken?.(key) ?? ''))
         ? measured.height
         : estimateHeight(key, itemWidth);
     };
     const dirty = dirtyRef.current;
     let cache = resolvedRef.current;
+    let heightsChanged = false;
     if (
       !cache ||
       dirty.all ||
       cache.items !== items ||
       cache.geometry !== geometry ||
       cache.estimate !== estimateHeight ||
-      cache.token !== sizeToken
+      cache.token !== sizeToken ||
+      cache.scope !== measureScope
     ) {
       const values = new Float64Array(items.length);
       for (let i = 0; i < items.length; i += 1) values[i] = heightFor(items[i].key, spanWidth(geometry, itemSpan(items[i], geometry)));
-      cache = { items, geometry, estimate: estimateHeight, token: sizeToken, values };
+      heightsChanged = cache !== null;
+      cache = { items, geometry, estimate: estimateHeight, token: sizeToken, scope: measureScope, values };
       resolvedRef.current = cache;
     } else if (dirty.keys.size) {
       for (const key of dirty.keys) {
         const i = indexOf(key);
-        if (i !== undefined) cache.values[i] = heightFor(key, spanWidth(geometry, itemSpan(items[i], geometry)));
+        if (i === undefined) continue;
+        const value = heightFor(key, spanWidth(geometry, itemSpan(items[i], geometry)));
+        if (Math.abs(cache.values[i] - value) >= 0.5) heightsChanged = true;
+        cache.values[i] = value;
       }
     }
     dirty.keys.clear();
     dirty.all = false;
-    return layoutFromHeights(items, geometry, cache.values);
-    // version: measured heights / estimates changed (dirtyRef says which)
+
+    // Pins: kept, carried to the new list, or started afresh
+    let pin = pinRef.current;
+    let itemsChanged = false;
+    const freshPins =
+      !pin ||
+      pin.columns !== geometry.columns ||
+      Math.abs(pin.columnWidth - geometry.columnWidth) >= 0.5 ||
+      pin.minColumnWidth !== minColumnWidth ||
+      pin.animateKey !== animateKey ||
+      (pin.items !== items && pin.scrollKey !== scrollKeyRef.current);
+    if (!freshPins && pin && pin.items !== items) {
+      const carried = carryPins(pin.items, pin.pins, items);
+      if (carried) {
+        pin = { ...pin, items, pins: carried, frontier: -1 };
+        itemsChanged = true;
+      } else pin = null;
+    }
+    if (freshPins || !pin) {
+      pin = {
+        generation: (pinRef.current?.generation ?? 0) + 1,
+        items,
+        columns: geometry.columns,
+        columnWidth: geometry.columnWidth,
+        minColumnWidth,
+        scrollKey: scrollKeyRef.current,
+        animateKey,
+        pins: freePins(items.length),
+        frontier: -1,
+        shifts: new Float64Array(geometry.columns),
+      };
+    }
+    pin.scrollKey = scrollKeyRef.current;
+    pinRef.current = pin;
+    const placement = { pins: pin.pins, shifts: pin.shifts };
+    let next = layoutFromHeights(items, geometry, cache.values, placement);
+
+    // Per-column anchoring: a card that changed size above the screen (or
+    // one added above it) leaves every card on screen where it was
+    const before = committedRef.current;
+    if (
+      (heightsChanged || itemsChanged) &&
+      before &&
+      before.generation === pin.generation &&
+      before.layout.y.length > 0 &&
+      settledRef.current &&
+      !animatingRef.current
+    ) {
+      const vp = readViewportRef.current();
+      if (vp && vp.top > 0) {
+        const anchors = columnAnchors(before.layout, geometry.columns, vp.top, vp.top + vp.height);
+        // The offsets' own easing since the layout on screen is meant to show
+        const expected = new Float64Array(geometry.columns);
+        for (let c = 0; c < geometry.columns; c += 1) expected[c] = pin.shifts[c] - (before.shifts[c] ?? 0);
+        const previousItems = before.layout.items;
+        const indexIn = itemsChanged ? (index: number) => indexOf(previousItems[index].key) : (index: number) => index;
+        if (holdAnchors(before.layout, next, anchors, pin.shifts, expected, indexIn)) {
+          next = layoutFromHeights(items, geometry, cache.values, placement);
+        }
+      }
+    }
+    return next;
+    // version: measured heights / estimates / offsets changed (dirtyRef and pinRef say which)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, geometry, version, estimateHeight, sizeToken, indexOf]);
+  }, [items, geometry, version, estimateHeight, sizeToken, indexOf, measureScope, minColumnWidth, animateKey]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
 
@@ -350,6 +405,7 @@ const MasonryLayout = ({
     const top = scroller.getBoundingClientRect().top - el.getBoundingClientRect().top;
     return { top, height: scroller.clientHeight };
   }, []);
+  readViewportRef.current = readViewport;
 
   /** Which way the reader is scrolling: the bigger overscan goes that way. */
   const directionRef = useRef<1 | -1>(1);
@@ -364,12 +420,28 @@ const MasonryLayout = ({
     });
   }, []);
 
+  /** Where the viewport's top was at the last scroll event (grid coordinates), for easing the offsets. */
+  const lastTopRef = useRef<number | null>(null);
   useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
     const onScroll = () => {
-      commitViewport(readViewport());
+      const vp = readViewport();
+      commitViewport(vp);
       rememberScroll(scrollKeyRef.current, scroller.scrollTop);
+      // On the way up, the columns' offsets ease back to 0, reaching it as the top arrives
+      const from = lastTopRef.current;
+      lastTopRef.current = vp ? vp.top : null;
+      const pin = pinRef.current;
+      if (!vp || from === null || !pin || !easeShifts(pin.shifts, from, vp.top)) return;
+      const laid = committedRef.current?.shifts;
+      for (let c = 0; c < pin.shifts.length; c += 1) {
+        const was = laid?.[c] ?? 0;
+        if (Math.abs(pin.shifts[c] - was) >= 1 || (pin.shifts[c] === 0 && was !== 0)) {
+          relayoutSoon();
+          return;
+        }
+      }
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(() => commitViewport(readViewport(), true));
@@ -378,7 +450,7 @@ const MasonryLayout = ({
       scroller.removeEventListener('scroll', onScroll);
       ro.disconnect();
     };
-  }, [commitViewport, readViewport]);
+  }, [commitViewport, readViewport, relayoutSoon]);
 
   /* ---------- Scroll memory ---------- */
 
@@ -411,27 +483,17 @@ const MasonryLayout = ({
     commitViewport(readViewport(), true);
   }, [commitViewport, items, layout, readViewport, restoreOnKeyChange, scrollKey]);
 
-  /* ---------- Scroll anchoring ---------- */
+  /* ---------- The layout on screen ---------- */
 
-  // When heights change (pictures reporting their size, a card editing) the
-  // first card on screen keeps its place. Changes below it move nothing; a
-  // change above it would shove the screen, so the scroll offset absorbs it.
-  const prevLayoutRef = useRef<{ layout: MasonryResult; items: readonly MasonryItem[]; geometry: MasonryGeometry } | null>(null);
+  // What per-column anchoring compares the next layout with
   useLayoutEffect(() => {
-    const prev = prevLayoutRef.current;
-    prevLayoutRef.current = { layout, items, geometry };
-    const scroller = scrollerRef.current;
-    // Only height changes: a new item set or a resized grid lays out afresh
-    if (!prev || !scroller || prev.items !== items || prev.geometry !== geometry) return;
-    if (prev.layout.y.length !== layout.y.length) return;
-    const vp = readViewport();
-    if (!vp || vp.top <= 0) return;
-    const visible = boxesInRange(prev.layout, vp.top, vp.top + vp.height);
-    const anchor = anchorIn(prev.layout, visible, vp.top, vp.top + vp.height);
-    if (anchor === -1) return;
-    const delta = layout.y[anchor] - prev.layout.y[anchor];
-    if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
-  }, [geometry, items, layout, readViewport]);
+    const pin = pinRef.current;
+    if (!pin || layout.items !== pin.items) {
+      committedRef.current = null;
+      return;
+    }
+    committedRef.current = { layout, shifts: Float64Array.from(pin.shifts), generation: pin.generation };
+  }, [layout]);
 
   /* ---------- Measuring mounted cards ---------- */
 
@@ -446,8 +508,9 @@ const MasonryLayout = ({
         if (!key) continue;
         const height = entry.borderBoxSize?.[0]?.blockSize ?? (entry.target as HTMLElement).offsetHeight;
         const cellWidth = entry.borderBoxSize?.[0]?.inlineSize ?? (entry.target as HTMLElement).offsetWidth;
-        const token = tokenRef.current?.(key) ?? '';
-        const previous = heights.current.get(key);
+        const token = tokenHash(tokenRef.current?.(key) ?? '');
+        const bucket = heightBucket(scopeRef.current, cellWidth);
+        const previous = heightsIn(bucket).get(key);
         if (
           previous &&
           previous.token === token &&
@@ -456,7 +519,7 @@ const MasonryLayout = ({
         ) {
           continue;
         }
-        heights.current.set(key, { height, width: cellWidth, token });
+        setHeight(bucket, key, { height, width: cellWidth, token });
         // Drawn at this height already (a good estimate, a remembered size): nothing moves
         const index = indexOf(key);
         if (index !== undefined && index < current.heights.length && Math.abs(current.heights[index] - height) < 0.5) continue;
@@ -491,6 +554,21 @@ const MasonryLayout = ({
     }
     return callback;
   }, []);
+
+  // Heights measured in an earlier session, read back for this density and
+  // width (often before the first layout; when after, off-screen cards take
+  // their real size and the per-column anchoring keeps the screen still)
+  const bucket = geometry.columnWidth > 0 ? heightBucket(measureScope, geometry.columnWidth) : '';
+  useEffect(() => {
+    if (!bucket) return;
+    const off = subscribeHeights((loaded) => {
+      if (loaded !== bucket) return;
+      dirtyRef.current.all = true;
+      relayoutSoon();
+    });
+    void openHeights(bucket);
+    return off;
+  }, [bucket, relayoutSoon]);
 
   // Estimates that change off-screen (a picture's size learned ahead of the
   // window) re-lay out once per frame at most, working out only those cards
@@ -538,6 +616,16 @@ const MasonryLayout = ({
     return inRange;
   }, [focusKey, indexOf, layout, windowBottom, windowTop]);
 
+  // The cards the reader has reached (everything up to the last card in the
+  // render window) keep their column from now on. Not while the first
+  // screen settles: it may still reflow before it is shown.
+  useLayoutEffect(() => {
+    const pin = pinRef.current;
+    if (!settled || !pin || layout.items !== pin.items || indices.length === 0) return;
+    const last = indices[indices.length - 1];
+    if (last > pin.frontier) pin.frontier = pinThrough(pin.pins, layout, pin.frontier + 1, last);
+  }, [indices, layout, settled]);
+
   // Warm pictures further out, both ways, so they know their size before arriving
   useEffect(() => {
     if (!onPrefetch || layout.y.length === 0) return;
@@ -583,7 +671,10 @@ const MasonryLayout = ({
       className={`memex-masonry${animating ? ' is-animating' : ''}${settled ? '' : ' is-settling'}${
         className ? ` ${className}` : ''
       }`}
-      style={{ height: layout.height }}
+      // Before its width is known, as tall as the placeholder it replaces
+      // (CardsSkeleton): a system scrollbar that takes room is already there
+      // when the grid measures its columns, so they don't narrow a frame later
+      style={{ height: layout.height, minHeight: geometry.columnWidth <= 0 && items.length > 0 ? '120vh' : undefined }}
       onFocus={handleFocus}
       onBlur={handleBlur}
     >

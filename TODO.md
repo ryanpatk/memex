@@ -2,6 +2,15 @@
 
 Working checklist to keep memex moving. Updated 2026-12-20 (three timestamps on a link) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
 
+## Grid stability and the loading columns (built 2026-12-20 on `feat/masonry-stability`, not merged or deployed)
+
+`docs/library-grid-performance.md` → Stable while scrolling, Loading; `docs/DECISIONS.md` → “Cards keep their column”.
+
+- [x] A card keeps its column once reached (pins); a change above the screen is taken up by that column's offset, eased back to 0 on the way up. 20,046 cards: column hops scrolling up after a leap 899 → 0; still 60fps, 0 dropped frames.
+- [x] Measured heights in IndexedDB per density and width (sessionStorage stopped saving at this size); an unmounted card is estimated at the ratio it will mount at.
+- [x] The loading placeholder has the grid's columns at every width and density (it was 3 where a desktop's Compact grid has 4–7). `scripts/check-masonry-stability.mjs` checks both.
+- [ ] **The owner:** try it on `localhost:5173` with the real library, then merge and deploy.
+
 ## ⚡ Scale to 20,000+ links (built 2026-12-19 on `feat/scale-20k`, not merged or deployed; its migration is in production)
 
 What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.md` → “Scale to 20,000+ links”.
