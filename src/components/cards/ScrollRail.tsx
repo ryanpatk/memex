@@ -1,31 +1,31 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { isPhone, prefersReducedMotion } from '../../utils/phone';
+import { prefersReducedMotion } from '../../utils/phone';
 import { scrollRailFeed } from './scrollRailFeed';
 import {
-  LENS_DAYS_FROM,
-  PILL_CLEAR,
+  ANCHOR_CLEAR,
+  chooseAnchors,
   fractionAt,
   fractionOf,
   indexAt,
+  leastGap,
   lensStrength,
-  levelStarts,
+  lensY,
   linearToVisual,
-  placeTicks,
-  positionLevels,
+  markNear,
+  markOpacity,
   railFormat,
   railGrab,
+  railPillChars,
   railPillDate,
+  railPosition,
   railShown,
   railTimeline,
   railY,
   scrollAt,
   scrollFor,
-  tickNear,
   visualToLinear,
   type RailBucket,
   type RailLens,
-  type RailLevel,
-  type RailTick,
   type RailTimeline,
 } from './scrollRailRules';
 
@@ -38,50 +38,53 @@ const RAIL_MIN_WIDTH = 16;
 const STEP_SLACK = 24;
 /** How long the rail stays awake (labels and the date pill) after the last scroll, hover or drag, ms. */
 const AWAKE_MS = 1100;
-/** While the cards keep moving (pictures reporting their size), ticks are placed again at most this often, ms. */
+/** While the cards keep moving (pictures reporting their size), the marks are placed again at most this often, ms. */
 const PLACE_EVERY_MS = 200;
-/** After a drag or a press, how long the fisheye takes to settle around where you landed, ms. */
-const SETTLE_MS = 240;
+/** After a drag or a press, how long the rail takes to settle around where you landed, ms. */
+const SETTLE_MS = 320;
+/** While the page moves, its value for screen readers is written at most this often, ms. */
+const SAY_EVERY_MS = 250;
 /** A head that stays at the top while the page scrolls: the rail starts under it, and so does “the top of the screen”. */
 const STICKY_HEADS = '.mc-ev-head';
 /** The Deck Builder's panel on the right: the rail stands between it and the cards. */
 const BUILDER = '.mc-builder-panel';
-const NO_LEVELS: readonly RailLevel[] = [];
 
-/** A tick on the page: its element, its label's, and what was last written to it. */
-interface DrawnTick {
+/** One of the few periods the rail names, on the page. */
+interface Mark {
+  bucket: RailBucket;
   li: HTMLLIElement;
-  label: HTMLSpanElement | null;
-  y: string;
-  look: string;
+  /** The scroll fraction that brings its first card to the top of the screen, and how far down the rail that is now, px. */
+  t: number;
+  y: number;
 }
 
 /**
- * The scroll rail: a quiet timeline down the right edge of a long list
- * (Everything's grid, a deck's page, To-Read), so 20,000 cards have a sense
- * of place. At rest it is hairline ticks and a faint blue notch where you
- * are; hovered, scrolled or dragged it wakes: the periods' labels (years,
- * months, weeks or days, picked by the span and the rail's height) and a pill
- * with the date under the thumb. Press anywhere on it to jump, or drag along
- * it to scrub; the pill is a handle too while it shows (take it and drag;
- * a press alone stays put, and nothing under it is clicked), and keeps the
- * rail awake while the pointer rests on it. It is a slider to the keyboard
- * (arrows step a period, Page Up/Down a screen, Home/End the ends).
+ * The scroll rail: where you are in a long list (Everything's grid, a deck's
+ * page, To-Read), so 20,000 cards have a sense of place. It is a blue notch
+ * and, once you scroll, a pill with the date under it; the rest is a hairline
+ * and a mark for a handful of years (months, weeks or days on a shorter
+ * list), named only while you hover, drag or tab to the rail, and never near
+ * the pill. Press anywhere on it to jump, or drag along it to scrub; the pill
+ * is a handle too while it shows (take it and drag; a press alone stays put,
+ * and nothing under it is clicked), and keeps the rail awake while the
+ * pointer rests on it. It is a slider to the keyboard (arrows step a period,
+ * Page Up/Down a screen, Home/End the ends).
  *
  * On a long list it is a fisheye (`linearToVisual`): stretched around where
- * you are, so the weeks and days there have room, tightened towards both
- * ends. The stretch follows the scroll, so the notch itself moves evenly down
- * the rail; a press or a drag holds it still (every place under the pointer
- * stays what it was, and a drag near where it was taken is fine), and letting
- * go settles it around the new place.
+ * you are, tightened towards both ends. The stretch follows the scroll, so
+ * the notch itself moves evenly down the rail; a press or a drag holds it
+ * still (every place under the pointer stays what it was, and a drag near
+ * where it was taken is fine), and letting go settles it around the new place.
  *
  * The page publishes its order and where its cards sit (`scrollRailFeed`);
- * the ticks follow the cards, not the calendar (`scrollRailRules`). An order
- * that isn't by date gets the position alone. It shows only past three
- * screens of content. One passive scroll listener read once a frame moves the
- * thumb, pill and ticks by writing their transforms; React re-renders only
- * when the rail comes or goes. Where it sits is CSS (shell.css →
- * Scroll rail), its look hypergarden/rail.css.
+ * the marks follow the cards, not the calendar (`scrollRailRules`), and are
+ * chosen once for a list, not as it scrolls. An order that isn't by date gets
+ * the position alone. It shows only past three screens of content. One
+ * passive scroll listener read once a frame moves the notch, the pill and the
+ * marks by writing their transforms, in fractions of a pixel, with no
+ * transition on them; held, the pill goes where the pointer goes, whatever
+ * the page is doing. React re-renders only when the rail comes or goes. Where
+ * it sits is CSS (shell.css → Scroll rail), its look hypergarden/rail.css.
  */
 const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) => {
   const [shown, setShown] = useState(false);
@@ -107,12 +110,13 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       frame: 0,
       placeTimer: 0,
       awakeTimer: 0,
+      sayTimer: 0,
       shown: false,
       dated: false,
       measureDue: true,
       timelineDue: true,
       startsDue: true,
-      ticksDue: true,
+      marksDue: true,
       /** The scroll area's height, its content's, and how far it scrolls. */
       viewport: 0,
       content: 0,
@@ -127,27 +131,26 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       overlay: false,
       head: null as HTMLElement | null,
       timeline: null as RailTimeline | null,
-      /** The marks (periods, or round card numbers) and where each starts down the scroll. */
-      buckets: [] as readonly (readonly RailBucket[])[],
-      levels: NO_LEVELS,
-      /** The ticks on the page, by the period each marks. */
-      ticks: new Map<RailBucket, RailTick>(),
+      /** The few periods named, on the page. */
+      marks: [] as Mark[],
       /** The fisheye: how strong the list's length makes it, and as it is drawn now. */
       strength: 0,
       lens: { anchor: 0, strength: 0 } as RailLens,
-      /** Settling: how far the anchor was from the scroll when it was let go, and when. */
-      settleFrom: 0,
-      settleAt: 0,
-      phone: false,
+      /** Where the notch and the pill are drawn, 0 to 1 down the rail. */
+      visual: 0,
+      /** Settling: how far the stretch and the notch were from their places when let go, and when. */
+      settling: null as { at: number; anchor: number; visual: number } | null,
       awake: false,
       awakeUntil: 0,
       hover: false,
       focus: false,
       dragging: false,
       grab: RAIL_THUMB / 2,
+      thumbY: NaN,
       pointerY: NaN,
       pill: '',
       valueText: '',
+      saidAt: 0,
       now: -1,
     };
     track.setAttribute('aria-valuenow', '0');
@@ -160,7 +163,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
           const height = entry.contentRect.height;
           if (Math.abs(height - st.height) < 0.5) continue;
           st.height = height;
-          // The span's labels may fit better at another granularity
+          // Another granularity, or other marks, may fit better
           st.timelineDue = true;
         }
         st.measureDue = true;
@@ -176,11 +179,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       st.viewport = el.clientHeight;
       st.content = el.scrollHeight;
       st.max = Math.max(0, st.content - st.viewport);
-      st.phone = isPhone();
-      const strength = lensStrength(st.content, st.viewport);
-      // Without dates the marks come and go with the fisheye they show
-      if (strength > 0 !== st.strength > 0 && !st.dated) st.timelineDue = true;
-      st.strength = strength;
+      st.strength = lensStrength(st.content, st.viewport);
       if (!el.classList.contains('has-rail')) st.overlay = el.offsetWidth - el.clientWidth === 0;
       const place = scrollRailFeed.place();
       if (!place || !place.container.isConnected) return;
@@ -228,7 +227,8 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       const order = scrollRailFeed.order();
       const timeline = order?.dateAt && order.count > 1 ? railTimeline(order.count, order.dateAt, st.height, format) : null;
       st.timeline = timeline && timeline.steps.length > 0 ? timeline : null;
-      st.buckets = st.timeline ? st.timeline.levels : order && st.strength > 0 ? positionLevels(order.count) : [];
+      st.marksDue = true;
+      pillText.style.minWidth = `${railPillChars(st.timeline?.granularity ?? null, order?.count ?? 0, format)}ch`;
       const nextDated = st.timeline !== null;
       if (nextDated !== st.dated) {
         st.dated = nextDated;
@@ -239,83 +239,72 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     /** Card `index`'s top in the scroll area's content. */
     const topOf = (index: number) => st.containerTop + (scrollRailFeed.place()?.topAt(index) ?? 0);
 
+    const startOf = (bucket: RailBucket) => fractionOf(scrollFor(topOf(bucket.index), st.lead, st.max), st.max);
+
+    /** Picks the periods to name, keeping the element of any already named (nothing blinks when the list changes a little). */
+    const choose = () => {
+      st.marksDue = false;
+      const periods = st.timeline?.periods ?? [];
+      const starts = periods.map(startOf);
+      const before = new Map(st.marks.map((mark) => [`${mark.bucket.start} ${mark.bucket.label}`, mark]));
+      st.marks = chooseAnchors(periods, starts, st.strength, st.height, RAIL_THUMB).map((index) => {
+        const bucket = periods[index];
+        const key = `${bucket.start} ${bucket.label}`;
+        let li = before.get(key)?.li;
+        before.delete(key);
+        if (!li) {
+          li = document.createElement('li');
+          li.className = 'mc-rail-tick';
+          const label = document.createElement('span');
+          label.className = 'mc-rail-label';
+          label.textContent = bucket.label;
+          li.append(label);
+          list.append(li);
+        }
+        return { bucket, li, t: starts[index], y: NaN };
+      });
+      for (const { li } of before.values()) li.remove();
+    };
+
+    /** The cards moved: the same marks, where their cards are now. Others are picked only if two no longer fit, and not under way. */
     const restart = () => {
       st.startsDue = false;
-      st.ticksDue = true;
-      st.levels = levelStarts(st.buckets, (index) => fractionOf(scrollFor(topOf(index), st.lead, st.max), st.max));
+      const { marks } = st;
+      for (const mark of marks) mark.t = startOf(mark.bucket);
+      if (marks.some((mark, i) => i > 0 && leastGap(marks[i - 1].t, mark.t, st.strength, st.height, RAIL_THUMB) < ANCHOR_CLEAR * 0.75)) st.marksDue = true;
     };
 
     /* ---------- The fisheye ---------- */
 
-    /** Px down the rail for a scroll fraction, as the rail is stretched now. */
-    const yOf = (fraction: number) => railY(linearToVisual(fraction, st.lens.anchor, st.lens.strength), st.height, RAIL_THUMB);
-
     /**
-     * Where the stretch is this frame: held while dragging; settling, on its
-     * way to where the page is (from wherever it has got to, so scrolling
-     * meanwhile carries it along); else where the page is.
+     * Where the stretch and the notch are this frame: held while dragging
+     * (the notch under the pointer); settling, on their way to where the page
+     * is (scrolling meanwhile carries them along); else where the page is.
      */
-    const focusLens = () => {
+    const focusLens = (fraction: number) => {
       if (st.dragging) return;
-      const fraction = fractionOf(el.scrollTop, st.max);
       let anchor = fraction;
-      if (st.settleFrom !== 0) {
-        const left = 1 - (performance.now() - st.settleAt) / SETTLE_MS;
-        if (left > 0) {
-          anchor = Math.min(1, Math.max(0, fraction + st.settleFrom * left ** 3));
+      let ease = 0;
+      if (st.settling) {
+        const along = (performance.now() - st.settling.at) / SETTLE_MS;
+        if (along < 1) {
+          ease = 1 - along * along * (3 - 2 * along);
+          anchor = Math.min(1, Math.max(0, fraction + st.settling.anchor * ease));
           schedule();
-        } else st.settleFrom = 0;
+        } else st.settling = null;
       }
-      if (anchor === st.lens.anchor && st.strength === st.lens.strength) return;
-      st.lens = { anchor, strength: st.strength };
-      st.ticksDue = true;
+      if (anchor !== st.lens.anchor || st.strength !== st.lens.strength) st.lens = { anchor, strength: st.strength };
+      st.visual = linearToVisual(fraction, anchor, st.strength) + (st.settling?.visual ?? 0) * ease;
     };
 
-    const drawn = new Map<RailBucket, DrawnTick>();
-    const drawTicks = () => {
-      st.ticksDue = false;
-      const next = placeTicks(st.levels, st.lens, st.height, RAIL_THUMB, st.ticks);
-      const ratio = window.devicePixelRatio || 1;
-      st.ticks = new Map(next.map((tick) => [tick.bucket, tick]));
-      for (const [bucket, { li }] of drawn) {
-        if (st.ticks.has(bucket)) continue;
-        li.remove();
-        drawn.delete(bucket);
-      }
-      for (const tick of next) {
-        let mark = drawn.get(tick.bucket);
-        if (!mark) {
-          mark = { li: document.createElement('li'), label: null, y: '', look: '' };
-          drawn.set(tick.bucket, mark);
-          list.append(mark.li);
-        }
-        // On whole device pixels: a hairline stays a hairline
-        const y = `translateY(${Math.round(tick.y * ratio) / ratio}px)`;
-        if (y !== mark.y) {
-          mark.y = y;
-          mark.li.style.transform = y;
-        }
-        const look = `mc-rail-tick${tick.major ? ' is-major' : ''}${tick.label ? ' has-label' : ''}${tick.depth > 0 ? ' is-fine' : ''}${tick.zone ? ` is-${tick.zone}` : ''}`;
-        if (look !== mark.look) {
-          mark.look = look;
-          mark.li.className = look;
-        }
-        if (tick.label && !mark.label) {
-          mark.label = document.createElement('span');
-          mark.label.className = 'mc-rail-label';
-          mark.label.textContent = tick.label;
-          mark.li.append(mark.label);
-        } else if (!tick.label && mark.label) {
-          mark.label.remove();
-          mark.label = null;
-        }
-      }
-    };
-
-    /** A label the pill would half cover gives way to it. */
-    const clearPill = (thumbY: number) => {
-      for (const [bucket, mark] of drawn) {
-        if (mark.label) mark.label.classList.toggle('is-under', Math.abs((st.ticks.get(bucket)?.y ?? NaN) - thumbY) < PILL_CLEAR);
+    /** The marks, through the stretch, giving way to the pill as it nears. */
+    const drawMarks = (thumbY: number) => {
+      for (const mark of st.marks) {
+        const y = lensY(mark.t, st.lens, st.height, RAIL_THUMB);
+        if (Math.abs(y - mark.y) < 0.01 && thumbY === st.thumbY) continue;
+        mark.y = y;
+        mark.li.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+        mark.li.style.opacity = markOpacity(y - thumbY).toFixed(3);
       }
     };
 
@@ -325,8 +314,10 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (on === st.awake) return;
       st.awake = on;
       root.classList.toggle('is-active', on);
-      if (on) schedule();
+      schedule();
     };
+    /** In hand (hovered, dragged, tabbed to), the marks have their names; scrolling past, only the pill speaks. */
+    const setOpen = () => root.classList.toggle('is-open', st.shown && (st.hover || st.dragging || st.focus));
     const doze = () => {
       st.awakeTimer = 0;
       const left = st.awakeUntil - performance.now();
@@ -345,26 +336,23 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
 
     /* ---------- Once a frame ---------- */
 
-    const paint = () => {
-      const top = el.scrollTop;
-      const fraction = fractionOf(top, st.max);
-      const y = yOf(fraction);
-      thumb.style.transform = `translate3d(0, ${(y - RAIL_THUMB / 2).toFixed(1)}px, 0)`;
-      const now = Math.round(fraction * 100);
-      if (now !== st.now) {
-        st.now = now;
-        track.setAttribute('aria-valuenow', String(now));
+    const paint = (top: number) => {
+      const y = railY(st.visual, st.height, RAIL_THUMB);
+      drawMarks(y);
+      if (y !== st.thumbY) {
+        st.thumbY = y;
+        thumb.style.transform = `translate3d(0, ${(y - RAIL_THUMB / 2).toFixed(2)}px, 0)`;
+        pill.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
       }
-      if (!st.awake && !st.focus) return;
-      clearPill(y);
+      const now = Math.round(fractionOf(top, st.max) * 100);
       const order = scrollRailFeed.order();
       const place = scrollRailFeed.place();
       let text = '';
       let valueText = `${now}%`;
       if (order && place && order.count > 0) {
         const index = Math.max(0, indexAt(order.count, place.topAt, top + st.lead - st.containerTop));
-        const date = st.timeline && order.dateAt ? railPillDate(order.dateAt(index), st.lens.strength >= LENS_DAYS_FROM ? 'day' : st.timeline.granularity, format) : '';
-        const position = `${format.count(index + 1)} of ${format.count(order.count)}`;
+        const date = st.timeline && order.dateAt ? railPillDate(order.dateAt(index), st.timeline.granularity, format) : '';
+        const position = railPosition(index, order.count, format);
         text = date || position;
         valueText = date ? `${date}, ${position}` : position;
       }
@@ -372,7 +360,22 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
         st.pill = text;
         pillText.textContent = text;
       }
-      pill.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+      // Its value read out: at once from the keyboard, else now and then, and where it comes to rest
+      const at = performance.now();
+      if (!st.focus && at - st.saidAt < SAY_EVERY_MS) {
+        if (!st.sayTimer) {
+          st.sayTimer = window.setTimeout(() => {
+            st.sayTimer = 0;
+            schedule();
+          }, SAY_EVERY_MS);
+        }
+        return;
+      }
+      st.saidAt = at;
+      if (now !== st.now) {
+        st.now = now;
+        track.setAttribute('aria-valuenow', String(now));
+      }
       if (valueText !== st.valueText) {
         st.valueText = valueText;
         track.setAttribute('aria-valuetext', valueText);
@@ -392,6 +395,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
         if (!next) {
           stopDrag();
           st.hover = false;
+          setOpen();
           setAwake(false);
           return;
         }
@@ -400,22 +404,28 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (!st.shown) return;
       if (st.timelineDue) retime();
       if (st.startsDue) restart();
-      if (st.dragging) scrub();
-      focusLens();
-      // (A phone shows the ticks only while dragging)
-      if (st.ticksDue && (!st.phone || st.dragging)) drawTicks();
-      paint();
+      if (st.marksDue && (!st.awake || st.marks.length === 0 || !st.timeline?.periods.includes(st.marks[0].bucket))) choose();
+      // (Where a drag puts the page is known: reading it back would lay the page out again)
+      const top = (st.dragging ? scrub() : null) ?? el.scrollTop;
+      focusLens(fractionOf(top, st.max));
+      paint(top);
     };
     function schedule() {
       if (!st.frame) st.frame = requestAnimationFrame(frame);
     }
 
-    /** Scrubbing: where the pointer is on the rail is where the page goes (once a frame while it moves). */
-    const scrub = () => {
-      if (Number.isNaN(st.pointerY)) return;
-      const visual = fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab);
-      el.scrollTop = scrollAt(visualToLinear(visual, st.lens.anchor, st.lens.strength), st.max);
+    /**
+     * Scrubbing: the notch goes where the pointer is, and the page to what
+     * that stands for (once a frame while it moves). The new scroll offset,
+     * or null when the pointer hasn't moved.
+     */
+    const scrub = (): number | null => {
+      if (Number.isNaN(st.pointerY)) return null;
+      st.visual = fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab);
       st.pointerY = NaN;
+      const top = scrollAt(visualToLinear(st.visual, st.lens.anchor, st.lens.strength), st.max);
+      el.scrollTop = top;
+      return top;
     };
 
     const onScroll = () => {
@@ -453,9 +463,12 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (st.shown) scrub();
       st.dragging = false;
       st.pointerY = NaN;
-      // The stretch settles around where the page is now
-      st.settleFrom = prefersReducedMotion() ? 0 : st.lens.anchor - fractionOf(el.scrollTop, st.max);
-      st.settleAt = performance.now();
+      scrollRailFeed.scrubbing = false;
+      // The stretch, and the notch with it, settle around where the page is now
+      const fraction = fractionOf(el.scrollTop, st.max);
+      const { anchor, strength } = st.lens;
+      st.settling = prefersReducedMotion() ? null : { at: performance.now(), anchor: anchor - fraction, visual: st.visual - linearToVisual(fraction, anchor, strength) };
+      setOpen();
       schedule();
       root.classList.remove('is-dragging');
       document.documentElement.classList.remove('mc-rail-scrubbing');
@@ -477,20 +490,22 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       // screen: around the thumb (nothing jumps, and near it a drag is fine),
       // or, for a press off it, around where the page was (the pointer gets
       // the place it sees)
-      st.settleFrom = 0;
+      st.settling = null;
       st.dragging = true;
+      scrollRailFeed.scrubbing = true;
+      setOpen();
       root.classList.add('is-dragging');
       document.documentElement.classList.add('mc-rail-scrubbing');
       const rect = track.getBoundingClientRect();
       st.trackTop = rect.top;
-      const thumbTop = yOf(fractionOf(el.scrollTop, st.max)) - RAIL_THUMB / 2;
+      const thumbTop = railY(st.visual, st.height, RAIL_THUMB) - RAIL_THUMB / 2;
       // Held where it was taken; pressed off it, the thumb's middle jumps to the pointer
       st.grab = railGrab(hold, event.clientY - rect.top - thumbTop, RAIL_THUMB);
       if (hold === 'track') {
         st.pointerY = event.clientY - rect.top;
-        // On a tick (or a hair off it), that tick exactly: at the tight ends a pixel is hundreds of cards
-        const tick = st.phone ? null : tickNear([...st.ticks.values()], st.pointerY);
-        if (tick) st.grab = st.pointerY - (tick.y - RAIL_THUMB / 2);
+        // On a mark (or a hair off it), that period exactly: at the tight ends a pixel is hundreds of cards
+        const mark = markNear(st.marks, st.pointerY);
+        if (mark) st.grab = st.pointerY - (mark.y - RAIL_THUMB / 2);
         // The press jumps at once, however quick the click
         scrub();
       } else {
@@ -515,11 +530,13 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     const enter = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
       st.hover = true;
+      setOpen();
       wake();
     };
     const leave = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
       st.hover = false;
+      setOpen();
       wake();
     };
     track.addEventListener('pointerdown', down);
@@ -580,11 +597,13 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     };
     const focus = () => {
       st.focus = track.matches(':focus-visible');
+      setOpen();
       wake();
       schedule();
     };
     const blur = () => {
       st.focus = false;
+      setOpen();
       wake();
     };
     track.addEventListener('keydown', key);
@@ -610,7 +629,9 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (st.frame) cancelAnimationFrame(st.frame);
       window.clearTimeout(st.placeTimer);
       window.clearTimeout(st.awakeTimer);
+      window.clearTimeout(st.sayTimer);
       list.replaceChildren();
+      scrollRailFeed.scrubbing = false;
       el.classList.remove('has-rail');
       document.documentElement.classList.remove('mc-rail-scrubbing');
     };

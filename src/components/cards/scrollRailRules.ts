@@ -13,13 +13,14 @@ import type { LibrarySort } from '@memex/core';
  *
  * - `railTimeline` (the periods: one pass over the dates) runs when the order
  *   changes: a new search, sort or set of cards.
- * - `levelStarts` (O(periods)) runs when the cards move or the rail resizes.
- * - `placeTicks` (O(periods), plain arithmetic) and `indexAt` (a binary
- *   search, for the date under the thumb) run on a scroll frame.
+ * - `chooseAnchors` (O(periods)) picks the few periods the rail names; it runs
+ *   with the timeline, never while scrolling, so the same handful stays put.
+ * - `linearToVisual` for that handful, and `indexAt` (a binary search, for
+ *   the date under the thumb), run on a scroll frame.
  *
- * On a long list the rail is a fisheye (`linearToVisual`): around where you
- * are it is stretched, so days and weeks have room and a drag there moves
- * gently, and it tightens towards both ends, which stay the list's own ends.
+ * On a long list the rail is a fisheye (`linearToVisual`): stretched around
+ * where you are, so a drag there moves gently, and tightened towards both
+ * ends, which stay the list's own ends.
  */
 
 export type RailGranularity = 'year' | 'month' | 'week' | 'day';
@@ -32,27 +33,30 @@ export const WEEKS_FROM_DAYS = 14;
 
 /** A rail shows once the content is taller than this many screens: a short list stays clean. */
 export const RAIL_MIN_SCREENS = 3;
-/** Room a label needs on the rail, in px (an 11px mono line and air), and a bare hairline tick. */
+/** Room a label needs on the rail, in px (an 11px mono line and air). */
 export const LABEL_GAP = 18;
-export const TICK_GAP = 4;
-/** Room a finer period (a month on a rail of years, then its weeks, its days) needs before its bare tick shows. */
-export const FINE_TICK_GAP = 6;
-/** A press on the bare rail this near a tick, in px, lands on the tick exactly. */
+/**
+ * The rail names only a handful of its periods: this far apart, in px, on an
+ * even rail, and never nearer than ANCHOR_CLEAR wherever the fisheye is.
+ */
+export const ANCHOR_SPACING = 80;
+export const ANCHOR_CLEAR = 26;
+/** Around the date pill nothing else shows: a mark is gone this near it, in px, and back in full PILL_FADE away. */
+export const PILL_CLEAR = 28;
+export const PILL_FADE = 84;
+/** A press on the bare rail this near a mark, in px, lands on it exactly. */
 export const TICK_SNAP = 3;
-/** A label nearer the thumb than this, in px, would sit half under the date pill: it gives way. */
-export const PILL_CLEAR = 21;
-
 /*
  * The fisheye's strength `d` (the rail is stretched `d + 1` times right where
  * you are) by how many screens tall the list is: none up to
  * LENS_FROM_SCREENS, then rising smoothly (by ratio: twice as tall counts the
- * same at any length) to LENS_MAX at LENS_FULL_SCREENS. Tune it here.
+ * same at any length) to LENS_MAX at LENS_FULL_SCREENS. At 4 a drag near where
+ * it starts is five times finer than on an even rail, and speeds up gently
+ * enough on the way out to stay predictable (at 6 it raced off). Tune it here.
  */
 export const LENS_FROM_SCREENS = 8;
 export const LENS_FULL_SCREENS = 240;
-export const LENS_MAX = 6;
-/** From this strength on the pill says the day even on a rail of years: a drag is fine enough to choose one. */
-export const LENS_DAYS_FROM = 1;
+export const LENS_MAX = 4;
 
 /** Whether the rail shows for content `contentHeight` tall in a scroll area `viewport` tall. */
 export const railShown = (contentHeight: number, viewport: number): boolean =>
@@ -156,19 +160,16 @@ export interface RailBucket {
   index: number;
   /** When the period starts (local time). */
   start: number;
-  /** Its words on the rail, or null for a bare hairline (a position on a rail with no dates). */
-  label: string | null;
+  /** Its words on the rail. */
+  label: string;
   /** A year boundary: drawn a little stronger, and kept first when labels crowd. */
   major: boolean;
 }
 
 export interface RailTimeline {
   granularity: RailGranularity;
-  /**
-   * The rail's own periods, then each finer one (years, months, weeks, days):
-   * the finer ones show only where they have the room (`placeTicks`).
-   */
-  levels: RailBucket[][];
+  /** The rail's own periods: the ones it may name (`chooseAnchors`). */
+  periods: RailBucket[];
   /** The periods the arrow keys step by: months on a rail of years, else the rail's own. */
   steps: RailBucket[];
 }
@@ -224,35 +225,28 @@ export const railSpan = (count: number, dateAt: (index: number) => number): numb
 /** The periods for an order sorted by date, on a rail `height` px tall. */
 export const railTimeline = (count: number, dateAt: (index: number) => number, height: number, format: RailFormat): RailTimeline => {
   const granularity = railGranularity(railSpan(count, dateAt), height);
-  const levels: RailBucket[][] = [];
-  for (let unit = ORDER.indexOf(granularity); unit >= 0; unit -= 1) {
-    const buckets = railBuckets(count, dateAt, ORDER[unit], format);
-    // Days under weeks stay bare: “Dec 14” the week and “Dec 14” the day would read as one
-    levels.push(ORDER[unit] === 'day' && granularity !== 'day' ? buckets.map((bucket) => ({ ...bucket, label: null })) : buckets);
-  }
-  return { granularity, levels, steps: levels[granularity === 'year' ? 1 : 0] };
-};
-
-/**
- * The marks for an order that isn't by date: bare hairlines at round card
- * numbers (every 1,000, then 100, then 10), never a word. They only show the
- * fisheye's stretch, so a rail without one has none.
- */
-export const positionLevels = (count: number): RailBucket[][] => {
-  const levels: RailBucket[][] = [];
-  let step = 10;
-  while (count / (step * 10) >= 5) step *= 10;
-  for (; step >= 10; step /= 10) {
-    const buckets: RailBucket[] = [];
-    for (let at = step; at <= count; at += step) buckets.push({ index: at - 1, start: NaN, label: null, major: false });
-    levels.push(buckets);
-  }
-  return levels;
+  const periods = railBuckets(count, dateAt, granularity, format);
+  return { granularity, periods, steps: granularity === 'year' ? railBuckets(count, dateAt, 'month', format) : periods };
 };
 
 /** What the pill by the thumb says for a card dated `ms`: the month and year on a rail of years or months, the day otherwise. */
 export const railPillDate = (ms: number, granularity: RailGranularity, format: RailFormat): string =>
   Number.isNaN(ms) ? '' : granularity === 'year' || granularity === 'month' ? format.monthYear(ms) : format.dayYear(ms);
+
+/** The pill's words on a rail with no dates: “1,204 of 20,046”. */
+export const railPosition = (index: number, count: number, format: RailFormat): string => `${format.count(index + 1)} of ${format.count(count)}`;
+
+/**
+ * The most characters the pill will say on a rail (`granularity` null: no
+ * dates). It is set in a mono face, so keeping it that wide keeps its edge
+ * still while the words change.
+ */
+export const railPillChars = (granularity: RailGranularity | null, count: number, format: RailFormat): number => {
+  if (!granularity) return railPosition(Math.max(0, count - 1), count, format).length;
+  let most = 0;
+  for (let month = 0; month < 12; month += 1) most = Math.max(most, railPillDate(new Date(2026, month, 28).getTime(), granularity, format).length);
+  return most;
+};
 
 const clamp = (value: number, low: number, high: number) => (value < low ? low : value > high ? high : value);
 
@@ -297,155 +291,61 @@ export const visualToLinear = (y: number, a: number, d: number): number => {
   return clamp(anchor + (side * v) / (d + 1 - d * v), 0, 1);
 };
 
-/** How stretched the rail is at scroll fraction `t`: `d + 1` at the anchor, `1 / (d + 1)` at the ends, 1 on an even rail. */
-export const magnification = (t: number, a: number, d: number): number => {
-  const at = clamp(t, 0, 1);
-  const anchor = clamp(a, 0, 1);
-  if (!(d > 0)) return 1;
-  const side = at > anchor ? 1 - anchor : anchor;
-  const u = side > 0 ? Math.abs(at - anchor) / side : 0;
-  return (d + 1) / (d * u + 1) ** 2;
-};
+/* ---------- The marks ---------- */
 
-/* ---------- Ticks ---------- */
-
-export interface RailTick {
-  /** The period it marks. */
-  bucket: RailBucket;
-  /** The scroll fraction that brings the period's first card to the top of the screen. */
-  t: number;
-  /** Px down the rail (where the thumb's middle is then). */
-  y: number;
-  label: string | null;
-  major: boolean;
-  /** 0 for the rail's own periods, 1, 2… for the finer ones the stretch makes room for. */
-  depth: number;
-  /** In the stretched part of the rail, the tightened part, or neither (an even rail has neither). */
-  zone: 'near' | 'far' | null;
-}
-
-/** One kind of period, and the scroll fraction each one starts at (never decreasing). */
-export interface RailLevel {
-  buckets: readonly RailBucket[];
-  starts: Float64Array;
-}
-
-/** Each level's starts, for periods whose first card `index` is reached at `fractionOfCard(index)`. */
-export const levelStarts = (levels: readonly (readonly RailBucket[])[], fractionOfCard: (index: number) => number): RailLevel[] =>
-  levels.map((buckets) => {
-    const starts = new Float64Array(buckets.length);
-    let furthest = 0;
-    for (let i = 0; i < buckets.length; i += 1) {
-      furthest = Math.max(furthest, clamp(fractionOfCard(buckets[i].index), 0, 1));
-      starts[i] = furthest;
-    }
-    return { buckets, starts };
-  });
+/** Px down a rail `height` px tall for scroll fraction `t`, seen through `lens`. */
+export const lensY = (t: number, lens: RailLens, height: number, thumb: number): number =>
+  railY(linearToVisual(t, lens.anchor, lens.strength), height, thumb);
 
 /**
- * Adds to `kept` (sorted by y) the candidates (sorted by y) that stand at
- * least `gap` px from every tick kept and from each other, top first.
+ * The nearest two scroll fractions ever get on the rail, in px, wherever the
+ * fisheye is: it is tightest at the far end of the rail, so with you at the
+ * top or at the bottom.
  */
-const fit = (candidates: readonly RailTick[], kept: readonly RailTick[], gap: number): RailTick[] => {
-  if (candidates.length === 0) return kept as RailTick[];
-  const out: RailTick[] = [];
-  let next = 0;
-  let last = -Infinity;
-  for (const tick of candidates) {
-    while (next < kept.length && kept[next].y <= tick.y) {
-      last = Math.max(last, kept[next].y);
-      out.push(kept[next]);
-      next += 1;
-    }
-    const below = next < kept.length ? kept[next].y : Infinity;
-    if (tick.y - last >= gap && below - tick.y >= gap) {
-      out.push(tick);
-      last = tick.y;
-    }
-  }
-  while (next < kept.length) out.push(kept[next++]);
-  return out;
+export const leastGap = (from: number, to: number, strength: number, height: number, thumb: number): number => {
+  const gap = (anchor: number) => Math.abs(lensY(to, { anchor, strength }, height, thumb) - lensY(from, { anchor, strength }, height, thumb));
+  return Math.min(gap(0), gap(1));
 };
 
-const NONE_SHOWN: ReadonlyMap<RailBucket, RailTick> = new Map();
-
 /**
- * The ticks and labels on a rail `height` px tall with a `thumb` px thumb,
- * seen through `lens`; no two labels closer than `LABEL_GAP`, no two ticks
- * than `TICK_GAP`, wherever the lens is.
- *
- * Labels first, years before the rail's other periods before finer ones. A
- * period with the room for its own label gets it; the rail's own periods
- * without (the years tightened together at the far ends) then take what is
- * left, those already labelled (`shown`, the ticks on screen) before others,
- * so a label doesn't blink as the lens passes. A finer period is only ever
- * shown where the stretch gives it the room. O(periods).
+ * The few periods the rail names (their indexes in `starts`, each period's
+ * scroll fraction, in list order): new years first, then others, top down,
+ * `ANCHOR_SPACING` apart and never closer than `ANCHOR_CLEAR` through the
+ * fisheye. A period with hardly a card in it isn't worth a name. Chosen once
+ * for a list, so nothing comes or goes while it scrolls.
  */
-export const placeTicks = (
-  levels: readonly RailLevel[],
-  lens: RailLens,
+export const chooseAnchors = (
+  periods: readonly RailBucket[],
+  starts: ArrayLike<number>,
+  strength: number,
   height: number,
   thumb: number,
-  shown: ReadonlyMap<RailBucket, RailTick> = NONE_SHOWN,
-): RailTick[] => {
-  const { anchor, strength } = lens;
-  const end = railY(1, height, thumb);
-  const tickAt = (bucket: RailBucket, t: number, y: number, depth: number): RailTick => {
-    const stretch = magnification(t, anchor, strength);
-    return { bucket, t, y, label: bucket.label, major: bucket.major && depth === 0, depth, zone: strength > 0 ? (stretch >= 2 ? 'near' : stretch < 1 ? 'far' : null) : null };
-  };
-  const roomy: RailTick[][] = [];
-  const crowded: RailTick[] = [];
-  const bare: RailTick[][] = [];
-  levels.forEach(({ buckets, starts }, depth) => {
-    const roomyHere: RailTick[] = [];
-    const bareHere: RailTick[] = [];
-    const least = depth === 0 ? 0 : FINE_TICK_GAP;
-    let y = buckets.length ? railY(linearToVisual(starts[0], anchor, strength), height, thumb) : 0;
-    for (let i = 0; i < buckets.length; i += 1) {
-      const nextY = i + 1 < buckets.length ? railY(linearToVisual(starts[i + 1], anchor, strength), height, thumb) : end;
-      const room = nextY - y;
-      if (room >= least) {
-        const tick = tickAt(buckets[i], starts[i], y, depth);
-        bareHere.push(tick);
-        if (tick.label && room >= LABEL_GAP) roomyHere.push(tick);
-        else if (tick.label && depth === 0) crowded.push(tick);
-      }
-      y = nextY;
+): number[] => {
+  const run = Math.max(0, height - thumb);
+  const room = (index: number) => ((index + 1 < periods.length ? starts[index + 1] : 1) - starts[index]) * run;
+  const apart = (a: number, b: number) =>
+    Math.abs(starts[a] - starts[b]) * run >= ANCHOR_SPACING && leastGap(starts[a], starts[b], strength, height, thumb) >= ANCHOR_CLEAR;
+  const chosen: number[] = [];
+  for (const major of [true, false]) {
+    for (let index = 0; index < periods.length; index += 1) {
+      if (periods[index].major !== major || room(index) < LABEL_GAP) continue;
+      if (chosen.every((other) => apart(other, index))) chosen.push(index);
     }
-    roomy.push(roomyHere);
-    bare.push(bareHere);
-  });
-
-  let labels: RailTick[] = [];
-  const own = roomy[0] ?? [];
-  labels = fit(own.filter((tick) => tick.major), labels, LABEL_GAP);
-  const already = (tick: RailTick) => Boolean(shown.get(tick.bucket)?.label);
-  const lateYears = crowded.filter((tick) => tick.major);
-  labels = fit(lateYears.filter(already), labels, LABEL_GAP);
-  labels = fit(lateYears, labels, LABEL_GAP);
-  const late = crowded.filter((tick) => !tick.major);
-  labels = fit(own.filter((tick) => !tick.major), labels, LABEL_GAP);
-  labels = fit(late.filter(already), labels, LABEL_GAP);
-  labels = fit(late, labels, LABEL_GAP);
-  for (let depth = 1; depth < roomy.length; depth += 1) labels = fit(roomy[depth], labels, LABEL_GAP);
-
-  const named = new Set(labels);
-  let ticks = labels;
-  bare.forEach((here, depth) => {
-    const rest = here.filter((tick) => !named.has(tick)).map((tick) => ({ ...tick, label: null }));
-    const gap = depth === 0 ? TICK_GAP : FINE_TICK_GAP;
-    ticks = fit(rest.filter((tick) => shown.has(tick.bucket)), ticks, gap);
-    ticks = fit(rest.filter((tick) => !shown.has(tick.bucket)), ticks, gap);
-  });
-  return ticks;
+  }
+  return chosen.sort((a, b) => a - b);
 };
 
-/** The tick a press `y` px down the rail is on (the nearest within `TICK_SNAP`), or null for the bare rail. */
-export const tickNear = (ticks: readonly RailTick[], y: number): RailTick | null => {
-  let found: RailTick | null = null;
-  for (const tick of ticks) {
-    if (Math.abs(tick.y - y) <= Math.min(TICK_SNAP, found ? Math.abs(found.y - y) : TICK_SNAP)) found = tick;
+/** How clearly a mark shows `distance` px from the thumb: not at all by the pill, in full a little way off, smoothly between. */
+export const markOpacity = (distance: number): number => {
+  const along = clamp((Math.abs(distance) - PILL_CLEAR) / (PILL_FADE - PILL_CLEAR), 0, 1);
+  return along * along * (3 - 2 * along);
+};
+
+/** The mark a press `y` px down the rail is on (the nearest within `TICK_SNAP`), or null for the bare rail. */
+export const markNear = <Mark extends { y: number }>(marks: readonly Mark[], y: number): Mark | null => {
+  let found: Mark | null = null;
+  for (const mark of marks) {
+    if (Math.abs(mark.y - y) <= (found ? Math.abs(found.y - y) : TICK_SNAP)) found = mark;
   }
   return found;
 };

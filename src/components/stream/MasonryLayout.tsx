@@ -27,6 +27,7 @@ import {
   type MasonryResult,
 } from '../../utils/masonry';
 import { heightBucket, heightsIn, openHeights, setHeight, subscribeHeights, tokenHash, type MeasuredHeight } from '../../utils/gridHeights';
+import { scrollRailFeed } from '../cards/scrollRailFeed';
 import { useGridGeometry } from './useGridGeometry';
 
 export type MasonryItem = MasonryEntry;
@@ -92,6 +93,14 @@ const MIN_BEHIND_PX = 800;
 const MIN_AHEAD_PX = 1400;
 /** Pictures further out than the window are warmed this far ahead. */
 const PREFETCH_AHEAD = 4;
+/**
+ * Scrubbed by the scroll rail a screen or more a frame, nothing drawn is ever
+ * scrolled to: only the screen and this margin are, until the leaps stop for
+ * LEAP_REST_MS. (A wheel or a finger scrolls ahead of the page, so it always
+ * gets the full window.)
+ */
+const LEAP_MARGIN_PX = 120;
+const LEAP_REST_MS = 140;
 
 /* Scroll positions per grid identity, for coming back from a note, another
    page, a reload, or Back/Forward. Session-scoped like browser history. */
@@ -138,6 +147,8 @@ interface Viewport {
   /** Viewport top in the grid's own coordinates (negative while content above the grid shows). */
   top: number;
   height: number;
+  /** Leaping (LEAP_MARGIN_PX): only what is on screen is drawn. */
+  leap?: boolean;
 }
 
 /**
@@ -409,16 +420,25 @@ const MasonryLayout = ({
 
   /** Which way the reader is scrolling: the bigger overscan goes that way. */
   const directionRef = useRef<1 | -1>(1);
+  const leapTimer = useRef(0);
   const commitViewport = useCallback((next: Viewport | null, force = false) => {
     if (!next) return;
     setViewport((prev) => {
       if (next.top !== prev.top) directionRef.current = next.top > prev.top ? 1 : -1;
+      const moved = Math.abs(prev.top - next.top);
+      const leaps = scrollRailFeed.scrubbing && prev.height > 0 && moved >= next.height;
+      if (leaps) {
+        window.clearTimeout(leapTimer.current);
+        leapTimer.current = window.setTimeout(() => setViewport((now) => (now.leap ? { ...now, leap: false } : now)), LEAP_REST_MS);
+      }
       // Re-render only every quarter screen: the overscan covers the rest
-      const step = Math.max(80, next.height / 4);
-      if (!force && prev.height === next.height && Math.abs(prev.top - next.top) < step) return prev;
-      return next;
+      // (leaping, there is none to speak of)
+      const step = prev.leap ? 1 : Math.max(80, next.height / 4);
+      if (!force && prev.height === next.height && moved < step) return prev;
+      return leaps || prev.leap ? { ...next, leap: true } : next;
     });
   }, []);
+  useEffect(() => () => window.clearTimeout(leapTimer.current), []);
 
   /** Where the viewport's top was at the last scroll event (grid coordinates), for easing the offsets. */
   const lastTopRef = useRef<number | null>(null);
@@ -599,8 +619,9 @@ const MasonryLayout = ({
 
   const screen = viewport.height || (typeof window !== 'undefined' ? window.innerHeight : 800);
   const goingUp = directionRef.current === -1;
-  const ahead = Math.max(MIN_AHEAD_PX, screen * OVERSCAN_AHEAD);
-  const behind = Math.max(MIN_BEHIND_PX, screen * OVERSCAN_BEHIND);
+  const leaping = viewport.leap === true;
+  const ahead = leaping ? LEAP_MARGIN_PX : Math.max(MIN_AHEAD_PX, screen * OVERSCAN_AHEAD);
+  const behind = leaping ? LEAP_MARGIN_PX : Math.max(MIN_BEHIND_PX, screen * OVERSCAN_BEHIND);
   const windowTop = viewport.top - (goingUp ? ahead : behind);
   const windowBottom = viewport.top + screen + (goingUp ? behind : ahead);
   const indices = useMemo(() => {
@@ -628,7 +649,7 @@ const MasonryLayout = ({
 
   // Warm pictures further out, both ways, so they know their size before arriving
   useEffect(() => {
-    if (!onPrefetch || layout.y.length === 0) return;
+    if (!onPrefetch || leaping || layout.y.length === 0) return;
     const far = screen * PREFETCH_AHEAD;
     const near = screen * PREFETCH_AHEAD * 0.5;
     const below = boxesInRange(layout, windowBottom, windowBottom + (goingUp ? near : far));
@@ -636,7 +657,7 @@ const MasonryLayout = ({
     // Nearest first, the way the reader is heading first
     const keys = (goingUp ? [...above, ...below] : [...below, ...above]).map((index) => layout.items[index].key);
     if (keys.length) onPrefetch(keys);
-  }, [goingUp, layout, onPrefetch, screen, windowBottom, windowTop]);
+  }, [goingUp, layout, leaping, onPrefetch, screen, windowBottom, windowTop]);
 
   /* ---------- First screen settles before it shows ---------- */
 

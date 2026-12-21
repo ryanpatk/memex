@@ -51,6 +51,12 @@ const entryOf = (from: object) => {
 };
 
 export const scrollRailFeed = {
+  /**
+   * The rail is being pressed or dragged: the page may leap many screens a
+   * frame, so a grid draws only what is on screen until it slows down
+   * (`MasonryLayout`).
+   */
+  scrubbing: false,
   order: (): RailOrder | null => (current ? (pages.get(current)?.order ?? null) : null),
   place: (): RailPlace | null => (current ? (pages.get(current)?.place ?? null) : null),
   subscribe(listener: Listener): () => void {

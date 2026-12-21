@@ -1,18 +1,19 @@
 /*
  * Hypergarden: the scroll rail (ScrollRail.tsx; where it sits is
- * cards/shell.css → Scroll rail). Quiet at rest: a hairline down the edge,
- * hairline ticks where the periods start, and a thin blue notch where you
- * are, faint enough to recede behind the cards (still 3:1 on the paper).
- * Awake (hovered, scrolled, dragged, focused), the periods' labels and the
- * date pill settle in like the rest of the page (eink.css), in Geist Mono:
- * small surface chips with a hairline edge and, for the pill, the soft lift
- * Back to top has. Never a hard offset shadow. Nothing moves on hover.
- * Awake, the pill is a handle (ScrollRail: take it and drag): a 2×3 grip of
- * hairline dots in quiet ink, the grab hand, and the brand's blue on its
- * edge and grip while hovered or held. On a long list the rail is stretched
- * around where you are (scrollRailRules → The fisheye): more ticks there, and
- * a little clearer, fainter towards the ends. At rest it takes no pointer, so it
- * never covers a card.
+ * cards/shell.css → Scroll rail). One thing speaks: where you are. A thin
+ * blue notch on a hairline, faint enough at rest to recede behind the cards
+ * (still 3:1 on the paper), and, awake (scrolled, hovered, dragged, focused),
+ * the date pill beside it: Geist Mono on a surface chip with a hairline edge
+ * and the soft lift Back to top has. Never a hard offset shadow.
+ * The rest stays under it: a short hairline for each of a handful of years,
+ * named in small quiet ink only while the rail is in hand (is-open: hovered,
+ * dragged, focused), with no box or lift of their own, and fading out as the
+ * pill comes near (ScrollRail writes each mark's opacity).
+ * Awake, the pill is a handle (take it and drag): a 2×3 grip of hairline dots
+ * in quiet ink, the grab hand, and the brand's blue on its edge and grip while
+ * hovered or held. At rest it takes no pointer, so it never covers a card.
+ * What moves, moves by transform alone and is never eased here, so nothing
+ * trails the scroll or the hand; only coming and going fades.
  */
 html:root[data-hg] {
   & .mc-rail-track {
@@ -45,60 +46,32 @@ html:root[data-hg] {
     list-style: none;
     pointer-events: none;
   }
-  /* A period: a hairline off the line, longer where it is named, longest at a new year */
+  /* A period: a short, faint hairline off the line */
   & .mc-rail-tick {
     position: absolute;
     top: 0;
     right: 4px;
-    width: 5px;
+    width: 6px;
     height: var(--sc-hair);
     background: var(--sc-line-2);
+    will-change: transform, opacity;
   }
-  & .mc-rail-tick.has-label {
-    width: 8px;
-  }
-  /* A finer period, where the rail is stretched enough to show it */
-  & .mc-rail-tick.is-fine:not(.has-label) {
-    width: 3px;
-  }
-  /* The fisheye: clearer where the rail is stretched, fainter where it tightens */
-  & .mc-rail-tick.is-near {
-    background: var(--sc-line-3);
-  }
-  & .mc-rail-tick.is-far {
-    background: var(--sc-line);
-  }
-  & .mc-rail-tick.is-major {
-    width: 12px;
-    background: var(--sc-line-3);
-  }
-  & .mc-rail-tick.is-major.is-far {
-    background: var(--sc-line-2);
-  }
+  /* Its name: small, quiet and plain; the paper behind it only so it reads over a card */
   & .mc-rail-label {
     position: absolute;
     top: 0;
-    right: 16px;
+    right: 13px;
     translate: 0 -50%;
-    padding: 2px 4px;
+    padding: 1px 4px;
     border-radius: var(--sc-r-in);
     background: var(--sc-surface);
-    box-shadow: 0 0 0 var(--sc-hair) var(--sc-line);
-    color: var(--sc-ink-2);
-    font: 500 10.5px / 1.2 var(--sc-mono);
+    color: var(--sc-ink-3);
+    font: 400 10.5px / 1.2 var(--sc-mono);
     font-variant-numeric: tabular-nums;
     letter-spacing: 0;
     white-space: nowrap;
     opacity: 0;
     visibility: hidden;
-  }
-  & .mc-rail-tick.is-major .mc-rail-label {
-    color: var(--sc-ink);
-    font-weight: 600;
-  }
-  & .mc-rail-tick.is-major.is-far .mc-rail-label {
-    color: var(--sc-ink-2);
-    font-weight: 500;
   }
   /* Where you are: a thin notch on the line, the brand's blue */
   & .mc-rail-thumb {
@@ -145,6 +118,10 @@ html:root[data-hg] {
     visibility: hidden;
     will-change: transform;
   }
+  /* ScrollRail sets its least width to the longest it will say: its edge holds still while the words change */
+  & .mc-rail-pill span {
+    text-align: right;
+  }
   /* The grip: two columns of three hairline dots */
   & .mc-rail-pill::before {
     content: '';
@@ -169,15 +146,10 @@ html:root[data-hg] {
   & .mc-rail.is-dragging .mc-rail-pill {
     cursor: grabbing;
   }
-  & .mc-rail.is-active .mc-rail-label,
+  & .mc-rail.is-open .mc-rail-label,
   & .mc-rail.is-active .mc-rail-pill {
     opacity: 1;
     visibility: visible;
-  }
-  /* A label the pill would half cover gives way to it */
-  & .mc-rail.is-active .mc-rail-label.is-under {
-    opacity: 0;
-    visibility: hidden;
   }
   & .mc-rail.is-active .mc-rail-thumb {
     opacity: 1;
@@ -194,7 +166,7 @@ html:root[data-hg] {
     & .mc-rail-ticks {
       visibility: hidden;
     }
-    & .mc-rail.is-active:not(.is-dragging) .mc-rail-label {
+    & .mc-rail:not(.is-dragging) .mc-rail-label {
       opacity: 0;
       visibility: hidden;
     }
@@ -220,14 +192,12 @@ html:root[data-hg] {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Settling in, in the e-ink's few steps; going, the same, then gone */
-  html:root[data-hg] .mc-rail-label,
+  /* The pill and the notch settle in, in the e-ink's few steps; going, the same, then gone */
   html:root[data-hg] .mc-rail-pill {
     transition:
       opacity var(--hg-settle) var(--hg-settle-steps),
       visibility 0s linear var(--hg-settle);
   }
-  html:root[data-hg] .mc-rail.is-active .mc-rail-label,
   html:root[data-hg] .mc-rail.is-active .mc-rail-pill {
     transition:
       opacity var(--hg-settle) var(--hg-settle-steps),
@@ -235,5 +205,16 @@ html:root[data-hg] {
   }
   html:root[data-hg] .mc-rail-thumb {
     transition: opacity var(--hg-settle) var(--hg-settle-steps);
+  }
+  /* The names only ever fade, all together */
+  html:root[data-hg] .mc-rail-label {
+    transition:
+      opacity 200ms ease-out,
+      visibility 0s linear 200ms;
+  }
+  html:root[data-hg] .mc-rail.is-open .mc-rail-label {
+    transition:
+      opacity 200ms ease-out,
+      visibility 0s;
   }
 }

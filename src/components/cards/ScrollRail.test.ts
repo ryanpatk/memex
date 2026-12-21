@@ -65,19 +65,22 @@ describe('the scroll rail, for scrolling 20,000 cards', () => {
     expect(rail).toContain('cancelAnimationFrame(st.frame)');
     expect(rail).toContain('thumb.style.transform = `translate3d(0, ');
     expect(rail).toContain('pill.style.transform = `translate3d(0, ');
-    // React hears only when the rail comes or goes: the ticks move with the scroll
-    const paint = rail.slice(rail.indexOf('const focusLens = () => {'), rail.indexOf('const frame = () => {'));
+    // React hears only when the rail comes or goes: the marks move with the scroll
+    const paint = rail.slice(rail.indexOf('const focusLens = '), rail.indexOf('const frame = () => {'));
     expect(paint).not.toMatch(/set(Shown|Dated)\(/);
     expect(rail.match(/useState/g)).toHaveLength(3);
-    expect(rail).toContain('if (anchor === st.lens.anchor && st.strength === st.lens.strength) return;');
-    expect(rail).toContain('if (y !== mark.y) {');
-    // A phone, which shows them only while dragging, doesn't draw them for nothing
-    expect(rail).toContain('if (st.ticksDue && (!st.phone || st.dragging)) drawTicks();');
+    // No element comes or goes, and no class changes, on a scroll's frame
+    expect(paint.slice(0, paint.indexOf('const setAwake'))).not.toMatch(/createElement|append\(|remove\(|classList|className/);
+    expect(paint).toContain('mark.li.style.opacity = markOpacity(y - thumbY).toFixed(3);');
+    // Where a drag puts the page isn't read back from it (that would lay it out again)
+    expect(rail).toContain('const top = (st.dragging ? scrub() : null) ?? el.scrollTop;');
   });
 
   it('works out the periods when the order changes, places ticks when the cards move (at most every 200ms), and finds the date by binary search', () => {
     expect(rail).toContain('railTimeline(order.count, order.dateAt, st.height, format)');
     expect(rail).toContain('const PLACE_EVERY_MS = 200;');
+    // The same marks while it scrolls: others are chosen only at rest, or for another list
+    expect(rail).toContain('if (st.marksDue && (!st.awake || ');
     expect(rail).toContain('if (st.placeTimer) return;');
     expect(rail).toContain('indexAt(order.count, place.topAt, top + st.lead - st.containerTop)');
   });
@@ -103,10 +106,19 @@ describe('the scroll rail, for scrolling 20,000 cards', () => {
 
   it('holds the fisheye still for a press or a drag, through the same curve the ticks are drawn by', () => {
     expect(rail).toContain('if (st.dragging) return;');
-    expect(rail).toContain('el.scrollTop = scrollAt(visualToLinear(visual, st.lens.anchor, st.lens.strength), st.max);');
-    expect(rail).toContain('railY(linearToVisual(fraction, st.lens.anchor, st.lens.strength), st.height, RAIL_THUMB)');
+    expect(rail).toContain('const top = scrollAt(visualToLinear(st.visual, st.lens.anchor, st.lens.strength), st.max);');
+    expect(rail).toContain('const y = lensY(mark.t, st.lens, st.height, RAIL_THUMB);');
+    // Held, the notch and the pill are where the pointer is, whatever the page does
+    expect(rail).toContain('st.visual = fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab);');
     // Let go, it settles; for less motion it is there at once
-    expect(rail).toContain('st.settleFrom = prefersReducedMotion() ? 0 : st.lens.anchor - fractionOf(el.scrollTop, st.max);');
+    expect(rail).toContain('st.settling = prefersReducedMotion() ? null : {');
+  });
+
+  it('has the grid draw only the screen while it leaps, and the rest once it slows', () => {
+    expect(rail).toContain('scrollRailFeed.scrubbing = true;');
+    expect(rail.match(/scrollRailFeed\.scrubbing = false;/g)).toHaveLength(2);
+    expect(masonry).toContain('const leaps = scrollRailFeed.scrubbing && prev.height > 0 && moved >= next.height;');
+    expect(masonry).toContain('if (!onPrefetch || leaping || layout.y.length === 0) return;');
   });
 
   it('is published by Everything’s grid (dated by the sort), a deck (dated while it runs by date) and To-Read (position only)', () => {
@@ -177,11 +189,15 @@ describe('the scroll rail, in the HyperGarden look', () => {
   });
 
   it('wakes into Geist Mono labels and a hairline pill with a soft lift, never a hard offset shadow', () => {
-    expect(rule(look, '  & .mc-rail-label')).toContain('font: 500 10.5px / 1.2 var(--sc-mono);');
+    expect(rule(look, '  & .mc-rail-label')).toContain('font: 400 10.5px / 1.2 var(--sc-mono);');
     expect(rule(look, '  & .mc-rail-pill')).toContain('font: 500 12px / 1 var(--sc-mono);');
     expect(look).toContain('0 0 0 var(--sc-hair) var(--sc-line-2),\n      var(--mc-sh-pop);');
     expect(look).not.toMatch(/box-shadow:[^;]*\b[1-9]\d*px [1-9]\d*px 0(px)? /);
-    expect(look).toMatch(/& \.mc-rail\.is-active \.mc-rail-label,\s*& \.mc-rail\.is-active \.mc-rail-pill \{\s*opacity: 1;\s*visibility: visible;/);
+    // Scrolling, only the pill speaks; the names come in hand, with no box or lift of their own
+    expect(look).toMatch(/& \.mc-rail\.is-open \.mc-rail-label,\s*& \.mc-rail\.is-active \.mc-rail-pill \{\s*opacity: 1;\s*visibility: visible;/);
+    expect(look).not.toMatch(/is-active \.mc-rail-label/);
+    expect(rule(look, '  & .mc-rail-label')).not.toContain('box-shadow');
+    expect(rule(look, '  & .mc-rail-label')).toContain('color: var(--sc-ink-3);');
   });
 
   it('makes the awake pill a handle: a grip, a hand to grab, the blue only under the pointer; at rest it takes nothing', () => {
@@ -197,6 +213,7 @@ describe('the scroll rail, in the HyperGarden look', () => {
     const motion = look.slice(look.indexOf('@media (prefers-reduced-motion: no-preference)'));
     expect(motion).toContain('opacity var(--hg-settle) var(--hg-settle-steps)');
     expect(look.slice(0, look.indexOf('@media (prefers-reduced-motion: no-preference)'))).not.toContain('transition');
-    expect(look).not.toMatch(/transition:[^;]*\b(all|top|left|width|height)\b/);
+    // Nothing that moves has a transition on it: it would trail the scroll, or step
+    expect(look).not.toMatch(/transition:[^;]*\b(all|top|left|width|height|transform)\b/);
   });
 });

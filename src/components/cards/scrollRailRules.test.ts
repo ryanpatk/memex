@@ -1,41 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FINE_TICK_GAP,
-  LABEL_GAP,
+  ANCHOR_CLEAR,
+  ANCHOR_SPACING,
   LENS_FROM_SCREENS,
   LENS_FULL_SCREENS,
   LENS_MAX,
-  TICK_GAP,
+  PILL_CLEAR,
+  PILL_FADE,
   TICK_SNAP,
+  chooseAnchors,
   fractionAt,
   fractionOf,
   indexAt,
   isChronological,
+  leastGap,
   lensStrength,
-  levelStarts,
+  lensY,
   linearToVisual,
-  magnification,
+  markNear,
+  markOpacity,
   monotoneTops,
   periodStart,
-  placeTicks,
-  positionLevels,
   railBuckets,
   railDating,
   railFormat,
   railGranularity,
   railGrab,
+  railPillChars,
   railPillDate,
+  railPosition,
   railShown,
   railSpan,
   railTimeline,
   railY,
   scrollAt,
   scrollFor,
-  tickNear,
   visualToLinear,
   type RailBucket,
-  type RailLens,
-  type RailTick,
 } from './scrollRailRules';
 
 const en = railFormat('en-US');
@@ -115,28 +116,14 @@ describe('the periods', () => {
     ]);
   });
 
-  it('come with every finer period, for where the rail is stretched; the arrows step by month on a rail of years', () => {
+  it('are one kind only; the arrows step by month on a rail of years', () => {
     const dates = [at(2026, 3, 9), at(2026, 3, 2), at(2026, 1, 5), at(2025, 11, 30), at(2025, 11, 2), at(2024, 6, 1)];
     const years = railTimeline(dates.length, of(dates), 640, en);
-    expect(years.levels.map((level) => level.map((b) => b.index))).toEqual([[0, 3, 5], [0, 2, 3, 5], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]]);
-    expect(years.steps).toBe(years.levels[1]);
-    // A week and a day are both named by a date: only the weeks are, unless days are the rail's own
-    expect(years.levels[2].every((b) => b.label)).toBe(true);
-    expect(years.levels[3].some((b) => b.label)).toBe(false);
-    expect(railTimeline(2, of(dates), 640, en).levels.map((level) => level.map((b) => b.label))).toEqual([['Mar 9', 'Mar 2']]);
+    expect(years.periods.map((b) => b.label)).toEqual(['2026', '2025', '2024']);
+    expect(years.steps.map((b) => b.index)).toEqual([0, 2, 3, 5]);
     const months = railTimeline(4, of(dates), 640, en);
     expect(months.granularity).toBe('month');
-    expect(months.levels).toHaveLength(3);
-    expect(months.steps).toBe(months.levels[0]);
-  });
-
-  it('for an order with no dates: bare marks at round card numbers, coarse to fine', () => {
-    const levels = positionLevels(20_046);
-    expect(levels.map((level) => level.length)).toEqual([20, 200, 2004]);
-    // The 1,000th card is at index 999, as the pill counts it
-    expect(levels[0][0]).toEqual({ index: 999, start: NaN, label: null, major: false });
-    expect(positionLevels(160).map((level) => level.length)).toEqual([16]);
-    expect(positionLevels(0)).toEqual([[]]);
+    expect(months.steps).toBe(months.periods);
   });
 
   it('on a rail of months: each month named, the year where a new one starts', () => {
@@ -186,7 +173,7 @@ describe('the periods', () => {
     // A step a month from December 2026 back to mid-2020
     expect(timeline.steps.length).toBeGreaterThan(70);
     expect(timeline.steps.length).toBeLessThan(82);
-    expect(timeline.levels[0].map((b) => b.label)).toEqual(['2026', '2025', '2024', '2023', '2022', '2021', '2020']);
+    expect(timeline.periods.map((b) => b.label)).toEqual(['2026', '2025', '2024', '2023', '2022', '2021', '2020']);
     expect(took).toBeLessThan(100);
   });
 });
@@ -208,11 +195,19 @@ describe('the labels', () => {
     expect(railPillDate(d, 'day', en)).toBe('Nov 3, 2025');
     expect(railPillDate(NaN, 'day', en)).toBe('');
   });
+
+  it('the pill keeps room for the longest it will say, so its edge holds still', () => {
+    expect(railPillChars('year', 20_046, en)).toBe('Nov 2025'.length);
+    expect(railPillChars('week', 300, en)).toBe('Dec 14, 2026'.length);
+    expect(railPosition(1_203, 20_046, en)).toBe('1,204 of 20,046');
+    expect(railPillChars(null, 20_046, en)).toBe('20,046 of 20,046'.length);
+    expect(railPillChars(null, 0, en)).toBeGreaterThan(0);
+  });
 });
 
 describe('the fisheye', () => {
   const anchors = [0, 0.001, 0.2, 0.5, 0.87, 1];
-  const strengths = [0, 0.4, 2, 5, LENS_MAX];
+  const strengths = [0, 0.4, 2, LENS_MAX, 6];
   const each = (test: (a: number, d: number) => void) => anchors.forEach((a) => strengths.forEach((d) => test(a, d)));
 
   it('keeps both ends and the anchor exactly where they are', () => {
@@ -248,13 +243,7 @@ describe('the fisheye', () => {
       for (const d of [2, 5, 6]) {
         expect((linearToVisual(a + h, a, d) - a) / h).toBeCloseTo(d + 1, 3);
         expect((a - linearToVisual(a - h, a, d)) / h).toBeCloseTo(d + 1, 3);
-        expect(magnification(a, a, d)).toBe(d + 1);
         expect((1 - linearToVisual(1 - h, a, d)) / h).toBeCloseTo(1 / (d + 1), 3);
-        expect(magnification(1, a, d)).toBeCloseTo(1 / (d + 1), 12);
-        // `magnification` is the slope everywhere between
-        for (const t of [0.05, 0.33, 0.6, 0.95]) {
-          expect(magnification(t, a, d)).toBeCloseTo((linearToVisual(t + h, a, d) - linearToVisual(t - h, a, d)) / (2 * h), 3);
-        }
       }
     }
     // At an end there is only one side
@@ -267,7 +256,6 @@ describe('the fisheye', () => {
       for (const d of [0, -3, NaN]) {
         expect(linearToVisual(t, 0.4, d)).toBe(t);
         expect(visualToLinear(t, 0.4, d)).toBe(t);
-        expect(magnification(t, 0.4, d)).toBe(1);
       }
     }
     expect(linearToVisual(-1, 0.4, 5)).toBe(0);
@@ -293,147 +281,112 @@ describe('the fisheye', () => {
     expect(lensStrength(10_000, 0)).toBe(0);
   });
 
+  it('speeds up gently on the way out: ten pixels never go more than a third further than the ten before', () => {
+    const [height, thumb] = [640, 24];
+    const run = (a: number, px: number) => visualToLinear(fractionAt(railY(a, height, thumb) + px, height, thumb), a, LENS_MAX);
+    for (const a of [0, 0.3, 0.5]) {
+      for (let px = 20; railY(a, height, thumb) + px <= height - thumb / 2; px += 10) {
+        expect(run(a, px) - run(a, px - 10)).toBeLessThan((run(a, px - 10) - run(a, px - 20)) * 1.34);
+      }
+    }
+  });
+
   it('makes a drag fine where it starts and still reaches both ends', () => {
-    const [height, thumb, a, d] = [640, 24, 0.3, 6];
+    const [height, thumb, a, d] = [640, 24, 0.3, LENS_MAX];
     const from = railY(a, height, thumb);
     const dragged = (px: number) => visualToLinear(fractionAt(from + px, height, thumb), a, d);
     expect(dragged(0)).toBeCloseTo(a, 12);
-    // Ten pixels: about a seventh of what they are on a plain rail
-    expect((dragged(10) - a) / (10 / (height - thumb))).toBeLessThan(0.2);
-    expect((a - dragged(-10)) / (10 / (height - thumb))).toBeLessThan(0.2);
+    // Ten pixels: about a fifth of what they are on an even rail
+    expect((dragged(10) - a) / (10 / (height - thumb))).toBeLessThan(0.26);
+    expect((a - dragged(-10)) / (10 / (height - thumb))).toBeLessThan(0.26);
     expect(dragged(-900)).toBe(0);
     expect(dragged(900)).toBe(1);
   });
 });
 
-describe('placing ticks', () => {
-  const EVEN: RailLens = { anchor: 0, strength: 0 };
-  const bucket = (index: number, label: string | null, major = false): RailBucket => ({ index, start: 0, label, major });
-  /** On a rail 1,000px long (no thumb, so a fraction is thousandths), cards at `yAt(index)` px. */
-  const place = (levels: RailBucket[][], yAt: (index: number) => number, lens = EVEN, shown?: Map<RailBucket, RailTick>) =>
-    placeTicks(levelStarts(levels, (index) => yAt(index) / 1000), lens, 1000, 0, shown);
-  const said = (ticks: RailTick[]) => ticks.map((t) => [Math.round(t.y), t.label]);
-  const spaced = (ticks: RailTick[]) => {
-    for (let i = 1; i < ticks.length; i += 1) expect(ticks[i].y - ticks[i - 1].y).toBeGreaterThanOrEqual(TICK_GAP);
-    const labelled = ticks.filter((t) => t.label);
-    for (let i = 1; i < labelled.length; i += 1) expect(labelled[i].y - labelled[i - 1].y).toBeGreaterThanOrEqual(LABEL_GAP);
-    return labelled;
-  };
+describe('the marks', () => {
+  const bucket = (index: number, label: string, major = false): RailBucket => ({ index, start: index, label, major });
+  const [HEIGHT, THUMB] = [640, 24];
+  /** The labels chosen for periods starting at `starts` (scroll fractions). */
+  const named = (periods: RailBucket[], starts: number[], strength = 0) => chooseAnchors(periods, starts, strength, HEIGHT, THUMB).map((i) => periods[i].label);
+  // Thirteen years, evenly saved, newest first: a card a day
+  const days = Array.from({ length: 13 * 365 }, (_, i) => at(2026, 12, 20) - i * DAY);
+  const years = railTimeline(days.length, of(days), HEIGHT, en).periods;
+  const starts = years.map((b) => b.index / days.length);
+  const chosen = chooseAnchors(years, starts, LENS_MAX, HEIGHT, THUMB);
 
-  it('puts each period where its first card is, so busy months get room and quiet years don’t leave gaps', () => {
-    const buckets = [bucket(0, 'Dec'), bucket(450, 'Nov'), bucket(900, '2025', true), bucket(950, '2024', true), bucket(980, '2023', true)];
-    expect(said(place([buckets], (index) => index))).toEqual([
-      [0, 'Dec'],
-      [450, 'Nov'],
-      [900, '2025'],
-      [950, '2024'],
-      [980, '2023'],
-    ]);
+  it('are a handful of years on a long library, spread down the whole rail', () => {
+    expect(years.length).toBeGreaterThanOrEqual(13);
+    expect(chosen.length).toBeGreaterThanOrEqual(4);
+    expect(chosen.length).toBeLessThanOrEqual(7);
+    expect(starts[chosen[0]]).toBeLessThan(0.1);
+    expect(starts[chosen[chosen.length - 1]]).toBeGreaterThan(0.7);
+    for (let i = 1; i < chosen.length; i += 1) expect((starts[chosen[i]] - starts[chosen[i - 1]]) * (HEIGHT - THUMB)).toBeGreaterThanOrEqual(ANCHOR_SPACING);
   });
 
-  it('keeps years first when labels crowd, then the other periods, then bare ticks', () => {
-    const buckets = [bucket(0, 'Mar'), bucket(1, 'Feb'), bucket(2, 'Jan'), bucket(3, '2025', true), bucket(4, 'Nov'), bucket(5, 'Oct')];
-    // 6px apart: the year first (and Oct, with the rest of the rail to itself,
-    // too near it); then March, just 18px above it; Feb, Jan and Nov crowd it
-    const ticks = place([buckets], (index) => index * 6);
-    expect(ticks.filter((t) => t.label).map((t) => t.label)).toEqual(['Mar', '2025']);
-    expect(ticks.map((t) => Math.round(t.y))).toEqual([0, 6, 12, 18, 24, 30]);
-    // With 20px between them, all are named
-    expect(place([buckets], (index) => index * 20).every((t) => t.label)).toBe(true);
-  });
-
-  it('a busy period keeps its label over the sliver before it', () => {
-    // Two cards saved in January, then all of 2025
-    const ticks = place([[bucket(0, '2026', true), bucket(5, '2025', true), bucket(400, '2024', true)]], (index) => index);
-    expect(said(ticks)).toEqual([
-      [0, null],
-      [5, '2025'],
-      [400, '2024'],
-    ]);
-  });
-
-  it('never lets two ticks or labels overlap, however crowded', () => {
-    const buckets = Array.from({ length: 300 }, (_, i) => bucket(i, i % 12 === 0 ? String(2026 - i / 12) : 'M', i % 12 === 0));
-    const labelled = spaced(place([buckets], (index) => index * 1.7));
-    // The years win the room: every one keeps its label (they are 20px apart)
-    expect(labelled.filter((t) => t.major)).toHaveLength(25);
-    expect(labelled.filter((t) => !t.major).length).toBeLessThanOrEqual(1);
-  });
-
-  it('lands periods past the end of the scroll on its last pixel, together', () => {
-    const ticks = place([[bucket(0, 'Dec'), bucket(5, 'Nov'), bucket(9, 'Oct')]], (index) => Math.min(1000, index * 200));
-    expect(said(ticks)).toEqual([
-      [0, 'Dec'],
-      [1000, 'Nov'],
-    ]);
-  });
-
-  // Ten years, evenly saved: 3,650 cards, one a day, newest first
-  const days = Array.from({ length: 3650 }, (_, i) => at(2026, 12, 20) - i * DAY);
-  const decade = railTimeline(days.length, of(days), 640, en);
-  const starts = levelStarts(decade.levels, (index) => index / days.length);
-  const seen = (anchor: number, strength = LENS_MAX, shown?: Map<RailBucket, RailTick>) => placeTicks(starts, { anchor, strength }, 640, 24, shown);
-
-  it('shows finer periods where the rail is stretched, and only there', () => {
-    const even = seen(0.4, 0);
-    // An even rail: years named, and nowhere the room to name a month
-    expect(even.filter((t) => t.label).every((t) => t.major)).toBe(true);
-    expect(even.every((t) => t.zone === null)).toBe(true);
-    const ticks = seen(0.4);
-    const months = ticks.filter((t) => t.depth === 1 && t.label);
-    expect(months.length).toBeGreaterThanOrEqual(6);
-    expect(months.every((t) => t.zone === 'near')).toBe(true);
-    expect(months.every((t) => Math.abs(t.t - 0.4) < 0.15)).toBe(true);
-    // Weeks as bare hairlines, only beside where you are
-    const weeks = ticks.filter((t) => t.depth === 2);
-    expect(weeks.length).toBeGreaterThan(4);
-    expect(weeks.every((t) => t.label === null && t.zone === 'near' && Math.abs(t.t - 0.4) < 0.1)).toBe(true);
-    // The far ends are quiet: years, and nothing finer than a month
-    expect(ticks.filter((t) => t.zone === 'far').every((t) => t.depth <= 1)).toBe(true);
-    expect(ticks.filter((t) => t.zone === 'far' && t.major).length).toBeGreaterThan(2);
-  });
-
-  it('never lets labels or ticks touch, wherever the stretch is', () => {
-    let shown = new Map<RailBucket, RailTick>();
-    for (let i = 0; i <= 400; i += 1) {
-      const ticks = seen(i / 400, LENS_MAX, shown);
-      spaced(ticks);
-      ticks.forEach((t, n) => {
-        expect(t.y).toBeGreaterThanOrEqual(12);
-        expect(t.y).toBeLessThanOrEqual(628);
-        if (n > 0 && t.depth > 0) expect(t.y - ticks[n - 1].y).toBeGreaterThanOrEqual(FINE_TICK_GAP);
-      });
-      shown = new Map(ticks.map((t) => [t.bucket, t]));
+  it('never touch, wherever the fisheye is, so the same ones can stay', () => {
+    for (const strength of [0, 1, LENS_MAX]) {
+      const set = chooseAnchors(years, starts, strength, HEIGHT, THUMB);
+      for (let a = 0; a <= 500; a += 1) {
+        const ys = set.map((i) => lensY(starts[i], { anchor: a / 500, strength }, HEIGHT, THUMB));
+        for (let i = 1; i < ys.length; i += 1) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(ANCHOR_CLEAR - 1e-9);
+      }
     }
   });
 
-  it('a label on screen keeps its place while it fits: none blinks as the stretch passes', () => {
-    let shown = new Map<RailBucket, RailTick>();
-    const changes = new Map<RailBucket, number>();
-    for (let i = 0; i <= 1000; i += 1) {
-      const next = new Map(seen(i / 1000, LENS_MAX, shown).map((t) => [t.bucket, t]));
-      if (i > 0) for (const b of decade.levels[0]) if (Boolean(next.get(b)?.label) !== Boolean(shown.get(b)?.label)) changes.set(b, (changes.get(b) ?? 0) + 1);
-      shown = next;
+  it('are at their nearest with you at one end or the other', () => {
+    for (const [from, to] of [[0, 0.1], [0.2, 0.35], [0.45, 0.55], [0.7, 0.9], [0.95, 1]]) {
+      const least = leastGap(from, to, LENS_MAX, HEIGHT, THUMB);
+      for (let a = 0; a <= 200; a += 1) {
+        const lens = { anchor: a / 200, strength: LENS_MAX };
+        expect(lensY(to, lens, HEIGHT, THUMB) - lensY(from, lens, HEIGHT, THUMB)).toBeGreaterThanOrEqual(least - 1e-9);
+      }
     }
-    // In, out: a year may come and go as the stretch passes, not flicker
-    for (const [b, n] of changes) expect([b.label, n <= 4]).toEqual([b.label, true]);
   });
 
-  it('is quick enough for every frame', () => {
-    seen(0.5);
-    const started = performance.now();
-    for (let i = 0; i < 100; i += 1) seen(i / 100);
-    expect((performance.now() - started) / 100).toBeLessThan(4);
+  it('name a new year before the months around it, and skip a period with hardly a card', () => {
+    const months = [bucket(0, 'Mar'), bucket(1, 'Feb'), bucket(2, 'Jan'), bucket(3, '2025', true), bucket(4, 'Nov'), bucket(5, 'Oct')];
+    // 62px apart: the year first, then what stands clear of it, top down
+    expect(named(months, [0, 0.1, 0.2, 0.3, 0.4, 0.5])).toEqual(['Mar', '2025', 'Oct']);
+    expect(named(months, [0, 0.15, 0.3, 0.45, 0.6, 0.75])).toEqual(['Mar', 'Feb', 'Jan', '2025', 'Nov', 'Oct']);
+    // Two cards saved in January, then all of 2025: the year most cards are in has the name
+    expect(named([bucket(0, '2026', true), bucket(5, '2025', true), bucket(400, '2024', true)], [0, 0.005, 0.4])).toEqual(['2025', '2024']);
+    expect(chooseAnchors([], [], 0, HEIGHT, THUMB)).toEqual([]);
+    expect(chooseAnchors(years, starts, LENS_MAX, 0, THUMB)).toEqual([]);
   });
 
-  it('a press on a tick, or a hair off it, is that tick: its own place in the scroll', () => {
-    const ticks = seen(0.4);
-    const far = ticks.filter((t) => t.major).pop()!;
-    for (const off of [0, 1, -1]) expect(tickNear(ticks, far.y + off)).toBe(far);
-    expect(tickNear([far], far.y + TICK_SNAP + 0.1)).toBeNull();
-    expect(tickNear([], 10)).toBeNull();
+  it('give way to the pill smoothly: gone beside it, whole a little way off, no step between', () => {
+    expect(markOpacity(0)).toBe(0);
+    expect(markOpacity(PILL_CLEAR)).toBe(0);
+    expect(markOpacity(-PILL_CLEAR)).toBe(0);
+    expect(markOpacity(PILL_FADE)).toBe(1);
+    expect(markOpacity(400)).toBe(1);
+    for (let px = 1; px <= 120; px += 1) {
+      const step = markOpacity(px) - markOpacity(px - 1);
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThan(0.03);
+    }
+  });
+
+  it('move in small, even steps as the list scrolls: none jumps', () => {
+    // 20,000 cards, about 900 screens: a fast 1,800px a frame is 1/450 of it
+    let before: number[] | null = null;
+    for (let a = 0; a <= 450; a += 1) {
+      const ys = chosen.map((i) => lensY(starts[i], { anchor: a / 450, strength: LENS_MAX }, HEIGHT, THUMB));
+      if (before) ys.forEach((y, i) => expect(Math.abs(y - before![i])).toBeLessThan(6));
+      before = ys;
+    }
+  });
+
+  it('a press on one, or a hair off it, is that period: its own place in the scroll', () => {
+    const lens = { anchor: 0.4, strength: LENS_MAX };
+    const marks = chosen.map((i) => ({ t: starts[i], y: lensY(starts[i], lens, HEIGHT, THUMB) }));
+    const last = marks[marks.length - 1];
+    for (const off of [0, 1, -1, TICK_SNAP]) expect(markNear(marks, last.y + off)).toBe(last);
+    expect(markNear(marks, last.y + TICK_SNAP + 0.1)).toBeNull();
+    expect(markNear([], 10)).toBeNull();
     // Where it is drawn and where it goes agree, through the rail's own arithmetic
-    for (const tick of ticks) expect(visualToLinear(fractionAt(tick.y, 640, 24), 0.4, LENS_MAX)).toBeCloseTo(tick.t, 9);
+    for (const mark of marks) expect(visualToLinear(fractionAt(mark.y, HEIGHT, THUMB), 0.4, LENS_MAX)).toBeCloseTo(mark.t, 9);
   });
 });
 

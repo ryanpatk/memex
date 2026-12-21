@@ -803,8 +803,8 @@ await section('rail', async () => {
       const t = thumb.getBoundingClientRect();
       const pill = el.querySelector('.mc-rail-pill');
       const p = pill.getBoundingClientRect();
-      const label = el.querySelector('.mc-rail-label:not(.is-under)') ?? el.querySelector('.mc-rail-label');
-      const marks = [...el.querySelectorAll('.mc-rail-tick')].map((li) => { const l = li.querySelector('.mc-rail-label'); const b = l?.getBoundingClientRect(); return { y: li.getBoundingClientRect().top - r.top, label: l?.textContent ?? null, under: Boolean(l?.classList.contains('is-under')), top: b?.top, bottom: b?.bottom, fine: li.classList.contains('is-fine'), zone: li.classList.contains('is-near') ? 'near' : li.classList.contains('is-far') ? 'far' : null }; }).sort((a, b) => a.y - b.y);
+      const label = [...el.querySelectorAll('.mc-rail-label')].find((l) => Number(getComputedStyle(l.parentElement).opacity) === 1) ?? el.querySelector('.mc-rail-label');
+      const marks = [...el.querySelectorAll('.mc-rail-tick')].map((li) => { const l = li.querySelector('.mc-rail-label'); const b = l?.getBoundingClientRect(); return { y: li.getBoundingClientRect().top - r.top, label: l?.textContent ?? null, opacity: Number(getComputedStyle(li).opacity), shown: Boolean(l) && getComputedStyle(l).visibility === 'visible' && Number(getComputedStyle(l).opacity) * Number(getComputedStyle(li).opacity) > 0.01, top: b?.top, bottom: b?.bottom }; }).sort((a, b) => a.y - b.y);
       const ls = label ? getComputedStyle(label) : null;
       const hits = [];
       for (const other of document.querySelectorAll('.mc-back-top.is-shown, .mc-builder-panel, .mc-selbar, .mc-ev-field, .mc-builder-tray, .mc-phone-plus')) {
@@ -876,8 +876,8 @@ await section('rail', async () => {
   await rest();
   let r = await rail();
   check('Rail: a long grid has one, a slider down the right edge, in the gutter beside the cards (24px, or all of a gutter a scrollbar narrows)', r?.shown && r.visible && !r.inert && r.role === 'slider' && r.name && r.tab === 0 && r.x >= r.cardsRight - 1 && r.right >= 0 && r.w >= 16 && r.hits.length === 0, say(r));
-  check('…dated (the sort is by date): ticks where the periods start, named in Geist Mono, quiet at rest (no labels, no pill)', r?.dated && r.ticks > 0 && r.labels.length > 0 && r.labels.every((l) => DATE_LABEL.test(l)) && !r.labelShown && !r.pillShown && /Geist Mono/.test(r.font), say(r));
-  check('…the ticks follow the cards, not the calendar: no two closer than a hairline’s room, none outside the rail', r && r.tickYs.every((y, i) => y >= 0 && y <= r.h && (i === 0 || y - r.tickYs[i - 1] >= 4)), r?.tickYs.join(','));
+  check('…dated (the sort is by date): a handful of marks where periods start, each with a name in Geist Mono, quiet at rest (no names, no pill)', r?.dated && r.ticks > 0 && r.ticks <= 8 && r.labels.length === r.ticks && r.labels.length > 0 && r.labels.every((l) => DATE_LABEL.test(l)) && !r.labelShown && !r.pillShown && /Geist Mono/.test(r.font), say(r));
+  check('…the marks follow the cards, not the calendar: well apart, none outside the rail', r && r.tickYs.every((y, i) => y >= 0 && y <= r.h && (i === 0 || y - r.tickYs[i - 1] >= 25)), r?.tickYs.join(','));
   check('…its notch where you are is the brand’s blue, faint at rest but 3:1 on the paper', r && r.thumbOpacity < 1 && r.contrast.thumb >= 3, `opacity ${r?.thumbOpacity} · ${r?.contrast.thumb}:1`);
 
   // Hovered: the labels and the pill come
@@ -926,7 +926,8 @@ await section('rail', async () => {
       await rest();
       const now = await rail();
       const mark = now.marks.filter((m) => m.label)[i];
-      if (!mark) continue;
+      // (One under the pill is where you already are)
+      if (!mark || mark.opacity === 0) continue;
       await mouse('mouseMoved', mid.x, now.top + mark.y);
       await mouse('mousePressed', mid.x, now.top + mark.y);
       const pill = await until(async () => inPeriod(mark.label, (await rail()).pill), 400);
@@ -1052,20 +1053,47 @@ await section('rail', async () => {
   const middle = s.top / s.max;
   const here = await lens(r, middle);
   check('Fisheye: the list is long enough for one, and the notch still stands evenly down the rail', here.strength > 1 && Math.abs(r.thumbMid - (12 + middle * (r.h - 24))) <= 1.5, `${Math.round((here.strength + 1) * 10) / 10}× at the notch · notch at ${r.thumbMid} for ${Math.round(12 + middle * (r.h - 24))}`);
-  // The room between neighbouring days: wide around the notch, tight at both ends
-  const room = (from, to) => { const ys = r.marks.filter((m) => m.y >= from * r.h && m.y <= to * r.h).map((m) => m.y); return (ys[ys.length - 1] - ys[0]) / (ys.length - 1); };
-  const rooms = { top: room(0, 0.2), here: room(middle - 0.15, middle + 0.15), bottom: room(0.8, 1) };
-  check('…the ticks stand wide apart where you are and tight at the ends, clearer here and fainter there', rooms.here > rooms.top * 2 && rooms.here > rooms.bottom * 2 && r.marks.filter((m) => m.zone === 'near').every((m) => Math.abs(m.y / r.h - middle) < 0.4) && r.marks[0].zone === 'far' && r.marks[r.marks.length - 1].zone === 'far', `${Math.round(rooms.top)}px at the top, ${Math.round(rooms.here)}px here, ${Math.round(rooms.bottom)}px at the bottom`);
-  const apart = (marks) => marks.filter((m) => m.label).every((m, i, all) => i === 0 || m.top >= all[i - 1].bottom);
+  // The rest of the rail is quiet, and stays as it is: a handful of marks,
+  // none unnamed, none coming or going or restyled while the page scrolls
+  check('…a handful of marks, every one a period with a name', r.marks.length > 0 && r.marks.length <= 8 && r.marks.every((m) => m.label), r.marks.map((m) => `${Math.round(m.y)} ${m.label}`).join(' · '));
+  await goTo(0.05);
+  await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 200, y: 400 });
+  await sleep(500);
+  const calm = await get(`(async () => {
+    const list = document.querySelector('.mc-rail-ticks'), pill = document.querySelector('.mc-rail-pill'), s = ${SCROLLER};
+    let changed = 0;
+    const watch = new MutationObserver((l) => { changed += l.length; });
+    watch.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    const lis = [...list.children], last = new Map(), pills = new Set();
+    let jump = 0, fade = 0, names = 0, frames = 0;
+    const step = (s.scrollHeight - s.clientHeight) * 0.9 / 240;
+    await new Promise((done) => { const f = () => {
+      s.scrollTop += step; frames += 1;
+      for (const li of lis) {
+        const cs = getComputedStyle(li), y = new DOMMatrix(cs.transform).m42, o = Number(cs.opacity), was = last.get(li);
+        if (was) { jump = Math.max(jump, Math.abs(y - was.y)); fade = Math.max(fade, Math.abs(o - was.o)); }
+        last.set(li, { y, o });
+        if (getComputedStyle(li.firstElementChild).visibility === 'visible') names += 1;
+      }
+      if (frames > 5) pills.add(Math.round(pill.getBoundingClientRect().width));
+      if (frames < 240) requestAnimationFrame(f); else done();
+    }; requestAnimationFrame(f); });
+    watch.disconnect();
+    return { changed, jump: Math.round(jump * 10) / 10, fade: Math.round(fade * 100) / 100, names, pills: pills.size, transition: getComputedStyle(lis[0]).transitionDuration, will: getComputedStyle(lis[0]).willChange };
+  })()`);
+  check('…scrolled from top to bottom, not one mark comes, goes or changes, and no name shows: only the pill speaks', calm.changed === 0 && calm.names === 0, JSON.stringify(calm));
+  check('…they glide and fade in small steps, nothing eased behind the scroll, the pill one width', calm.jump < 12 && calm.fade < 0.35 && calm.transition === '0s' && calm.pills === 1, JSON.stringify(calm));
+  await mouse('mouseMoved', r.x + r.w / 2, r.top + r.h * 0.3);
   const crowding = [];
   for (const fraction of [0, 0.1, 0.33, 0.5, 0.8, 1]) {
     await goTo(fraction);
-    await sleep(120);
+    await sleep(350);
     const now = await rail();
     const pillBox = await get(`(() => { const p = document.querySelector('.mc-rail-pill').getBoundingClientRect(); return { top: p.top, bottom: p.bottom }; })()`);
-    if (!apart(now.marks) || now.marks.some((m) => m.label && !m.under && m.bottom > pillBox.top && m.top < pillBox.bottom)) crowding.push(fraction);
+    const names = now.marks.filter((m) => m.shown);
+    if (!names.length || names.some((m, i) => (i > 0 && m.top < names[i - 1].bottom + 4) || (m.bottom > pillBox.top - 4 && m.top < pillBox.bottom + 4))) crowding.push(fraction);
   }
-  check('…no two labels touch, and none sits half under the pill, wherever you are', crowding.length === 0, `crowded at [${crowding}]`);
+  check('…hovered, their names show, well apart, and none beside the pill, wherever you are', crowding.length === 0, `crowded at [${crowding}]`);
   await goTo(0.45);
   await sleep(150);
   s = await at();
@@ -1077,6 +1105,27 @@ await section('rail', async () => {
   r = await rail();
   s = await at();
   check('…let go, it settles around where you landed: the notch evenly down the rail again, the page where it was', Math.abs(r.thumbMid - (12 + (s.top / s.max) * (r.h - 24))) <= 1.5 && Math.abs(s.top / s.max - near.fraction) < 0.002, `notch at ${r.thumbMid} · ${(s.top / s.max).toFixed(4)} from ${near.fraction.toFixed(4)}`);
+  // Dragged fast the grid draws only the screen, never a blank one, and the cards around it once it slows
+  await goTo(0.1);
+  await sleep(300);
+  const grip = await pillAt();
+  const mounted = () => get(`document.querySelectorAll('.memex-masonry-cell').length`);
+  const around = await mounted();
+  await mouse('mousePressed', grip.x, grip.y);
+  let blank = 0;
+  let fewest = Infinity;
+  for (let i = 1; i <= 24; i += 1) {
+    await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: grip.x, y: grip.y + 15 * i, button: 'left', buttons: 1 });
+    await sleep(20);
+    const seen = await get(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const g = document.querySelector('.mc-grid').getBoundingClientRect(); let cards = 0; for (const fx of [0.08, 0.25, 0.42, 0.58, 0.75]) for (const y of [300, 420, 540, 660, 780]) if (document.elementFromPoint(g.left + g.width * fx, y)?.closest('[data-item-key]')) cards += 1; done({ cards, mounted: document.querySelectorAll('.memex-masonry-cell').length }); })))`);
+    if (seen.cards < 15) blank += 1;
+    fewest = Math.min(fewest, seen.mounted);
+  }
+  await sleep(500);
+  const filled = await mounted();
+  await mouse('mouseReleased', grip.x, grip.y + 360);
+  check('…dragged fast, the screen is never blank, with fewer cards built a frame, and the ones around it come once it slows', blank === 0 && fewest < around * 0.75 && filled >= around * 0.8, `${blank} blank of 24 · ${around} cards before, ${fewest} at the fewest, ${filled} after`);
+  await sleep(500);
   const up = await pull(-r.h, 10);
   await sleep(400);
   await goTo(0.45);
@@ -1091,17 +1140,16 @@ await section('rail', async () => {
   const aimed = (await rail()).marks.map((m) => m.y).join();
   await mouse('mouseMoved', r.x + r.w / 2, r.top + r.h * 0.7);
   await sleep(300);
-  check('…hovered along, no tick moves away from the pointer', (await rail()).marks.map((m) => m.y).join() === aimed);
+  check('…hovered along, no mark moves away from the pointer', (await rail()).marks.map((m) => m.y).join() === aimed);
   await shot('rail-fisheye');
-  await sleep(200);
 
   // Scrolling wakes it; it goes quiet again a moment after
   await rest();
   await run(`${SCROLLER}.scrollTop = 900`);
-  // Awake at once; the pill settles in over the e-ink's 140ms
-  const woke = await until(async () => { const now = await rail(); return now?.active && now.pillShown; }, 1000);
+  // Awake at once; the pill settles in over the e-ink's 140ms, the names stay away
+  const woke = await until(async () => { const now = await rail(); return now?.active && now.pillShown && !now.labelShown; }, 1000);
   const slept = await until(async () => !(await rail()).active, 3000);
-  check('Scrolling wakes it (labels and pill), and it rests again a moment after', woke && slept, `woke ${woke} · rested ${slept}`);
+  check('Scrolling wakes it (the pill, no names), and it rests again a moment after', woke && slept, `woke ${woke} · rested ${slept}`);
 
   // The keyboard: a slider
   await run(`document.querySelector('.mc-rail-track').focus()`);
@@ -1132,7 +1180,7 @@ await section('rail', async () => {
   await open('/everything?view=grid&sort=title:asc');
   await rest();
   r = await rail();
-  check('Sorted by title the rail shows where you are, with no dates on it: bare marks at round card numbers', r?.shown && !r.dated && r.ticks > 0 && r.labels.length === 0, say(r));
+  check('Sorted by title the rail shows where you are, with no dates and no marks on it', r?.shown && !r.dated && r.ticks === 0, say(r));
   await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x + r.w / 2, y: r.top + r.h / 2 });
   await sleep(300);
   r = await rail();
@@ -1224,7 +1272,7 @@ await section('rail', async () => {
   await open('/everything?show=read', `document.querySelectorAll('.mc-ev-page .mc-deck-row').length > 100`);
   await rest();
   r = await rail();
-  check('To-Read, long: a rail of where you are, no dates', r?.shown && !r.dated && r.labels.length === 0 && r.hits.length === 0, say(r));
+  check('To-Read, long: a rail of where you are, no dates', r?.shown && !r.dated && r.ticks === 0 && r.hits.length === 0, say(r));
   reading.forEach((link) => Object.assign(link, { to_read_at: null, read_at: null }));
 
   // A phone: nothing on the edge at rest; the thumb comes while scrolling, 44px to a finger
