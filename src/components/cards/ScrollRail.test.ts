@@ -98,20 +98,33 @@ describe('the scroll rail, for scrolling 20,000 cards', () => {
   it('takes its date pill as a handle: no jump at the grab, and nothing under it is pressed or clicked', () => {
     expect(rail).toContain(`const hold = target && pill.contains(target) ? 'pill' : target && thumb.contains(target) ? 'thumb' : 'track';`);
     expect(rail).toContain('st.grab = railGrab(hold, event.clientY - rect.top - thumbTop, RAIL_THUMB);');
-    expect(rail).toMatch(/if \(hold === 'track'\) \{[^}]*scrub\(\);\s*\} else \{[^}]*st\.pointerY = NaN;/);
+    expect(rail).toMatch(/scrub\(\);\s*\} else \{[^}]*st\.pointerY = NaN;\s*engage\(\);/);
     expect(rail).toContain(`if (hold === 'pill') event.stopPropagation();`);
     expect(rail).toContain(`pill.addEventListener('click', swallow);`);
     expect(rail).toContain(`pill.removeEventListener('click', swallow);`);
   });
 
-  it('holds the fisheye still for a press or a drag, through the same curve the ticks are drawn by', () => {
-    expect(rail).toContain('if (st.dragging) return;');
-    expect(rail).toContain('const top = scrollAt(visualToLinear(st.visual, st.lens.anchor, st.lens.strength), st.max);');
-    expect(rail).toContain('const y = lensY(mark.t, st.lens, st.height, RAIL_THUMB);');
+  it('is even until it is taken, then zooms in, and out again when let go', () => {
+    // A press on the bare rail stays a press until it moves: nothing glides away from it
+    expect(rail).toMatch(/st\.pressedAt = st\.pointerY;[^}]*st\.lens = \{ anchor: 0, strength: 0 \};/);
+    expect(rail).toContain('if (Math.abs(y - st.pressedAt) < DRAG_FROM) return;');
+    // The drag's own fisheye is whole from the first pixel; only what is drawn takes its time
+    expect(rail).toContain('st.lens = { anchor: fractionOf(el.scrollTop, st.max), at: st.visual, strength: st.strength };');
+    expect(rail).toContain('st.zoomMs = st.still ? 0 : zoomed ? ZOOM_IN_MS : ZOOM_OUT_MS;');
+    expect(rail).toContain('zoomTo(false);');
+    // The band and the pill's lift move by transform alone
+    expect(rail).toContain('scaleY(${(height / BAND_HEIGHT).toFixed(4)})');
+    expect(rail).toContain('const lift = st.still ? 0 : st.zoom;');
+    expect(rule(look, '  & .mc-rail-band')).toMatch(/height: 100px;[^}]*transform-origin: 0 0;/);
+    expect(rule(look, '  & .mc-rail-band')).toContain('opacity: 0;');
+    expect(rail).toContain('const BAND_HEIGHT = 100;');
+  });
+
+  it('holds the fisheye still for a drag, through the same curve the marks are drawn by', () => {
+    expect(rail).toContain('const top = scrollAt(visualToLinear(st.visual, st.lens.anchor, st.lens.strength, st.lens.at), st.max);');
+    expect(rail).toContain('const goal = st.zoomed ? linearToVisual(mark.t, anchor, strength, at) : mark.t;');
     // Held, the notch and the pill are where the pointer is, whatever the page does
     expect(rail).toContain('st.visual = fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab);');
-    // Let go, it settles; for less motion it is there at once
-    expect(rail).toContain('st.settling = prefersReducedMotion() ? null : {');
   });
 
   it('has the grid draw only the screen while it leaps, and the rest once it slows', () => {

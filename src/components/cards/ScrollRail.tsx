@@ -3,16 +3,19 @@ import { prefersReducedMotion } from '../../utils/phone';
 import { scrollRailFeed } from './scrollRailFeed';
 import {
   ANCHOR_CLEAR,
+  bandReach,
   chooseAnchors,
+  easeIn,
+  easeOut,
   fractionAt,
   fractionOf,
   indexAt,
   leastGap,
   lensStrength,
-  lensY,
   linearToVisual,
   markNear,
   markOpacity,
+  mix,
   railFormat,
   railGrab,
   railPillChars,
@@ -40,8 +43,15 @@ const STEP_SLACK = 24;
 const AWAKE_MS = 1100;
 /** While the cards keep moving (pictures reporting their size), the marks are placed again at most this often, ms. */
 const PLACE_EVERY_MS = 200;
-/** After a drag or a press, how long the rail takes to settle around where you landed, ms. */
-const SETTLE_MS = 320;
+/** Taken by the pill, how long the rail takes to zoom in; let go, to zoom out, ms. */
+const ZOOM_IN_MS = 220;
+const ZOOM_OUT_MS = 260;
+/** How much bigger the pill is while it is held. */
+const PILL_LIFT = 0.03;
+/** The band's height before it is stretched, px (rail.css sets the same). */
+const BAND_HEIGHT = 100;
+/** A press on the bare rail becomes a drag, and zooms in, once it has moved this far, px. */
+const DRAG_FROM = 3;
 /** While the page moves, its value for screen readers is written at most this often, ms. */
 const SAY_EVERY_MS = 250;
 /** A head that stays at the top while the page scrolls: the rail starts under it, and so does “the top of the screen”. */
@@ -53,9 +63,12 @@ const BUILDER = '.mc-builder-panel';
 interface Mark {
   bucket: RailBucket;
   li: HTMLLIElement;
-  /** The scroll fraction that brings its first card to the top of the screen, and how far down the rail that is now, px. */
+  /** The scroll fraction that brings its first card to the top of the screen. */
   t: number;
+  /** Where it is drawn, 0 to 1 down the rail and in px, and where it was when the zoom under way began. */
+  visual: number;
   y: number;
+  from: number;
 }
 
 /**
@@ -70,18 +83,20 @@ interface Mark {
  * pointer rests on it. It is a slider to the keyboard (arrows step a period,
  * Page Up/Down a screen, Home/End the ends).
  *
- * On a long list it is a fisheye (`linearToVisual`): stretched around where
- * you are, tightened towards both ends. The stretch follows the scroll, so
- * the notch itself moves evenly down the rail; a press or a drag holds it
- * still (every place under the pointer stays what it was, and a drag near
- * where it was taken is fine), and letting go settles it around the new place.
+ * The rail is even: a year stands where its cards are, and a press on it goes
+ * there. Taken by the pill (or dragged along), a long list's rail zooms in
+ * like a lens: the marks glide apart around the pill, which stays under the
+ * hand, and a blue band opens from the notch over the stretch where a drag is
+ * now fine (`linearToVisual`, a fisheye: both ends stay in reach). Let go, it
+ * all glides back. The drag itself is fine from its first pixel, whatever the
+ * zoom has got to, so the page never goes back on itself.
  *
  * The page publishes its order and where its cards sit (`scrollRailFeed`);
  * the marks follow the cards, not the calendar (`scrollRailRules`), and are
  * chosen once for a list, not as it scrolls. An order that isn't by date gets
  * the position alone. It shows only past three screens of content. One
- * passive scroll listener read once a frame moves the notch, the pill and the
- * marks by writing their transforms, in fractions of a pixel, with no
+ * passive scroll listener read once a frame moves the notch, the pill, the
+ * marks and the band by writing their transforms, in fractions of a pixel, with no
  * transition on them; held, the pill goes where the pointer goes, whatever
  * the page is doing. React re-renders only when the rail comes or goes. Where
  * it sits is CSS (shell.css → Scroll rail), its look hypergarden/rail.css.
@@ -92,6 +107,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const ticksRef = useRef<HTMLOListElement>(null);
+  const bandRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const pillTextRef = useRef<HTMLSpanElement>(null);
@@ -101,10 +117,11 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     const root = rootRef.current;
     const track = trackRef.current;
     const list = ticksRef.current;
+    const band = bandRef.current;
     const thumb = thumbRef.current;
     const pill = pillRef.current;
     const pillText = pillTextRef.current;
-    if (!el || !root || !track || !list || !thumb || !pill || !pillText) return;
+    if (!el || !root || !track || !list || !band || !thumb || !pill || !pillText) return;
     const format = railFormat();
     const st = {
       frame: 0,
@@ -133,13 +150,22 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       timeline: null as RailTimeline | null,
       /** The few periods named, on the page. */
       marks: [] as Mark[],
-      /** The fisheye: how strong the list's length makes it, and as it is drawn now. */
+      /** The fisheye: how strong the list's length makes it, and the one a drag goes by, held still from its start. */
       strength: 0,
       lens: { anchor: 0, strength: 0 } as RailLens,
       /** Where the notch and the pill are drawn, 0 to 1 down the rail. */
       visual: 0,
-      /** Settling: how far the stretch and the notch were from their places when let go, and when. */
-      settling: null as { at: number; anchor: number; visual: number } | null,
+      /** The zoom: whether it is in, how far (0 to 1), and the change under way (when it began, how long it takes, from where). */
+      zoomed: false,
+      zoom: 0,
+      zoomAt: 0,
+      zoomMs: 0,
+      zoomFrom: 0,
+      visualFrom: 0,
+      /** The band's ends, 0 to 1 down the rail, and where they were when that change began. */
+      band: { top: 0, bottom: 0, topFrom: 0, bottomFrom: 0 },
+      /** With less motion asked for, the pill doesn't grow. */
+      still: false,
       awake: false,
       awakeUntil: 0,
       hover: false,
@@ -147,7 +173,11 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       dragging: false,
       grab: RAIL_THUMB / 2,
       thumbY: NaN,
+      lift: 0,
+      bandOpacity: 0,
       pointerY: NaN,
+      /** Where the bare rail was pressed, until the pointer has moved enough to drag. */
+      pressedAt: NaN,
       pill: '',
       valueText: '',
       saidAt: 0,
@@ -261,7 +291,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
           li.append(label);
           list.append(li);
         }
-        return { bucket, li, t: starts[index], y: NaN };
+        return { bucket, li, t: starts[index], visual: NaN, y: NaN, from: NaN };
       });
       for (const { li } of before.values()) li.remove();
     };
@@ -274,38 +304,73 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (marks.some((mark, i) => i > 0 && leastGap(marks[i - 1].t, mark.t, st.strength, st.height, RAIL_THUMB) < ANCHOR_CLEAR * 0.75)) st.marksDue = true;
     };
 
-    /* ---------- The fisheye ---------- */
+    /* ---------- The zoom ---------- */
 
-    /**
-     * Where the stretch and the notch are this frame: held while dragging
-     * (the notch under the pointer); settling, on their way to where the page
-     * is (scrolling meanwhile carries them along); else where the page is.
-     */
-    const focusLens = (fraction: number) => {
-      if (st.dragging) return;
-      let anchor = fraction;
-      let ease = 0;
-      if (st.settling) {
-        const along = (performance.now() - st.settling.at) / SETTLE_MS;
-        if (along < 1) {
-          ease = 1 - along * along * (3 - 2 * along);
-          anchor = Math.min(1, Math.max(0, fraction + st.settling.anchor * ease));
-          schedule();
-        } else st.settling = null;
-      }
-      if (anchor !== st.lens.anchor || st.strength !== st.lens.strength) st.lens = { anchor, strength: st.strength };
-      st.visual = linearToVisual(fraction, anchor, st.strength) + (st.settling?.visual ?? 0) * ease;
+    /** Zooms in or out from however things stand now, so it can turn round half way. */
+    const zoomTo = (zoomed: boolean) => {
+      st.still = prefersReducedMotion();
+      if (st.zoom === 0) st.band.top = st.band.bottom = st.visual;
+      st.zoomed = zoomed;
+      st.zoomAt = performance.now();
+      st.zoomMs = st.still ? 0 : zoomed ? ZOOM_IN_MS : ZOOM_OUT_MS;
+      st.zoomFrom = st.zoom;
+      st.visualFrom = st.visual;
+      st.band.topFrom = st.band.top;
+      st.band.bottomFrom = st.band.bottom;
+      for (const mark of st.marks) mark.from = mark.visual;
+      schedule();
     };
 
-    /** The marks, through the stretch, giving way to the pill as it nears. */
+    /** Takes the rail where it is: the page and the pill stay put, and a drag from here is fine at once. */
+    const engage = () => {
+      st.lens = { anchor: fractionOf(el.scrollTop, st.max), at: st.visual, strength: st.strength };
+      zoomTo(true);
+    };
+
+    /** Where everything is this frame, with the page `fraction` of the way down. */
+    const focusLens = (fraction: number) => {
+      let k = 1;
+      if (st.zoomMs > 0) {
+        const along = (performance.now() - st.zoomAt) / st.zoomMs;
+        if (along < 1) {
+          k = st.zoomed ? easeIn(along) : easeOut(along);
+          schedule();
+        } else st.zoomMs = 0;
+      }
+      const { anchor, strength, at = anchor } = st.lens;
+      st.zoom = mix(st.zoomFrom, st.zoomed ? 1 : 0, k);
+      // Held, the notch is where the pointer is (scrub)
+      if (!st.dragging) st.visual = mix(st.visualFrom, fraction, k);
+      for (const mark of st.marks) {
+        const goal = st.zoomed ? linearToVisual(mark.t, anchor, strength, at) : mark.t;
+        mark.visual = Number.isNaN(mark.from) ? goal : mix(mark.from, goal, k);
+      }
+      // The band opens from the notch around where it was taken, and closes into the notch wherever that is now
+      const reach = bandReach(strength);
+      st.band.top = mix(st.band.topFrom, st.zoomed ? at - reach * at : st.visual, k);
+      st.band.bottom = mix(st.band.bottomFrom, st.zoomed ? at + reach * (1 - at) : st.visual, k);
+    };
+
+    /** The marks, giving way to the pill as it nears. */
     const drawMarks = (thumbY: number) => {
       for (const mark of st.marks) {
-        const y = lensY(mark.t, st.lens, st.height, RAIL_THUMB);
+        const y = railY(mark.visual, st.height, RAIL_THUMB);
         if (Math.abs(y - mark.y) < 0.01 && thumbY === st.thumbY) continue;
+        if (y !== mark.y) mark.li.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
         mark.y = y;
-        mark.li.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
         mark.li.style.opacity = markOpacity(y - thumbY).toFixed(3);
       }
+    };
+
+    /** The band where a drag is fine: only as clear as the fisheye is strong, and nothing on an even rail. */
+    const drawBand = () => {
+      const opacity = st.zoom * Math.min(1, st.lens.strength);
+      if (opacity === 0 && st.bandOpacity === 0) return;
+      st.bandOpacity = opacity;
+      const top = railY(st.band.top, st.height, RAIL_THUMB);
+      const height = railY(st.band.bottom, st.height, RAIL_THUMB) - top;
+      band.style.opacity = opacity.toFixed(3);
+      band.style.transform = `translate3d(0, ${top.toFixed(2)}px, 0) scaleY(${(height / BAND_HEIGHT).toFixed(4)})`;
     };
 
     /* ---------- Awake: hovered, scrolled, dragged or focused ---------- */
@@ -338,11 +403,14 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
 
     const paint = (top: number) => {
       const y = railY(st.visual, st.height, RAIL_THUMB);
+      const lift = st.still ? 0 : st.zoom;
       drawMarks(y);
-      if (y !== st.thumbY) {
+      drawBand();
+      if (y !== st.thumbY || lift !== st.lift) {
         st.thumbY = y;
+        st.lift = lift;
         thumb.style.transform = `translate3d(0, ${(y - RAIL_THUMB / 2).toFixed(2)}px, 0)`;
-        pill.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+        pill.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${(1 + PILL_LIFT * lift).toFixed(4)})`;
       }
       const now = Math.round(fractionOf(top, st.max) * 100);
       const order = scrollRailFeed.order();
@@ -423,7 +491,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (Number.isNaN(st.pointerY)) return null;
       st.visual = fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab);
       st.pointerY = NaN;
-      const top = scrollAt(visualToLinear(st.visual, st.lens.anchor, st.lens.strength), st.max);
+      const top = scrollAt(visualToLinear(st.visual, st.lens.anchor, st.lens.strength, st.lens.at), st.max);
       el.scrollTop = top;
       return top;
     };
@@ -464,12 +532,9 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       st.dragging = false;
       st.pointerY = NaN;
       scrollRailFeed.scrubbing = false;
-      // The stretch, and the notch with it, settle around where the page is now
-      const fraction = fractionOf(el.scrollTop, st.max);
-      const { anchor, strength } = st.lens;
-      st.settling = prefersReducedMotion() ? null : { at: performance.now(), anchor: anchor - fraction, visual: st.visual - linearToVisual(fraction, anchor, strength) };
+      st.pressedAt = NaN;
+      zoomTo(false);
       setOpen();
-      schedule();
       root.classList.remove('is-dragging');
       document.documentElement.classList.remove('mc-rail-scrubbing');
       if (pointerId !== undefined && track.hasPointerCapture(pointerId)) track.releasePointerCapture(pointerId);
@@ -486,11 +551,6 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       event.preventDefault();
       if (hold === 'pill') event.stopPropagation();
       track.setPointerCapture(event.pointerId);
-      // The stretch holds still from here to the end of the drag, as it is on
-      // screen: around the thumb (nothing jumps, and near it a drag is fine),
-      // or, for a press off it, around where the page was (the pointer gets
-      // the place it sees)
-      st.settling = null;
       st.dragging = true;
       scrollRailFeed.scrubbing = true;
       setOpen();
@@ -503,14 +563,18 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       st.grab = railGrab(hold, event.clientY - rect.top - thumbTop, RAIL_THUMB);
       if (hold === 'track') {
         st.pointerY = event.clientY - rect.top;
+        st.pressedAt = st.pointerY;
+        // The rail as it stands, even: what is under the pointer is what it gets, and nothing glides away from it
+        st.lens = { anchor: 0, strength: 0 };
         // On a mark (or a hair off it), that period exactly: at the tight ends a pixel is hundreds of cards
         const mark = markNear(st.marks, st.pointerY);
-        if (mark) st.grab = st.pointerY - (mark.y - RAIL_THUMB / 2);
+        if (mark) st.grab = st.pointerY - (railY(mark.t, st.height, RAIL_THUMB) - RAIL_THUMB / 2);
         // The press jumps at once, however quick the click
         scrub();
       } else {
-        // The thumb or the pill taken: the page stays put until the pointer moves
+        // The thumb or the pill taken: it zooms in around it, and the page stays put until the pointer moves
         st.pointerY = NaN;
+        engage();
       }
       wake();
       schedule();
@@ -523,10 +587,23 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     };
     const move = (event: PointerEvent) => {
       if (!st.dragging) return;
-      st.pointerY = event.clientY - st.trackTop;
+      const y = event.clientY - st.trackTop;
+      if (!Number.isNaN(st.pressedAt)) {
+        // A press on the bare rail, or a year, with an unsteady hand is still a press
+        if (Math.abs(y - st.pressedAt) < DRAG_FROM) return;
+        st.pressedAt = NaN;
+        engage();
+      }
+      st.pointerY = y;
       schedule();
     };
     const up = (event: PointerEvent) => stopDrag(event.pointerId);
+    /* Let go where the rail never heard it (outside the window, or before the
+       browser gave it the pointer): a mouse moving with no button down is not
+       dragging, and nothing stays zoomed in behind it */
+    const letGo = (event: PointerEvent) => {
+      if (st.dragging && event.pointerType === 'mouse' && event.buttons === 0) stopDrag(event.pointerId);
+    };
     const enter = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
       st.hover = true;
@@ -544,6 +621,8 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     track.addEventListener('pointerup', up);
     track.addEventListener('pointercancel', up);
     track.addEventListener('lostpointercapture', up);
+    window.addEventListener('pointermove', letGo, true);
+    window.addEventListener('pointerup', letGo, true);
     track.addEventListener('pointerenter', enter);
     track.addEventListener('pointerleave', leave);
     pill.addEventListener('click', swallow);
@@ -618,6 +697,8 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       track.removeEventListener('pointerup', up);
       track.removeEventListener('pointercancel', up);
       track.removeEventListener('lostpointercapture', up);
+      window.removeEventListener('pointermove', letGo, true);
+      window.removeEventListener('pointerup', letGo, true);
       track.removeEventListener('pointerenter', enter);
       track.removeEventListener('pointerleave', leave);
       pill.removeEventListener('click', swallow);
@@ -656,6 +737,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       >
         {/* Drawn by the effect: they move on the scroll's frames, not React's */}
         <ol ref={ticksRef} className="mc-rail-ticks" aria-hidden="true" />
+        <div ref={bandRef} className="mc-rail-band" aria-hidden="true" />
         <div ref={thumbRef} className="mc-rail-thumb" aria-hidden="true" />
         <div ref={pillRef} className="mc-rail-pill" aria-hidden="true">
           <span ref={pillTextRef} />

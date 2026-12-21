@@ -858,14 +858,26 @@ await section('rail', async () => {
   };
   const mouse = (type, x, y) => chrome.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: type === 'mouseMoved' ? 0 : 1, buttons: type === 'mouseReleased' ? 0 : type === 'mouseMoved' ? undefined : 1 });
   /**
-   * The fisheye on a rail `r` tall (docs/library-views.md → Scroll rail),
-   * stretched around scroll fraction `anchor`: where a place on the rail (px
-   * down it) leads. The app's own rules; that they undo each other is
+   * The fisheye on a rail `r` tall (docs/library-views.md → Scroll rail) taken
+   * at scroll fraction `anchor`: where a place on the rail (px down it) leads. The app's own rules; that they undo each other is
    * scrollRailRules.test.ts.
    */
   const lens = async (r, anchor) => {
     const strength = await get(`(() => { const e = ${SCROLLER}; return [e.scrollHeight, e.clientHeight]; })()`).then(([content, viewport]) => lensStrength(content, viewport));
     return { strength, at: (y, grab) => visualToLinear(fractionAt(y, r.h, 24, grab), anchor, strength), y: (t) => 12 + linearToVisual(t, anchor, strength) * (r.h - 24) };
+  };
+  /** Where a place on the rail (px down it) leads when it is pressed: the rail is even until it is taken. */
+  const evenly = (r, y) => fractionAt(y, r.h, 24);
+  /** Everything the rail draws, every frame, from `start` to `stop`: what a zoom looks like. */
+  const film = {
+    start: () =>
+      run(`const film = window.__film = { on: true, frames: [] }; const t0 = performance.now(); const main = ${SCROLLER};
+        const track = document.querySelector('.mc-rail-track').getBoundingClientRect().top, pill = document.querySelector('.mc-rail-pill'), band = document.querySelector('.mc-rail-band');
+        const f = () => { if (!film.on) return; const p = pill.getBoundingClientRect(), b = band.getBoundingClientRect();
+          film.frames.push({ t: performance.now() - t0, top: main.scrollTop, pill: p.top + p.height / 2 - track, wide: p.width, band: b.height, bandTop: b.top - track, shown: Number(getComputedStyle(band).opacity),
+            marks: [...document.querySelectorAll('.mc-rail-tick')].map((li) => li.getBoundingClientRect().top - track) });
+          requestAnimationFrame(f); }; f();`),
+    stop: () => get(`(() => { window.__film.on = false; return window.__film.frames; })()`),
   };
   const DATE_LABEL = /^(\d{4}|[A-Z][a-z]{2}|[A-Z][a-z]{2} \d{1,2})$/;
   const PILL_DATE = /^[A-Z][a-z]{2}( \d{1,2},)? \d{4}$/;
@@ -894,14 +906,13 @@ await section('rail', async () => {
   r = await rail();
   const ticks = r.marks.filter((m) => m.label).map((m) => ({ y: Math.round(r.top + m.y), label: m.label }));
   const target = ticks[Math.floor(ticks.length / 2)];
-  const pressing = await lens(r, (await at()).top / (await at()).max);
   await mouse('mouseMoved', mid.x, target.y);
   await mouse('mousePressed', mid.x, target.y);
   await mouse('mouseReleased', mid.x, target.y);
   await sleep(500);
   let s = await at();
   r = await rail();
-  const expected = pressing.at(target.y - r.top);
+  const expected = evenly(r, target.y - r.top);
   check('Pressed anywhere it jumps there', Math.abs(s.top / s.max - expected) < 0.02, `${Math.round((s.top / s.max) * 1000) / 10}% for ${Math.round(expected * 1000) / 10}%`);
   // A year's tick: the pill ends in it; a month's: starts with it; a week's or a day's: the pill's day is in it
   const inPeriod = (label, pill) => {
@@ -1032,7 +1043,7 @@ await section('rail', async () => {
   }
   if ((await get('location.pathname + location.search')) !== url0) await open(GRID);
 
-  // The fisheye: stretched around where you are, tightened to the ends
+  // Even until it is taken by the pill: then it zooms in to a fisheye
   const goTo = (fraction) => run(`${SCROLLER}.scrollTop = ${fraction} * (${SCROLLER}.scrollHeight - ${SCROLLER}.clientHeight)`);
   const pull = async (dy, steps = 6) => {
     const grip = await pillAt();
@@ -1052,14 +1063,14 @@ await section('rail', async () => {
   s = await at();
   const middle = s.top / s.max;
   const here = await lens(r, middle);
-  check('Fisheye: the list is long enough for one, and the notch still stands evenly down the rail', here.strength > 1 && Math.abs(r.thumbMid - (12 + middle * (r.h - 24))) <= 1.5, `${Math.round((here.strength + 1) * 10) / 10}× at the notch · notch at ${r.thumbMid} for ${Math.round(12 + middle * (r.h - 24))}`);
+  check('Zoom: the list is long enough for one, and untaken the rail is even, the notch evenly down it', here.strength > 1 && Math.abs(r.thumbMid - (12 + middle * (r.h - 24))) <= 1.5, `${Math.round((here.strength + 1) * 10) / 10}× when taken · notch at ${r.thumbMid} for ${Math.round(12 + middle * (r.h - 24))}`);
   // The rest of the rail is quiet, and stays as it is: a handful of marks,
   // none unnamed, none coming or going or restyled while the page scrolls
   check('…a handful of marks, every one a period with a name', r.marks.length > 0 && r.marks.length <= 8 && r.marks.every((m) => m.label), r.marks.map((m) => `${Math.round(m.y)} ${m.label}`).join(' · '));
   await goTo(0.05);
   await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 200, y: 400 });
   await sleep(500);
-  const calm = await get(`(async () => {
+  const pass = () => get(`(async () => {
     const list = document.querySelector('.mc-rail-ticks'), pill = document.querySelector('.mc-rail-pill'), s = ${SCROLLER};
     let changed = 0;
     const watch = new MutationObserver((l) => { changed += l.length; });
@@ -1081,8 +1092,13 @@ await section('rail', async () => {
     watch.disconnect();
     return { changed, jump: Math.round(jump * 10) / 10, fade: Math.round(fade * 100) / 100, names, pills: pills.size, transition: getComputedStyle(lis[0]).transitionDuration, will: getComputedStyle(lis[0]).willChange };
   })()`);
-  check('…scrolled from top to bottom, not one mark comes, goes or changes, and no name shows: only the pill speaks', calm.changed === 0 && calm.names === 0, JSON.stringify(calm));
-  check('…they glide and fade in small steps, nothing eased behind the scroll, the pill one width', calm.jump < 12 && calm.fade < 0.35 && calm.transition === '0s' && calm.pills === 1, JSON.stringify(calm));
+  // The first time down, cards are measured and a period's start can be found a hair from where it was guessed; after that, nothing has a reason to move
+  const first = await pass();
+  await goTo(0.05);
+  await sleep(500);
+  const calm = await pass();
+  check('…scrolled from top to bottom, not one mark comes, goes or changes, and no name shows: only the pill speaks', first.changed + calm.changed === 0 && first.names + calm.names === 0, JSON.stringify(calm));
+  check('…they stand still, only fading as the pill passes, nothing eased behind the scroll, the pill one width', first.jump < 2 && calm.jump < 0.1 && calm.fade < 0.35 && calm.transition === '0s' && calm.pills === 1, `first time ${first.jump}px · ${JSON.stringify(calm)}`);
   await mouse('mouseMoved', r.x + r.w / 2, r.top + r.h * 0.3);
   const crowding = [];
   for (const fraction of [0, 0.1, 0.33, 0.5, 0.8, 1]) {
@@ -1104,7 +1120,120 @@ await section('rail', async () => {
   await sleep(400);
   r = await rail();
   s = await at();
-  check('…let go, it settles around where you landed: the notch evenly down the rail again, the page where it was', Math.abs(r.thumbMid - (12 + (s.top / s.max) * (r.h - 24))) <= 1.5 && Math.abs(s.top / s.max - near.fraction) < 0.002, `notch at ${r.thumbMid} · ${(s.top / s.max).toFixed(4)} from ${near.fraction.toFixed(4)}`);
+  check('…let go, the rail is even again: the notch evenly down it, the page where it was', Math.abs(r.thumbMid - (12 + (s.top / s.max) * (r.h - 24))) <= 1.5 && Math.abs(s.top / s.max - near.fraction) < 0.002, `notch at ${r.thumbMid} · ${(s.top / s.max).toFixed(4)} from ${near.fraction.toFixed(4)}`);
+  // Watched frame by frame. Taken by the pill: the marks glide apart around it, the band opens, and it stays put
+  const span = (f) => f.marks[f.marks.length - 1] - f.marks[0];
+  const steady = (values, tolerance) => Math.max(...values) - Math.min(...values) <= tolerance;
+  await goTo(0.45);
+  await mouse('mouseMoved', r.x + r.w / 2, r.top + r.h * 0.45);
+  await sleep(400);
+  const even = (await rail()).marks.map((m) => m.y);
+  let hand = await pillAt();
+  await mouse('mouseMoved', hand.x, hand.y);
+  await sleep(100);
+  await film.start();
+  await mouse('mousePressed', hand.x, hand.y);
+  await sleep(450);
+  await shot('rail-zoomed');
+  const zoomIn = await film.stop();
+  const [open0, open1] = [zoomIn[0], zoomIn[zoomIn.length - 1]];
+  const apart = open0.marks.map((y, i) => (y - open0.pill) * (open1.marks[i] - y));
+  const furthest = Math.max(...open0.marks.map((y, i) => Math.abs(open1.marks[i] - y)));
+  check('Zoom in: taken by the pill, every mark glides away from it, some a long way, and none through another', apart.every((v) => v >= -0.5) && furthest > 40 && zoomIn.every((f) => f.marks.every((y, i) => i === 0 || y - f.marks[i - 1] >= 25)), `furthest ${Math.round(furthest)}px · ${open0.marks.map((y, i) => `${Math.round(y)}→${Math.round(open1.marks[i])}`).join(' ')}`);
+  const gliding = zoomIn.filter((f, i) => i > 0 && f.marks.some((y, n) => Math.abs(y - zoomIn[i - 1].marks[n]) > 0.05));
+  check('…smoothly, over about a fifth of a second', gliding.length >= 6 && gliding[gliding.length - 1].t - gliding[0].t < 330 && gliding[gliding.length - 1].t - gliding[0].t > 120, `${gliding.length} frames over ${Math.round(gliding[gliding.length - 1].t - gliding[0].t)}ms`);
+  check('…the pill pinned under the hand and the page still, the whole way', steady(zoomIn.map((f) => f.pill), 0.2) && steady(zoomIn.map((f) => f.top), 0) && open1.wide > open0.wide * 1.02 && open1.wide < open0.wide * 1.04, `pill ${open0.pill.toFixed(2)}→${open1.pill.toFixed(2)} · ${open0.wide.toFixed(1)}→${open1.wide.toFixed(1)}px wide`);
+  check('…and a blue band opens around it on the line, from nothing', open0.shown === 0 && open1.shown > 0.9 && open1.band > 80 && open1.bandTop < open1.pill - 20 && open1.bandTop + open1.band > open1.pill + 20 && zoomIn.every((f, i) => i === 0 || f.band >= zoomIn[i - 1].band - 0.5 || f.shown === 0), `${Math.round(open1.band)}px at ${open1.shown}`);
+  await film.start();
+  await mouse('mouseMoved', hand.x, hand.y + 60);
+  await sleep(100);
+  await mouse('mouseReleased', hand.x, hand.y + 60);
+  await sleep(500);
+  const zoomOut = await film.stop();
+  const shut = zoomOut[zoomOut.length - 1];
+  s = await at();
+  check('Zoom out: let go, the marks glide back to where they stood, the band closes into the notch, the pill comes to where the page is', shut.marks.every((y, i) => Math.abs(y - even[i]) < 1) && shut.shown === 0 && shut.band < 1 && Math.abs(shut.pill - (12 + (s.top / s.max) * (r.h - 24))) < 1 && Math.abs(shut.wide - open0.wide) < 0.1, `marks ${shut.marks.map(Math.round).join(',')} from ${even.map(Math.round).join(',')} · span ${Math.round(span(open1))}→${Math.round(span(shut))} · pill at ${shut.pill.toFixed(1)}`);
+  // Taken and dragged at once, before it has zoomed in: the page only ever goes on, the pill under the hand
+  for (const way of [1, -1]) {
+    await goTo(0.45);
+    await sleep(500);
+    hand = await pillAt();
+    await film.start();
+    await mouse('mousePressed', hand.x, hand.y);
+    for (let i = 1; i <= 12; i += 1) await mouse('mouseMoved', hand.x, hand.y + way * i * 5);
+    await sleep(400);
+    const dash = await film.stop();
+    await mouse('mouseReleased', hand.x, hand.y + way * 60);
+    const last = dash[dash.length - 1];
+    check(`Taken and dragged ${way > 0 ? 'down' : 'up'} at once: never a step back while it zooms, the pill under the hand`, dash.every((f, i) => i === 0 || (f.top - dash[i - 1].top) * way >= 0) && Math.abs(last.pill - dash[0].pill - way * 60) <= 1 && (last.top - dash[0].top) * way > 0 && (last.top - dash[0].top) * way < ((60 / (r.h - 24)) * s.max) / 1.5, `${Math.round(dash[0].top)} → ${Math.round(last.top)} · pill ${dash[0].pill.toFixed(1)} → ${last.pill.toFixed(1)}`);
+    await sleep(400);
+  }
+  // Taken again on its way back: from wherever it is, nothing jumps
+  await goTo(0.3);
+  await sleep(400);
+  hand = await pillAt();
+  await mouse('mousePressed', hand.x, hand.y);
+  await mouse('mouseMoved', hand.x, hand.y + 150);
+  await sleep(300);
+  await film.start();
+  await mouse('mouseReleased', hand.x, hand.y + 150);
+  await sleep(90);
+  const backing = await pillAt();
+  await mouse('mousePressed', backing.x, backing.y);
+  await sleep(350);
+  const again = await film.stop();
+  await mouse('mouseReleased', backing.x, backing.y);
+  const hops = again.slice(1).map((f, i) => Math.max(Math.abs(f.pill - again[i].pill), ...f.marks.map((y, n) => Math.abs(y - again[i].marks[n]))) / Math.max(1, (f.t - again[i].t) / 16.7));
+  check('Taken again on its way back, the pill, the marks and the page go on from where they are', Math.max(...hops) < 40 && steady(again.map((f) => f.top), 0) && Math.abs(again[again.length - 1].pill - again[Math.floor(again.length * 0.6)].pill) < 0.2, `most in a frame ${Math.round(Math.max(...hops))}px · page ${steady(again.map((f) => f.top), 0) ? 'still' : 'moved'}`);
+  await sleep(400);
+  // The button let go where the rail never heard it: it isn't left zoomed in
+  const stuck = [];
+  for (let i = 0; i < 3; i += 1) {
+    await goTo(0.45);
+    await sleep(300);
+    hand = await pillAt();
+    await mouse('mousePressed', hand.x, hand.y);
+    await sleep(300);
+    await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300, y: 500, button: 'none', buttons: 0 });
+    await sleep(450);
+    stuck.push(await get(`document.querySelector('.mc-rail').classList.contains('is-dragging') || Number(getComputedStyle(document.querySelector('.mc-rail-band')).opacity) > 0`));
+    await mouse('mouseReleased', 300, 500);
+  }
+  check('Let go out of its hearing, the drag ends and it zooms out', stuck.every((v) => !v), stuck.join(' '));
+  // A year pressed: it goes there, and nothing glides
+  await goTo(0.45);
+  await mouse('mouseMoved', r.x + r.w / 2, r.top + r.h * 0.45);
+  await sleep(400);
+  const aim = (await rail()).marks.filter((m) => m.shown && m.opacity === 1)[0];
+  await film.start();
+  await mouse('mouseMoved', r.x + r.w / 2, r.top + aim.y);
+  await mouse('mousePressed', r.x + r.w / 2, r.top + aim.y);
+  await sleep(60);
+  await mouse('mouseMoved', r.x + r.w / 2, r.top + aim.y + 1);
+  await sleep(120);
+  await mouse('mouseReleased', r.x + r.w / 2, r.top + aim.y + 1);
+  await sleep(350);
+  const year = await film.stop();
+  const landed = await rail();
+  check('A year pressed on the rail: it goes there, no mark gliding, no band', inPeriod(aim.label, landed.pill) && year.every((f) => f.shown === 0) && year[0].marks.every((_, n) => steady(year.map((f) => f.marks[n]), 1)) && Math.abs(landed.thumbMid - aim.y) <= 1.5, `${aim.label} → ${landed.pill} · notch at ${landed.thumbMid} for ${Math.round(aim.y)}`);
+  // Less motion asked for: in and out in one frame, the pill the same size, the band and the fine drag all the same
+  await chrome.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await goTo(0.45);
+  await sleep(300);
+  hand = await pillAt();
+  await film.start();
+  await mouse('mousePressed', hand.x, hand.y);
+  await sleep(250);
+  const [cut0, cut1] = await film.stop().then((f) => [f, f[f.length - 1]]);
+  await film.start();
+  await mouse('mouseReleased', hand.x, hand.y);
+  await sleep(250);
+  const cutOut = await film.stop();
+  const states = (frames) => new Set(frames.map((f) => f.marks.map((y) => Math.round(y * 4)).join())).size;
+  check('Reduced motion: it is in, and out, in one frame, with the band and no growing pill', states(cut0) === 2 && states(cutOut) === 2 && cut1.shown > 0.9 && cut1.band > 80 && cutOut[cutOut.length - 1].shown === 0 && steady([...cut0, ...cutOut].map((f) => f.wide), 0.1), `in ${states(cut0)} states · out ${states(cutOut)} · band ${Math.round(cut1.band)}px`);
+  await chrome.send('Emulation.setEmulatedMedia', { features: [] });
+  await sleep(200);
+
   // Dragged fast the grid draws only the screen, never a blank one, and the cards around it once it slows
   await goTo(0.1);
   await sleep(300);
@@ -1256,14 +1385,13 @@ await section('rail', async () => {
   // (between two ticks, so it is the bare rail that is pressed)
   const gapAt = r.marks.findIndex((m, i) => m.y > r.h * 0.5 && r.marks[i + 1]?.y - m.y > 12);
   const bareY = Math.round((r.marks[gapAt].y + r.marks[gapAt + 1].y) / 2);
-  const deckLens = await lens(r, 0);
   await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x + r.w / 2, y: r.top + bareY });
   await mouse('mousePressed', r.x + r.w / 2, r.top + bareY);
   await mouse('mouseReleased', r.x + r.w / 2, r.top + bareY);
   await sleep(400);
   s = await at();
   r = await rail();
-  check('…pressed, it jumps, the pill a date', Math.abs(s.top / s.max - deckLens.at(bareY)) < 0.03 && PILL_DATE.test(r.pill), `${Math.round((s.top / s.max) * 100)}% · ${say(r)}`);
+  check('…pressed, it jumps, the pill a date', Math.abs(s.top / s.max - evenly(r, bareY)) < 0.03 && PILL_DATE.test(r.pill), `${Math.round((s.top / s.max) * 100)}% · ${say(r)}`);
   rows('decks').splice(rows('decks').findIndex((d) => d.id === RULED), 1);
 
   // To-Read: where you are only (it runs by when each was added, then by when each was read)

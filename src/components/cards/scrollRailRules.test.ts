@@ -8,7 +8,10 @@ import {
   PILL_CLEAR,
   PILL_FADE,
   TICK_SNAP,
+  bandReach,
   chooseAnchors,
+  easeIn,
+  easeOut,
   fractionAt,
   fractionOf,
   indexAt,
@@ -19,6 +22,7 @@ import {
   linearToVisual,
   markNear,
   markOpacity,
+  mix,
   monotoneTops,
   periodStart,
   railBuckets,
@@ -304,6 +308,72 @@ describe('the fisheye', () => {
   });
 });
 
+describe('the zoom', () => {
+  it('leaves the pill where it is taken, whatever the strength: the one place that never moves', () => {
+    for (const a of [0, 0.13, 0.5, 0.92, 1]) for (let d = 0; d <= LENS_MAX; d += 0.25) expect(linearToVisual(a, a, d)).toBe(a);
+  });
+
+  it('taken again on its way back, stands where the pill is: still pinned, still whole, still reversible', () => {
+    for (const [a, on] of [[0.3, 0.45], [0.6, 0.35], [0.02, 0.2]]) {
+      for (const d of [0, 2, LENS_MAX]) {
+        expect(linearToVisual(a, a, d, on)).toBe(on);
+        expect(visualToLinear(on, a, d, on)).toBe(a);
+        expect(linearToVisual(0, a, d, on)).toBe(0);
+        expect(linearToVisual(1, a, d, on)).toBe(1);
+        expect(visualToLinear(1, a, d, on)).toBe(1);
+        for (let i = 1; i <= 200; i += 1) {
+          expect(linearToVisual(i / 200, a, d, on)).toBeGreaterThan(linearToVisual((i - 1) / 200, a, d, on));
+          expect(visualToLinear(linearToVisual(i / 200, a, d, on), a, d, on)).toBeCloseTo(i / 200, 10);
+        }
+      }
+    }
+  });
+
+  it('moves every mark away from the pill and never through it or another, all the way in', () => {
+    const marks = [0.05, 0.2, 0.33, 0.5, 0.7, 0.95];
+    const a = 0.4;
+    let before = marks;
+    for (let i = 0; i <= 30; i += 1) {
+      const k = easeIn(i / 30);
+      const now = marks.map((t) => mix(t, linearToVisual(t, a, LENS_MAX), k));
+      now.forEach((v, n) => {
+        if (marks[n] < a) expect(v).toBeLessThanOrEqual(before[n]);
+        else expect(v).toBeGreaterThanOrEqual(before[n]);
+        if (n > 0) expect(v).toBeGreaterThan(now[n - 1]);
+      });
+      before = now;
+    }
+    // Plain to see: the ones beside the pill go a long way on a 640px rail
+    expect((before[3] - marks[3]) * 616).toBeGreaterThan(100);
+  });
+
+  it('starts and ends exactly, and never overshoots', () => {
+    for (const ease of [easeIn, easeOut]) {
+      expect(ease(-1)).toBe(0);
+      expect(ease(0)).toBe(0);
+      expect(ease(1)).toBe(1);
+      expect(ease(2)).toBe(1);
+      for (let i = 1; i <= 100; i += 1) expect(ease(i / 100)).toBeGreaterThan(ease((i - 1) / 100));
+    }
+    // In is quick off the mark
+    expect(easeIn(0.25)).toBeGreaterThan(0.5);
+    expect(mix(0.1, 0.7, 1)).toBe(0.7);
+    expect(mix(0.1, 0.7, 0)).toBe(0.1);
+  });
+
+  it('bands the stretch where a drag is fine, at least half as fine as at the pill', () => {
+    expect(bandReach(0)).toBe(0);
+    for (const d of [0.5, 2, LENS_MAX]) {
+      const reach = bandReach(d);
+      expect(reach).toBeGreaterThan(0.2);
+      expect(reach).toBeLessThan(0.35);
+      const [a, h] = [0.4, 1e-6];
+      const edge = visualToLinear(a + reach * (1 - a), a, d);
+      expect((linearToVisual(edge + h, a, d) - linearToVisual(edge - h, a, d)) / (2 * h)).toBeCloseTo(1 + d / 2, 3);
+    }
+  });
+});
+
 describe('the marks', () => {
   const bucket = (index: number, label: string, major = false): RailBucket => ({ index, start: index, label, major });
   const [HEIGHT, THUMB] = [640, 24];
@@ -365,16 +435,6 @@ describe('the marks', () => {
       const step = markOpacity(px) - markOpacity(px - 1);
       expect(step).toBeGreaterThanOrEqual(0);
       expect(step).toBeLessThan(0.03);
-    }
-  });
-
-  it('move in small, even steps as the list scrolls: none jumps', () => {
-    // 20,000 cards, about 900 screens: a fast 1,800px a frame is 1/450 of it
-    let before: number[] | null = null;
-    for (let a = 0; a <= 450; a += 1) {
-      const ys = chosen.map((i) => lensY(starts[i], { anchor: a / 450, strength: LENS_MAX }, HEIGHT, THUMB));
-      if (before) ys.forEach((y, i) => expect(Math.abs(y - before![i])).toBeLessThan(6));
-      before = ys;
     }
   });
 
@@ -454,14 +514,11 @@ describe('where a drag takes hold', () => {
     expect(railGrab('pill', 60, 24)).toBe(60);
   });
 
-  it('keeps the thumb where it was taken, on the thumb', () => {
-    expect(railGrab('thumb', 5, 24)).toBe(5);
-    expect(railGrab('thumb', 24, 24)).toBe(24);
+  it('keeps the thumb where it was taken, a little past its ends too', () => {
+    for (const into of [-8, 5, 24, 30]) expect(railGrab('thumb', into, 24)).toBe(into);
   });
 
-  it('takes the thumb by its middle from anywhere else (the track, or a hit area past the thumb)', () => {
+  it('takes the thumb by its middle from the bare rail', () => {
     expect(railGrab('track', 300, 24)).toBe(12);
-    expect(railGrab('thumb', -8, 24)).toBe(12);
-    expect(railGrab('thumb', 30, 24)).toBe(12);
   });
 });

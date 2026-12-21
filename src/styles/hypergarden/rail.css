@@ -9,6 +9,9 @@
  * named in small quiet ink only while the rail is in hand (is-open: hovered,
  * dragged, focused), with no box or lift of their own, and fading out as the
  * pill comes near (ScrollRail writes each mark's opacity).
+ * Taken by the pill, a long list's rail zooms in around it: the marks glide
+ * apart, and a blue band, soft at its tips, opens from the notch over the
+ * stretch where a drag is fine; let go, it closes into the notch.
  * Awake, the pill is a handle (take it and drag): a 2×3 grip of hairline dots
  * in quiet ink, the grab hand, and the brand's blue on its edge and grip while
  * hovered or held. At rest it takes no pointer, so it never covers a card.
@@ -73,6 +76,23 @@ html:root[data-hg] {
     opacity: 0;
     visibility: hidden;
   }
+  /* The zoom: where a drag is fine. ScrollRail stretches it from the notch and back (its height here is BAND_HEIGHT) */
+  & .mc-rail-band {
+    position: absolute;
+    top: 0;
+    right: 4px;
+    width: 2px;
+    height: 100px;
+    transform-origin: 0 0;
+    background: linear-gradient(
+      transparent,
+      color-mix(in srgb, var(--sc-blue-ink) 60%, transparent) 30% 70%,
+      transparent
+    );
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
   /* Where you are: a thin notch on the line, the brand's blue */
   & .mc-rail-thumb {
     position: absolute;
@@ -98,6 +118,8 @@ html:root[data-hg] {
     top: 0;
     right: 18px;
     translate: 0 -50%;
+    /* Held, it grows a hair, from the rail's side */
+    transform-origin: 100% 50%;
     display: flex;
     align-items: center;
     gap: 6px;

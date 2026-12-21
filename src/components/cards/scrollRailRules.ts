@@ -18,9 +18,10 @@ import type { LibrarySort } from '@memex/core';
  * - `linearToVisual` for that handful, and `indexAt` (a binary search, for
  *   the date under the thumb), run on a scroll frame.
  *
- * On a long list the rail is a fisheye (`linearToVisual`): stretched around
- * where you are, so a drag there moves gently, and tightened towards both
- * ends, which stay the list's own ends.
+ * The rail is even until it is taken by its pill: then, on a long list, it
+ * zooms in to a fisheye (`linearToVisual`), stretched around where it was
+ * taken, so a drag there moves gently, and tightened towards both ends, which
+ * stay the list's own ends. Let go, it zooms out again.
  */
 
 export type RailGranularity = 'year' | 'month' | 'week' | 'day';
@@ -48,7 +49,7 @@ export const PILL_FADE = 84;
 export const TICK_SNAP = 3;
 /*
  * The fisheye's strength `d` (the rail is stretched `d + 1` times right where
- * you are) by how many screens tall the list is: none up to
+ * it was taken) by how many screens tall the list is: none up to
  * LENS_FROM_SCREENS, then rising smoothly (by ratio: twice as tall counts the
  * same at any length) to LENS_MAX at LENS_FULL_SCREENS. At 4 a drag near where
  * it starts is five times finer than on an even rail, and speeds up gently
@@ -256,6 +257,11 @@ const clamp = (value: number, low: number, high: number) => (value < low ? low :
 export interface RailLens {
   anchor: number;
   strength: number;
+  /**
+   * Where the anchor stands on the rail (0 to 1), when that isn't its own
+   * place: the pill taken again while still on its way there.
+   */
+  at?: number;
 }
 
 /** The strength for content `contentHeight` tall in a scroll area `viewport` tall. */
@@ -270,32 +276,61 @@ export const lensStrength = (contentHeight: number, viewport: number): number =>
  * `t` to where it is drawn on the rail (also 0 to 1). The ends and the anchor
  * stay where they are, it only ever goes down the rail, and right at the
  * anchor it runs `d + 1` times as fast as the scroll, the same from both
- * sides. `visualToLinear` is its exact inverse.
+ * sides. With `on`, the anchor stands there on the rail instead, each side
+ * stretched to fit. `visualToLinear` is its exact inverse.
  */
-export const linearToVisual = (t: number, a: number, d: number): number => {
-  const at = clamp(t, 0, 1);
+export const linearToVisual = (t: number, a: number, d: number, on = a): number => {
+  const from = clamp(t, 0, 1);
   const anchor = clamp(a, 0, 1);
-  if (!(d > 0) || at === anchor || at === 0 || at === 1) return at;
-  const side = at > anchor ? 1 - anchor : -anchor;
-  const u = (at - anchor) / side;
-  return clamp(anchor + (side * ((d + 1) * u)) / (d * u + 1), 0, 1);
+  const stand = clamp(on, 0, 1);
+  const strength = d > 0 ? d : 0;
+  if (from === anchor) return stand;
+  if (from === 0 || from === 1 || (strength === 0 && stand === anchor)) return from;
+  const below = from > anchor;
+  const u = (from - anchor) / (below ? 1 - anchor : -anchor);
+  return clamp(stand + ((below ? 1 - stand : -stand) * ((strength + 1) * u)) / (strength * u + 1), 0, 1);
 };
 
 /** Where on the scroll (0 to 1) a place on the rail (0 to 1) stands for: the inverse of `linearToVisual`. */
-export const visualToLinear = (y: number, a: number, d: number): number => {
-  const at = clamp(y, 0, 1);
+export const visualToLinear = (y: number, a: number, d: number, on = a): number => {
+  const from = clamp(y, 0, 1);
   const anchor = clamp(a, 0, 1);
-  if (!(d > 0) || at === anchor || at === 0 || at === 1) return at;
-  const side = at > anchor ? 1 - anchor : -anchor;
-  const v = (at - anchor) / side;
-  return clamp(anchor + (side * v) / (d + 1 - d * v), 0, 1);
+  const stand = clamp(on, 0, 1);
+  const strength = d > 0 ? d : 0;
+  if (from === stand) return anchor;
+  if (from === 0 || from === 1 || (strength === 0 && stand === anchor)) return from;
+  const below = from > stand;
+  const v = (from - stand) / (below ? 1 - stand : -stand);
+  return clamp(anchor + ((below ? 1 - anchor : -anchor) * v) / (strength + 1 - strength * v), 0, 1);
+};
+
+/**
+ * How much of the rail each side of the anchor is well stretched (at least
+ * half as much as at the anchor itself), as a share of that side: the band
+ * the zoom draws, where a drag is fine.
+ */
+export const bandReach = (d: number): number => {
+  if (!(d > 0)) return 0;
+  const u = (Math.sqrt((d + 1) / (1 + d / 2)) - 1) / d;
+  return ((d + 1) * u) / (d * u + 1);
+};
+
+/** From `from` to `to`, `k` of the way (0 to 1). */
+export const mix = (from: number, to: number, k: number): number => (k >= 1 ? to : from + (to - from) * k);
+
+/** The zoom in: quick off the mark, soft to land. */
+export const easeIn = (along: number): number => 1 - (1 - clamp(along, 0, 1)) ** 3;
+/** The zoom out: soft both ways, since the pill travels with it. */
+export const easeOut = (along: number): number => {
+  const at = clamp(along, 0, 1);
+  return at * at * (3 - 2 * at);
 };
 
 /* ---------- The marks ---------- */
 
 /** Px down a rail `height` px tall for scroll fraction `t`, seen through `lens`. */
 export const lensY = (t: number, lens: RailLens, height: number, thumb: number): number =>
-  railY(linearToVisual(t, lens.anchor, lens.strength), height, thumb);
+  railY(linearToVisual(t, lens.anchor, lens.strength, lens.at), height, thumb);
 
 /**
  * The nearest two scroll fractions ever get on the rail, in px, wherever the
@@ -409,8 +444,4 @@ export type RailHold = 'thumb' | 'pill' | 'track';
  * were taken (so a press, and the drag after it, never jumps); a press on
  * the bare rail brings the thumb's middle to the pointer.
  */
-export const railGrab = (hold: RailHold, into: number, thumb: number): number => {
-  if (hold === 'pill') return into;
-  if (hold === 'thumb' && into >= 0 && into <= thumb) return into;
-  return thumb / 2;
-};
+export const railGrab = (hold: RailHold, into: number, thumb: number): number => (hold === 'track' ? thumb / 2 : into);
