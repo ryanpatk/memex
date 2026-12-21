@@ -9,7 +9,9 @@
  * Back to top has. Never a hard offset shadow. Nothing moves on hover.
  * Awake, the pill is a handle (ScrollRail: take it and drag): a 2×3 grip of
  * hairline dots in quiet ink, the grab hand, and the brand's blue on its
- * edge and grip while hovered or held. At rest it takes no pointer, so it
+ * edge and grip while hovered or held. On a long list the rail is stretched
+ * around where you are (scrollRailRules → The fisheye): more ticks there, and
+ * a little clearer, fainter towards the ends. At rest it takes no pointer, so it
  * never covers a card.
  */
 html:root[data-hg] {
@@ -55,9 +57,23 @@ html:root[data-hg] {
   & .mc-rail-tick.has-label {
     width: 8px;
   }
+  /* A finer period, where the rail is stretched enough to show it */
+  & .mc-rail-tick.is-fine:not(.has-label) {
+    width: 3px;
+  }
+  /* The fisheye: clearer where the rail is stretched, fainter where it tightens */
+  & .mc-rail-tick.is-near {
+    background: var(--sc-line-3);
+  }
+  & .mc-rail-tick.is-far {
+    background: var(--sc-line);
+  }
   & .mc-rail-tick.is-major {
     width: 12px;
     background: var(--sc-line-3);
+  }
+  & .mc-rail-tick.is-major.is-far {
+    background: var(--sc-line-2);
   }
   & .mc-rail-label {
     position: absolute;
@@ -79,6 +95,10 @@ html:root[data-hg] {
   & .mc-rail-tick.is-major .mc-rail-label {
     color: var(--sc-ink);
     font-weight: 600;
+  }
+  & .mc-rail-tick.is-major.is-far .mc-rail-label {
+    color: var(--sc-ink-2);
+    font-weight: 500;
   }
   /* Where you are: a thin notch on the line, the brand's blue */
   & .mc-rail-thumb {
@@ -154,6 +174,11 @@ html:root[data-hg] {
     opacity: 1;
     visibility: visible;
   }
+  /* A label the pill would half cover gives way to it */
+  & .mc-rail.is-active .mc-rail-label.is-under {
+    opacity: 0;
+    visibility: hidden;
+  }
   & .mc-rail.is-active .mc-rail-thumb {
     opacity: 1;
   }
@@ -167,6 +192,10 @@ html:root[data-hg] {
   @media (max-width: 760px) {
     & .mc-rail-track::before,
     & .mc-rail-ticks {
+      visibility: hidden;
+    }
+    & .mc-rail.is-active:not(.is-dragging) .mc-rail-label {
+      opacity: 0;
       visibility: hidden;
     }
     & .mc-rail.is-dragging .mc-rail-track::before,

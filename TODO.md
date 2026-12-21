@@ -58,6 +58,7 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 - [x] Non-date sorts and To-Read get a position rail (“1,204 of 20,046”), never dates. None in the List, Table or Timeline.
 - [x] Left of the Deck Builder's panel, above Back to top and the selection bar; on a phone only while scrolling, a 44px notch, clear of edge swipes. 60fps scrolling at 20,046 cards unchanged.
 - [x] The date pill is a handle while it shows: a dot grip and a grab cursor, hover keeps it, a drag on it scrubs from where it was taken, and a press on it never clicks the card under it; at rest it takes no pointer. A finger can take it on a phone.
+- [ ] Fisheye rail, a prototype on `feat/fisheye-rail` (not merged, not deployed): the owner tries it on the real library, then keep, tune (`LENS_*` in `scrollRailRules.ts`) or drop.
 
 ### A card's date is when it was saved (2026-12-20, same branch)
 

@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { isPhone, prefersReducedMotion } from '../../utils/phone';
 import { scrollRailFeed } from './scrollRailFeed';
 import {
+  LENS_DAYS_FROM,
+  PILL_CLEAR,
   fractionAt,
   fractionOf,
   indexAt,
+  lensStrength,
+  levelStarts,
+  linearToVisual,
   placeTicks,
+  positionLevels,
   railFormat,
+  railGrab,
   railPillDate,
   railShown,
   railTimeline,
-  railGrab,
   railY,
+  scrollAt,
   scrollFor,
+  tickNear,
+  visualToLinear,
+  type RailBucket,
+  type RailLens,
+  type RailLevel,
   type RailTick,
   type RailTimeline,
 } from './scrollRailRules';
@@ -27,14 +40,21 @@ const STEP_SLACK = 24;
 const AWAKE_MS = 1100;
 /** While the cards keep moving (pictures reporting their size), ticks are placed again at most this often, ms. */
 const PLACE_EVERY_MS = 200;
+/** After a drag or a press, how long the fisheye takes to settle around where you landed, ms. */
+const SETTLE_MS = 240;
 /** A head that stays at the top while the page scrolls: the rail starts under it, and so does “the top of the screen”. */
 const STICKY_HEADS = '.mc-ev-head';
 /** The Deck Builder's panel on the right: the rail stands between it and the cards. */
 const BUILDER = '.mc-builder-panel';
-const NO_TICKS: readonly RailTick[] = [];
+const NO_LEVELS: readonly RailLevel[] = [];
 
-const sameTicks = (a: readonly RailTick[], b: readonly RailTick[]) =>
-  a.length === b.length && a.every((tick, i) => tick.y === b[i].y && tick.label === b[i].label && tick.major === b[i].major);
+/** A tick on the page: its element, its label's, and what was last written to it. */
+interface DrawnTick {
+  li: HTMLLIElement;
+  label: HTMLSpanElement | null;
+  y: string;
+  look: string;
+}
 
 /**
  * The scroll rail: a quiet timeline down the right edge of a long list
@@ -48,20 +68,27 @@ const sameTicks = (a: readonly RailTick[], b: readonly RailTick[]) =>
  * rail awake while the pointer rests on it. It is a slider to the keyboard
  * (arrows step a period, Page Up/Down a screen, Home/End the ends).
  *
+ * On a long list it is a fisheye (`linearToVisual`): stretched around where
+ * you are, so the weeks and days there have room, tightened towards both
+ * ends. The stretch follows the scroll, so the notch itself moves evenly down
+ * the rail; a press or a drag holds it still (every place under the pointer
+ * stays what it was, and a drag near where it was taken is fine), and letting
+ * go settles it around the new place.
+ *
  * The page publishes its order and where its cards sit (`scrollRailFeed`);
  * the ticks follow the cards, not the calendar (`scrollRailRules`). An order
  * that isn't by date gets the position alone. It shows only past three
  * screens of content. One passive scroll listener read once a frame moves the
- * thumb and pill by writing their transforms; React re-renders only when the
- * rail comes or goes or the ticks move. Where it sits is CSS (shell.css →
+ * thumb, pill and ticks by writing their transforms; React re-renders only
+ * when the rail comes or goes. Where it sits is CSS (shell.css →
  * Scroll rail), its look hypergarden/rail.css.
  */
 const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) => {
   const [shown, setShown] = useState(false);
   const [dated, setDated] = useState(false);
-  const [ticks, setTicks] = useState<readonly RailTick[]>(NO_TICKS);
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const ticksRef = useRef<HTMLOListElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const pillTextRef = useRef<HTMLSpanElement>(null);
@@ -70,10 +97,11 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     const el = scroller.current;
     const root = rootRef.current;
     const track = trackRef.current;
+    const list = ticksRef.current;
     const thumb = thumbRef.current;
     const pill = pillRef.current;
     const pillText = pillTextRef.current;
-    if (!el || !root || !track || !thumb || !pill || !pillText) return;
+    if (!el || !root || !track || !list || !thumb || !pill || !pillText) return;
     const format = railFormat();
     const st = {
       frame: 0,
@@ -83,6 +111,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       dated: false,
       measureDue: true,
       timelineDue: true,
+      startsDue: true,
       ticksDue: true,
       /** The scroll area's height, its content's, and how far it scrolls. */
       viewport: 0,
@@ -98,7 +127,18 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       overlay: false,
       head: null as HTMLElement | null,
       timeline: null as RailTimeline | null,
-      ticks: NO_TICKS,
+      /** The marks (periods, or round card numbers) and where each starts down the scroll. */
+      buckets: [] as readonly (readonly RailBucket[])[],
+      levels: NO_LEVELS,
+      /** The ticks on the page, by the period each marks. */
+      ticks: new Map<RailBucket, RailTick>(),
+      /** The fisheye: how strong the list's length makes it, and as it is drawn now. */
+      strength: 0,
+      lens: { anchor: 0, strength: 0 } as RailLens,
+      /** Settling: how far the anchor was from the scroll when it was let go, and when. */
+      settleFrom: 0,
+      settleAt: 0,
+      phone: false,
       awake: false,
       awakeUntil: 0,
       hover: false,
@@ -124,7 +164,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
           st.timelineDue = true;
         }
         st.measureDue = true;
-        st.ticksDue = true;
+        st.startsDue = true;
       }
       schedule();
     });
@@ -136,6 +176,11 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       st.viewport = el.clientHeight;
       st.content = el.scrollHeight;
       st.max = Math.max(0, st.content - st.viewport);
+      st.phone = isPhone();
+      const strength = lensStrength(st.content, st.viewport);
+      // Without dates the marks come and go with the fisheye they show
+      if (strength > 0 !== st.strength > 0 && !st.dated) st.timelineDue = true;
+      st.strength = strength;
       if (!el.classList.contains('has-rail')) st.overlay = el.offsetWidth - el.clientWidth === 0;
       const place = scrollRailFeed.place();
       if (!place || !place.container.isConnected) return;
@@ -179,10 +224,11 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
 
     const retime = () => {
       st.timelineDue = false;
-      st.ticksDue = true;
+      st.startsDue = true;
       const order = scrollRailFeed.order();
       const timeline = order?.dateAt && order.count > 1 ? railTimeline(order.count, order.dateAt, st.height, format) : null;
-      st.timeline = timeline && timeline.buckets.length > 0 ? timeline : null;
+      st.timeline = timeline && timeline.steps.length > 0 ? timeline : null;
+      st.buckets = st.timeline ? st.timeline.levels : order && st.strength > 0 ? positionLevels(order.count) : [];
       const nextDated = st.timeline !== null;
       if (nextDated !== st.dated) {
         st.dated = nextDated;
@@ -193,15 +239,84 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     /** Card `index`'s top in the scroll area's content. */
     const topOf = (index: number) => st.containerTop + (scrollRailFeed.place()?.topAt(index) ?? 0);
 
-    const replace = () => {
+    const restart = () => {
+      st.startsDue = false;
+      st.ticksDue = true;
+      st.levels = levelStarts(st.buckets, (index) => fractionOf(scrollFor(topOf(index), st.lead, st.max), st.max));
+    };
+
+    /* ---------- The fisheye ---------- */
+
+    /** Px down the rail for a scroll fraction, as the rail is stretched now. */
+    const yOf = (fraction: number) => railY(linearToVisual(fraction, st.lens.anchor, st.lens.strength), st.height, RAIL_THUMB);
+
+    /**
+     * Where the stretch is this frame: held while dragging; settling, on its
+     * way to where the page is (from wherever it has got to, so scrolling
+     * meanwhile carries it along); else where the page is.
+     */
+    const focusLens = () => {
+      if (st.dragging) return;
+      const fraction = fractionOf(el.scrollTop, st.max);
+      let anchor = fraction;
+      if (st.settleFrom !== 0) {
+        const left = 1 - (performance.now() - st.settleAt) / SETTLE_MS;
+        if (left > 0) {
+          anchor = Math.min(1, Math.max(0, fraction + st.settleFrom * left ** 3));
+          schedule();
+        } else st.settleFrom = 0;
+      }
+      if (anchor === st.lens.anchor && st.strength === st.lens.strength) return;
+      st.lens = { anchor, strength: st.strength };
+      st.ticksDue = true;
+    };
+
+    const drawn = new Map<RailBucket, DrawnTick>();
+    const drawTicks = () => {
       st.ticksDue = false;
-      const timeline = st.timeline;
-      const next = timeline
-        ? placeTicks(timeline.buckets, (index) => railY(fractionOf(scrollFor(topOf(index), st.lead, st.max), st.max), st.height, RAIL_THUMB))
-        : NO_TICKS;
-      if (sameTicks(st.ticks, next)) return;
-      st.ticks = next;
-      setTicks(next);
+      const next = placeTicks(st.levels, st.lens, st.height, RAIL_THUMB, st.ticks);
+      const ratio = window.devicePixelRatio || 1;
+      st.ticks = new Map(next.map((tick) => [tick.bucket, tick]));
+      for (const [bucket, { li }] of drawn) {
+        if (st.ticks.has(bucket)) continue;
+        li.remove();
+        drawn.delete(bucket);
+      }
+      for (const tick of next) {
+        let mark = drawn.get(tick.bucket);
+        if (!mark) {
+          mark = { li: document.createElement('li'), label: null, y: '', look: '' };
+          drawn.set(tick.bucket, mark);
+          list.append(mark.li);
+        }
+        // On whole device pixels: a hairline stays a hairline
+        const y = `translateY(${Math.round(tick.y * ratio) / ratio}px)`;
+        if (y !== mark.y) {
+          mark.y = y;
+          mark.li.style.transform = y;
+        }
+        const look = `mc-rail-tick${tick.major ? ' is-major' : ''}${tick.label ? ' has-label' : ''}${tick.depth > 0 ? ' is-fine' : ''}${tick.zone ? ` is-${tick.zone}` : ''}`;
+        if (look !== mark.look) {
+          mark.look = look;
+          mark.li.className = look;
+        }
+        if (tick.label && !mark.label) {
+          mark.label = document.createElement('span');
+          mark.label.className = 'mc-rail-label';
+          mark.label.textContent = tick.label;
+          mark.li.append(mark.label);
+        } else if (!tick.label && mark.label) {
+          mark.label.remove();
+          mark.label = null;
+        }
+      }
+    };
+
+    /** A label the pill would half cover gives way to it. */
+    const clearPill = (thumbY: number) => {
+      for (const [bucket, mark] of drawn) {
+        if (mark.label) mark.label.classList.toggle('is-under', Math.abs((st.ticks.get(bucket)?.y ?? NaN) - thumbY) < PILL_CLEAR);
+      }
     };
 
     /* ---------- Awake: hovered, scrolled, dragged or focused ---------- */
@@ -233,7 +348,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     const paint = () => {
       const top = el.scrollTop;
       const fraction = fractionOf(top, st.max);
-      const y = railY(fraction, st.height, RAIL_THUMB);
+      const y = yOf(fraction);
       thumb.style.transform = `translate3d(0, ${(y - RAIL_THUMB / 2).toFixed(1)}px, 0)`;
       const now = Math.round(fraction * 100);
       if (now !== st.now) {
@@ -241,13 +356,14 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
         track.setAttribute('aria-valuenow', String(now));
       }
       if (!st.awake && !st.focus) return;
+      clearPill(y);
       const order = scrollRailFeed.order();
       const place = scrollRailFeed.place();
       let text = '';
       let valueText = `${now}%`;
       if (order && place && order.count > 0) {
         const index = Math.max(0, indexAt(order.count, place.topAt, top + st.lead - st.containerTop));
-        const date = st.timeline && order.dateAt ? railPillDate(order.dateAt(index), st.timeline.granularity, format) : '';
+        const date = st.timeline && order.dateAt ? railPillDate(order.dateAt(index), st.lens.strength >= LENS_DAYS_FROM ? 'day' : st.timeline.granularity, format) : '';
         const position = `${format.count(index + 1)} of ${format.count(order.count)}`;
         text = date || position;
         valueText = date ? `${date}, ${position}` : position;
@@ -283,8 +399,11 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       }
       if (!st.shown) return;
       if (st.timelineDue) retime();
-      if (st.ticksDue) replace();
+      if (st.startsDue) restart();
       if (st.dragging) scrub();
+      focusLens();
+      // (A phone shows the ticks only while dragging)
+      if (st.ticksDue && (!st.phone || st.dragging)) drawTicks();
       paint();
     };
     function schedule() {
@@ -294,7 +413,8 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     /** Scrubbing: where the pointer is on the rail is where the page goes (once a frame while it moves). */
     const scrub = () => {
       if (Number.isNaN(st.pointerY)) return;
-      el.scrollTop = Math.round(fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab) * st.max);
+      const visual = fractionAt(st.pointerY, st.height, RAIL_THUMB, st.grab);
+      el.scrollTop = scrollAt(visualToLinear(visual, st.lens.anchor, st.lens.strength), st.max);
       st.pointerY = NaN;
     };
 
@@ -308,7 +428,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (change === 'order') {
         st.timelineDue = true;
         st.measureDue = true;
-        st.ticksDue = true;
+        st.startsDue = true;
         schedule();
         return;
       }
@@ -318,7 +438,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
         () => {
           st.placeTimer = 0;
           st.measureDue = true;
-          st.ticksDue = true;
+          st.startsDue = true;
           schedule();
         },
         st.shown ? PLACE_EVERY_MS : 0,
@@ -333,6 +453,10 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (st.shown) scrub();
       st.dragging = false;
       st.pointerY = NaN;
+      // The stretch settles around where the page is now
+      st.settleFrom = prefersReducedMotion() ? 0 : st.lens.anchor - fractionOf(el.scrollTop, st.max);
+      st.settleAt = performance.now();
+      schedule();
       root.classList.remove('is-dragging');
       document.documentElement.classList.remove('mc-rail-scrubbing');
       if (pointerId !== undefined && track.hasPointerCapture(pointerId)) track.releasePointerCapture(pointerId);
@@ -349,16 +473,24 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       event.preventDefault();
       if (hold === 'pill') event.stopPropagation();
       track.setPointerCapture(event.pointerId);
+      // The stretch holds still from here to the end of the drag, as it is on
+      // screen: around the thumb (nothing jumps, and near it a drag is fine),
+      // or, for a press off it, around where the page was (the pointer gets
+      // the place it sees)
+      st.settleFrom = 0;
       st.dragging = true;
       root.classList.add('is-dragging');
       document.documentElement.classList.add('mc-rail-scrubbing');
       const rect = track.getBoundingClientRect();
       st.trackTop = rect.top;
-      const thumbTop = railY(fractionOf(el.scrollTop, st.max), st.height, RAIL_THUMB) - RAIL_THUMB / 2;
+      const thumbTop = yOf(fractionOf(el.scrollTop, st.max)) - RAIL_THUMB / 2;
       // Held where it was taken; pressed off it, the thumb's middle jumps to the pointer
       st.grab = railGrab(hold, event.clientY - rect.top - thumbTop, RAIL_THUMB);
       if (hold === 'track') {
         st.pointerY = event.clientY - rect.top;
+        // On a tick (or a hair off it), that tick exactly: at the tight ends a pixel is hundreds of cards
+        const tick = st.phone ? null : tickNear([...st.ticks.values()], st.pointerY);
+        if (tick) st.grab = st.pointerY - (tick.y - RAIL_THUMB / 2);
         // The press jumps at once, however quick the click
         scrub();
       } else {
@@ -406,7 +538,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       const timeline = st.timeline;
       if (!timeline) return null;
       const top = el.scrollTop;
-      const stops = timeline.buckets.map((bucket) => scrollFor(topOf(bucket.index), st.lead, st.max));
+      const stops = timeline.steps.map((bucket) => scrollFor(topOf(bucket.index), st.lead, st.max));
       if (direction > 0) return stops.find((stop) => stop > top + STEP_SLACK) ?? st.max;
       for (let i = stops.length - 1; i >= 0; i -= 1) if (stops[i] < top - STEP_SLACK) return stops[i];
       return 0;
@@ -478,6 +610,7 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       if (st.frame) cancelAnimationFrame(st.frame);
       window.clearTimeout(st.placeTimer);
       window.clearTimeout(st.awakeTimer);
+      list.replaceChildren();
       el.classList.remove('has-rail');
       document.documentElement.classList.remove('mc-rail-scrubbing');
     };
@@ -500,17 +633,8 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
         aria-valuemin={0}
         aria-valuemax={100}
       >
-        <ol className="mc-rail-ticks" aria-hidden="true">
-          {ticks.map((tick) => (
-            <li
-              key={tick.y}
-              className={`mc-rail-tick${tick.major ? ' is-major' : ''}${tick.label ? ' has-label' : ''}`}
-              style={{ transform: `translateY(${tick.y}px)` }}
-            >
-              {tick.label && <span className="mc-rail-label">{tick.label}</span>}
-            </li>
-          ))}
-        </ol>
+        {/* Drawn by the effect: they move on the scroll's frames, not React's */}
+        <ol ref={ticksRef} className="mc-rail-ticks" aria-hidden="true" />
         <div ref={thumbRef} className="mc-rail-thumb" aria-hidden="true" />
         <div ref={pillRef} className="mc-rail-pill" aria-hidden="true">
           <span ref={pillTextRef} />

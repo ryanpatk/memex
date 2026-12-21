@@ -38,7 +38,7 @@ describe('the scroll rail, for everyone', () => {
     expect(rail).toContain(`track.setAttribute('aria-valuenow', String(now))`);
     expect(rail).toContain(`track.setAttribute('aria-valuetext', valueText)`);
     // What it draws is decoration to a screen reader: the value says it
-    expect(rail).toContain('<ol className="mc-rail-ticks" aria-hidden="true">');
+    expect(rail).toContain('<ol ref={ticksRef} className="mc-rail-ticks" aria-hidden="true" />');
     expect(rail).toContain('<div ref={pillRef} className="mc-rail-pill" aria-hidden="true">');
   });
 
@@ -65,10 +65,14 @@ describe('the scroll rail, for scrolling 20,000 cards', () => {
     expect(rail).toContain('cancelAnimationFrame(st.frame)');
     expect(rail).toContain('thumb.style.transform = `translate3d(0, ');
     expect(rail).toContain('pill.style.transform = `translate3d(0, ');
-    // React hears only when the rail comes or goes or its ticks move
-    const paint = rail.slice(rail.indexOf('const paint = () => {'), rail.indexOf('const frame = () => {'));
-    expect(paint).not.toMatch(/set(Shown|Dated|Ticks)\(/);
-    expect(rail).toContain('if (sameTicks(st.ticks, next)) return;');
+    // React hears only when the rail comes or goes: the ticks move with the scroll
+    const paint = rail.slice(rail.indexOf('const focusLens = () => {'), rail.indexOf('const frame = () => {'));
+    expect(paint).not.toMatch(/set(Shown|Dated)\(/);
+    expect(rail.match(/useState/g)).toHaveLength(3);
+    expect(rail).toContain('if (anchor === st.lens.anchor && st.strength === st.lens.strength) return;');
+    expect(rail).toContain('if (y !== mark.y) {');
+    // A phone, which shows them only while dragging, doesn't draw them for nothing
+    expect(rail).toContain('if (st.ticksDue && (!st.phone || st.dragging)) drawTicks();');
   });
 
   it('works out the periods when the order changes, places ticks when the cards move (at most every 200ms), and finds the date by binary search', () => {
@@ -95,6 +99,14 @@ describe('the scroll rail, for scrolling 20,000 cards', () => {
     expect(rail).toContain(`if (hold === 'pill') event.stopPropagation();`);
     expect(rail).toContain(`pill.addEventListener('click', swallow);`);
     expect(rail).toContain(`pill.removeEventListener('click', swallow);`);
+  });
+
+  it('holds the fisheye still for a press or a drag, through the same curve the ticks are drawn by', () => {
+    expect(rail).toContain('if (st.dragging) return;');
+    expect(rail).toContain('el.scrollTop = scrollAt(visualToLinear(visual, st.lens.anchor, st.lens.strength), st.max);');
+    expect(rail).toContain('railY(linearToVisual(fraction, st.lens.anchor, st.lens.strength), st.height, RAIL_THUMB)');
+    // Let go, it settles; for less motion it is there at once
+    expect(rail).toContain('st.settleFrom = prefersReducedMotion() ? 0 : st.lens.anchor - fractionOf(el.scrollTop, st.max);');
   });
 
   it('is published by Everything’s grid (dated by the sort), a deck (dated while it runs by date) and To-Read (position only)', () => {

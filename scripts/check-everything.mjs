@@ -62,6 +62,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startFakeSupabase } from './lib/fake-supabase.mjs';
+import { fractionAt, lensStrength, linearToVisual, visualToLinear } from '../src/components/cards/scrollRailRules.ts';
 import { API_PORT, buildApp, serveApp, sleep, startChrome } from './lib/capture-lab.mjs';
 
 const BUDGET_MS = Number(process.env.BUDGET ?? 50);
@@ -802,7 +803,8 @@ await section('rail', async () => {
       const t = thumb.getBoundingClientRect();
       const pill = el.querySelector('.mc-rail-pill');
       const p = pill.getBoundingClientRect();
-      const label = el.querySelector('.mc-rail-label');
+      const label = el.querySelector('.mc-rail-label:not(.is-under)') ?? el.querySelector('.mc-rail-label');
+      const marks = [...el.querySelectorAll('.mc-rail-tick')].map((li) => { const l = li.querySelector('.mc-rail-label'); const b = l?.getBoundingClientRect(); return { y: li.getBoundingClientRect().top - r.top, label: l?.textContent ?? null, under: Boolean(l?.classList.contains('is-under')), top: b?.top, bottom: b?.bottom, fine: li.classList.contains('is-fine'), zone: li.classList.contains('is-near') ? 'near' : li.classList.contains('is-far') ? 'far' : null }; }).sort((a, b) => a.y - b.y);
       const ls = label ? getComputedStyle(label) : null;
       const hits = [];
       for (const other of document.querySelectorAll('.mc-back-top.is-shown, .mc-builder-panel, .mc-selbar, .mc-ev-field, .mc-builder-tray, .mc-phone-plus')) {
@@ -827,8 +829,8 @@ await section('rail', async () => {
         shown: el.classList.contains('is-shown'), visible: getComputedStyle(el).visibility === 'visible', inert: el.inert, active: el.classList.contains('is-active'), dated: el.classList.contains('has-dates'),
         role: track.getAttribute('role'), name: track.getAttribute('aria-label'), now: Number(track.getAttribute('aria-valuenow')), text: track.getAttribute('aria-valuetext'), tab: track.tabIndex,
         x: Math.round(r.left), w: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), right: Math.round(innerWidth - r.right),
-        ticks: el.querySelectorAll('.mc-rail-tick').length, labels: [...el.querySelectorAll('.mc-rail-label')].map((l) => l.textContent),
-        tickYs: [...el.querySelectorAll('.mc-rail-tick')].map((li) => Math.round(li.getBoundingClientRect().top - r.top)),
+        ticks: marks.length, labels: marks.filter((m) => m.label).map((m) => m.label), marks,
+        tickYs: marks.map((m) => Math.round(m.y)),
         labelShown: ls ? ls.visibility === 'visible' && Number(ls.opacity) === 1 : false,
         pill: pill.textContent, pillShown: getComputedStyle(pill).visibility === 'visible' && Number(ps.opacity) === 1, pillLeft: Math.round(p.left), pillRight: Math.round(p.right),
         thumbMid: Math.round(t.top + t.height / 2 - r.top), thumbOpacity: Number(ts.opacity), thumbShown: Number(ts.opacity) > 0 && getComputedStyle(el).visibility === 'visible',
@@ -855,6 +857,16 @@ await section('rail', async () => {
     await until(async () => !(await rail())?.active, 4000);
   };
   const mouse = (type, x, y) => chrome.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: type === 'mouseMoved' ? 0 : 1, buttons: type === 'mouseReleased' ? 0 : type === 'mouseMoved' ? undefined : 1 });
+  /**
+   * The fisheye on a rail `r` tall (docs/library-views.md → Scroll rail),
+   * stretched around scroll fraction `anchor`: where a place on the rail (px
+   * down it) leads. The app's own rules; that they undo each other is
+   * scrollRailRules.test.ts.
+   */
+  const lens = async (r, anchor) => {
+    const strength = await get(`(() => { const e = ${SCROLLER}; return [e.scrollHeight, e.clientHeight]; })()`).then(([content, viewport]) => lensStrength(content, viewport));
+    return { strength, at: (y, grab) => visualToLinear(fractionAt(y, r.h, 24, grab), anchor, strength), y: (t) => 12 + linearToVisual(t, anchor, strength) * (r.h - 24) };
+  };
   const DATE_LABEL = /^(\d{4}|[A-Z][a-z]{2}|[A-Z][a-z]{2} \d{1,2})$/;
   const PILL_DATE = /^[A-Z][a-z]{2}( \d{1,2},)? \d{4}$/;
 
@@ -880,15 +892,16 @@ await section('rail', async () => {
 
   // Press to jump: on a named period's tick, the pill then says that period
   r = await rail();
-  const ticks = await get(`[...document.querySelectorAll('.mc-rail-tick.has-label')].map((li) => ({ y: Math.round(li.getBoundingClientRect().top + 0.5), label: li.textContent }))`);
+  const ticks = r.marks.filter((m) => m.label).map((m) => ({ y: Math.round(r.top + m.y), label: m.label }));
   const target = ticks[Math.floor(ticks.length / 2)];
+  const pressing = await lens(r, (await at()).top / (await at()).max);
   await mouse('mouseMoved', mid.x, target.y);
   await mouse('mousePressed', mid.x, target.y);
   await mouse('mouseReleased', mid.x, target.y);
   await sleep(500);
   let s = await at();
   r = await rail();
-  const expected = (target.y - r.top - 12) / (r.h - 24);
+  const expected = pressing.at(target.y - r.top);
   check('Pressed anywhere it jumps there', Math.abs(s.top / s.max - expected) < 0.02, `${Math.round((s.top / s.max) * 1000) / 10}% for ${Math.round(expected * 1000) / 10}%`);
   // A year's tick: the pill ends in it; a month's: starts with it; a week's or a day's: the pill's day is in it
   const inPeriod = (label, pill) => {
@@ -902,11 +915,34 @@ await section('rail', async () => {
   check('…and on a period’s tick the pill names that period (the ticks and the scroll agree)', r && inPeriod(target.label, r.pill), `tick “${target.label}” · pill “${r?.pill}”`);
   check('…moving nothing in the page’s focus', await get(`document.activeElement === document.body || document.activeElement?.id === 'mc-main'`), await get(`document.activeElement?.className`));
 
+  // Every named tick lands on its own period, wherever the rail is stretched
+  const landings = [];
+  for (const from of [0, 0.5, 1]) {
+    await run(`${SCROLLER}.scrollTop = ${from} * (${SCROLLER}.scrollHeight - ${SCROLLER}.clientHeight)`);
+    await rest();
+    const names = (await rail()).marks.filter((m) => m.label).length;
+    for (let i = 0; i < names; i += Math.max(1, Math.floor(names / 4))) {
+      await run(`${SCROLLER}.scrollTop = ${from} * (${SCROLLER}.scrollHeight - ${SCROLLER}.clientHeight)`);
+      await rest();
+      const now = await rail();
+      const mark = now.marks.filter((m) => m.label)[i];
+      if (!mark) continue;
+      await mouse('mouseMoved', mid.x, now.top + mark.y);
+      await mouse('mousePressed', mid.x, now.top + mark.y);
+      const pill = await until(async () => inPeriod(mark.label, (await rail()).pill), 400);
+      await mouse('mouseReleased', mid.x, now.top + mark.y);
+      landings.push({ from, label: mark.label, pill: (await rail()).pill, ok: pill });
+    }
+  }
+  check('…every named tick does, near where you are and at the tight ends', landings.length >= 6 && landings.every((l) => l.ok), landings.map((l) => `${l.from}: ${l.label} → ${l.pill}`).join(' · '));
+
   // Drag to scrub: from the thumb down to three quarters, smoothly, selecting nothing
+  await run(`${SCROLLER}.scrollTop = 0.2 * (${SCROLLER}.scrollHeight - ${SCROLLER}.clientHeight)`);
   await rest();
   r = await rail();
   const from = { x: r.x + r.w / 2, y: r.top + r.thumbMid };
-  const to = r.top + 12 + 0.75 * (r.h - 24);
+  const scrubbed = await at().then(({ top, max }) => lens(r, top / max));
+  const to = r.top + scrubbed.y(0.75);
   await mouse('mouseMoved', from.x, from.y);
   await mouse('mousePressed', from.x, from.y);
   const path = [];
@@ -969,7 +1005,8 @@ await section('rail', async () => {
   await mouse('mouseReleased', handle.x - 20, handle.y + 240);
   await sleep(300);
   s = await at();
-  const wanted = s0 / s.max + 240 / (r.h - 24);
+  const dragged = await lens(r, s0 / s.max);
+  const wanted = dragged.at(dragged.y(s0 / s.max) + 240);
   check('…dragged, it scrubs from where it was taken: no jump at the grab, step by step, the hand closed', held === s0 && Math.abs(s.top / s.max - wanted) < 0.01 && pillPath.every((top, i) => i === 0 || top > pillPath[i - 1]) && grabbing === 'grabbing', `${Math.round((s0 / s.max) * 1000) / 10}% → ${Math.round((s.top / s.max) * 1000) / 10}% for ${Math.round(wanted * 1000) / 10}% · held ${held === s0} · ${new Set(pillPath).size} steps · cursor ${grabbing}`);
   check('…and nothing under it clicked, nothing opened, nothing selected', (await get('window.__underClicks')) === 0 && (await get('location.pathname + location.search')) === url0 && (await get(`getSelection().toString()`)) === '', `clicks under ${await get('window.__underClicks')} · ${await get('location.pathname + location.search')}`);
   // At rest (back where a card is behind it): the pill takes no pointer, the card under it does
@@ -993,6 +1030,70 @@ await section('rail', async () => {
     await until(async () => (await get('location.pathname + location.search')) === url0, 3000);
   }
   if ((await get('location.pathname + location.search')) !== url0) await open(GRID);
+
+  // The fisheye: stretched around where you are, tightened to the ends
+  const goTo = (fraction) => run(`${SCROLLER}.scrollTop = ${fraction} * (${SCROLLER}.scrollHeight - ${SCROLLER}.clientHeight)`);
+  const pull = async (dy, steps = 6) => {
+    const grip = await pillAt();
+    await mouse('mousePressed', grip.x, grip.y);
+    for (let i = 1; i <= steps; i += 1) {
+      await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: grip.x, y: grip.y + (dy * i) / steps, button: 'left', buttons: 1 });
+      await sleep(30);
+    }
+    const there = await at();
+    const dragging = await rail();
+    await mouse('mouseReleased', grip.x, grip.y + dy);
+    return { fraction: there.top / there.max, thumbMid: dragging.thumbMid, grip };
+  };
+  await goTo(0.45);
+  await sleep(150);
+  r = await rail();
+  s = await at();
+  const middle = s.top / s.max;
+  const here = await lens(r, middle);
+  check('Fisheye: the list is long enough for one, and the notch still stands evenly down the rail', here.strength > 1 && Math.abs(r.thumbMid - (12 + middle * (r.h - 24))) <= 1.5, `${Math.round((here.strength + 1) * 10) / 10}× at the notch · notch at ${r.thumbMid} for ${Math.round(12 + middle * (r.h - 24))}`);
+  // The room between neighbouring days: wide around the notch, tight at both ends
+  const room = (from, to) => { const ys = r.marks.filter((m) => m.y >= from * r.h && m.y <= to * r.h).map((m) => m.y); return (ys[ys.length - 1] - ys[0]) / (ys.length - 1); };
+  const rooms = { top: room(0, 0.2), here: room(middle - 0.15, middle + 0.15), bottom: room(0.8, 1) };
+  check('…the ticks stand wide apart where you are and tight at the ends, clearer here and fainter there', rooms.here > rooms.top * 2 && rooms.here > rooms.bottom * 2 && r.marks.filter((m) => m.zone === 'near').every((m) => Math.abs(m.y / r.h - middle) < 0.4) && r.marks[0].zone === 'far' && r.marks[r.marks.length - 1].zone === 'far', `${Math.round(rooms.top)}px at the top, ${Math.round(rooms.here)}px here, ${Math.round(rooms.bottom)}px at the bottom`);
+  const apart = (marks) => marks.filter((m) => m.label).every((m, i, all) => i === 0 || m.top >= all[i - 1].bottom);
+  const crowding = [];
+  for (const fraction of [0, 0.1, 0.33, 0.5, 0.8, 1]) {
+    await goTo(fraction);
+    await sleep(120);
+    const now = await rail();
+    const pillBox = await get(`(() => { const p = document.querySelector('.mc-rail-pill').getBoundingClientRect(); return { top: p.top, bottom: p.bottom }; })()`);
+    if (!apart(now.marks) || now.marks.some((m) => m.label && !m.under && m.bottom > pillBox.top && m.top < pillBox.bottom)) crowding.push(fraction);
+  }
+  check('…no two labels touch, and none sits half under the pill, wherever you are', crowding.length === 0, `crowded at [${crowding}]`);
+  await goTo(0.45);
+  await sleep(150);
+  s = await at();
+  const start = s.top / s.max;
+  const near = await pull(12);
+  const plain = 12 / (r.h - 24);
+  check('…taken by the pill, a small drag is fine: much less of the list than on an even rail, the notch under the hand', near.fraction > start && (near.fraction - start) / plain < 1 / (1 + here.strength * 0.7) && Math.abs(near.thumbMid - (12 + start * (r.h - 24)) - 12) <= 2, `12px moved ${((near.fraction - start) * 100).toFixed(2)}% of the list; evenly it would be ${(plain * 100).toFixed(2)}%`);
+  await sleep(400);
+  r = await rail();
+  s = await at();
+  check('…let go, it settles around where you landed: the notch evenly down the rail again, the page where it was', Math.abs(r.thumbMid - (12 + (s.top / s.max) * (r.h - 24))) <= 1.5 && Math.abs(s.top / s.max - near.fraction) < 0.002, `notch at ${r.thumbMid} · ${(s.top / s.max).toFixed(4)} from ${near.fraction.toFixed(4)}`);
+  const up = await pull(-r.h, 10);
+  await sleep(400);
+  await goTo(0.45);
+  await sleep(150);
+  const down = await pull(r.h, 10);
+  check('…and one drag still reaches either end', up.fraction === 0 && down.fraction > 0.995, `up ${up.fraction} · down ${down.fraction.toFixed(4)}`);
+  // Hovering to aim, the ticks hold still
+  await goTo(0.45);
+  await sleep(1500);
+  await mouse('mouseMoved', r.x + r.w / 2, r.top + r.h * 0.3);
+  await sleep(300);
+  const aimed = (await rail()).marks.map((m) => m.y).join();
+  await mouse('mouseMoved', r.x + r.w / 2, r.top + r.h * 0.7);
+  await sleep(300);
+  check('…hovered along, no tick moves away from the pointer', (await rail()).marks.map((m) => m.y).join() === aimed);
+  await shot('rail-fisheye');
+  await sleep(200);
 
   // Scrolling wakes it; it goes quiet again a moment after
   await rest();
@@ -1031,7 +1132,7 @@ await section('rail', async () => {
   await open('/everything?view=grid&sort=title:asc');
   await rest();
   r = await rail();
-  check('Sorted by title the rail shows where you are, with no dates on it', r?.shown && !r.dated && r.ticks === 0, say(r));
+  check('Sorted by title the rail shows where you are, with no dates on it: bare marks at round card numbers', r?.shown && !r.dated && r.ticks > 0 && r.labels.length === 0, say(r));
   await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x + r.w / 2, y: r.top + r.h / 2 });
   await sleep(300);
   r = await rail();
@@ -1104,13 +1205,17 @@ await section('rail', async () => {
   await rest();
   r = await rail();
   check('A long deck’s page has one, beside its rows, dated (its rule runs newest saved first)', r?.shown && r.dated && r.labels.length > 0 && r.x >= r.cardsRight - 1 && r.hits.length === 0, say(r));
-  await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x + r.w / 2, y: r.top + r.h * 0.6 });
-  await mouse('mousePressed', r.x + r.w / 2, r.top + r.h * 0.6);
-  await mouse('mouseReleased', r.x + r.w / 2, r.top + r.h * 0.6);
+  // (between two ticks, so it is the bare rail that is pressed)
+  const gapAt = r.marks.findIndex((m, i) => m.y > r.h * 0.5 && r.marks[i + 1]?.y - m.y > 12);
+  const bareY = Math.round((r.marks[gapAt].y + r.marks[gapAt + 1].y) / 2);
+  const deckLens = await lens(r, 0);
+  await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x + r.w / 2, y: r.top + bareY });
+  await mouse('mousePressed', r.x + r.w / 2, r.top + bareY);
+  await mouse('mouseReleased', r.x + r.w / 2, r.top + bareY);
   await sleep(400);
   s = await at();
   r = await rail();
-  check('…pressed, it jumps, the pill a date', Math.abs(s.top / s.max - (r.h * 0.6 - 12) / (r.h - 24)) < 0.03 && PILL_DATE.test(r.pill), `${Math.round((s.top / s.max) * 100)}% · ${say(r)}`);
+  check('…pressed, it jumps, the pill a date', Math.abs(s.top / s.max - deckLens.at(bareY)) < 0.03 && PILL_DATE.test(r.pill), `${Math.round((s.top / s.max) * 100)}% · ${say(r)}`);
   rows('decks').splice(rows('decks').findIndex((d) => d.id === RULED), 1);
 
   // To-Read: where you are only (it runs by when each was added, then by when each was read)
@@ -1119,7 +1224,7 @@ await section('rail', async () => {
   await open('/everything?show=read', `document.querySelectorAll('.mc-ev-page .mc-deck-row').length > 100`);
   await rest();
   r = await rail();
-  check('To-Read, long: a rail of where you are, no dates', r?.shown && !r.dated && r.ticks === 0 && r.hits.length === 0, say(r));
+  check('To-Read, long: a rail of where you are, no dates', r?.shown && !r.dated && r.labels.length === 0 && r.hits.length === 0, say(r));
   reading.forEach((link) => Object.assign(link, { to_read_at: null, read_at: null }));
 
   // A phone: nothing on the edge at rest; the thumb comes while scrolling, 44px to a finger
@@ -1138,6 +1243,8 @@ await section('rail', async () => {
   const field = await get(`Math.round(document.querySelector('.mc-ev-field')?.getBoundingClientRect().top ?? innerHeight)`);
   check('Phone: the rail ends above Back to top and the search field', button390.shown && r.bottom <= button390.top - 8 && r.bottom <= field && r.hits.length === 0, `${say(r)} · Back to top at ${button390.top} · field at ${field}`);
   // A finger drags the thumb
+  const PHONE_LABELS = `[...document.querySelectorAll('.mc-rail-label')].filter((l) => getComputedStyle(l).visibility === 'visible').length`;
+  const scrollLabels = await get(PHONE_LABELS);
   await chrome.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   const thumbAt = await get(`(() => { const t = document.querySelector('.mc-rail-thumb').getBoundingClientRect(); return { x: t.left + t.width / 2, y: t.top + t.height / 2 }; })()`);
   const before = (await at()).top;
@@ -1146,9 +1253,13 @@ await section('rail', async () => {
     await chrome.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: thumbAt.x - 10, y: thumbAt.y + i * 30 }] });
     await sleep(40);
   }
+  await sleep(200);
+  const scrubLabels = await get(PHONE_LABELS);
   await chrome.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(300);
   const after = (await at()).top;
+  const letGo = await rail();
+  check('Phone: the periods show while a finger drags, and only then', scrollLabels === 0 && scrubLabels > 0 && letGo.active && (await get(PHONE_LABELS)) === 0, `scrolling ${scrollLabels} · dragging ${scrubLabels} · let go ${await get(PHONE_LABELS)}`);
   await chrome.send('Emulation.setTouchEmulationEnabled', { enabled: false });
   check('Phone: a finger on the thumb scrubs the page', after > before + 2000, `${before} → ${after}`);
   // A finger on the date pill: taken where it is, scrubs, opens nothing under it
