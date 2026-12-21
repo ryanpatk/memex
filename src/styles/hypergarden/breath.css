@@ -1,86 +1,45 @@
 /*
- * HyperGarden: the canvas breathing (src/components/ui/Breath.tsx, design/
- * hypergarden/README.md → Canvas). Three soft focal points over the e-ink
- * paper (the grain, dot screen and still light in canvas-eink.css stay
- * underneath): two blue, one cool slate. Each drifts across a good part of
- * the screen and swells and fades on its own loop (12, 15 and 19s,
- * alternating, so they never line up): look for a few seconds and you see
- * the page breathe.
+ * HyperGarden: the canvas' dithered light (src/components/ui/Breath.tsx,
+ * src/utils/dither.ts, design/hypergarden/README.md → Canvas). Three canvases
+ * over the bare paper: the light at rest, and two that hold only the pixels a
+ * breath adds around it. Those two fade in and out on their own loops (24 and
+ * 31s, alternating, so they never line up): the light grows and draws back by
+ * whole pixels in place, and nothing drifts, so the screen stays crisp.
  *
- * Strength is set by contrast, not by eye alone. WCAG contrast follows
- * luminance, so the light theme's points are a light, saturated periwinkle
- * and a soft slate rather than royal blue: more visible hue for less lost
- * luminance. Worst case, every point at its darkest phase over the still
- * light, sampled every 6px at 390, 1440 and 1920 wide: the faintest ink on
- * bare canvas (#4e5565) stays 4.66:1, the wordmark 5.05:1 (light); #9aa1b0
- * 4.70:1, the wordmark 4.64:1 (dark). The few labels that used the third ink
- * on bare canvas use the second (below).
+ * Contrast is held at the worst pixel, not the average: every ink that sits on
+ * bare canvas keeps 4.5:1 against a fully inked one (dither.test.ts). The few
+ * labels that used the third ink on bare canvas use the second (below).
  *
- * Cost: one fixed layer of three gradient circles, each promoted once
- * (will-change); only transform and opacity animate, so the compositor does
- * it all and the main thread does nothing. Cards and controls are opaque
- * paper over it. Reduced motion: the points stay where they are.
+ * Cost: one fixed layer, drawn once at about one pixel per CSS pixel. Only
+ * opacity animates, so the compositor does all of it; scrolling repaints
+ * nothing. Reduced motion: both breaths hold at half.
  */
-html:root[data-hg] {
-  /* Periwinkle #5f7dff and slate #7a86a3: peaks at each centre */
-  --hg-breath-blue: 95 125 255;
-  --hg-breath-slate: 122 134 163;
-  --hg-breath-a: 0.26;
-  --hg-breath-b: 0.234;
-  --hg-breath-c: 0.221;
-}
-html:root[data-hg][data-theme='dark'] {
-  /* Royal #2f5ff5 glowing, and a lifted cool slate #46527a */
-  --hg-breath-blue: 47 95 245;
-  --hg-breath-slate: 70 82 122;
-  --hg-breath-a: 0.3;
-  --hg-breath-b: 0.27;
-  --hg-breath-c: 0.35;
-}
-/* A lab `?bg=` canvas brings its own light */
-html:root[data-hg][data-sc-bg] .hg-breath {
-  display: none;
-}
-
 html:root[data-hg] {
   & .mc-shell {
     isolation: isolate;
   }
   & .hg-breath {
     position: fixed;
-    inset: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    /* The tallest a phone's page gets, so its address bar coming and going redraws nothing */
+    height: 100vh;
+    height: 100lvh;
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
     contain: strict;
-    & > span {
+    & > canvas {
       position: absolute;
-      width: 72vmax;
-      height: 72vmax;
-      border-radius: 50%;
-      will-change: transform, opacity;
-      backface-visibility: hidden;
+      top: 0;
+      left: 0;
+      image-rendering: pixelated;
     }
-  }
-  /* Blue, upper left of centre */
-  & .hg-breath-a {
-    left: -14vmax;
-    top: -30vmax;
-    background: radial-gradient(closest-side, rgb(var(--hg-breath-blue) / var(--hg-breath-a)), rgb(var(--hg-breath-blue) / calc(0.55 * var(--hg-breath-a))) 45%, rgb(var(--hg-breath-blue) / 0));
-  }
-  /* Blue, low right */
-  & .hg-breath-b {
-    right: -26vmax;
-    bottom: -34vmax;
-    background: radial-gradient(closest-side, rgb(var(--hg-breath-blue) / var(--hg-breath-b)), rgb(var(--hg-breath-blue) / calc(0.55 * var(--hg-breath-b))) 45%, rgb(var(--hg-breath-blue) / 0));
-  }
-  /* Cool slate, the middle */
-  & .hg-breath-c {
-    left: 30vw;
-    top: 18vh;
-    width: 60vmax;
-    height: 60vmax;
-    background: radial-gradient(closest-side, rgb(var(--hg-breath-slate) / var(--hg-breath-c)), rgb(var(--hg-breath-slate) / calc(0.5 * var(--hg-breath-c))) 45%, rgb(var(--hg-breath-slate) / 0));
+    & > canvas:nth-child(n + 2) {
+      opacity: 0.5;
+      will-change: opacity;
+    }
   }
 
   /* The desktop search head's own copy, inside its window (skin.css); a phone's head is clear */
@@ -88,7 +47,7 @@ html:root[data-hg] {
     display: none;
   }
   /* Labels that sat on bare canvas in the third ink take the second, which
-     keeps AA wherever the points drift (a day in List, a page's count, an Inbox column) */
+     keeps AA wherever the light is (a day in List, a page's count, an Inbox column) */
   & :is(.memex-list-label, .memex-list-count, .mc-hero sup, .mc-inbox-col > .mc-sec) {
     color: var(--sc-ink-2);
   }
@@ -99,47 +58,32 @@ html:root[data-hg] {
   }
 }
 
-@keyframes hg-breath-a {
-  from {
-    transform: translate3d(0, 0, 0) scale(0.9);
-    opacity: 0.6;
-  }
-  to {
-    transform: translate3d(14vw, 10vh, 0) scale(1.2);
-    opacity: 1;
+/* A lab `?bg=` canvas brings its own light; someone who asked for more contrast, or their own colours, gets plain paper */
+html:root[data-hg][data-sc-bg] .hg-breath {
+  display: none;
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  html:root[data-hg] :is(.hg-breath, .mc-ev-head > .hg-breath) {
+    display: none;
   }
 }
-@keyframes hg-breath-b {
+
+@keyframes hg-breathe {
   from {
-    transform: translate3d(0, 0, 0) scale(1.16);
-    opacity: 1;
+    opacity: 0.1;
   }
   to {
-    transform: translate3d(-16vw, -12vh, 0) scale(0.88);
-    opacity: 0.6;
-  }
-}
-@keyframes hg-breath-c {
-  from {
-    transform: translate3d(-10vw, 6vh, 0) scale(0.86);
-    opacity: 0.55;
-  }
-  to {
-    transform: translate3d(12vw, -9vh, 0) scale(1.14);
     opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:root[data-hg] {
-    & .hg-breath-a {
-      animation: hg-breath-a 15s ease-in-out infinite alternate both;
+  html:root[data-hg] .hg-breath > canvas {
+    &:nth-child(2) {
+      animation: hg-breathe 24s ease-in-out infinite alternate both;
     }
-    & .hg-breath-b {
-      animation: hg-breath-b 19s ease-in-out infinite alternate both;
-    }
-    & .hg-breath-c {
-      animation: hg-breath-c 12s ease-in-out infinite alternate both;
+    &:nth-child(3) {
+      animation: hg-breathe 31s ease-in-out infinite alternate-reverse both;
     }
   }
 }

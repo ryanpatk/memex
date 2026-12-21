@@ -1,30 +1,13 @@
 /*
  * Hypergarden: the default canvas (design/hypergarden/README.md → Canvas).
  *
- * Cool e-ink paper: the ground, a pixel screen of 1px dots on a 4px grid (the
- * dither you see on an e-ink or LCD panel, too faint to compete with words),
- * and one royal-blue focal light off the top-right corner, where the bar's
- * mark is. Three still layers, no blur, no animation, no blend mode, so
- * scrolling costs what a flat colour costs. The lab's `?bg=` versions
- * (canvas.css, canvas-blue.css) still apply when one is set.
+ * Bare e-ink paper, one flat colour. The light on it is dithered, drawn by
+ * src/components/ui/Breath.tsx and layered in breath.css, so there is no
+ * smooth gradient under it to band. The lab's `?bg=` versions (canvas.css,
+ * canvas-blue.css) still apply when one is set.
  */
 html:root[data-hg]:not([data-sc-bg]) {
-  --hg-dot: rgb(17 19 24 / 0.07);
-  --hg-focal: 1 53 225;
-  --hg-focal-a: 0.1;
-  --hg-cool: 160 176 210;
-  --hg-cool-a: 0.28;
-  --sc-canvas-image:
-    radial-gradient(circle at 1px 1px, var(--hg-dot) 0.6px, #0000 0.9px),
-    radial-gradient(ellipse 30% 260px at 96% -70px, rgb(var(--hg-focal) / var(--hg-focal-a)), rgb(var(--hg-focal) / calc(0.82 * var(--hg-focal-a))) 25%, rgb(var(--hg-focal) / calc(0.44 * var(--hg-focal-a))) 50%, rgb(var(--hg-focal) / calc(0.12 * var(--hg-focal-a))) 76%, rgb(var(--hg-focal) / 0)),
-    radial-gradient(ellipse 80% 520px at 70% -120px, rgb(var(--hg-cool) / var(--hg-cool-a)), rgb(var(--hg-cool) / calc(0.63 * var(--hg-cool-a))) 38%, rgb(var(--hg-cool) / calc(0.12 * var(--hg-cool-a))) 76%, rgb(var(--hg-cool) / 0));
-  --sc-canvas-size: 4px 4px, 100% 100dvh, 100% 100dvh;
-  --sc-canvas-repeat: repeat, no-repeat, no-repeat;
-}
-html:root[data-hg][data-theme='dark']:not([data-sc-bg]) {
-  --hg-dot: rgb(255 255 255 / 0.045);
-  --hg-focal: 47 95 245;
-  --hg-focal-a: 0.26;
-  --hg-cool: 60 72 100;
-  --hg-cool-a: 0.3;
+  --sc-canvas-image: none;
+  --sc-canvas-size: auto;
+  --sc-canvas-repeat: no-repeat;
 }

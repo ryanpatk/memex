@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-20 · The canvas is dithered light, not a dot grid over a gradient
+
+The owner asked for it (“can we try a gradient with a dither effect instead?”, *decided* as a try); the details are *default*. A prototype on `feat/dithered-gradient`, not merged or deployed; no migration. The design: [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas.
+
+- **The dot grid and the smooth gradients are gone.** Pools of royal blue are printed through an ordered 8×8 Bayer screen: each pixel inked or bare. *Why:* a fixed dot grid over a soft gradient is two textures that don't know about each other; dithering makes the texture *be* the gradient, as it is on e-ink.
+- **Bayer, not blue noise.** Both were tried on the real page; blue noise read as static.
+- **Drawn once, on canvases, not in CSS.** CSS can't compare a gradient with a screen without a filter or a blend mode over the whole page, which would cost every frame.
+- **It breathes by fading, not drifting** (24 and 31s; it was 12 to 19s). *Why:* moving a dithered layer by part of a pixel makes it shimmer. Supersedes how item 4 of 2026-12-17 (the owner's review) is done, not that it breathes.
+- Choices the owner can reverse: `design/hypergarden/README.md` → Choices the owner can reverse.
+
 ## 2026-12-20 · Cards keep their column; the loading placeholder has the grid's columns
 
 The owner reported cards rearranging while scrolling a 20,000-card list, and a 3-column placeholder before a 4-column grid (*decided*: fix both); how is *default*. Built on `feat/masonry-stability`, not merged or deployed; no migration.

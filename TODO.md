@@ -115,6 +115,7 @@ What it is and every default: [`design/hypergarden/README.md`](design/hypergarde
 - [x] Brand: the mark (a pixel sprout on a hyperlink's underline), wordmark, favicon, PNG icons, OG image, manifest, titles and user-facing words.
 - [x] One layout: Everything · To-Read; `/decks` and `/read` redirect; the builder's either/or rule kept (dropped 2026-12-19: the Decks filter stays while the builder is open).
 - [x] Owner review (2026-12-17): no Decks tab or strip (the In a deck filter shows a deck on the grid; the Deck Builder's Details opens it; ← Everything on a deck); the pixel-sprout mark scrapped for an HG monogram on icons; the wordmark “HyperGarden”, Hyper bold, Garden regular, royal blue; the canvas breathes (three slow focal points, compositor only, still with reduced motion).
+- [x] The canvas is dithered light instead of a dot grid over a gradient (prototype, 2026-12-20, `feat/dithered-gradient`, not merged). The owner: look at it in light and dark, on a laptop and a phone, then keep it or say what to change (inks, strength and places are in `src/utils/dither.ts`).
 - [x] To-Read view on the `to_read_at` / `read_at` contract (`docs/to-read.md`); from a card's sheet or a selection; mark read, unread and take off with Undo; Copy links and Copy as Markdown.
 - [x] A saved link's preview arriving live settles in Hypergarden's e-ink steps (`data-preview-arrived`, `eink.css`).
 - [x] Notes editor: one column of paper, a quiet bar, mono save state, one blue focus line.

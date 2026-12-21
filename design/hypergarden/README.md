@@ -17,8 +17,8 @@ It grew from the speed explorations ([`design/explorations/speed-combined`](../e
 | --- | --- |
 | [`src/styles/hypergarden/tokens.css`](../../src/styles/hypergarden/tokens.css) | `--sc-*` palette and rules, mapped onto every `--mc-*` token the app reads |
 | [`tokens.ts`](../../src/styles/hypergarden/tokens.ts), [`tokens.test.ts`](../../src/styles/hypergarden/tokens.test.ts) | The palette as data; the test fails if it drifts from the CSS, a text pair drops under WCAG AA, or a corner is written by hand |
-| [`canvas-eink.css`](../../src/styles/hypergarden/canvas-eink.css) | The default canvas: paper, a 1px dot screen, one royal-blue focal light |
-| [`breath.css`](../../src/styles/hypergarden/breath.css), [`src/components/ui/Breath.tsx`](../../src/components/ui/Breath.tsx) | The canvas breathing: three soft focal points drifting |
+| [`canvas-eink.css`](../../src/styles/hypergarden/canvas-eink.css) | The default canvas: bare paper |
+| [`breath.css`](../../src/styles/hypergarden/breath.css), [`src/components/ui/Breath.tsx`](../../src/components/ui/Breath.tsx), [`src/utils/dither.ts`](../../src/utils/dither.ts) | The dithered light on it, and its breathing |
 | [`skin.css`](../../src/styles/hypergarden/skin.css), [`options.css`](../../src/styles/hypergarden/options.css) | Component rules a token can't express; the + inside the search field |
 | [`eink.css`](../../src/styles/hypergarden/eink.css), [`src/utils/eink.ts`](../../src/utils/eink.ts) | The e-ink transition system |
 | [`brand.css`](../../src/styles/hypergarden/brand.css), [`src/components/ui/Wordmark.tsx`](../../src/components/ui/Wordmark.tsx), [`src/constants/brand.ts`](../../src/constants/brand.ts) | The wordmark, the name, page titles, the HG monogram for icons |
@@ -47,9 +47,16 @@ Every text pair is at least 4.5:1 on the ground and on a card, in both themes (`
 
 ## Canvas
 
-Cool e-ink paper: the ground, a pixel screen of 1px dots on a 4px grid (the dither of an e-ink or LCD panel, too faint to compete with words), and one soft royal-blue focal light off the top-right corner. Those three are still gradients: scrolling costs what a flat colour does.
+Bare e-ink paper with **dithered light** on it: soft pools of royal blue off the top right corner, low right and left of centre, printed the way an e-ink panel or a Risograph prints them. Every pixel is inked or bare, never a shade between; where the light is stronger, more of them are inked. (Until 2026-12-20 it was a 1px dot screen on a 4px grid over smooth gradients.)
 
-**It breathes.** Over them, three soft focal points (two periwinkle, one cool slate; in dark mode royal blue and a lifted slate glow) drift a sixth of the screen and swell and shrink by about a third, each on its own loop (12, 15 and 19s, alternating, so they never line up), breathing between 55–60% and full strength (`breath.css`, `Breath.tsx`). It is meant to be seen: on bare canvas about half the pixels change over four seconds. One fixed, `pointer-events: none` layer under every card and control; only `transform: translate3d() scale()` and `opacity` animate, each circle promoted once, so the compositor does all of it and the main thread does nothing. The desktop search head shows its own copy of the canvas (cards pass under it), so it carries a second layer, and every layer is put on the document's clock when it mounts, so the two never part at the head's edge. Peaks are 26 / 23 / 22% in light (periwinkle is light for its hue, so it shows more colour for less lost contrast) and 30 / 27 / 35% in dark. With every point at its worst phase and overlapping, the second ink on bare canvas stays at 4.66:1 in light and 4.70:1 in dark, the wordmark at 5.05:1 and 4.64:1. The third ink can't keep 4.5:1 on a visible wash, so the few labels that sat on bare canvas in it (list label and count, the hero's superscript, the Inbox column heads) use the second ink. `prefers-reduced-motion: reduce` holds the points still. The lab's `?bg=` versions replace all of it in dev.
+- **The screen** is an ordered 8×8 Bayer matrix ([`dither.ts`](../../src/utils/dither.ts)): an even weave that opens up as the light falls off. Blue noise was tried beside it and read as TV static at this size. At most half the pixels are ever inked (a clean checkerboard; past that the paper becomes the dots), and a small toe is taken off everywhere, so a pool ends in bare paper instead of trailing a sparse dot grid across the page.
+- **One dither pixel is about one CSS pixel** and always a whole number of the screen's own (2 on a Retina screen, 1 at 1× and 1.25×, 2 at 1.5×), scaled with `image-rendering: pixelated`, so it is never blurred.
+- **Light:** royal blue `#0135e1` at 15%, and a second plate of warm paper white (`#ffe9c7` at 60%) low on the left and faintly at the top, its dots in the blue's gaps. **Dark:** one ink, midnight royal `#4468f5` at 19%, no warm plate: a pale dot on ink turns chalky long before a blue one on paper does.
+- **Contrast is held at the worst pixel**, not the average ([`dither.test.ts`](../../src/utils/dither.test.ts)): on a fully inked one the second ink is 5.10:1 in light and 7.05:1 in dark, the wordmark 5.52:1 and 5.86:1. The third ink is 4.05:1 on an inked pixel in light, so the few labels that sat on bare canvas in it (list label and count, the hero's superscript, the Inbox column heads) use the second.
+
+**It breathes**, slowly and in place. `Breath.tsx` draws three canvases: the light at rest, and two that hold only the pixels a breath adds around it. Those two fade between 10% and 100% on their own loops (24 and 31s, alternating, so they never line up), so the light grows and draws back and no pixel ever moves. `prefers-reduced-motion: reduce` holds both at half; `prefers-contrast: more` and forced colours get plain paper.
+
+**Cost.** One fixed, `pointer-events: none` layer under every card and control, drawn once (about 20 ms at 1440×900, 5 on a phone) and again only when the window's size, the zoom or the theme changes. Scrolling repaints nothing; only `opacity` animates, on the compositor. The layer is as tall as a phone's page can get (`100lvh`), so its address bar coming and going redraws nothing. The desktop search head shows its own copy of the canvas (cards pass under it): it copies the pixels already drawn, and every copy is on the document's clock, so the two never part at the head's edge. The lab's `?bg=` versions replace all of it in dev.
 
 ## Name and wordmark
 
@@ -93,6 +100,6 @@ Editorial calm: one column of paper, 68 characters wide. A quiet bar: ← back (
 - No Decks tab: the In a deck filter and the Deck Builder's Details are the way to decks.
 - To-Read as a toggle in the top bar, not a tab; Everything clears it.
 - To-Read's order: oldest addition first, a queue (#1 is what you added first); read links kept below, newest read first, until taken off.
-- The breathing: its strength (`--hg-breath-a/b/c`), travel and pace (12, 15, 19s).
-- The dot screen's strength (`--hg-dot`) and the focal light (`--hg-focal-a`).
+- The breathing: how far it fades and its pace (`breath.css`: 10 to 100%, 24 and 31s).
+- The dithered light: its inks and strengths (`LIGHT_PLATES`, `DARK_PLATES`), where the pools are (`REST`, `BREATHS`), and the Bayer screen itself, all in `src/utils/dither.ts`; the warm plate in light mode.
 - The deck page keeps its own address (`/decks/:id`) rather than opening inside Everything.
