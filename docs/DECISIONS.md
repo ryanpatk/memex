@@ -8,6 +8,10 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-23 · The fluid light moves slower
+
+*Default* (the owner asked: “can we slow it down a little bit”; `feat/dithered-gradient`, not merged). The currents and the pools' wander run at about 0.62× their old speed, so at rest the light drifts about a thirtieth of a screen a second instead of a twentieth. Scrolling still stirs it, but the currents turn at most 2.3 times their resting pace instead of 3.4 (`CHURN` 2.4 → 1.3), and the settle is unhurried: the spring is ω = 3.5/s instead of 4 (a fling coasts in over about 1.7 s), and the stir coasts back over about four seconds instead of three. Colours, contrast and layout are unchanged. *Why:* calmer and more meditative, still clearly alive. Every number is in `src/utils/fluid.ts` (`WARPS`, `POOLS`, `CHURN`, `step`).
+
 ## 2026-12-23 · Light is white and blue; dark's signal is visited-link purple
 
 The owner: “Can we remove the yellow and just make it white and blue? And the dark mode can swap all instances of blue in the app to purple (like the ‘already visited link’ purple)” (*decided*); the exact values are *default*. On `feat/dithered-gradient`, not merged or deployed; no migration. [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Colour and Canvas.

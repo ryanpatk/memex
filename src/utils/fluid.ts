@@ -100,8 +100,8 @@ export const calm = (): Motion => ({
 export const PARALLAX = 0.35;
 /** A single scroll event counts for at most this many screens, so a leap (the rail's jump, Back to top) stirs the field but never flings it */
 export const MOST_STEP = 1.5;
-/** How much faster the fluid turns when fully stirred */
-const CHURN = 2.4;
+/** How much faster the fluid turns when fully stirred: 1 + CHURN, so 2.3 times its resting pace */
+const CHURN = 1.3;
 
 /** Takes in a scroll of `dy` CSS pixels on a screen `height` tall. */
 export const takeScroll = (m: Motion, dy: number, height: number): void => {
@@ -120,12 +120,12 @@ export const pulse = (m: Motion, strength: number): void => {
  * Moves the field on by `dt` seconds. The flow follows the content on a
  * critically damped spring (it glides in and settles, never overshoots);
  * energy rises with the flow's speed and with pulses and coasts back over
- * about three seconds, and while it is up the fluid turns faster.
+ * about four seconds, and while it is up the fluid turns faster.
  */
 export const step = (m: Motion, dt: number): void => {
   const t = Math.min(dt, 0.1);
-  // Critically damped spring, ω = 4/s: a fling coasts in over about a second and a half
-  const omega = 4;
+  // Critically damped spring, ω = 3.5/s: a fling coasts in over about 1.7 seconds
+  const omega = 3.5;
   const accel = omega * omega * (m.target - m.flow) - 2 * omega * m.velocity;
   m.velocity += accel * t;
   m.flow += m.velocity * t;
@@ -135,7 +135,7 @@ export const step = (m: Motion, dt: number): void => {
   m.impulse -= arriving;
   m.energy = Math.min(1, m.energy + arriving);
   // Rises quickly toward the flow's speed, coasts back slowly when it drops
-  m.energy += (fromSpeed - m.energy) * Math.min(1, t * (fromSpeed > m.energy ? 5 : 0.65));
+  m.energy += (fromSpeed - m.energy) * Math.min(1, t * (fromSpeed > m.energy ? 5 : 0.55));
   m.time += t * (1 + CHURN * m.energy);
   // The wave runs down the page in about a second and a half and fades as it goes
   m.surge += t * 0.9;
@@ -168,10 +168,10 @@ export const settled = (m: Motion): boolean =>
  * with the content for ever. [amount across, k down, speed, phase; amount down, frequency across, speed, phase]
  */
 export const WARPS: readonly (readonly [number, number, number, number, number, number, number, number])[] = [
-  [0.16, 1, 0.32, 0.0, 0.1, 2.3, 0.27, 1.7],
-  [0.09, 2, -0.43, 2.4, 0.07, 3.7, 0.38, 4.1],
-  [0.05, 3, 0.57, 5.1, 0.045, 5.9, -0.52, 0.6],
-  [0.03, 4, -0.74, 1.3, 0.025, 8.3, 0.69, 3.3],
+  [0.16, 1, 0.2, 0.0, 0.1, 2.3, 0.17, 1.7],
+  [0.09, 2, -0.27, 2.4, 0.07, 3.7, 0.24, 4.1],
+  [0.05, 3, 0.35, 5.1, 0.045, 5.9, -0.32, 0.6],
+  [0.03, 4, -0.46, 1.3, 0.025, 8.3, 0.43, 3.3],
 ];
 
 /**
@@ -192,11 +192,11 @@ interface Pool {
 
 /* Blue off the top right (where the page's keys are), low right, and a body crossing the page; the second ink low left and along the top */
 export const POOLS: readonly Pool[] = [
-  { ink: 0, a: 1, x: 0.9, y: 0.04, wander: [0.07, 0.06, 0.15, 0.12, 0], r: 0.44 },
-  { ink: 0, a: 0.8, x: 0.72, y: 0.84, wander: [0.1, 0.07, 0.12, 0.16, 1.3], r: 0.36 },
-  { ink: 0, a: 0.7, x: 0.3, y: 0.42, wander: [0.2, 0.16, 0.1, 0.08, 2.1], r: 0.28 },
-  { ink: 1, a: 1, x: 0.08, y: 0.8, wander: [0.08, 0.08, 0.11, 0.1, 0.7], r: 0.44 },
-  { ink: 1, a: 0.75, x: 0.52, y: 0.08, wander: [0.16, 0.06, 0.08, 0.13, 3.4], r: 0.3 },
+  { ink: 0, a: 1, x: 0.9, y: 0.04, wander: [0.07, 0.06, 0.093, 0.074, 0], r: 0.44 },
+  { ink: 0, a: 0.8, x: 0.72, y: 0.84, wander: [0.1, 0.07, 0.074, 0.099, 1.3], r: 0.36 },
+  { ink: 0, a: 0.7, x: 0.3, y: 0.42, wander: [0.2, 0.16, 0.062, 0.05, 2.1], r: 0.28 },
+  { ink: 1, a: 1, x: 0.08, y: 0.8, wander: [0.08, 0.08, 0.068, 0.062, 0.7], r: 0.44 },
+  { ink: 1, a: 0.75, x: 0.52, y: 0.08, wander: [0.16, 0.06, 0.05, 0.081, 3.4], r: 0.3 },
 ];
 
 /**
