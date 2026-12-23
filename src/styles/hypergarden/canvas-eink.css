@@ -1,9 +1,10 @@
 /*
  * Hypergarden: the default canvas (design/hypergarden/README.md → Canvas).
  *
- * Bare e-ink paper, one flat colour. The light on it is dithered, drawn by
- * src/components/ui/Breath.tsx and layered in breath.css, so there is no
- * smooth gradient under it to band. The lab's `?bg=` versions (canvas.css,
+ * Bare e-ink paper, one flat colour. The fluid light on it is drawn by
+ * src/components/ui/Breath.tsx (a WebGL shader, smooth, with a sub-LSB noise
+ * so it never bands) and placed in breath.css, so no CSS gradient sits
+ * under it. The lab's `?bg=` versions (canvas.css,
  * canvas-blue.css) still apply when one is set.
  */
 html:root[data-hg]:not([data-sc-bg]) {

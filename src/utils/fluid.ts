@@ -6,8 +6,9 @@
  * same field in TypeScript, for the still frame drawn when WebGL isn't there
  * and for the tests. Change one, change the other.
  *
- * The light is two smooth inks over the paper: royal blue, and a second one
- * (warm sunlit amber on paper, deep midnight indigo on ink). It is shaded
+ * The light is two smooth inks over the paper: on paper, royal blue and
+ * clean white (nothing warm); on ink, the app's visited-link purple over
+ * deep plum. It is shaded
  * continuously, never screened: the only noise is a triangular ±1/255 in the
  * shader, below what a screen can show, so 8-bit output never bands.
  */
@@ -27,18 +28,18 @@ export interface Palette {
   second: Ink;
 }
 
-/* Light: royal blue and warm sunlit amber. Full strength is held so the second ink stays AA on it (fluid.test.ts) */
+/* Light: white and blue only. Royal blue, and currents of clean white that brighten the paper where the blue isn't. Full strength is held so the second ink stays AA on it (fluid.test.ts) */
 export const LIGHT_PALETTE: Palette = {
   paper: '#eff1f4',
   blue: { from: [1, 53, 225], to: [1, 53, 225], alpha: 0.21 },
-  second: { from: [255, 224, 178], to: [255, 213, 153], alpha: 0.75 },
+  second: { from: [255, 255, 255], to: [255, 255, 255], alpha: 0.9 },
 };
 
-/* Dark: luminous cobalt over deep midnight indigo currents */
+/* Dark: the signal is visited-link purple (tokens.css), so the light is luminous violet over deep plum currents; no blue */
 export const DARK_PALETTE: Palette = {
   paper: '#111318',
-  blue: { from: [68, 104, 245], to: [92, 124, 250], alpha: 0.28 },
-  second: { from: [43, 38, 128], to: [52, 46, 160], alpha: 0.56 },
+  blue: { from: [128, 52, 214], to: [158, 86, 240], alpha: 0.28 },
+  second: { from: [62, 22, 96], to: [84, 30, 124], alpha: 0.52 },
 };
 
 /** Canvas pixels per CSS pixel: half the screen's own (the light is soft; the browser's bilinear scaling makes it velvet), at most one per CSS pixel */

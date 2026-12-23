@@ -33,7 +33,8 @@ export function updateThemedFavicon(
   // The HG monogram on e-ink paper (public/favicon.svg), in the theme the app is wearing
   const paper = darkMode ? '#181b21' : '#fafbfd';
   const edge = darkMode ? '#ffffff' : '#111318';
-  const blue = darkMode ? '#7d9bff' : '#0135e1';
+  // Royal blue on paper; visited-link purple on ink (tokens.css)
+  const blue = darkMode ? '#c88aff' : '#0135e1';
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
     `<rect x="1" y="1" width="62" height="62" rx="6" fill="${paper}" stroke="${edge}" stroke-opacity="${darkMode ? 0.2 : 0.18}" stroke-width="2"/>` +

@@ -36,12 +36,15 @@ Everything is scoped to `html[data-hg]`, which [`index.html`](../../index.html) 
 | Ink | `#111318` | `#eceef2` |
 | Second ink | `#4e5565` | `#a9b0bd` |
 | Third ink | `#5d6473` | `#9aa1b0` |
-| Royal blue (fill, white words) | `#0135e1` | `#2f5ff5` |
-| Hover / pressed | `#002fcc` / `#0027a8` | `#2753e0` / `#1f47c9` |
-| Blue as words, focus line | `#0135e1` | `#7d9bff` |
-| "On" tint | `#e8edfe` | `#142554` |
+| The signal (fill, white words): royal blue / visited-link purple | `#0135e1` | `#8a2bd6` |
+| Hover / pressed | `#002fcc` / `#0027a8` | `#7a22c2` / `#6a1bab` |
+| The signal as words, focus line | `#0135e1` | `#c88aff` |
+| "On" tint | `#e8edfe` | `#2e1846` |
+| A visited link | `#6a31b8` | `#bf9fd9` |
 
-Every text pair is at least 4.5:1 on the ground and on a card, in both themes (`tokens.test.ts` checks it): ink 17.9:1, second ink 7.2:1, blue words 7.8:1 on paper; white on the dark fill 5.15:1. Hover makes a fill darker, so contrast rises. Hairlines are alpha (`#14171c1f` light, `#ffffff1c` dark), so one line reads the same on the ground and on a card.
+**The signal is royal blue on paper and visited-link purple on ink** (the owner, 2026-12-23: “the dark mode can swap all instances of blue in the app to purple (like the ‘already visited link’ purple)”). The purple is the classic visited link, `#551a8b` / `#681da8`, lifted for a dark ground: a rich `#8a2bd6` fill and a luminous `#c88aff` for words, lines and the wordmark. The tokens keep their `--sc-blue-*` names, so every rule that wears the signal (the wordmark, the active tab, the + key and filled buttons, pins, checkboxes, focus rings, links, active chips and decks, the scroll rail's notch, grip and band, selection, the toast's action, the favicon, the canvas' light) follows. Colours people choose for their own decks keep their colour, blue ones included. The dark neutrals keep their faint cool cast (OKLCH chroma under 0.02): it reads as grey, not as a blue signal.
+
+Every text pair is at least 4.5:1 on the ground and on a card, in both themes (`tokens.test.ts` checks it): ink 17.9:1, second ink 7.2:1, blue words 7.8:1 on paper; purple words 7.6:1 on the dark ground, 7.0:1 on a dark card, 6.5:1 in a well; white on the dark fill 6.2:1. Hover makes a fill darker, so contrast rises. Hairlines are alpha (`#14171c1f` light, `#ffffff1c` dark), so one line reads the same on the ground and on a card.
 
 **Corners** nest: 4px holds (card, field, panel, sheet), 3px stands alone (button, chip), 2px sits inside (picture, menu row, the + key), 1px marks (dots). **One card edge** (`--sc-edge`) is worn by every card-like surface: cards, deck tiles, a deck, the builder, To-Read, a note.
 
@@ -51,8 +54,8 @@ Bare e-ink paper with **fluid light** on it: smooth currents of royal blue and a
 
 - **The field** ([`fluid.ts`](../../src/utils/fluid.ts)) is five soft pools, three blue and two of the second colour, each wandering on its own Lissajous path, read through four layers of sine currents (`WARPS`) that bend each axis by the other in turn, so the light swirls and folds instead of sliding as blobs. Down the page every layer turns a whole number of times a screen, so the whole field repeats every screen with no seam and can flow with the content for ever. Each colour fades in and out on a smooth ramp (`SHAPE`), so there is never an edge or a flat plateau, and the second colour gives way where the blue is strong, so the two meet as two colours and never muddy. At rest it moves about a twentieth of a screen a second: alive, never busy.
 - **Smooth, never banded.** The shader writes a canvas at half the screen's resolution (one canvas pixel per CSS pixel on a Retina screen, at most one per CSS pixel on a phone) and the browser scales it up bilinearly; the light has no edges to lose. A triangular noise of ±1/255, below what a screen can show, keeps 8-bit output from banding.
-- **Light:** royal blue `#0135e1` (up to 21% over the paper) off the top right and low right, warm sunlit amber `#ffe0b2` deepening to `#ffd599` (up to 75%) low on the left and along the top. **Dark:** luminous cobalt `#4468f5` brightening to `#5c7cfa` (up to 28%) over deep midnight indigo `#2b2680` to `#342ea0` (up to 56%) currents.
-- **Contrast is held where the light is strongest**, not on average ([`fluid.test.ts`](../../src/utils/fluid.test.ts), over every mix of the two colours). Stirring only spreads the light, never makes it stronger than full, so these hold at peak scroll. At its strongest: the first ink 11.4:1 light, 11.0:1 dark; the second ink 4.58:1 light, 5.86:1 dark; the wordmark 4.95:1 light, 4.87:1 dark; the count beside the search bar 6.3:1 and 9.3:1. The third ink is 3.64:1 at the strongest blue in light, so labels that sit on bare canvas (list label and count, the hero's superscript, the Inbox column heads) use the second. A disabled button keeps an opaque face so its label never sits on the light.
+- **Light: white and blue only** (the owner, 2026-12-23: “remove the yellow and just make it white and blue”). Royal blue `#0135e1` (up to 21% over the paper) off the top right and low right, and currents of clean white (`#ffffff`, up to 90%) low on the left and along the top that brighten the paper where the blue isn't. Nothing warm. **Dark: visited-link purple, no blue.** Luminous violet `#8034d6` brightening to `#9e56f0` (up to 28%) over deep plum `#3e1660` to `#541e7c` (up to 52%) currents.
+- **Contrast is held where the light is strongest**, not on average ([`fluid.test.ts`](../../src/utils/fluid.test.ts), over every mix of the two colours). Stirring only spreads the light, never makes it stronger than full, so these hold at peak scroll. At its strongest: the first ink 11.4:1 light, 11.5:1 dark; the second ink 4.58:1 light, 6.12:1 dark; the wordmark 4.95:1 light, 5.42:1 dark; the count beside the search bar 6.3:1 and 9.7:1. The third ink is 3.64:1 at the strongest blue in light, so labels that sit on bare canvas (list label and count, the hero's superscript, the Inbox column heads) use the second. A disabled button keeps an opaque face so its label never sits on the light.
 
 **It flows and it answers.** A WebGL fragment shader ([`fluidCanvas.ts`](../../src/components/ui/fluidCanvas.ts)) draws it every frame from a small motion state; every input reaches it through a spring or a smoothing, so nothing jumps or jitters:
 
@@ -64,7 +67,7 @@ Bare e-ink paper with **fluid light** on it: smooth currents of royal blue and a
 
 ## Name and wordmark
 
-**HyperGarden**, one word: **Hyper** in Inter bold (700) and **Garden** in Inter regular (400), no space, set tight, in the signature royal blue: `#0135e1` on light paper (7.1:1 on the ground), `#7d9bff` on dark (7.1:1). It's text, not a picture, so it reads as the name. There is no pictorial mark: the pixel sprout of the first cut was scrapped.
+**HyperGarden**, one word: **Hyper** in Inter bold (700) and **Garden** in Inter regular (400), no space, set tight, in the signal colour: royal blue `#0135e1` on light paper (7.1:1 on the ground), visited-link purple `#c88aff` on dark (7.6:1). It's text, not a picture, so it reads as the name. There is no pictorial mark: the pixel sprout of the first cut was scrapped.
 
 **Icons** (favicon, PWA icons, apple-touch-icon, the link preview) use an **HG** monogram in the same voice: a bold H and a regular-weight G in royal blue on e-ink paper, drawn as geometry (`MONOGRAM` in `src/constants/brand.ts`) so it is crisp without a webfont. The same drawing is `public/favicon.svg` (with a dark variant), the runtime favicon (`src/utils/favicon.ts`), and the PNGs, `favicon.ico` and OG image in `public/`.
 
@@ -104,6 +107,7 @@ Editorial calm: one column of paper, 68 characters wide. A quiet bar: ← back (
 - No Decks tab: the In a deck filter and the Deck Builder's Details are the way to decks.
 - To-Read as a toggle in the top bar, not a tab; Everything clears it.
 - To-Read's order: oldest addition first, a queue (#1 is what you added first); read links kept below, newest read first, until taken off.
-- The fluid light: its colours and strengths (`LIGHT_PALETTE`, `DARK_PALETTE`), the pools and how they wander (`POOLS`), the currents and how fast they turn (`WARPS`), how much of the page it covers (`SHAPE`), the canvas resolution (`canvasScale`), all in `src/utils/fluid.ts`; the amber in light and the indigo in dark. No dither: removed at the owner's request (2026-12-23).
+- Dark mode's purple: the fill `#8a2bd6`, words and lines `#c88aff`, the tint `#2e1846`, a visited link `#bf9fd9` (`tokens.css` dark block, mirrored in `tokens.ts`); the tokens keep their `--sc-blue-*` names; deck colours people chose stay as they are; the dark neutrals keep their faint cool cast.
+- The fluid light: its colours and strengths (`LIGHT_PALETTE`, `DARK_PALETTE`), the pools and how they wander (`POOLS`), the currents and how fast they turn (`WARPS`), how much of the page it covers (`SHAPE`), the canvas resolution (`canvasScale`), all in `src/utils/fluid.ts`; white and blue only in light, purple and plum in dark. No dither: removed at the owner's request (2026-12-23).
 - How it answers: how far scrolling drags it (`PARALLAX`, `MOST_STEP`, `SHEAR`), how much it is stirred and how fast it coasts back (`CHURN`, `step` in `fluid.ts`), the wave on the rail and on a view or layout switch (`pulse`; `fluidCanvas.ts`, `MemexShell.tsx`), the pointer's wake and lean (`WAKE`, `LEAN`).
 - The deck page keeps its own address (`/decks/:id`) rather than opening inside Everything.

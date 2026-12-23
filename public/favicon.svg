@@ -6,8 +6,8 @@
     .line { fill: none; stroke: #0135e1; }
     @media (prefers-color-scheme: dark) {
       .paper { fill: #181b21; stroke: #ffffff; stroke-opacity: 0.2; }
-      .ink { fill: #7d9bff; }
-      .line { stroke: #7d9bff; }
+      .ink { fill: #c88aff; }
+      .line { stroke: #c88aff; }
     }
   </style>
   <rect class="paper" x="1" y="1" width="62" height="62" rx="6" stroke-width="2" />

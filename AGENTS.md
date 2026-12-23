@@ -101,7 +101,7 @@ Setup from scratch: [`SETUP.md`](SETUP.md).
 - **Multi-select:** selection lives in the Zustand store; X on the card under the pointer, ⌘/Ctrl-click, Shift-click ranges, ⌘/Ctrl A, a long press on a phone, or View → Select cards; Esc exits, then clears the search. `components/cards/SelectionBar.tsx`: count, New deck (S), Add to deck… (A), Open N, Copy (Share on a phone), Delete (one Undo).
 - **Popovers:** every menu, panel and picker sits on `components/cards/Popover.tsx` (Floating UI, portalled). Never position one with `position: absolute` in the page. [`docs/popovers.md`](docs/popovers.md).
 - **Hypergarden look:** `src/styles/hypergarden/` (tokens, canvas, skin, the e-ink transition, brand, one layout, To-Read, notes), scoped to `html[data-hg]` set in `index.html`; the e-ink settle is `.hg-eink` / `utils/eink.ts`.
-- **Theming:** the user's OKLCH canvas swatch tints the page (`src/utils/canvasColor.ts`, core `tokens/`); dark mode via `data-theme`; heading font via `data-cards-font`.
+- **Theming:** the user's OKLCH canvas swatch tints the page (`src/utils/canvasColor.ts`, core `tokens/`); dark mode via `data-theme`, where the signal is visited-link purple instead of royal blue (the `--sc-blue-*` tokens' dark values in `src/styles/hypergarden/tokens.css`); heading font via `data-cards-font`.
 - **Notes:** `src/components/NoteEditor.tsx`, `components/ui/MarkdownEditor.tsx` (CodeMirror 6, lazy-loaded, live preview of plain markdown).
 - **Styleguide:** `/styleguide` (`src/pages/StyleguidePage.tsx`) shows the kit in every state; keep it updated when the kit changes.
 

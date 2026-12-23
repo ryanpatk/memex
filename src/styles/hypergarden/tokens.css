@@ -220,14 +220,16 @@ html:root[data-hg] {
   }
 }
 
+/* Dark: the signal is visited-link purple, not blue (the owner, 2026-12-23). The tokens keep
+   their `blue` names, so every rule that wears the signal follows without its markup changing */
 html:root[data-hg][data-theme='dark'] {
-  --sc-blue: #2f5ff5;
-  --sc-blue-hover: #2753e0;
-  --sc-blue-press: #1f47c9;
-  --sc-blue-ink: #7d9bff;
-  --sc-blue-tint: #142554;
-  --sc-blue-line: #7d9bff;
-  --sc-blue-halo: #2f5ff54d;
+  --sc-blue: #8a2bd6;
+  --sc-blue-hover: #7a22c2;
+  --sc-blue-press: #6a1bab;
+  --sc-blue-ink: #c88aff;
+  --sc-blue-tint: #2e1846;
+  --sc-blue-line: #c88aff;
+  --sc-blue-halo: #8a2bd64d;
 
   --sc-bg: var(--sc-n-950);
   --sc-surface: var(--sc-n-900);
@@ -249,14 +251,15 @@ html:root[data-hg][data-theme='dark'] {
   --sc-on-key: var(--sc-n-950);
 
   --mc-pic-edge: #ffffff1f;
-  --mc-link-visited: #c3a1ff;
+  /* A visited link, once the link itself is purple: the same hue, quieter */
+  --mc-link-visited: #bf9fd9;
   --mc-ok: #4fd39a;
   --mc-warn: #f0b45a;
   --mc-err: #ff8a92;
   --mc-err-bg: #33181b;
   --mc-toast: #262a32;
   --mc-on-toast: #eceef2;
-  --mc-toast-action: #9fb3ff;
+  --mc-toast-action: #d4b0ff;
   --mc-toast-warn: #ff9da3;
   --mc-scrim: #000000a6;
   --mc-today-ink: #f0b45a;

@@ -1,8 +1,8 @@
 /*
  * HyperGarden: the wordmark (src/components/ui/Wordmark.tsx). “Hyper” bold,
- * “Garden” regular, no space, Inter set tight, in the signature royal blue:
- * #0135e1 on the light paper (7.1:1 on #eff1f4), #7d9bff on the dark (7.1:1
- * on #111318). There is no pictorial mark.
+ * “Garden” regular, no space, Inter set tight, in the signal colour: royal
+ * blue #0135e1 on the light paper (7.1:1 on #eff1f4), visited-link purple
+ * #c88aff on the dark (7.6:1 on #111318). There is no pictorial mark.
  */
 html:root[data-hg] {
   & .memex-wordmark.hg-wordmark {

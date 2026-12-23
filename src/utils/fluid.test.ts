@@ -119,6 +119,28 @@ describe('the field', () => {
   });
 });
 
+describe('the colours', () => {
+  const hueOf = ([r, g, b]: readonly number[]) => {
+    const [x, y, z] = [r / 255, g / 255, b / 255];
+    const max = Math.max(x, y, z);
+    const d = max - Math.min(x, y, z);
+    if (!d) return null;
+    const h = (max === x ? ((y - z) / d) % 6 : max === y ? (z - x) / d + 2 : (x - y) / d + 4) * 60;
+    return h < 0 ? h + 360 : h;
+  };
+  it('light is white and blue only: nothing warm', () => {
+    for (const ink of [LIGHT_PALETTE.blue, LIGHT_PALETTE.second]) {
+      for (const rgb of [ink.from, ink.to]) {
+        const h = hueOf(rgb);
+        expect(h === null || (h >= 200 && h <= 240)).toBe(true);
+      }
+    }
+  });
+  it('dark is purple: no blue', () => {
+    for (const ink of [DARK_PALETTE.blue, DARK_PALETTE.second]) for (const rgb of [ink.from, ink.to]) expect(hueOf(rgb)).toBeGreaterThanOrEqual(265);
+  });
+});
+
 describe('contrast where the light is strongest', () => {
   it('keeps what is written on bare canvas at WCAG AA over any mix of the two inks, light and dark', () => {
     for (const [theme, p] of [[LIGHT, LIGHT_PALETTE], [DARK, DARK_PALETTE]] as const) {

@@ -8,6 +8,14 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-23 · Light is white and blue; dark's signal is visited-link purple
+
+The owner: “Can we remove the yellow and just make it white and blue? And the dark mode can swap all instances of blue in the app to purple (like the ‘already visited link’ purple)” (*decided*); the exact values are *default*. On `feat/dithered-gradient`, not merged or deployed; no migration. [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Colour and Canvas.
+
+- **Light's canvas is royal blue and clean white currents only**; the amber is gone. The light theme's signal stays royal blue.
+- **Dark's signal is visited-link purple**: the classic `#551a8b` / `#681da8` lifted for a dark ground, a `#8a2bd6` fill (white on it 6.2:1) and `#c88aff` for words, lines and the wordmark (7.6:1 on the ground, 5.4:1 at the canvas' strongest). Done in the dark values of the `--sc-blue-*` tokens, which keep their names, so every rule that wears the signal follows; the favicon's dark variant, the toast's action and the dark canvas (violet over plum) changed with it. A visited link becomes a quieter lilac, `#bf9fd9`, so it still differs.
+- **Judgement calls:** colours people chose for their own decks (some blue or cyan) are content, not the signal, and stay; the dark neutrals keep their faint cool cast (chroma under 0.02), which reads as grey; semantic colours (ok, warning, error, today) are unchanged. A computed-style sweep of dark mode in every view, menu, popover, focus, selection and rail state finds no other blue.
+
 ## 2026-12-23 · The canvas is smooth fluid light: the dither is gone
 
 The owner, after trying the flowing dithered print: “still not loving it … can we focus more on the fluid aspect and remove the dither maybe?” (*decided*); how is *default*. On `feat/dithered-gradient`, not merged or deployed; no migration. The design: [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas. Supersedes the screen in the two entries below; the field, its reactions and its fallbacks carry on.
