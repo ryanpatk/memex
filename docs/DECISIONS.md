@@ -8,6 +8,17 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-23 · The canvas flows and answers scrolling
+
+The owner, after seeing the still dithered print: “I really want something more fluid and dynamic and alive … I can barely even perceive the new gradient. Make it feel fluid and have it respond to actions in the app like scrolling” (*decided*); how is *default*. On `feat/dithered-gradient`, not merged or deployed; no migration. The design: [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas.
+
+- **A WebGL shader draws it every frame**, replacing three pre-drawn canvases that faded. *Why:* a fluid field can't be pre-drawn, and the shader on a canvas of one pixel per cell costs the main thread only a few uniforms a frame. Without WebGL the same field is a still print drawn on the CPU.
+- **Bigger cells, stronger inks.** A cell is about 2 CSS pixels (it was 1), with two tones per ink, and a warm amber in light and a midnight indigo in dark beside the blue. *Why:* the owner could barely see it. Contrast is still held at the worst fully inked cell.
+- **Scrolling moves it, damped.** The field travels with the page at a quarter of its speed, stretches and swells, then settles; the rail and view switches pulse it; the pointer leans it slowly. Critically damped springs, a cap on any one leap, and passive listeners only. *Why:* alive, never twitchy, and never in the way of scrolling.
+- **Moving a dithered field is fine when the screen doesn't move.** The Bayer screen stays fixed to the cells and only the field under it flows, so it reads as ink moving rather than the pixel shimmer the 2026-12-20 entry avoided. Supersedes “It breathes by fading, not drifting” there.
+- Reduced motion: one still frame. Hidden tab: paused. More contrast or forced colours: plain paper.
+- Choices the owner can reverse: `design/hypergarden/README.md` → Choices the owner can reverse.
+
 ## 2026-12-20 · The canvas is dithered light, not a dot grid over a gradient
 
 The owner asked for it (“can we try a gradient with a dither effect instead?”, *decided* as a try); the details are *default*. A prototype on `feat/dithered-gradient`, not merged or deployed; no migration. The design: [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas.

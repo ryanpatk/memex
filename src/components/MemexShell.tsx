@@ -17,6 +17,7 @@ import { useDensityKey } from '../utils/density';
 import { usePhone } from '../hooks/usePhone';
 import { useExtensionSyncListener } from '../hooks/useExtensionSync';
 import Breath from './ui/Breath';
+import { pulseCanvas } from './ui/fluidCanvas';
 
 /**
  * The signed-in frame: the top bar over the current page (an Outlet, or the
@@ -31,7 +32,7 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
   // Synced items from the extension show in Everything as they arrive (docs/extension-sync.md)
   useExtensionSyncListener();
 
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const phone = usePhone();
   const shellRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
@@ -49,6 +50,15 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
     el.addEventListener('scroll', sync, { passive: true });
     return () => el.removeEventListener('scroll', sync);
   }, [pathname]);
+
+  // A new view (Everything, To-Read, a deck, a layout) sends a swell through the canvas; not the first page
+  const params = new URLSearchParams(search);
+  const view = `${pathname} ${params.get('show') ?? ''} ${params.get('view') ?? ''}`;
+  const firstView = useRef(view);
+  useEffect(() => {
+    if (view !== firstView.current) pulseCanvas(0.45);
+    firstView.current = '';
+  }, [view]);
 
   useEffect(() => {
     // A deck's page names itself (the deck that's open); Everything names itself too (Everything, Timeline or To-Read)

@@ -297,7 +297,8 @@ html:root[data-hg] {
   & .mc-ev-facet:disabled {
     opacity: 1;
     color: var(--sc-ink-off);
-    background: color-mix(in srgb, var(--sc-surface) 64%, transparent);
+    /* Opaque, so the canvas' light never shows through its words */
+    background: var(--sc-surface);
     box-shadow: 0 0 0 var(--sc-hair) var(--sc-line);
     & svg,
     & .mc-kb {

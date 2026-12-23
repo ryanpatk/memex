@@ -1,18 +1,14 @@
 /*
- * HyperGarden: the canvas' dithered light (src/components/ui/Breath.tsx,
- * src/utils/dither.ts, design/hypergarden/README.md → Canvas). Three canvases
- * over the bare paper: the light at rest, and two that hold only the pixels a
- * breath adds around it. Those two fade in and out on their own loops (24 and
- * 31s, alternating, so they never line up): the light grows and draws back by
- * whole pixels in place, and nothing drifts, so the screen stays crisp.
+ * HyperGarden: the canvas' fluid, dithered light (src/components/ui/Breath.tsx,
+ * fluidCanvas.ts, src/utils/fluid.ts, design/hypergarden/README.md → Canvas).
+ * One canvas, one pixel per dither cell (about 2 CSS pixels), scaled up with
+ * `image-rendering: pixelated` so every cell has an exact edge. It drifts,
+ * and scrolling carries and swells it; the motion lives in the shader, so
+ * this file only places it.
  *
- * Contrast is held at the worst pixel, not the average: every ink that sits on
- * bare canvas keeps 4.5:1 against a fully inked one (dither.test.ts). The few
+ * Contrast is held at the worst cell, not the average: every ink that sits on
+ * bare canvas keeps 4.5:1 against a fully inked one (fluid.test.ts). The few
  * labels that used the third ink on bare canvas use the second (below).
- *
- * Cost: one fixed layer, drawn once at about one pixel per CSS pixel. Only
- * opacity animates, so the compositor does all of it; scrolling repaints
- * nothing. Reduced motion: both breaths hold at half.
  */
 html:root[data-hg] {
   & .mc-shell {
@@ -36,10 +32,6 @@ html:root[data-hg] {
       left: 0;
       image-rendering: pixelated;
     }
-    & > canvas:nth-child(n + 2) {
-      opacity: 0.5;
-      will-change: opacity;
-    }
   }
 
   /* The desktop search head's own copy, inside its window (skin.css); a phone's head is clear */
@@ -48,7 +40,8 @@ html:root[data-hg] {
   }
   /* Labels that sat on bare canvas in the third ink take the second, which
      keeps AA wherever the light is (a day in List, a page's count, an Inbox column) */
-  & :is(.memex-list-label, .memex-list-count, .mc-hero sup, .mc-inbox-col > .mc-sec) {
+  & :is(.memex-list-label, .memex-list-count, .mc-hero sup, .mc-inbox-col > .mc-sec),
+  & .mc-shell .mc-list :is(.memex-list-label, .memex-list-count) {
     color: var(--sc-ink-2);
   }
   @media (min-width: 761px) {
@@ -65,25 +58,5 @@ html:root[data-hg][data-sc-bg] .hg-breath {
 @media (prefers-contrast: more), (forced-colors: active) {
   html:root[data-hg] :is(.hg-breath, .mc-ev-head > .hg-breath) {
     display: none;
-  }
-}
-
-@keyframes hg-breathe {
-  from {
-    opacity: 0.1;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  html:root[data-hg] .hg-breath > canvas {
-    &:nth-child(2) {
-      animation: hg-breathe 24s ease-in-out infinite alternate both;
-    }
-    &:nth-child(3) {
-      animation: hg-breathe 31s ease-in-out infinite alternate-reverse both;
-    }
   }
 }
