@@ -1,20 +1,22 @@
 /**
- * Draws the canvas' fluid, dithered light (src/utils/fluid.ts) on every
- * <canvas> Breath.tsx attaches: one WebGL draw a frame each, on a canvas one
- * pixel per dither cell (about 2 CSS pixels), scaled up crisply. The main
- * thread only moves a handful of numbers a frame; the GPU does the field.
+ * Draws the canvas' fluid light (src/utils/fluid.ts) on every <canvas>
+ * Breath.tsx attaches: one WebGL draw a frame each, on a canvas at half the
+ * screen's resolution that the browser scales up smoothly (the light has no
+ * edges to lose). The main thread only moves a handful of numbers a frame;
+ * the GPU does the field.
  *
  * What it listens to, all passive, never in the way of a scroll or a press:
  * scrolling (any container at least half a screen tall, caught on the
- * document), the scroll rail taken, a mouse's place (felt, not followed),
- * and `pulseCanvas()` (MemexShell calls it when the view changes).
+ * document), the scroll rail taken, a mouse's place and movement (a slow
+ * lean and a wake), and `pulseCanvas()` (MemexShell calls it when the view
+ * or the layout changes).
  *
  * Calm, it draws 30 times a second; while the field moves, every frame. It
  * stops when the tab is hidden or nothing is on screen. Reduced motion: one
  * still frame, redrawn only on a resize or theme change. No WebGL: one still
- * frame drawn on the CPU.
+ * frame drawn on the CPU at an eighth of the size and scaled up smoothly.
  */
-import { DARK_PALETTE, FRAGMENT, LIGHT_PALETTE, VERTEX, calm, cellAt, cellDevicePixels, pulse, settled, step, takeScroll, type Motion, type Palette } from '../../utils/fluid';
+import { DARK_PALETTE, FRAGMENT, LIGHT_PALETTE, VERTEX, calm, canvasScale, colorAt, pulse, settled, step, takeScroll, type Motion, type Palette } from '../../utils/fluid';
 
 interface Surface {
   canvas: HTMLCanvasElement;
@@ -39,7 +41,9 @@ const reducedQuery = typeof window === 'undefined' ? null : window.matchMedia('(
 const reduced = () => Boolean(reducedQuery?.matches);
 const palette = (): Palette => (document.documentElement.getAttribute('data-theme') === 'dark' ? DARK_PALETTE : LIGHT_PALETTE);
 
-const UNIFORMS = ['uRes', 'uAspect', 'uTime', 'uFlow', 'uEnergy', 'uDir', 'uPointer', 'uBlue', 'uSecond', 'uAlpha', 'uGain'];
+const UNIFORMS = ['uRes', 'uAspect', 'uTime', 'uFlow', 'uEnergy', 'uVel', 'uPointer', 'uSurge', 'uWake', 'uBlueA', 'uBlueB', 'uSecondA', 'uSecondB', 'uAlpha'];
+/** The still frame without WebGL: canvas pixels per CSS pixel */
+const STILL_SCALE = 0.125;
 
 const setUp = (s: Surface) => {
   const gl = s.canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' });
@@ -70,25 +74,24 @@ const setUp = (s: Surface) => {
   s.gl = gl;
 };
 
-/** Fits the canvas to its box: one pixel per dither cell. False when the box isn't on screen. */
+/** Fits the canvas to its box, at half the screen's resolution (an eighth for the CPU's still frame). False when the box isn't on screen. */
 const fit = (s: Surface): boolean => {
   const box = s.canvas.parentElement;
   if (!box || !box.clientWidth || !box.clientHeight) return false;
-  const ratio = window.devicePixelRatio || 1;
-  const cell = cellDevicePixels(ratio);
-  const width = Math.ceil((box.clientWidth * ratio) / cell);
-  const height = Math.ceil((box.clientHeight * ratio) / cell);
+  const scale = s.gl ? canvasScale(window.devicePixelRatio || 1) : STILL_SCALE;
+  const width = Math.max(1, Math.ceil(box.clientWidth * scale));
+  const height = Math.max(1, Math.ceil(box.clientHeight * scale));
   if (s.width !== width || s.height !== height) {
     s.width = width;
     s.height = height;
     s.canvas.width = width;
     s.canvas.height = height;
-    s.canvas.style.width = `${(width * cell) / ratio}px`;
-    s.canvas.style.height = `${(height * cell) / ratio}px`;
     s.key = '';
   }
   return true;
 };
+
+const rgb = (gl: WebGLRenderingContext, at: WebGLUniformLocation | null, c: readonly number[]) => gl.uniform3f(at, c[0] / 255, c[1] / 255, c[2] / 255);
 
 const drawGl = (s: Surface, gl: WebGLRenderingContext, m: Motion, p: Palette) => {
   const at = s.at;
@@ -96,18 +99,22 @@ const drawGl = (s: Surface, gl: WebGLRenderingContext, m: Motion, p: Palette) =>
   gl.uniform2f(at.uRes, s.width, s.height);
   gl.uniform1f(at.uAspect, s.width / s.height);
   gl.uniform1f(at.uTime, m.time);
-  gl.uniform1f(at.uFlow, m.flow);
+  // The field repeats every screen, so only where the flow is within one matters (and keeps the numbers small)
+  gl.uniform1f(at.uFlow, m.flow - Math.floor(m.flow));
   gl.uniform1f(at.uEnergy, m.energy);
-  gl.uniform1f(at.uDir, m.velocity >= 0 ? 1 : -1);
+  gl.uniform1f(at.uVel, Math.max(-1.2, Math.min(1.2, m.velocity)));
   gl.uniform2f(at.uPointer, m.px, m.py);
-  gl.uniform3f(at.uBlue, p.blue.rgb[0] / 255, p.blue.rgb[1] / 255, p.blue.rgb[2] / 255);
-  gl.uniform3f(at.uSecond, p.second.rgb[0] / 255, p.second.rgb[1] / 255, p.second.rgb[2] / 255);
+  gl.uniform2f(at.uSurge, m.surge, m.surgeAmp);
+  gl.uniform4f(at.uWake, m.fx, m.fy, m.wakeX, m.wakeY);
+  rgb(gl, at.uBlueA, p.blue.from);
+  rgb(gl, at.uBlueB, p.blue.to);
+  rgb(gl, at.uSecondA, p.second.from);
+  rgb(gl, at.uSecondB, p.second.to);
   gl.uniform2f(at.uAlpha, p.blue.alpha, p.second.alpha);
-  gl.uniform2f(at.uGain, p.blueGain, p.secondGain);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 };
 
-/** Without WebGL: one still frame on the CPU, once per size and theme */
+/** Without WebGL: one still frame on the CPU, small, once per size and theme; the browser scales it up smoothly */
 const drawStill = (s: Surface, p: Palette) => {
   const key = `${s.width}×${s.height} ${p.paper}`;
   if (s.key === key) return;
@@ -117,16 +124,17 @@ const drawStill = (s: Surface, p: Palette) => {
   const still = { ...calm(), time: STILL_TIME };
   const image = context.createImageData(s.width, s.height);
   const data = image.data;
+  const aspect = s.width / s.height;
   for (let y = 0; y < s.height; y++) {
     for (let x = 0; x < s.width; x++) {
-      const [r, g, b, a] = cellAt(x, y, s.width, s.height, still, p);
-      if (!a) continue;
+      const [r, g, b, a] = colorAt((x + 0.5) / s.width, (y + 0.5) / s.height, aspect, still, p);
+      if (a <= 0) continue;
       const i = (y * s.width + x) * 4;
       // ImageData isn't premultiplied
-      data[i] = (r * 255) / a;
-      data[i + 1] = (g * 255) / a;
-      data[i + 2] = (b * 255) / a;
-      data[i + 3] = a;
+      data[i] = (r / a) * 255;
+      data[i + 1] = (g / a) * 255;
+      data[i + 2] = (b / a) * 255;
+      data[i + 3] = a * 255;
     }
   }
   context.putImageData(image, 0, 0);

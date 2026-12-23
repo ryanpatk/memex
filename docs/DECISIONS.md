@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-23 · The canvas is smooth fluid light: the dither is gone
+
+The owner, after trying the flowing dithered print: “still not loving it … can we focus more on the fluid aspect and remove the dither maybe?” (*decided*); how is *default*. On `feat/dithered-gradient`, not merged or deployed; no migration. The design: [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas. Supersedes the screen in the two entries below; the field, its reactions and its fallbacks carry on.
+
+- **No screen, no cells.** The shader shades the light continuously on a half-resolution canvas the browser scales up bilinearly (`image-rendering: auto`); a ±1/255 triangular noise only stops 8-bit banding. *Why:* the owner wants the fluid, and the dither read as texture over it.
+- **Rich fluid motion.** Four layers of sine currents fold the field (each bending one axis by the other), turning a whole number of times a screen down the page so it still repeats with no seam; at rest the light visibly drifts and swirls. *Why:* a smooth gradient that barely moves reads as static.
+- **Stronger reactions.** Scrolling drags the field at about a third of the page's speed, shears the middle ahead of the edges, stretches it and churns the currents up to three and a half times faster, then coasts back; the pointer leaves a wake; the rail and view or layout switches send a soft wave down the page. Still spring-damped, a leap capped, listeners passive.
+- **Contrast is held at the light's strongest over any mix of the two colours** (the second ink 4.58:1 light, 5.86:1 dark; the wordmark 4.95:1 and 4.87:1); the second colour gives way under the blue so the two never muddy.
+- Choices the owner can reverse: `design/hypergarden/README.md` → Choices the owner can reverse.
+
 ## 2026-12-23 · The canvas flows and answers scrolling
 
 The owner, after seeing the still dithered print: “I really want something more fluid and dynamic and alive … I can barely even perceive the new gradient. Make it feel fluid and have it respond to actions in the app like scrolling” (*decided*); how is *default*. On `feat/dithered-gradient`, not merged or deployed; no migration. The design: [`design/hypergarden/README.md`](../design/hypergarden/README.md) → Canvas.

@@ -1,21 +1,22 @@
 /**
- * The canvas' fluid, dithered light (design/hypergarden/README.md → Canvas).
- * Pure: the palette, the dither screen, the field, and the motion that
- * scrolling and other actions put into it. `src/components/ui/fluidCanvas.ts`
- * draws it with WebGL (FRAGMENT below); `fieldAt` is the same field in
- * TypeScript, for the one still frame drawn when WebGL isn't there and for
- * the tests. Change one, change the other.
+ * The canvas' fluid light (design/hypergarden/README.md → Canvas). Pure: the
+ * palette, the field, and the motion that scrolling and other actions put
+ * into it. `src/components/ui/fluidCanvas.ts` draws it with WebGL (FRAGMENT
+ * below, generated from the same numbers); `fieldAt` and `colorAt` are the
+ * same field in TypeScript, for the still frame drawn when WebGL isn't there
+ * and for the tests. Change one, change the other.
  *
- * The light is two inks over the paper: royal blue, and a second one (warm
- * amber on paper, deep indigo on ink). Each is printed at three tones (none,
- * half, full) through an ordered 8×8 Bayer screen, one cell per canvas
- * pixel, and a canvas pixel is about two CSS pixels: big enough to see as a
- * weave on any screen, small enough to read as tone.
+ * The light is two smooth inks over the paper: royal blue, and a second one
+ * (warm sunlit amber on paper, deep midnight indigo on ink). It is shaded
+ * continuously, never screened: the only noise is a triangular ±1/255 in the
+ * shader, below what a screen can show, so 8-bit output never bands.
  */
 
 export interface Ink {
-  rgb: readonly [number, number, number];
-  /** How strongly a fully inked cell prints over the paper */
+  /** The ink where it is faint, and where it is strongest: it deepens as it gathers */
+  from: readonly [number, number, number];
+  to: readonly [number, number, number];
+  /** How strongly the ink lies over the paper at full strength */
   alpha: number;
 }
 
@@ -24,81 +25,82 @@ export interface Palette {
   paper: string;
   blue: Ink;
   second: Ink;
-  /** How much of the field each ink takes: more is more cells inked, never a stronger cell */
-  blueGain: number;
-  secondGain: number;
 }
 
-/* Light: royal blue and warm amber. A cell's strength is held so the second ink stays AA on it (fluid.test.ts) */
+/* Light: royal blue and warm sunlit amber. Full strength is held so the second ink stays AA on it (fluid.test.ts) */
 export const LIGHT_PALETTE: Palette = {
   paper: '#eff1f4',
-  blue: { rgb: [1, 53, 225], alpha: 0.2 },
-  second: { rgb: [255, 196, 110], alpha: 0.5 },
-  blueGain: 1,
-  secondGain: 0.9,
+  blue: { from: [1, 53, 225], to: [1, 53, 225], alpha: 0.21 },
+  second: { from: [255, 224, 178], to: [255, 213, 153], alpha: 0.75 },
 };
 
-/* Dark: luminous cobalt and a deep midnight indigo current under it */
+/* Dark: luminous cobalt over deep midnight indigo currents */
 export const DARK_PALETTE: Palette = {
   paper: '#111318',
-  blue: { rgb: [68, 104, 245], alpha: 0.32 },
-  second: { rgb: [52, 46, 160], alpha: 0.5 },
-  blueGain: 1,
-  secondGain: 0.52,
+  blue: { from: [68, 104, 245], to: [92, 124, 250], alpha: 0.28 },
+  second: { from: [43, 38, 128], to: [52, 46, 160], alpha: 0.56 },
 };
 
-/** Tones per ink above bare paper */
-export const TONES = 2;
-
-/** A canvas pixel (one dither cell) in device pixels: about 2 CSS pixels, always a whole number of the screen's own, so its edges are exact. */
-export const cellDevicePixels = (ratio: number): number => Math.max(2, Math.round(2 * ratio));
-
-/* ---------- The screen ---------- */
-
-const bayer2 = (x: number, y: number) => {
-  const fx = Math.floor(x);
-  const fy = Math.floor(y);
-  return (((fx * 0.5 + fy * fy * 0.75) % 1) + 1) % 1;
-};
-/** The ordered 8×8 screen at a cell: a threshold in [0, 1), every one of the 64 once in each 8×8 block. Mirrors `bayer8` in FRAGMENT. */
-export const bayer8 = (x: number, y: number): number => {
-  const b4 = (u: number, v: number) => bayer2(u * 0.5, v * 0.5) * 0.25 + bayer2(u, v);
-  return b4(x * 0.5, y * 0.5) * 0.25 + bayer2(x, y);
-};
-
-/** How many tones a cell is inked at, for a field value in [0, 1] */
-export const tone = (value: number, threshold: number): number => Math.max(0, Math.min(TONES, Math.floor(value * TONES + threshold)));
+/** Canvas pixels per CSS pixel: half the screen's own (the light is soft; the browser's bilinear scaling makes it velvet), at most one per CSS pixel */
+export const canvasScale = (ratio: number): number => Math.min(1, Math.max(0.5, ratio * 0.5));
 
 /* ---------- Motion ---------- */
 
-/** What the field is doing: drift time, the scroll it has followed, and its energy. */
+/** What the field is doing. Every input reaches it through a spring or a smoothing, so nothing jumps. */
 export interface Motion {
-  /** Seconds of drift */
+  /** The fluid's own clock, seconds: runs faster while the field is stirred */
   time: number;
-  /** Where the field has flowed to, in screen heights (follows `target`, with inertia) */
+  /** Where the field has flowed to, in screen heights (follows `target` on a spring) */
   flow: number;
   /** Where the content is: scroll taken in, in screen heights */
   target: number;
   /** Signed speed of the flow, screen heights a second */
   velocity: number;
-  /** 0 calm to 1 at full swell */
+  /** 0 calm to 1 fully stirred */
   energy: number;
   /** Energy put in by a pulse, still to arrive */
   impulse: number;
-  /** The pointer, 0 to 1 across and down, heavily smoothed */
+  /** A wave sent down the page by an action: where its front is (screen heights from the top) and how strong it still is */
+  surge: number;
+  surgeAmp: number;
+  /** The pointer, 0 to 1 across and down, very slowly followed: the light leans toward it */
   px: number;
   py: number;
+  /** A closer follower of the pointer, and its velocity (screens a second): the wake it leaves */
+  fx: number;
+  fy: number;
+  wakeX: number;
+  wakeY: number;
   /** Where the pointer actually is */
   pointerX: number;
   pointerY: number;
 }
 
-export const calm = (): Motion => ({ time: 0, flow: 0, target: 0, velocity: 0, energy: 0, impulse: 0, px: 0.5, py: 0.3, pointerX: 0.5, pointerY: 0.3 });
+export const calm = (): Motion => ({
+  time: 0,
+  flow: 0,
+  target: 0,
+  velocity: 0,
+  energy: 0,
+  impulse: 0,
+  surge: 2,
+  surgeAmp: 0,
+  px: 0.5,
+  py: 0.3,
+  fx: 0.5,
+  fy: 0.3,
+  wakeX: 0,
+  wakeY: 0,
+  pointerX: 0.5,
+  pointerY: 0.3,
+});
 
-/** How far the field follows the content: a quarter, as a far layer would */
-const PARALLAX = 0.25;
-/** A single scroll event counts for at most this many screens, so a leap (the rail's jump) swells the field but never flings it */
+/** How far the field follows the content: about a third, as a far layer would */
+export const PARALLAX = 0.35;
+/** A single scroll event counts for at most this many screens, so a leap (the rail's jump, Back to top) stirs the field but never flings it */
 export const MOST_STEP = 1.5;
+/** How much faster the fluid turns when fully stirred */
+const CHURN = 2.4;
 
 /** Takes in a scroll of `dy` CSS pixels on a screen `height` tall. */
 export const takeScroll = (m: Motion, dy: number, height: number): void => {
@@ -106,48 +108,76 @@ export const takeScroll = (m: Motion, dy: number, height: number): void => {
   m.target += step * PARALLAX;
 };
 
-/** A nudge from an action (a view switch, the rail taken), 0 to 1 */
+/** A nudge from an action (a view switch, the rail taken), 0 to 1: the field stirs and a soft wave runs down it */
 export const pulse = (m: Motion, strength: number): void => {
   m.impulse = Math.min(1, m.impulse + strength);
+  m.surge = -0.3;
+  m.surgeAmp = Math.min(1, m.surgeAmp * 0.5 + strength * 1.6);
 };
 
 /**
  * Moves the field on by `dt` seconds. The flow follows the content on a
- * critically damped spring (no overshoot: it glides in and settles); energy
- * rises with the flow's speed and with pulses and eases back over about two
- * seconds. Never twitchy: every input reaches the field through a spring.
+ * critically damped spring (it glides in and settles, never overshoots);
+ * energy rises with the flow's speed and with pulses and coasts back over
+ * about three seconds, and while it is up the fluid turns faster.
  */
 export const step = (m: Motion, dt: number): void => {
   const t = Math.min(dt, 0.1);
-  m.time += t;
-  // Critically damped spring, ω = 5/s: a fling settles in about a second
-  const omega = 5;
+  // Critically damped spring, ω = 4/s: a fling coasts in over about a second and a half
+  const omega = 4;
   const accel = omega * omega * (m.target - m.flow) - 2 * omega * m.velocity;
   m.velocity += accel * t;
   m.flow += m.velocity * t;
-  // Energy: speed (a screen a second of flow is full swell), plus what pulses put in
-  const fromSpeed = Math.min(1, Math.abs(m.velocity) * 2.5);
-  const arriving = m.impulse * Math.min(1, t * 6);
+  // Energy: speed (0.6 of a screen a second of flow is fully stirred), plus what pulses put in
+  const fromSpeed = Math.min(1, Math.abs(m.velocity) * 1.7);
+  const arriving = m.impulse * Math.min(1, t * 5);
   m.impulse -= arriving;
   m.energy = Math.min(1, m.energy + arriving);
-  // Rises fast toward the flow's speed, eases back slowly (about two seconds) when it drops
-  m.energy += (fromSpeed - m.energy) * Math.min(1, t * (fromSpeed > m.energy ? 6 : 0.8));
-  // The pointer is felt, not followed: about 3s to catch up
-  const drift = Math.min(1, t * 0.35);
-  m.px += (m.pointerX - m.px) * drift;
-  m.py += (m.pointerY - m.py) * drift;
+  // Rises quickly toward the flow's speed, coasts back slowly when it drops
+  m.energy += (fromSpeed - m.energy) * Math.min(1, t * (fromSpeed > m.energy ? 5 : 0.65));
+  m.time += t * (1 + CHURN * m.energy);
+  // The wave runs down the page in about a second and a half and fades as it goes
+  m.surge += t * 0.9;
+  m.surgeAmp *= Math.exp(-t * 1.1);
+  // The light leans toward the pointer over a few seconds; a closer follower leaves a wake
+  const lean = Math.min(1, t * 0.35);
+  m.px += (m.pointerX - m.px) * lean;
+  m.py += (m.pointerY - m.py) * lean;
+  const follow = Math.min(1, t * 4);
+  const vx = ((m.pointerX - m.fx) * follow) / Math.max(t, 1e-4);
+  const vy = ((m.pointerY - m.fy) * follow) / Math.max(t, 1e-4);
+  m.fx += (m.pointerX - m.fx) * follow;
+  m.fy += (m.pointerY - m.fy) * follow;
+  const smooth = Math.min(1, t * 6);
+  m.wakeX += (Math.max(-1.5, Math.min(1.5, vx)) - m.wakeX) * smooth;
+  m.wakeY += (Math.max(-1.5, Math.min(1.5, vy)) - m.wakeY) * smooth;
 };
 
-/** True when nothing but the slow drift is moving */
-export const settled = (m: Motion): boolean => m.energy < 0.01 && Math.abs(m.velocity) < 0.0005 && Math.abs(m.target - m.flow) < 0.0005 && m.impulse < 0.001;
+/** True when nothing but the fluid's own slow drift is moving */
+export const settled = (m: Motion): boolean =>
+  m.energy < 0.01 && Math.abs(m.velocity) < 0.0005 && Math.abs(m.target - m.flow) < 0.0005 && m.impulse < 0.001 && m.surgeAmp < 0.01 && Math.abs(m.wakeX) + Math.abs(m.wakeY) < 0.01;
 
 /* ---------- The field ---------- */
 
 /**
+ * The domain warp: four layers of smooth sine currents, each bending one
+ * axis by the other, so the light swirls, stretches and folds like ink in
+ * water. Down the page each layer turns a whole number of times a screen
+ * (`k`), so the whole field repeats every screen with no seam and can flow
+ * with the content for ever. [amount across, k down, speed, phase; amount down, frequency across, speed, phase]
+ */
+export const WARPS: readonly (readonly [number, number, number, number, number, number, number, number])[] = [
+  [0.16, 1, 0.32, 0.0, 0.1, 2.3, 0.27, 1.7],
+  [0.09, 2, -0.43, 2.4, 0.07, 3.7, 0.38, 4.1],
+  [0.05, 3, 0.57, 5.1, 0.045, 5.9, -0.52, 0.6],
+  [0.03, 4, -0.74, 1.3, 0.025, 8.3, 0.69, 3.3],
+];
+
+/**
  * A pool of light: which ink, how strong, where its middle wanders (x as a
  * share of the width, y of the height, each on its own slow sine) and how
- * far it reaches (a share of the height). Down the page the field repeats
- * every screen, smoothly, so it can flow with the content for ever.
+ * far it reaches (a share of the height). Down the page each repeats every
+ * screen, smoothly.
  */
 interface Pool {
   ink: 0 | 1;
@@ -159,159 +189,163 @@ interface Pool {
   r: number;
 }
 
-/* Blue off the top right (where the page's keys are), low right, and a slow body crossing the page; the second ink low left and along the top */
+/* Blue off the top right (where the page's keys are), low right, and a body crossing the page; the second ink low left and along the top */
 export const POOLS: readonly Pool[] = [
-  { ink: 0, a: 1, x: 0.94, y: 0.0, wander: [0.05, 0.05, 0.07, 0.05, 0], r: 0.5 },
-  { ink: 0, a: 0.75, x: 0.78, y: 0.92, wander: [0.08, 0.05, 0.06, 0.08, 1.3], r: 0.42 },
-  { ink: 0, a: 0.6, x: 0.32, y: 0.42, wander: [0.2, 0.18, 0.04, 0.033, 2.1], r: 0.34 },
-  { ink: 1, a: 0.95, x: 0.06, y: 0.86, wander: [0.06, 0.07, 0.05, 0.045, 0.7], r: 0.5 },
-  { ink: 1, a: 0.6, x: 0.48, y: 0.06, wander: [0.16, 0.05, 0.03, 0.06, 3.4], r: 0.3 },
+  { ink: 0, a: 1, x: 0.9, y: 0.04, wander: [0.07, 0.06, 0.15, 0.12, 0], r: 0.44 },
+  { ink: 0, a: 0.8, x: 0.72, y: 0.84, wander: [0.1, 0.07, 0.12, 0.16, 1.3], r: 0.36 },
+  { ink: 0, a: 0.7, x: 0.3, y: 0.42, wander: [0.2, 0.16, 0.1, 0.08, 2.1], r: 0.28 },
+  { ink: 1, a: 1, x: 0.08, y: 0.8, wander: [0.08, 0.08, 0.11, 0.1, 0.7], r: 0.44 },
+  { ink: 1, a: 0.75, x: 0.52, y: 0.08, wander: [0.16, 0.06, 0.08, 0.13, 3.4], r: 0.3 },
 ];
-/**
- * How the pools become ink: scale, minus a floor (so the paper between pools
- * is bare), capped below full so even the strongest light keeps its weave
- * and never prints a flat fill. With energy the light lifts.
- */
-export const SHAPE = { blueScale: 0.6, blueFloor: 0.12, secondScale: 0.56, secondFloor: 0.14, cap: 0.88, lift: 0.2, liftFrom: 0.2 };
 
-/** How far the pointer leans the first pool, as a share of the screen */
-const LEAN = 0.07;
+/**
+ * How the pools become ink: a smooth ramp from `lo` (bare paper below it) to
+ * `hi` (full strength), so the light fades out softly and saturates softly,
+ * never with an edge. The second ink gives way where the blue is strong, so
+ * the two meet as two colours and never muddy. Stirring lifts the light.
+ */
+export const SHAPE = { blueLo: 0.22, blueHi: 1.05, secondLo: 0.18, secondHi: 1.05, giveWay: 1, lift: 0.22, liftFrom: 0.22 };
+
+/** How far the scroll's speed drags the middle of the page ahead of its edges (screens, per screen a second) */
+export const SHEAR = 0.14;
+/** How far the pointer leans the first pool, as a share of the screen; and how far its wake drags the fluid near it, and how near */
+const LEAN = 0.06;
+export const WAKE = 0.06;
+const WAKE_R = 0.2;
 
 const TAU = Math.PI * 2;
-const fract = (v: number) => v - Math.floor(v);
-const hash = (x: number, y: number) => {
-  // Dave Hoskins' hash12 with no sine, so a GPU and this agree closely
-  let a = fract(x * 0.1031);
-  let b = fract(y * 0.1031);
-  let c = fract(x * 0.1031);
-  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
-  a += d;
-  b += d;
-  c += d;
-  return fract((a + b) * c);
+const smoothstep = (lo: number, hi: number, v: number) => {
+  const x = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+  return x * x * (3 - 2 * x);
 };
-const noise = (x: number, y: number) => {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = x - ix;
-  const fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx);
-  const uy = fy * fy * (3 - 2 * fy);
-  const a = hash(ix, iy);
-  const b = hash(ix + 1, iy);
-  const c = hash(ix, iy + 1);
-  const d = hash(ix + 1, iy + 1);
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-};
-const fbm = (x: number, y: number) => 0.5 * noise(x, y) + 0.3 * noise(x * 2.03 + 1.7, y * 2.03 + 9.2) + 0.2 * noise(x * 4.01 + 5.3, y * 4.01 + 2.8);
 
 /** The two inks' strength, 0 to 1, at (u, v): shares of the screen, v down, for a screen `aspect` wide to 1 tall. Mirrors FRAGMENT. */
 export const fieldAt = (u: number, v: number, aspect: number, m: Motion): [number, number] => {
   const t = m.time;
   const e = m.energy;
-  // The page, carried by the flow and stretched along it as it speeds up
-  const x = u * aspect;
-  const y = (v - 0.5) / (1 + e * 0.8) + 0.5 + m.flow;
-  // Read through two slowly turning noise fields: the liquid edge. Harder with energy
-  const warp = 0.3 + e * 0.4;
-  const wx = x + warp * (2 * fbm(x * 1.3 + t * 0.045, y * 1.3 - t * 0.03) - 1);
-  const wy = y + warp * (2 * fbm(x * 1.3 + 5.2 - t * 0.035, y * 1.3 + 1.3 + t * 0.04) - 1);
+  let x = u * aspect;
+  let y = v;
+  // The pointer's wake: the fluid near it is dragged along with it
+  const dx = x - m.fx * aspect;
+  const dy = y - m.fy;
+  const near = Math.exp(-(dx * dx + dy * dy) / (WAKE_R * WAKE_R));
+  x -= m.wakeX * aspect * WAKE * near;
+  y -= m.wakeY * WAKE * near;
+  // An action's wave running down the page
+  const front = y - m.surge;
+  y -= m.surgeAmp * 0.07 * Math.exp(-(front * front) / 0.02);
+  // Scrolling: stretched along the scroll as it speeds up, the middle dragged ahead of the edges, carried by the flow
+  const vel = Math.max(-1.2, Math.min(1.2, m.velocity));
+  y = (y - 0.5) / (1 + e * 0.6) + 0.5;
+  y += SHEAR * vel * Math.sin(Math.PI * Math.max(0, Math.min(1, u)));
+  y += m.flow - Math.floor(m.flow);
+  // The currents, harder when stirred
+  const amp = 1 + e * 0.7;
+  for (const [ax, k, sx, px, ay, c, sy, py] of WARPS) {
+    x += amp * ax * Math.sin(TAU * k * y + sx * t + px);
+    y += amp * ay * Math.sin(c * x + sy * t + py);
+  }
   const inks = [0, 0];
   POOLS.forEach((pool, i) => {
-    const [ax, ay, fx, fy, ph] = pool.wander;
+    const [wx, wy, fx, fy, ph] = pool.wander;
     const lean = i === 0 ? LEAN : 0;
-    const cx = (pool.x + ax * Math.sin(t * fx + ph) + lean * (m.px - 0.5)) * aspect;
-    const cy = pool.y + ay * Math.cos(t * fy + ph) + lean * (m.py - 0.3);
+    const cx = (pool.x + wx * Math.sin(t * fx + ph) + lean * (m.px - 0.5)) * aspect;
+    const cy = pool.y + wy * Math.cos(t * fy + ph) + lean * (m.py - 0.3);
     // Gaussian across; its periodic twin (von Mises) down, so the field repeats every screen with no seam
-    const k = 1 / (2 * Math.PI * Math.PI * pool.r * pool.r);
-    inks[pool.ink] += pool.a * Math.exp(-((wx - cx) ** 2) / (pool.r * pool.r)) * Math.exp(k * (Math.cos(TAU * (wy - cy)) - 1));
+    const kk = 1 / (2 * Math.PI * Math.PI * pool.r * pool.r);
+    inks[pool.ink] += pool.a * Math.exp(-((x - cx) ** 2) / (pool.r * pool.r)) * Math.exp(kk * (Math.cos(TAU * (y - cy)) - 1));
   });
-  // The swell: with energy the light rises everywhere, most on the side the content comes in from
+  // Stirring lifts the light everywhere, most on the side the content comes in from
   const from = m.velocity >= 0 ? v : 1 - v;
   const lift = e * (SHAPE.lift + SHAPE.liftFrom * from);
-  const shape = (raw: number) => Math.min(SHAPE.cap, Math.max(0, raw));
-  return [shape(inks[0] * SHAPE.blueScale + lift - SHAPE.blueFloor), shape(inks[1] * SHAPE.secondScale + lift * 0.6 - SHAPE.secondFloor)];
+  const blue = smoothstep(SHAPE.blueLo, SHAPE.blueHi, inks[0] + lift);
+  const second = smoothstep(SHAPE.secondLo, SHAPE.secondHi, inks[1] + lift * 0.6) * (1 - SHAPE.giveWay * blue);
+  return [blue, second];
+};
+
+/**
+ * The colour over the paper for two inks' strengths: premultiplied red,
+ * green, blue and opacity, 0 to 1. The second ink lies under the blue.
+ * Mirrors the end of FRAGMENT.
+ */
+export const mixInks = (blue: number, second: number, p: Palette): [number, number, number, number] => {
+  const ink = (one: Ink, s: number) => one.from.map((c, i) => (c + (one.to[i] - c) * s) / 255);
+  const ab = blue * p.blue.alpha;
+  const as = second * p.second.alpha * (1 - ab);
+  const kb = ink(p.blue, blue);
+  const ks = ink(p.second, second);
+  return [kb[0] * ab + ks[0] * as, kb[1] * ab + ks[1] * as, kb[2] * ab + ks[2] * as, ab + as];
+};
+
+/** The colour at (u, v), as FRAGMENT gives it (without its sub-LSB noise): for the still frame drawn without WebGL. */
+export const colorAt = (u: number, v: number, aspect: number, m: Motion, p: Palette): [number, number, number, number] => {
+  const [blue, second] = fieldAt(u, v, aspect, m);
+  return mixInks(blue, second, p);
 };
 
 /* ---------- The shader ---------- */
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
-/** WebGL 1 fragment shader: the field above, dithered. Uniforms: resolution (cells), aspect, time, flow, energy, velocity sign, pointer, the palette. */
+/** WebGL 1 fragment shader: the field above, smooth. Uniforms: resolution, aspect, the motion, the palette. */
 export const FRAGMENT = `precision highp float;
 uniform vec2 uRes;
-uniform float uAspect, uTime, uFlow, uEnergy, uDir;
-uniform vec2 uPointer;
-uniform vec3 uBlue, uSecond;
-uniform vec2 uAlpha, uGain;
+uniform float uAspect, uTime, uFlow, uEnergy, uVel;
+uniform vec2 uPointer, uSurge;
+uniform vec4 uWake;
+uniform vec3 uBlueA, uBlueB, uSecondA, uSecondB;
+uniform vec2 uAlpha;
 
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f);
-  float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0));
-  return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
-}
-float fbm(vec2 p) {
-  return 0.5 * noise(p) + 0.3 * noise(p * 2.03 + vec2(1.7, 9.2)) + 0.2 * noise(p * 4.01 + vec2(5.3, 2.8));
-}
-float bayer2(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
-float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
-float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
 
 void main() {
-  vec2 cell = floor(gl_FragCoord.xy);
-  float u = (cell.x + 0.5) / uRes.x;
-  float v = 1.0 - (cell.y + 0.5) / uRes.y;
+  float u = gl_FragCoord.x / uRes.x;
+  float v = 1.0 - gl_FragCoord.y / uRes.y;
   float t = uTime, e = uEnergy;
   float x = u * uAspect;
-  float y = (v - 0.5) / (1.0 + e * 0.8) + 0.5 + uFlow;
-  float warp = 0.3 + e * 0.4;
-  float wx = x + warp * (2.0 * fbm(vec2(x * 1.3 + t * 0.045, y * 1.3 - t * 0.03)) - 1.0);
-  float wy = y + warp * (2.0 * fbm(vec2(x * 1.3 + 5.2 - t * 0.035, y * 1.3 + 1.3 + t * 0.04)) - 1.0);
+  float y = v;
+  float dx = x - uWake.x * uAspect, dy = y - uWake.y;
+  float near = exp(-(dx * dx + dy * dy) / ${f(WAKE_R * WAKE_R)});
+  x -= uWake.z * uAspect * ${f(WAKE)} * near;
+  y -= uWake.w * ${f(WAKE)} * near;
+  float front = y - uSurge.x;
+  y -= uSurge.y * 0.07 * exp(-(front * front) / 0.02);
+  y = (y - 0.5) / (1.0 + e * 0.6) + 0.5;
+  y += ${f(SHEAR)} * uVel * sin(${f(Math.PI)} * clamp(u, 0.0, 1.0));
+  y += uFlow;
+  float amp = 1.0 + e * 0.7;
+${WARPS.map(([ax, k, sx, px, ay, c, sy, py]) => `  x += amp * ${f(ax)} * sin(${f(TAU * k)} * y + ${f(sx)} * t + ${f(px)});
+  y += amp * ${f(ay)} * sin(${f(c)} * x + ${f(sy)} * t + ${f(py)});`).join('\n')}
   vec2 inks = vec2(0.0);
 ${POOLS.map((pool, i) => {
-  const [ax, ay, fx, fy, ph] = pool.wander;
+  const [wx, wy, fx, fy, ph] = pool.wander;
   const lean = i === 0 ? LEAN : 0;
-  const k = 1 / (2 * Math.PI * Math.PI * pool.r * pool.r);
+  const kk = 1 / (2 * Math.PI * Math.PI * pool.r * pool.r);
   return `  {
-    float cx = (${f(pool.x)} + ${f(ax)} * sin(t * ${f(fx)} + ${f(ph)}) + ${f(lean)} * (uPointer.x - 0.5)) * uAspect;
-    float cy = ${f(pool.y)} + ${f(ay)} * cos(t * ${f(fy)} + ${f(ph)}) + ${f(lean)} * (uPointer.y - 0.3);
-    inks[${pool.ink}] += ${f(pool.a)} * exp(-(wx - cx) * (wx - cx) / ${f(pool.r * pool.r)}) * exp(${f(k)} * (cos(${f(TAU)} * (wy - cy)) - 1.0));
+    float cx = (${f(pool.x)} + ${f(wx)} * sin(t * ${f(fx)} + ${f(ph)}) + ${f(lean)} * (uPointer.x - 0.5)) * uAspect;
+    float cy = ${f(pool.y)} + ${f(wy)} * cos(t * ${f(fy)} + ${f(ph)}) + ${f(lean)} * (uPointer.y - 0.3);
+    inks[${pool.ink}] += ${f(pool.a)} * exp(-(x - cx) * (x - cx) / ${f(pool.r * pool.r)}) * exp(${f(kk)} * (cos(${f(TAU)} * (y - cy)) - 1.0));
   }`;
 }).join('\n')}
-  float from = uDir >= 0.0 ? v : 1.0 - v;
+  float from = uVel >= 0.0 ? v : 1.0 - v;
   float lift = e * (${f(SHAPE.lift)} + ${f(SHAPE.liftFrom)} * from);
-  float blue = clamp(inks[0] * ${f(SHAPE.blueScale)} + lift - ${f(SHAPE.blueFloor)}, 0.0, ${f(SHAPE.cap)}) * uGain.x;
-  float second = clamp(inks[1] * ${f(SHAPE.secondScale)} + lift * 0.6 - ${f(SHAPE.secondFloor)}, 0.0, ${f(SHAPE.cap)}) * uGain.y;
-  float th = bayer8(cell);
-  float b = clamp(floor(blue * ${f(TONES)} + th), 0.0, ${f(TONES)});
-  float s = clamp(floor(second * ${f(TONES)} + 1.0 - th), 0.0, ${f(TONES)});
-  float a = b > 0.0 ? b / ${f(TONES)} * uAlpha.x : s / ${f(TONES)} * uAlpha.y;
-  vec3 ink = b > 0.0 ? uBlue : uSecond;
-  gl_FragColor = vec4(ink * a, a);
+  float blue = smoothstep(${f(SHAPE.blueLo)}, ${f(SHAPE.blueHi)}, inks[0] + lift);
+  float second = smoothstep(${f(SHAPE.secondLo)}, ${f(SHAPE.secondHi)}, inks[1] + lift * 0.6) * (1.0 - ${f(SHAPE.giveWay)} * blue);
+  float ab = blue * uAlpha.x;
+  float as = second * uAlpha.y * (1.0 - ab);
+  vec3 color = mix(uBlueA, uBlueB, blue) * ab + mix(uSecondA, uSecondB, second) * as;
+  float a = ab + as;
+  // Triangular noise of ±1/255, below what a screen shows, so the 8-bit output never bands
+  float n = (hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + vec2(19.19, 7.73)) - 1.0) / 255.0;
+  float an = a < 0.002 ? a : clamp(a + n, 0.0, 1.0);
+  gl_FragColor = vec4(color * (an / max(a, 1e-5)), an);
 }
 `;
 
 export const VERTEX = `attribute vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
 `;
-
-/**
- * One cell's colour and opacity (premultiplied, 0–255), as FRAGMENT gives
- * it: for the still frame drawn without WebGL. `x`, `y` count cells from the
- * top left; the screen is `width` × `height` cells.
- */
-export const cellAt = (x: number, y: number, width: number, height: number, m: Motion, palette: Palette): [number, number, number, number] => {
-  const [rawBlue, rawSecond] = fieldAt((x + 0.5) / width, (y + 0.5) / height, width / height, m);
-  // WebGL counts rows from the bottom; the screen is anchored to it there too
-  const th = bayer8(x, height - 1 - y);
-  const b = tone(rawBlue * palette.blueGain, th);
-  const s = tone(rawSecond * palette.secondGain, 1 - th);
-  const ink = b > 0 ? palette.blue : palette.second;
-  const a = b > 0 ? (b / TONES) * ink.alpha : (s / TONES) * ink.alpha;
-  return [ink.rgb[0] * a, ink.rgb[1] * a, ink.rgb[2] * a, a * 255];
-};

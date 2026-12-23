@@ -1,14 +1,14 @@
 /*
- * HyperGarden: the canvas' fluid, dithered light (src/components/ui/Breath.tsx,
+ * HyperGarden: the canvas' fluid light (src/components/ui/Breath.tsx,
  * fluidCanvas.ts, src/utils/fluid.ts, design/hypergarden/README.md → Canvas).
- * One canvas, one pixel per dither cell (about 2 CSS pixels), scaled up with
- * `image-rendering: pixelated` so every cell has an exact edge. It drifts,
- * and scrolling carries and swells it; the motion lives in the shader, so
- * this file only places it.
+ * One canvas at half the screen's resolution, stretched over the window and
+ * scaled up smoothly by the browser: the light is soft, so it loses nothing.
+ * It flows on its own, and scrolling, the pointer and actions stir it; the
+ * motion lives in the shader, so this file only places it.
  *
- * Contrast is held at the worst cell, not the average: every ink that sits on
- * bare canvas keeps 4.5:1 against a fully inked one (fluid.test.ts). The few
- * labels that used the third ink on bare canvas use the second (below).
+ * Contrast is held at the light's strongest, not its average: every ink that
+ * sits on bare canvas keeps 4.5:1 there (fluid.test.ts). The few labels that
+ * used the third ink on bare canvas use the second (below).
  */
 html:root[data-hg] {
   & .mc-shell {
@@ -30,7 +30,9 @@ html:root[data-hg] {
       position: absolute;
       top: 0;
       left: 0;
-      image-rendering: pixelated;
+      width: 100%;
+      height: 100%;
+      image-rendering: auto;
     }
   }
 
