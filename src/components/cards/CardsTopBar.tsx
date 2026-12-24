@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckSquare, History, Keyboard, LogOut, Settings } from 'lucide-react';
+import { BookOpen, CheckSquare, History, Keyboard, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import { EVERYTHING_PATH, INBOX_PATH, SHOW_INBOX, SHOW_PARAM, TASKS_PATH, TIMELINE_PATH, parseShow, searchWithPane, type Pane } from '../../constants/modules';
 import { BRAND_NAME } from '../../constants/brand';
 import { useInboxSummary } from '../../hooks/useJournal';
@@ -11,6 +11,8 @@ import Wordmark from '../ui/Wordmark';
 import AccountAvatar from '../AccountAvatar';
 import Menu from './Menu';
 import PinnedButton from './PinnedButton';
+import { useDarkMode } from '../../hooks/useDarkMode';
+import { themeSwitchLabel } from '../../utils/theme';
 import { scrollPageHome } from './stickyScroll';
 import SettingsSheet from './SettingsSheet';
 import ShortcutsSheet from './ShortcutsSheet';
@@ -47,8 +49,8 @@ const InboxButton = () => {
  * The top bar: the HyperGarden wordmark, the one layout's switch
  * (Everything · To-Read), the Pinned button (it opens the launcher of pinned
  * sites; PinnedButton), the Inbox with its count (hidden for now:
- * SHOW_INBOX), and the account button (Timeline, Tasks, Settings, Keys, Sign
- * out).
+ * SHOW_INBOX), the light/dark key (ThemeButton), and the account button
+ * (Timeline, Tasks, Settings, Keys, Sign out).
  *
  * There is one page, Everything (design/hypergarden/README.md → One layout).
  * Everything is a link home; To-Read is a toggle that turns its canvas into
@@ -57,6 +59,21 @@ const InboxButton = () => {
  * Decks filter shows a deck as context on the grid, and the Deck Builder
  * opens a deck's details. On phones the two become the tab row, + beside it.
  */
+/**
+ * Light or dark, one press from anywhere: a quiet square key beside Pinned.
+ * It shows where pressing goes (a moon in light, a sun in dark) and shares
+ * Settings → Dark mode's state (hooks/useDarkMode, utils/theme.ts).
+ */
+const ThemeButton = () => {
+  const { isDark, toggleDarkMode } = useDarkMode();
+  const label = themeSwitchLabel(isDark);
+  return (
+    <button type="button" className="mc-rb mc-theme-btn" aria-label={label} title={label} onClick={toggleDarkMode}>
+      {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+    </button>
+  );
+};
+
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
   const [params] = useSearchParams();
@@ -131,6 +148,7 @@ const CardsTopBar = () => {
       <div className="mc-top-right">
         <PinnedButton />
         {SHOW_INBOX && <InboxButton />}
+        <ThemeButton />
         <Menu
           label="Account"
           entries={[

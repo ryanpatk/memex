@@ -8,6 +8,10 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-23 · Light or dark from the top bar
+
+*Decided* (the owner: “please put a light/dark mode toggle button directly in the header”; `feat/dithered-gradient`, not merged). A square, icon-only key between Pinned and the account button: a moon in light, a sun in dark, named for what pressing it does (“Switch to dark mode”, “Switch to light mode”), the avatar's size and Pinned's paper, hairline, corner and focus ring. The nav stays Everything · To-Read. *Default:* Settings → Dark mode stays, as the place people already look; the two used to keep their own copies of the state, so `useDarkMode` now reads one store (`utils/theme.ts`, the `data-theme` attribute on `<html>` as the truth, localStorage `darkMode` as the memory, which index.html reads before the first frame), and another tab follows a change. One quirk goes with it: opening Settings with nothing saved no longer switches a dark-system device to dark; the page stays as it loaded (light), as it always loaded.
+
 ## 2026-12-23 · The fluid light moves slower
 
 *Default* (the owner asked: “can we slow it down a little bit”; `feat/dithered-gradient`, not merged). The currents and the pools' wander run at about 0.62× their old speed, so at rest the light drifts about a thirtieth of a screen a second instead of a twentieth. Scrolling still stirs it, but the currents turn at most 2.3 times their resting pace instead of 3.4 (`CHURN` 2.4 → 1.3), and the settle is unhurried: the spring is ω = 3.5/s instead of 4 (a fling coasts in over about 1.7 s), and the stir coasts back over about four seconds instead of three. Colours, contrast and layout are unchanged. *Why:* calmer and more meditative, still clearly alive. Every number is in `src/utils/fluid.ts` (`WARPS`, `POOLS`, `CHURN`, `step`).

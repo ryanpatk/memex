@@ -82,7 +82,7 @@ Speed **and** grace, in two beats:
 
 ## One layout
 
-One page, Everything, on a desktop and a phone. The top bar is **Everything · To-Read**: Everything is a link home (it also clears what's shown); To-Read is a toggle (`aria-pressed`) that turns the canvas into the reading list, in the URL as `?show=read`.
+One page, Everything, on a desktop and a phone. The top bar is **Everything · To-Read**: Everything is a link home (it also clears what's shown); To-Read is a toggle (`aria-pressed`) that turns the canvas into the reading list, in the URL as `?show=read`. On the right: **Pinned**, the **light/dark key** and the account button. The key is a square the size of the avatar, the same paper and hairline as Pinned, its glyph in the second ink (ink under the pointer): a moon in light (“Switch to dark mode”), a sun in dark (“Switch to light mode”). It and Settings → Dark mode are one switch, so they never disagree; the theme, the fluid light, the favicon and the browser's bar colour change on the same frame. On a phone it is 36px drawn, 44px to press, like Pinned and the avatar.
 
 - **Everything / Timeline**: the canvas, with the search bar and its inline +.
 - **Decks have no tab.** A deck is seen as context right on the grid: the **In a deck** filter (a chip, `?deck=` / `?in=deck`). The **Deck Builder** opens on the right on a desktop (a tray on a phone); its **Details** (Open details on a phone) opens the deck's page, `/decks/:id`, and remembers the Everything it came from. The filter (now **Decks**, with No deck) stays while the builder is open, to build a deck from an old one, and a drag then goes to the builder: no drop tray opens (2026-12-19; the either/or rule is gone).
@@ -106,6 +106,7 @@ Editorial calm: one column of paper, 68 characters wide. A quiet bar: ← back (
 - The HG monogram for icons (no pictorial mark).
 - No Decks tab: the In a deck filter and the Deck Builder's Details are the way to decks.
 - To-Read as a toggle in the top bar, not a tab; Everything clears it.
+- The light/dark key in the top bar (icon only, between Pinned and the account button); Settings → Dark mode stays as a second way to the same switch (the owner, 2026-12-23: “put a light/dark mode toggle button directly in the header”).
 - To-Read's order: oldest addition first, a queue (#1 is what you added first); read links kept below, newest read first, until taken off.
 - Dark mode's purple: the fill `#8a2bd6`, words and lines `#c88aff`, the tint `#2e1846`, a visited link `#bf9fd9` (`tokens.css` dark block, mirrored in `tokens.ts`); the tokens keep their `--sc-blue-*` names; deck colours people chose stay as they are; the dark neutrals keep their faint cool cast.
 - The fluid light: its colours and strengths (`LIGHT_PALETTE`, `DARK_PALETTE`), the pools and how they wander (`POOLS`), the currents and how fast they turn (`WARPS`), how much of the page it covers (`SHAPE`), the canvas resolution (`canvasScale`), all in `src/utils/fluid.ts`; white and blue only in light, purple and plum in dark. No dither: removed at the owner's request (2026-12-23).
