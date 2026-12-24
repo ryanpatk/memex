@@ -75,12 +75,11 @@ interface LinkMemoryCardProps {
   withPicture?: boolean;
   selected?: boolean;
   selectionMode?: boolean;
-  pinned?: boolean;
   /** In the Timeline a card reads like a message: more of the words, with a “more” control. */
   variant?: 'grid' | 'timeline';
   /** Building-deck mode: whether this link is already in the active deck, and one-click toggle. */
-  inBuilderDeck?: boolean;
-  onToggleBuilderDeck?: (link: LinkWithTag) => void;
+  /** The stage key (+, a check once staged): puts the card in the Staging Tray or takes it out. `selected` is whether it's staged. */
+  onToggleStage?: (link: LinkWithTag) => void;
   /** Quick “Add to deck…” from the card menu. */
   onAddToDeck?: (link: LinkWithTag, anchor: HTMLElement | null) => void;
   /** Called after “Open in background” from the card menu (shows the one-time tip). */
@@ -119,10 +118,8 @@ const LinkMemoryCardBase = ({
   withPicture = true,
   selected = false,
   selectionMode = false,
-  pinned = false,
   variant = 'grid',
-  inBuilderDeck = false,
-  onToggleBuilderDeck,
+  onToggleStage,
   onAddToDeck,
   onBackgroundOpen,
   onCopyLink,
@@ -205,19 +202,20 @@ const LinkMemoryCardBase = ({
   const unsaved = isUnsaved(link.save_state) ? <SaveState table="links" id={link.id} state={link.save_state} onRemove={onRemove && (() => onRemove(link))} /> : undefined;
   const hover = (
     <>
-      {onToggleBuilderDeck && (
+      {onToggleStage && !selectionMode && (
         <button
           type="button"
-          className={`mc-rb is-small mc-card-build-btn${inBuilderDeck ? ' is-in' : ''}`}
-          aria-pressed={inBuilderDeck}
-          aria-label={inBuilderDeck ? `Remove ${title} from active deck` : `Add ${title} to active deck`}
-          title={inBuilderDeck ? 'In active deck (click to remove)' : 'Add to active deck'}
+          className={`mc-rb is-small mc-card-stage-btn${selected ? ' is-in' : ''}`}
+          aria-pressed={selected}
+          aria-label={selected ? `Unstage ${title}` : `Stage ${title}`}
+          aria-keyshortcuts="X"
+          title={selected ? 'Staged (X to unstage)' : 'Stage (X)'}
           onClick={(event) => {
             event.stopPropagation();
-            onToggleBuilderDeck(link);
+            onToggleStage(link);
           }}
         >
-          {inBuilderDeck ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+          {selected ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
         </button>
       )}
       {safeHref && (
@@ -296,7 +294,6 @@ const LinkMemoryCardBase = ({
     selected,
     selectionMode,
     isNew,
-    pinned,
     agent: agentOf(link),
     ariaLabel: selectionMode ? `Select ${title}` : `Open card: ${title}`,
     actions: hover,

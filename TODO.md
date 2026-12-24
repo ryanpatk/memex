@@ -1,6 +1,19 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-20 (three timestamps on a link) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+Working checklist to keep memex moving. Updated 2026-12-23 (the staging tray; Pinned and To-Read are decks) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+
+## 🛒 Staging tray; Pinned and To-Read become decks (built 2026-12-23 on `feat/staging-tray-decks`, not merged or deployed; its migration is in production)
+
+`docs/staging-tray.md`, `docs/DECISIONS.md` → “One staging tray; Pinned and To-Read are decks”.
+
+- [x] **Migration `20261223120000_pins_and_to_read_to_decks.sql` applied to production on 2026-12-23 (03:10 UTC on the 24th).** Additive: a Pinned deck holding the 8 pinned links in pin order; no To-Read deck (0 links were on the list). `is_super_favorite`, `pin_position`, `to_read_at`, `read_at` untouched; no link row changed. Backed up before and after (`~/memex-backups/2026-12-24T030847Z`, `…T031216Z`, both `SHA256SUMS` OK); pgTAP `supabase/tests/pins_to_decks.test.sql` 16/16.
+- [x] The top bar is the wordmark, Go to (⌘K), the light/dark key and the account: no Everything · To-Read pair, no Pinned button. `/to-read`, `/read` and `?show=read` land on Everything.
+- [x] No pin or To-Read control on a card, the open card, ⌘K or the keys; the columns, `usePins`, `data/toRead.ts` and the space pins stay for the vault and the MCP.
+- [x] One staging tray (`src/components/staging/`) replaces the selection bar, the Deck Builder and the drop tray: stage by X, ⌘/Ctrl-click, Shift-click, ⌘A, the card's + key, the open card's Stage, or a drag to the right edge; save as a new deck (name, colour, Enter), add to an existing deck, `?build=` names a deck to add to, Open N, Copy, Delete… with a confirm. Lasts the tab's session. A pill when collapsed; a bottom sheet on a phone.
+- [x] `npm run deploy`'s fixture check works from a folder with a space in its name (`fileURLToPath`, not `URL.pathname`).
+- [x] Retired with the UI they checked: `scripts/check-pins.mjs`, `scripts/check-deck-building.mjs`. `check-everything`, `check-decks`, `check-instant`, `check-open-all`, `check-spaces`, `check-popovers`, `check-shift` follow the tray.
+- [ ] **The owner:** try the tray on `localhost:5173` (desktop and phone), then merge and deploy the web app. The Pinned deck is already in production; until the deploy, the live app still shows the Pinned button too.
+- [ ] **The owner:** decide whether the pin and To-Read columns are ever dropped (not before an export check; never without a backup and your OK).
 
 ## Grid stability and the loading columns (built 2026-12-20 on `feat/masonry-stability`, not merged or deployed)
 
@@ -56,9 +69,9 @@ What it is, the numbers and every default: `docs/scale-20k.md`, `docs/DECISIONS.
 
 - [x] A timeline down the right edge of Everything's grid, a deck's page and To-Read once the list is over three screens: years, months, weeks or days by the span, each tick where that period's cards start, labels that never touch. Quiet at rest (hairline ticks, a blue notch); hovered, scrolled or dragged it shows the labels and a pill with the period. Press to jump, drag to scrub, keys as a slider.
 - [x] Non-date sorts and To-Read get a position rail (“1,204 of 20,046”), never dates. None in the List, Table or Timeline.
-- [x] Left of the Deck Builder's panel, above Back to top and the selection bar; on a phone only while scrolling, a 44px notch, clear of edge swipes. 60fps scrolling at 20,046 cards unchanged.
+- [x] Left of the staging tray's panel (was the Deck Builder's), above Back to top and the tray's pill (was the selection bar); on a phone only while scrolling, a 44px notch, clear of edge swipes. 60fps scrolling at 20,046 cards unchanged.
 - [x] The date pill is a handle while it shows: a dot grip and a grab cursor, hover keeps it, a drag on it scrubs from where it was taken, and a press on it never clicks the card under it; at rest it takes no pointer. A finger can take it on a phone.
-- [ ] Fisheye rail, a prototype on `feat/fisheye-rail` (not merged, not deployed), calmed after the owner's first try (a handful of marks, named only in hand; 5× at most) and now even until it is taken, when it zooms in: the owner tries it on the real library, then keep, tune (`LENS_*` in `scrollRailRules.ts`) or drop.
+- [x] Fisheye rail: shipped on `main` (`fa51a19`, `41ccdaa`): even until it is taken, then it zooms in around where you are (5× at most); tune with `LENS_*` in `scrollRailRules.ts` if the owner wants it calmer or stronger.
 
 ### A card's date is when it was saved (2026-12-20, same branch)
 

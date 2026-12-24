@@ -305,7 +305,6 @@ export function Workspace() {
           label={{ name: first?.name ?? null, color: first ? color(first) : null, extra: Math.max(0, labels.length - 1) }}
           meta={card.when}
           ariaLabel={card.title}
-          pinned={pinned.includes(card.id)}
           onActivate={() => setDetail(card)}
           top={
             <>

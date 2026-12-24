@@ -686,7 +686,6 @@ const CardsEntry = ({
           link={part.link}
           label={label}
           variant="timeline"
-          pinned={handlers.isPinned?.(part.link.id)}
           onAddToDeck={handlers.onAddToDeck}
           onBackgroundOpen={handlers.onBackgroundOpen}
           onCopyLink={handlers.onCopyLink}

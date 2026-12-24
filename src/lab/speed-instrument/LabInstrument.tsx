@@ -307,7 +307,7 @@ const Components = () => {
       <Row label="Cards" note="8px card, 4px inset, 4px picture. The strip names the deck with a 6px LED and puts the value on the right, in mono.">
         <div className="si-cards mc-density-cozy">
           <Cell wide name="Picture, in a deck">
-            <MemoryCard kind="picture" title="Warm oak open shelving over a zellige backsplash" label={{ name: 'Tile & plaster research', color: CORAL, extra: 1 }} metaIcon={<SiteIcon brand="pinterest" />} metaDate="Dec 15" top={<Art />} pinned onActivate={noop} />
+            <MemoryCard kind="picture" title="Warm oak open shelving over a zellige backsplash" label={{ name: 'Tile & plaster research', color: CORAL, extra: 1 }} metaIcon={<SiteIcon brand="pinterest" />} metaDate="Dec 15" top={<Art />} onActivate={noop} />
           </Cell>
           <Cell wide name="Selected">
             <MemoryCard kind="picture" title="Terrazzo floor with brass inlay strips" label={{ name: 'Kyoto, day one', color: CYAN, extra: 0 }} metaIcon={<SiteIcon brand="pinterest" />} metaDate="Dec 13" top={<Art />} selected selectionMode onActivate={noop} />

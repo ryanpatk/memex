@@ -14,8 +14,9 @@ const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.m
 const topBar = read('./CardsTopBar.tsx');
 const palette = read('../GoToPalette.tsx');
 const bar = read('./EverythingBar.tsx');
-const builder = read('../decks/DeckBuilderPanel.tsx');
-const tray = read('./DropTray.tsx');
+const openCard = read('./OpenCardSheet.tsx');
+const card = read('./MemoryCard.tsx');
+const stream = read('../../pages/StreamPage.tsx');
 
 /** The body of one top-level `const Name = (…) => {…};` component. */
 const component = (source: string, name: string) => {
@@ -51,15 +52,35 @@ describe('the Saved facet, hidden for now', () => {
   });
 });
 
-describe('the Decks facet and the Deck Builder', () => {
-  it('offers Decks (with No deck) whether or not the builder is open, and no Loose chip', () => {
+describe('the Decks facet', () => {
+  it('offers Decks (with No deck) and no Loose chip, and no Build deck key', () => {
     expect(bar).toMatch(/\{facet\('Decks', deckFacetOn\(query\), deckEntries/);
-    expect(bar).not.toMatch(/!props\.builderOpen &&\s*facet/);
+    expect(bar).not.toMatch(/builderOpen|onToggleBuilder|Build deck/);
     expect(bar).not.toMatch(/>\s*Loose\s*</);
   });
+});
 
-  it('the builder tells the drop tray it is on screen, and the tray stays shut then', () => {
-    expect(builder).toMatch(/setDeckBuilderShown\(true\);\s*return \(\) => setDeckBuilderShown\(false\);/);
-    expect(tray).toMatch(/dropTrayLinkIds\(keys, builderShown\)/);
+/*
+ * Pinned and To-Read left the interface (2026-12-23): their links live in the
+ * Pinned and To-Read decks now (migration 20261223120000), and the columns
+ * stay. Nothing on the top bar, a card, the open card or ⌘K pins or reads.
+ */
+describe('Pinned and To-Read, gone from the interface', () => {
+  it('the top bar has no Pinned button and no Everything · To-Read pair', () => {
+    expect(topBar).not.toMatch(/PinnedButton|PinLauncher/);
+    expect(topBar).not.toMatch(/show=read|TO_READ|READ_PATH|>\s*To-Read\s*</);
+  });
+
+  it('a card and the open card have no pin or To-Read control', () => {
+    expect(card).not.toMatch(/pinned|PinIcon/i);
+    expect(openCard).not.toMatch(/onTogglePin|isPinned|toggleToRead|To-Read/);
+  });
+
+  it('⌘K has no Pinned group and no To-Read page', () => {
+    expect(palette).not.toMatch(/globalPins|'pinned'|To-Read/);
+  });
+
+  it('Everything never draws the reading list', () => {
+    expect(stream).not.toMatch(/ToReadView|useToRead|handleTogglePin/);
   });
 });

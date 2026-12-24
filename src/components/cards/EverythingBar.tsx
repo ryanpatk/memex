@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
-import { ArrowDownUp, Check, ChevronDown, Layers, PanelRight, Plus, Search, X } from 'lucide-react';
+import { ArrowDownUp, Check, ChevronDown, Layers, Plus, Search, X } from 'lucide-react';
 import {
   MEDIA_KINDS,
   SAVED_LABELS,
@@ -75,9 +75,6 @@ interface EverythingBarProps {
   saveDeckRef: Ref<HTMLButtonElement>;
   onSaveAsDeck: () => void;
   canSaveDeck: boolean;
-  /** Optional building-deck mode toggle. */
-  builderOpen?: boolean;
-  onToggleBuilder?: () => void;
   /** Briefly true right after a save lands: shows a springy check on +. */
   justSaved?: boolean;
   /** The cards' read while it shows (data/linkLoad.ts): a first load's progress, or a sync running behind the cards. */
@@ -302,7 +299,7 @@ const EverythingBar = (props: EverythingBarProps) => {
         {facet(typeName, typeOn > 0, typeEntries)}
         {facet('Site', query.sites.length + query.sources.length > 0, siteEntries)}
         {SHOW_SAVED_FACET && facet('Saved', query.saved !== null, savedEntries)}
-        {/* Offered with the Deck Builder open too: narrow the grid to an old deck, then drag its cards into the new one */}
+        {/* Narrow the grid to a deck, then stage its cards into a new one */}
         {facet('Decks', deckFacetOn(query), deckEntries, {
           searchable: props.decks.length > 8,
           searchPlaceholder: 'Filter decks…',
@@ -317,17 +314,6 @@ const EverythingBar = (props: EverythingBarProps) => {
           <span>Save as deck</span>
           <kbd className="mc-kb" aria-hidden="true">S</kbd>
         </button>
-        {props.onToggleBuilder && (
-          <button
-            type="button"
-            className={`mc-ev-facet mc-ev-build${props.builderOpen ? ' is-on' : ''}`}
-            aria-pressed={Boolean(props.builderOpen)}
-            onClick={props.onToggleBuilder}
-          >
-            <PanelRight aria-hidden="true" />
-            <span>Build deck</span>
-          </button>
-        )}
       </div>
     </div>
   );

@@ -1,8 +1,6 @@
 import { useEffect } from 'react';
 import { useAppStore } from '../store';
-import { ITEM_DRAG_TYPE, dragGhostLabel, endsItemDrag, resolveDragKeys } from '../utils/itemDrag';
-import { POINTER_TRAY_DROP_EVENT, POINTER_TRAY_HOVER_EVENT } from '../components/cards/DropTray';
-import { POINTER_BUILDER_DROP_EVENT, POINTER_BUILDER_HOVER_EVENT } from '../components/decks/DeckBuilderPanel';
+import { ITEM_DRAG_TYPE, POINTER_STAGE_DROP_EVENT, POINTER_STAGE_HOVER_EVENT, STAGE_DROP_ATTR, dragGhostLabel, endsItemDrag, resolveDragKeys } from '../utils/itemDrag';
 
 const POINTER_DRAG_THRESHOLD = 8;
 const TOUCH_HOLD_MS = 320;
@@ -34,15 +32,11 @@ export function useItemDragSource() {
       armed: boolean;
       active: boolean;
       holdTimer: ReturnType<typeof setTimeout> | null;
-      lastTrayTarget: string | null;
-      lastBuilderOver: boolean;
+      lastOver: boolean;
     } | null = null;
 
-    const dispatchTrayHover = (target: string | null, clientY?: number) => {
-      window.dispatchEvent(new CustomEvent(POINTER_TRAY_HOVER_EVENT, { detail: { target, clientY } }));
-    };
-    const dispatchBuilderHover = (over: boolean) => {
-      window.dispatchEvent(new CustomEvent(POINTER_BUILDER_HOVER_EVENT, { detail: { over } }));
+    const dispatchStageHover = (over: boolean) => {
+      window.dispatchEvent(new CustomEvent(POINTER_STAGE_HOVER_EVENT, { detail: { over } }));
     };
 
     const makeGhost = (keys: string[], dragLabel: string | undefined, floating = false) => {
@@ -73,10 +67,7 @@ export function useItemDragSource() {
     const clearPointer = () => {
       if (!ptr) return;
       if (ptr.holdTimer) clearTimeout(ptr.holdTimer);
-      if (ptr.active) {
-        dispatchTrayHover(null);
-        dispatchBuilderHover(false);
-      }
+      if (ptr.active) dispatchStageHover(false);
       ptr = null;
     };
 
@@ -159,12 +150,11 @@ export function useItemDragSource() {
       // including over .mc-card-pic-shield).
       if (event.pointerType !== 'touch') return;
       const target = event.target as HTMLElement | null;
-      if (!target || target.closest('input, textarea, button, [contenteditable="true"], .mc-tray, .mc-builder-tray, .mc-builder-panel')) return;
+      if (!target || target.closest('input, textarea, button, [contenteditable="true"], .hg-tray')) return;
       const el = target.closest<HTMLElement>('[data-drag-keys], [data-item-key]');
       if (!el) return;
       const keys = resolveElementKeys(el);
-      // Drop tray only opens for links
-      if (!keys.some((k) => k.startsWith('link:'))) return;
+      if (keys.length === 0) return;
 
       clearPointer();
       const state = {
@@ -178,8 +168,7 @@ export function useItemDragSource() {
         armed: false,
         active: false,
         holdTimer: null as ReturnType<typeof setTimeout> | null,
-        lastTrayTarget: null as string | null,
-        lastBuilderOver: false,
+        lastOver: false,
       };
       state.holdTimer = setTimeout(() => {
         if (ptr !== state) return;
@@ -189,21 +178,8 @@ export function useItemDragSource() {
       ptr = state;
     };
 
-    const hitTargets = (x: number, y: number) => {
-      const stack = document.elementsFromPoint(x, y);
-      let trayTarget: string | null = null;
-      let builderOver = false;
-      for (const el of stack) {
-        if (!trayTarget) {
-          const hit = (el as HTMLElement).closest?.<HTMLElement>('[data-tray-target]');
-          if (hit?.dataset.trayTarget) trayTarget = hit.dataset.trayTarget;
-        }
-        if (!builderOver && (el as HTMLElement).closest?.('[data-builder-drop]')) {
-          builderOver = true;
-        }
-      }
-      return { trayTarget, builderOver };
-    };
+    const overStage = (x: number, y: number) =>
+      document.elementsFromPoint(x, y).some((el) => Boolean((el as HTMLElement).closest?.(`[${STAGE_DROP_ATTR}]`)));
 
     const onPointerMove = (event: PointerEvent) => {
       if (ptr && event.pointerId === ptr.id) {
@@ -223,14 +199,10 @@ export function useItemDragSource() {
         }
         event.preventDefault();
         if (ghost) ghost.style.transform = `translate3d(${Math.round(event.clientX + 12)}px, ${Math.round(event.clientY - 24)}px, 0)`;
-        const { trayTarget, builderOver } = hitTargets(event.clientX, event.clientY);
-        if (trayTarget !== ptr.lastTrayTarget || trayTarget !== null) {
-          ptr.lastTrayTarget = trayTarget;
-          dispatchTrayHover(trayTarget, event.clientY);
-        }
-        if (builderOver !== ptr.lastBuilderOver) {
-          ptr.lastBuilderOver = builderOver;
-          dispatchBuilderHover(builderOver);
+        const over = overStage(event.clientX, event.clientY);
+        if (over !== ptr.lastOver) {
+          ptr.lastOver = over;
+          dispatchStageHover(over);
         }
         return;
       }
@@ -241,16 +213,10 @@ export function useItemDragSource() {
       if (!ptr || event.pointerId !== ptr.id) return;
       const current = ptr;
       const wasActive = current.active;
-      const { trayTarget, builderOver } = wasActive
-        ? hitTargets(event.clientX, event.clientY)
-        : { trayTarget: null, builderOver: false };
+      const over = wasActive && overStage(event.clientX, event.clientY);
       cleanup();
       if (!wasActive || event.type === 'pointercancel') return;
-      if (trayTarget) {
-        window.dispatchEvent(new CustomEvent(POINTER_TRAY_DROP_EVENT, { detail: { target: trayTarget, keys: current.keys } }));
-      } else if (builderOver) {
-        window.dispatchEvent(new CustomEvent(POINTER_BUILDER_DROP_EVENT, { detail: { keys: current.keys } }));
-      }
+      if (over) window.dispatchEvent(new CustomEvent(POINTER_STAGE_DROP_EVENT, { detail: { keys: current.keys } }));
     };
 
     const onTouchMove = (event: TouchEvent) => {

@@ -1,5 +1,3 @@
-import { parseItemKey } from '@memex/core';
-
 /*
  * Drag an item onto a space to file it (ROADMAP.md Phase 1, “drag to a
  * space”). Anything that renders an item marks itself with `data-item-key`
@@ -65,16 +63,15 @@ export const dragAttrs = (key: string, title: string) =>
  */
 export const endsItemDrag = (event: { buttons: number }) => event.buttons === 0;
 
+/** Touch drags (hooks/useItemDragSource.ts) tell the Staging Tray when they're over it, and when they let go there. */
+export const POINTER_STAGE_HOVER_EVENT = 'memex:stage-pointer-hover';
+export const POINTER_STAGE_DROP_EVENT = 'memex:stage-pointer-drop';
+/** What marks the Staging Tray (and its drop zone) as a place to drop. */
+export const STAGE_DROP_ATTR = 'data-stage-drop';
+
 /**
- * The links a drag offers the drop tray (components/cards/DropTray.tsx), which
- * opens only when there are some. Only links go in a deck. None while the
- * Deck Builder is on screen: the builder is the drop target then, and a tray
- * of every deck over the top of the page would only be in the way.
+ * The keys a drag offers the Staging Tray (components/staging/StagingTray.tsx),
+ * which reveals its drop zone only when there are some: saved links, notes,
+ * tasks and jots.
  */
-export const dropTrayLinkIds = (keys: readonly string[], builderShown: boolean): string[] => {
-  if (builderShown) return [];
-  return keys.flatMap((key) => {
-    const parsed = parseItemKey(key);
-    return parsed.type === 'link' ? [parsed.id] : [];
-  });
-};
+export const dragStageKeys = (keys: readonly string[]): string[] => keys.filter(isFileableKey);

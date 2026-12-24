@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { subscribeWithSelector, persist } from 'zustand/middleware';
 import { useMemo } from 'react';
-import { Project, Link } from '@memex/core';
+import { Project, Link, moveStaged, stageKeys, unstageKeys, toggleStaged } from '@memex/core';
+import { readStaged, writeStaged } from './stagingStorage';
 
 interface AppState {
   // Projects
@@ -16,27 +17,37 @@ interface AppState {
   selectedProjectIds: string[];
   selectedLinkIds: string[];
 
-  // Stream selection (shared between the Cards page and the space pills so
-  // spaces can act as drop targets). Keys are `${type}:${id}`.
+  // The Staging Tray (docs/staging-tray.md): the selection *is* what's staged.
+  // Keys are `${type}:${id}`, in tray order. Kept in this session's storage
+  // (stagingStorage.ts) until made into a deck, added to one, or cleared, so
+  // it survives scrolling, searching, filtering and visiting a deck.
+  /** Plain clicks and taps toggle staging (⌘/Shift-click, a long press, Select cards); Esc leaves it, keeping what's staged. */
   selectionMode: boolean;
   selectedItemKeys: string[];
   setSelectionMode: (on: boolean) => void;
   toggleItemSelection: (key: string) => void;
   /** Replace the selection (range select, select all). */
   setItemSelection: (keys: string[]) => void;
+  /** Add keys after what's staged (a drop on the tray). */
+  stageItems: (keys: string[]) => void;
+  unstageItems: (keys: string[]) => void;
+  moveStagedItem: (from: number, to: number) => void;
+  /** Empty the tray (Clear, or after a deck was made from it). */
   clearItemSelection: () => void;
+  /** The tray is open (a computer's right-hand panel); false: collapsed to its count. Opens on the first item staged. */
+  trayOpen: boolean;
+  setTrayOpen: (open: boolean) => void;
+  /** A deck to offer first in the tray (a deck's “Add cards”). Not persisted. */
+  trayTargetDeckId: string | null;
+  setTrayTargetDeckId: (id: string | null) => void;
+  /** Deletes what's staged, with Undo: the page that can (Everything) sets it while it's mounted. Not persisted. */
+  stagedDelete: (() => void) | null;
+  setStagedDelete: (run: (() => void) | null) => void;
 
   // An item drag in progress (utils/itemDrag.ts): the keys it carries, so
   // space pills can show themselves as drop targets. Not persisted.
   itemDrag: { keys: string[] } | null;
   setItemDrag: (drag: { keys: string[] } | null) => void;
-  /**
-   * The Deck Builder is on screen (its panel, or its tray on a phone): it is
-   * the drop target then, so the drop tray stays shut. Set by the builder
-   * itself while it's mounted. Not persisted.
-   */
-  deckBuilderShown: boolean;
-  setDeckBuilderShown: (shown: boolean) => void;
 
   /** The Edit spaces sheet (docs/spaces-row.md), opened from More and Settings. */
   editSpacesOpen: boolean;
@@ -66,6 +77,15 @@ interface AppState {
   clearSelectedLinks: () => void;
 }
 
+const initialStaged = readStaged();
+
+/** The next staged keys; the tray opens when the first arrives and shuts when the last goes. */
+const withStaged = (state: AppState, keys: string[]): Partial<AppState> => {
+  if (keys.length === state.selectedItemKeys.length && keys.every((key, i) => key === state.selectedItemKeys[i])) return {};
+  const trayOpen = keys.length === 0 ? false : state.selectedItemKeys.length === 0 ? true : state.trayOpen;
+  return { selectedItemKeys: keys, trayOpen };
+};
+
 export const useAppStore = create<AppState>()(
   persist(
     subscribeWithSelector((set) => ({
@@ -77,26 +97,24 @@ export const useAppStore = create<AppState>()(
       selectedProjectIds: [],
       selectedLinkIds: [],
       selectionMode: false,
-      selectedItemKeys: [],
+      selectedItemKeys: initialStaged.keys,
+      trayOpen: initialStaged.open,
+      trayTargetDeckId: null,
 
-      // Stream selection actions
-      setSelectionMode: (on) =>
-        set((state) => ({
-          selectionMode: on,
-          selectedItemKeys: on ? state.selectedItemKeys : [],
-        })),
-      toggleItemSelection: (key) =>
-        set((state) => ({
-          selectedItemKeys: state.selectedItemKeys.includes(key)
-            ? state.selectedItemKeys.filter((k) => k !== key)
-            : [...state.selectedItemKeys, key],
-        })),
-      setItemSelection: (keys) => set({ selectedItemKeys: Array.from(new Set(keys)) }),
-      clearItemSelection: () => set({ selectedItemKeys: [] }),
+      // Staging actions (the first item staged opens the tray)
+      setSelectionMode: (on) => set((state) => (state.selectionMode === on ? state : { selectionMode: on })),
+      toggleItemSelection: (key) => set((state) => withStaged(state, toggleStaged(state.selectedItemKeys, key))),
+      setItemSelection: (keys) => set((state) => withStaged(state, stageKeys([], keys))),
+      stageItems: (keys) => set((state) => withStaged(state, stageKeys(state.selectedItemKeys, keys))),
+      unstageItems: (keys) => set((state) => withStaged(state, unstageKeys(state.selectedItemKeys, keys))),
+      moveStagedItem: (from, to) => set((state) => ({ selectedItemKeys: moveStaged(state.selectedItemKeys, from, to) })),
+      clearItemSelection: () => set({ selectedItemKeys: [], selectionMode: false, trayOpen: false, trayTargetDeckId: null }),
+      setTrayOpen: (open) => set((state) => (state.trayOpen === open ? state : { trayOpen: open })),
+      setTrayTargetDeckId: (id) => set({ trayTargetDeckId: id }),
+      stagedDelete: null,
+      setStagedDelete: (run) => set({ stagedDelete: run }),
       itemDrag: null,
       setItemDrag: (drag) => set({ itemDrag: drag }),
-      deckBuilderShown: false,
-      setDeckBuilderShown: (shown) => set((state) => (state.deckBuilderShown === shown ? state : { deckBuilderShown: shown })),
       editSpacesOpen: false,
       setEditSpacesOpen: (open) => set({ editSpacesOpen: open }),
       spaceRowFit: null,
@@ -187,6 +205,13 @@ export const useAppStore = create<AppState>()(
       }),
     },
   ),
+);
+
+// What's staged is kept for this session (stagingStorage.ts)
+useAppStore.subscribe(
+  (state) => [state.selectedItemKeys, state.trayOpen] as const,
+  ([keys, open]) => writeStaged({ keys, open }),
+  { equalityFn: (a, b) => a[0] === b[0] && a[1] === b[1] },
 );
 
 // Selectors

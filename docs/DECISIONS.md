@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-23 · One staging tray; Pinned and To-Read are decks
+
+*Decided* (the owner's brief for this milestone; `feat/staging-tray-decks`, not merged; the migration is in production). The details that weren't specified are *default*, listed in [`staging-tray.md`](staging-tray.md) → Choices the owner can reverse.
+
+- **Decks are the only way to keep a set.** The pinned links became a hand-picked deck named Pinned, in pin order; a To-Read deck is made only when links are on the list (there were none, so none was made). Migration `20261223120000_pins_and_to_read_to_decks.sql`: additive, idempotent (a marker in `decks.layout`, `ON CONFLICT DO NOTHING`), and it changes no link row. `links.is_super_favorite`, `pin_position`, `to_read_at` and `read_at` stay, read by the vault export and the MCP; dropping them needs the owner's OK.
+- **The top bar is ultra-clean:** the wordmark, Go to (⌘K), the light/dark key and the account. No Everything · To-Read pair (`/to-read`, `/read`, `?show=read` land on Everything) and no Pinned button. No pin or To-Read control on a card, the open card, ⌘K or the keys.
+- **One staging tray** replaces the selection bar, the Deck Builder and the drop tray: staged = selected, so every way of picking cards (X, ⌘/Ctrl-click, Shift-click, ⌘A, a card's +, the open card's Stage, a drag to the right edge) fills one list, and the tray does the rest (Save as new deck, Add to existing deck…, Open N, Copy, Delete… with a confirm). It floats over the cards (no layout shift), lasts the tab's session, and is a pill and a bottom sheet on a phone.
+- **Why:** three surfaces did overlapping jobs (the bar for a selection, the builder for one deck, the tray for a drag), each with its own rules about which was open. One cart is easier to learn and to keep fast at 20,000 cards.
+- **Consequences:** `DropTray`, `DeckBuilderPanel`, `SelectionBar`, `ToReadView`, `PinnedButton`, `PinLauncher`, `useToRead` are gone; `scripts/check-pins.mjs` and `check-deck-building.mjs` with them. ⌥1–9 no longer opens a pinned site. [`staging-tray.md`](staging-tray.md); [`to-read.md`](to-read.md) and [`pinned-sites.md`](pinned-sites.md) are history now.
+
 ## 2026-12-23 · Light or dark from the top bar
 
 *Decided* (the owner: “please put a light/dark mode toggle button directly in the header”; `feat/dithered-gradient`, not merged). A square, icon-only key between Pinned and the account button: a moon in light, a sun in dark, named for what pressing it does (“Switch to dark mode”, “Switch to light mode”), the avatar's size and Pinned's paper, hairline, corner and focus ring. The nav stays Everything · To-Read. *Default:* Settings → Dark mode stays, as the place people already look; the two used to keep their own copies of the state, so `useDarkMode` now reads one store (`utils/theme.ts`, the `data-theme` attribute on `<html>` as the truth, localStorage `darkMode` as the memory, which index.html reads before the first frame), and another tab follows a change. One quirk goes with it: opening Settings with nothing saved no longer switches a dark-system device to dark; the page stays as it loaded (light), as it always loaded.

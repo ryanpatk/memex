@@ -8,8 +8,9 @@
  *   - landing: a desktop and a phone both open on /everything, the desktop
  *     in the grid and the phone in the Timeline the first time; the layout
  *     you choose is remembered on the device
- *   - nav: Everything, then the To-Read toggle (HyperGarden's one layout;
- *     no Decks tab, /decks and an old ?show=decks land on Everything), no Journal or Tasks tab; on a phone the bar fits 375px;
+ *   - nav: the top bar is the wordmark, Go to (⌘K), the light/dark key and
+ *     the account: no tabs, no To-Read, no Pinned (/decks, /to-read, an old
+ *     ?show=decks or ?show=read land on Everything), no Journal or Tasks; on a phone the bar fits 375px;
  *     Tasks and the Timeline are in the account menu and ⌘K
  *   - old addresses (/library, /journal, /home, /notes, /spaces/:id) land on
  *     Everything and keep their filters
@@ -18,15 +19,16 @@
  *     -word, a "quoted phrase" and a date word stack on Enter; a chip's ×
  *     and Backspace take one off; Esc clears the selection, then the text,
  *     then the chips
- *   - the sort starts at Newest saved; To-Read and back to Everything keeps
- *     the words, chips, sort and layout; ⌘K has no Inbox (hidden for now)
+ *   - the sort starts at Newest saved and a chosen sort stays in the
+ *     address; ⌘K has no Inbox (hidden for now)
  *   - the chips under the bar (type, site, Decks with No deck; the Saved
  *     facet is hidden, saved: typed still filters) write the address, and
  *     the address alone restores them; type:task shows tasks
  *   - the Timeline: renders, newest at the bottom, its composer docked; a
  *     jot shows within 50ms on a slow network, reaches the server once, and
  *     fetches no list again; the search bar filters the feed
- *   - X selects the card under the pointer
+ *   - staging: X stages the card under the pointer and the tray opens;
+ *     Esc keeps the staged cards; Clear empties the tray; ⌘A stages all
  *   - dates: a card's date is when it was saved (Grid, a post's card, the
  *     List, the Table's Saved column, the open card's “saved”), never when
  *     its row last changed or the post was written (“posted”, in the open
@@ -34,19 +36,18 @@
  *   - Back to top: hidden (inert, aria-hidden) until a screen down, then
  *     bottom right with nothing over it; Enter goes up and focuses the
  *     heading; going while focused keeps focus in the page; from far down
- *     a jump then a glide, one jump with reduced motion; beside the Deck
- *     Builder, clear of the selection bar, To-Read, none in the Timeline;
- *     on a phone above the field, the tray and the selection bar, hidden
- *     while the tray is open
+ *     a jump then a glide, one jump with reduced motion; beside the staging
+ *     tray's panel, clear of its pill, none in the Timeline; on a phone
+ *     above the field and the tray's pill, hidden under the tray's sheet
  *   - the scroll rail: past three screens of the grid, a slider in the
  *     gutter, dated by the sort (ticks the cards' own room apart, labels in
  *     Geist Mono), quiet at rest; hover or a scroll wakes it (labels, a date
  *     pill), and it rests again; a press jumps (on a period's tick, the pill
  *     names it), a drag scrubs and selects nothing, the keys step; a title
  *     sort shows position only; none for a short list, the List, the Table
- *     or the Timeline; between the cards and the Deck Builder, above Back to
- *     top and the selection bar; contrast in light and dark, reduced motion;
- *     a long deck (dated) and To-Read (position); on a phone only while
+ *     or the Timeline; between the cards and the staging tray, above Back to
+ *     top and the tray's pill; contrast in light and dark, reduced motion;
+ *     a long deck (dated); on a phone only while
  *     scrolling, a 44px thumb a finger can drag
  *
  *   node scripts/check-everything.mjs       (about two minutes)
@@ -221,8 +222,8 @@ await section('landing', async () => {
 
 await section('nav', async () => {
   await open(GRID);
-  const pill = await get(`[...document.querySelectorAll('.mc-top .mc-seg > *')].map((el) => el.textContent.trim())`);
-  check('The top bar is Everything · To-Read (no Decks tab)', JSON.stringify(pill) === JSON.stringify(['Everything', 'To-Read']), pill.join(' · '));
+  const head = await get(`[...document.querySelectorAll('.mc-top :is(a, button)')].filter((el) => el.getBoundingClientRect().width > 0).map((el) => el.getAttribute('aria-label') ?? el.textContent.trim())`);
+  check('The top bar is the wordmark, Go to, the light/dark key and the account: no tabs, no To-Read, no Pinned', !(await get(`Boolean(document.querySelector('.mc-top .mc-seg, .mc-top .hg-switch-toggle, .mc-top .mc-pins-btn'))`)) && head.length === 4 && /HyperGarden/.test(head[0]) && /^Go to/.test(head[1]) && /^Account/.test(head[3]), head.join(' · '));
   check('The wordmark is HyperGarden: Hyper bold, Garden regular, in royal blue', await get(`(() => { const h = document.querySelector('.mc-wm .hg-wm-hyper'); const g = document.querySelector('.mc-wm .hg-wm-garden'); if (!h || !g) return false; const hs = getComputedStyle(h), gs = getComputedStyle(g); return document.querySelector('.mc-wm .hg-wordmark').textContent === 'HyperGarden' && Number(hs.fontWeight) >= 700 && Number(gs.fontWeight) === 400 && hs.color === 'rgb(1, 53, 225)' && !document.querySelector('.mc-wm svg'); })()`));
   await open('/decks');
   check('/decks lands on Everything', await ready(`location.pathname === '/everything' && !location.search.includes('show=decks')`, 8000), await get('location.pathname + location.search'));
@@ -230,7 +231,12 @@ await section('nav', async () => {
   check('An old ?show=decks is dropped and nothing extra shows', await ready(`!location.search.includes('show=') && location.search.includes('view=grid')`, 8000) && (await get(`!document.querySelector('.hg-deck-strip')`)), await get('location.pathname + location.search'));
   await open(GRID);
   check('…with no Journal or Tasks anywhere in the bar', !/Journal|Tasks/.test(await get(`document.querySelector('.mc-top').textContent`)));
-  check('…and the gold Pinned button and the account', await get(`Boolean($('.mc-top .mc-pins-btn')) && Boolean($('.mc-top .mc-avatar'))`));
+  check('…and Go to opens ⌘K', await (async () => { await run(`$('.mc-top .hg-goto-btn').click()`); const shown = await ready(`document.querySelector('dialog.mc-goto[open] input')`, 4000); await chrome.escape(); await sleep(300); return shown; })());
+  await open('/to-read');
+  check('/to-read lands on Everything', await ready(`location.pathname === '/everything' && !location.search.includes('show=')`, 8000), await get('location.pathname + location.search'));
+  await open('/everything?show=read&view=grid');
+  check('An old ?show=read is dropped: Everything, no reading list', await ready(`!location.search.includes('show=') && !document.querySelector('.mc-ev-page.is-reading')`, 8000), await get('location.pathname + location.search'));
+  await open(GRID);
   check('…with the Inbox hidden for now (SHOW_INBOX), its page still at /inbox', await get(`!$('.mc-top .mc-inbox-btn') && !/Inbox/.test($('.mc-top').textContent)`));
 
   await run(`$('.mc-avatar').click()`);
@@ -281,27 +287,15 @@ await section('nav', async () => {
   const newestAt = Math.max(...[...savedAt.values()].map((at) => Date.parse(at)));
   check('…and the first card is the one saved last', Date.parse(savedAt.get(newest)) === newestAt, `${newest} at ${savedAt.get(newest)} vs ${new Date(newestAt).toISOString()}`);
 
-  // To-Read and back: Everything as you left it (a plain link home used to drop it all)
-  const keptThere = `document.querySelector('.mc-ev-page') && $count() !== null`;
-  const keptParams = `$param('q') === 'copper' && $param('type') === 'link' && $param('in') === 'loose' && $param('sort') === 'updated:desc' && $param('view') === 'list'`;
-  await open('/everything?view=list&q=copper&type=link&in=loose&sort=updated%3Adesc', keptThere);
+  // A sort you chose stays in the address
+  await open('/everything?view=list&q=copper&type=link&in=loose&sort=updated%3Adesc', `document.querySelector('.mc-ev-page') && $count() !== null`);
   check('A sort you chose (Recently updated) shows as chosen', (await sortLabel()) === 'Recently updated', await sortLabel());
-  await run(`$('.mc-top .hg-switch-toggle').click()`);
-  const reading = await ready(`$param('show') === 'read' && document.querySelector('.mc-ev-page.is-reading')`, 6000);
-  check('To-Read keeps Everything’s words, filters, sort and layout in the address', reading && (await get(keptParams)), await get('location.search'));
-  const everythingHref = await get(`new URL($('.mc-top .mc-seg a').href).search`);
-  check('…and the Everything link names that address without show=, for a new tab too', /q=copper/.test(everythingHref) && /in=loose/.test(everythingHref) && /sort=updated/.test(everythingHref) && !/show=/.test(everythingHref), everythingHref);
-  await run(`$('.mc-top .mc-seg a').click()`);
-  const back = await ready(`$param('show') === null && !document.querySelector('.mc-ev-page.is-reading')`, 6000);
-  check('…and Everything brings them all back', back && (await get(keptParams)), await get('location.search'));
-  await sleep(400);
-  check('…the words in the bar, the chips and the sort as they were', (await value()).trim() === 'copper' && JSON.stringify((await chips()).sort()) === JSON.stringify(['in:loose', 'type:link']) && (await sortLabel()) === 'Recently updated' && (await get('$layout()')) === 'list', `“${await value()}” · ${(await chips()).join(', ')} · ${await sortLabel()} · ${await get('$layout()')}`);
 
   for (const width of [375, 390, 430]) {
     await screen(width);
     await open(GRID);
     const navAndBar = await get(`(() => {
-      const tabs = [...document.querySelectorAll('.mc-top .mc-seg > :is(a, button)')].map((el) => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth + 0.5 }; });
+      const tabs = [...document.querySelectorAll('.mc-top .mc-top-right > button, .mc-top .mc-top-right > * > button')].filter((el) => el.getBoundingClientRect().width > 0).map((el) => { const r = el.getBoundingClientRect(); return { text: el.getAttribute('aria-label') ?? el.textContent.trim(), w: Math.round(r.width), h: Math.round(r.height), inside: r.left >= 0 && r.right <= innerWidth + 0.5 }; });
       const field = document.querySelector('.mc-ev-field');
       const plus = field?.querySelector('.mc-plus');
       const fr = field?.getBoundingClientRect();
@@ -313,9 +307,8 @@ await section('nav', async () => {
         bottomField: fr && pr ? { inside: fr.left >= 0 && fr.right <= innerWidth + 0.5 && fr.bottom <= innerHeight + 0.5 && fr.top > innerHeight / 2, plusLabel: plus.getAttribute('aria-label'), plusW: Math.round(pr.width + 2 * grow), plusH: Math.round(pr.height + 2 * grow) } : null,
       };
     })()`);
-    const names = navAndBar.tabs.map((b) => b.text);
-    check(`${width}px: header nav is Everything · To-Read and search/+ sit at the bottom`, JSON.stringify(names) === JSON.stringify(['Everything', 'To-Read']) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
-    check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.length === 2 && navAndBar.tabs.every((b) => b.inside && b.w >= 44 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
+    check(`${width}px: the header is Go to, light/dark and the account (no tabs) and search/+ sit at the bottom`, navAndBar.tabs.length === 3 && !navAndBar.tabs.some((b) => /To-Read|Pinned/.test(b.text)) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
+    check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.every((b) => b.inside && b.w >= 36 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
     check(`${width}px: the page doesn’t scroll sideways`, await get(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.mc-shell-main').scrollWidth <= innerWidth`), await get(`document.querySelector('.mc-shell-main').scrollWidth`));
     if (width === 375) await shot('phone-375');
   }
@@ -549,20 +542,25 @@ await section('select', async () => {
   await chrome.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: spot.x, y: spot.y });
   await sleep(150);
   await letter('x');
-  check('X selects the card under the pointer', await ready(`document.querySelector('.mc-selbar-count strong')?.textContent === '1'`, 3000), await get(`document.querySelector('.mc-selbar')?.textContent`));
+  const staged = `Number(document.querySelector('.hg-tray-title strong, .hg-tray-pill strong')?.textContent.replace(/\\D/g, '') ?? 0)`;
+  check('X stages the card under the pointer, and the tray opens with it', await ready(`${staged} === 1 && document.querySelector('.hg-tray.is-panel')`, 3000), await get(`document.querySelector('.hg-tray')?.textContent`));
   await type('copper');
   await sleep(300);
   await run(`${FIELD}.focus()`);
   await chrome.escape();
   await sleep(250);
-  check('Esc clears the selection first, and keeps the search', !(await get(`Boolean(document.querySelector('.mc-selbar'))`)) && (await value()) === 'copper', `“${await value()}”`);
+  check('Esc stops staging first, keeps the search and leaves the staged card in the tray', (await value()) === 'copper' && (await get(staged)) === 1, `“${await value()}” · ${await get(staged)} staged`);
   await chrome.escape();
   await sleep(250);
-  check('…then the search', (await value()) === '');
+  check('…then clears the search', (await value()) === '' && (await get(staged)) === 1, `“${await value()}” · ${await get(staged)} staged`);
+  await run(`$has('.hg-tray-head button', 'Clear').click()`);
+  check('…and Clear empties the tray, which shuts', await ready(`!document.querySelector('.hg-tray')`, 3000));
   await run(`document.activeElement?.blur()`);
   await chrome.key('a', 65, '', MOD);
-  check('⌘A selects every card (the grid’s list, not just what’s mounted)', await ready(`Number(document.querySelector('.mc-selbar-count strong')?.textContent.replace(/\\D/g, '')) > 1000`, 4000), await get(`document.querySelector('.mc-selbar-count')?.textContent`));
+  check('⌘A stages every card (the grid’s list, not just what’s mounted)', await ready(`${staged} > 1000`, 4000), await get(`document.querySelector('.hg-tray-title')?.textContent`));
   await chrome.escape();
+  await run(`$has('.hg-tray-head button', 'Clear')?.click()`);
+  await ready(`!document.querySelector('.hg-tray')`, 3000);
 });
 
 /* ---------- The date a card shows ---------- */
@@ -632,7 +630,7 @@ await section('top', async () => {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       const hits = [];
-      for (const other of document.querySelectorAll('.mc-ev-field, .mc-selbar, .mc-builder-panel, .mc-builder-tray, .mc-phone-plus, .mc-top')) {
+      for (const other of document.querySelectorAll('.mc-ev-field, .hg-tray, .hg-tray-pill, .mc-phone-plus, .mc-top')) {
         const os = getComputedStyle(other);
         if (os.display === 'none' || os.visibility === 'hidden') continue;
         const o = other.getBoundingClientRect();
@@ -716,36 +714,34 @@ await section('top', async () => {
   check('…and goes to the top in one jump', jump.top === 0 && jump.tops.filter((t) => t > 0).length <= 1, `${jump.tops.slice(0, 6).join(', ')}`);
   await chrome.send('Emulation.setEmulatedMedia', { features: [] });
 
-  // The Deck Builder's panel on the right: it stands beside it, over the cards
-  await open(`/everything?view=grid&build=${id(10, 1)}`, `document.querySelector('.mc-builder-panel') && ${LOADED}`);
-  await scrollTo(1500);
-  b = await button();
-  const panel = await get(`Math.round(document.querySelector('.mc-builder-panel').getBoundingClientRect().left)`);
-  check('With the Deck Builder open it moves left of the panel', out(b) && b.left + b.w <= panel - 8, `${say(b)} · panel's left ${panel} · its right ${b ? b.left + b.w : '?'}`);
-  await run(`document.querySelector('.mc-builder-close')?.click(); localStorage.removeItem('memex.builder.open'); localStorage.removeItem('memex.builder.deck')`);
-  await sleep(300);
-
-  // A selection: its bar along the bottom
+  // The staging tray's panel on the right: it stands beside it, over the cards
+  const stageAll = async () => {
+    await run(`document.activeElement?.blur()`);
+    await chrome.key('a', 65, '', MOD);
+    await ready(`document.querySelector('.hg-tray')`, 4000);
+    await chrome.escape();
+    await sleep(300);
+  };
+  const clearTray = async () => {
+    await run(`(document.querySelector('.hg-tray-pill') ?? { click() {} }).click()`);
+    await ready(`$has('.hg-tray-head button', 'Clear')`, 3000);
+    await run(`$has('.hg-tray-head button', 'Clear').click()`);
+    await ready(`!document.querySelector('.hg-tray, .hg-tray-pill')`, 3000);
+  };
   await open(GRID);
-  await run(`document.activeElement?.blur()`);
-  await chrome.key('a', 65, '', MOD);
-  await ready(`document.querySelector('.mc-selbar')`, 4000);
+  await stageAll();
   await scrollTo(1500);
   b = await button();
-  check('With the selection bar up it stays clear of it', out(b), say(b));
-  await chrome.escape();
+  const panel = await get(`Math.round(document.querySelector('.hg-tray.is-panel').getBoundingClientRect().left)`);
+  check('With the tray open it moves left of the panel', out(b) && b.left + b.w <= panel - 8, `${say(b)} · panel's left ${panel} · its right ${b ? b.left + b.w : '?'}`);
 
-  // To-Read
-  const reading = rows('links').slice(0, 80);
-  reading.forEach((link, i) => Object.assign(link, { to_read_at: new Date(Date.now() - i * 60000).toISOString(), read_at: null }));
-  await open('/everything?show=read', `document.querySelectorAll('.mc-ev-page [data-item-key]').length > 40`);
-  const longEnough = await get(`${SCROLLER}.scrollHeight > ${SCROLLER}.clientHeight * 2`);
+  // The tray collapsed to its pill along the bottom
+  await letter('t');
+  await ready(`document.querySelector('.hg-tray-pill')`, 3000);
   await scrollTo(1500);
   b = await button();
-  check('To-Read: it shows past a screen, out of the way', longEnough && b?.shown && out(b), `${say(b)} · long enough ${longEnough}`);
-  const readUp = await pressFollowing();
-  check('…and takes the list back to the top', readUp.top === 0, `${readUp.top}`);
-  reading.forEach((link) => Object.assign(link, { to_read_at: null, read_at: null }));
+  check('With the tray collapsed to its pill it stays clear of it', out(b), say(b));
+  await clearTray();
 
   // The Timeline scrolls its own feed: nothing to go back up to
   await open('/everything?view=timeline', `document.querySelector('.jr-scroll')`);
@@ -760,31 +756,19 @@ await section('top', async () => {
   await scrollTo(1500);
   b = await button();
   check('Phone: it shows above the search field along the bottom, 44px, nothing over it', b?.shown && out(b) && Math.abs(b.right - 16) <= 1, say(b));
-  await run(`document.activeElement?.blur()`);
-  await chrome.key('a', 65, '', MOD);
-  await ready(`document.querySelector('.mc-selbar')`, 4000);
+  await stageAll();
   await scrollTo(1500);
   b = await button();
-  check('Phone: …and above the selection bar', out(b), say(b));
-  await chrome.escape();
-  await open(`/everything?view=grid&build=${id(10, 1)}`, `document.querySelector('.mc-builder-tray') && ${LOADED}`);
-  await scrollTo(1500);
-  b = await button();
-  check('Phone: …and above the Deck Builder’s tray', out(b), say(b));
-  await run(`document.activeElement?.blur()`);
-  await chrome.key('a', 65, '', MOD);
-  await ready(`document.querySelector('.mc-selbar')`, 4000);
+  check('Phone: …and above the tray’s pill', out(b) && (await get(`Boolean(document.querySelector('.hg-tray-pill'))`)), say(b));
+  await run(`document.querySelector('.hg-tray-pill').click()`);
+  await ready(`document.querySelector('.hg-tray.is-sheet')`, 3000);
   await sleep(300);
   b = await button();
-  check('Phone: …and above the tray and the selection bar together', out(b), say(b));
-  await chrome.escape();
-  await run(`document.querySelector('.mc-builder-tray-toggle')?.click()`);
-  await ready(`document.querySelector('.mc-builder-tray.is-expanded')`, 3000);
-  b = await button();
-  check('Phone: hidden while the tray is opened up over the page', b && !b.visible, say(b));
+  check('Phone: hidden while the tray’s sheet is open over the page', b && (!b.visible || !b.onTop), say(b));
   await shot('back-to-top-phone');
-  await run(`document.querySelector('.mc-builder-close')?.click(); localStorage.removeItem('memex.builder.open'); localStorage.removeItem('memex.builder.deck')`);
+  await chrome.escape();
   await sleep(300);
+  await clearTray();
   await screen(1440);
 });
 
@@ -807,7 +791,7 @@ await section('rail', async () => {
       const marks = [...el.querySelectorAll('.mc-rail-tick')].map((li) => { const l = li.querySelector('.mc-rail-label'); const b = l?.getBoundingClientRect(); return { y: li.getBoundingClientRect().top - r.top, label: l?.textContent ?? null, opacity: Number(getComputedStyle(li).opacity), shown: Boolean(l) && getComputedStyle(l).visibility === 'visible' && Number(getComputedStyle(l).opacity) * Number(getComputedStyle(li).opacity) > 0.01, top: b?.top, bottom: b?.bottom }; }).sort((a, b) => a.y - b.y);
       const ls = label ? getComputedStyle(label) : null;
       const hits = [];
-      for (const other of document.querySelectorAll('.mc-back-top.is-shown, .mc-builder-panel, .mc-selbar, .mc-ev-field, .mc-builder-tray, .mc-phone-plus')) {
+      for (const other of document.querySelectorAll('.mc-back-top.is-shown, .hg-tray, .hg-tray-pill, .mc-ev-field, .mc-phone-plus')) {
         const os = getComputedStyle(other);
         if (os.display === 'none' || os.visibility === 'hidden') continue;
         const o = other.getBoundingClientRect();
@@ -1331,30 +1315,34 @@ await section('rail', async () => {
     check(`The ${layout === 'list' ? 'List' : layout === 'table' ? 'Table' : 'Timeline'} has none`, r && !r.shown && !r.visible, say(r));
   }
 
-  // Beside the Deck Builder: between the cards and the panel, clear of Back to top
-  await open(`/everything?view=grid&build=${id(10, 1)}`, `document.querySelector('.mc-builder-panel') && ${LOADED}`);
+  // Beside the staging tray: between the cards and the panel, clear of Back to top
+  await open(GRID);
+  await run(`document.activeElement?.blur()`);
+  await chrome.key('a', 65, '', MOD);
+  await ready(`document.querySelector('.hg-tray.is-panel')`, 4000);
+  await chrome.escape();
   await run(`${SCROLLER}.scrollTop = 1500`);
   await sleep(600);
   r = await rail();
-  const panel = await get(`Math.round(document.querySelector('.mc-builder-panel').getBoundingClientRect().left)`);
-  check('With the Deck Builder open it stands just left of the panel (over the cards’ edge where the gap is narrow, as Back to top does)', r?.shown && r.x + r.w <= panel && panel - (r.x + r.w) <= 8 && r.hits.length === 0, `${say(r)} · panel at ${panel}`);
-  await run(`document.querySelector('.mc-builder-close')?.click(); localStorage.removeItem('memex.builder.open'); localStorage.removeItem('memex.builder.deck')`);
-  await sleep(300);
+  const panel = await get(`Math.round(document.querySelector('.hg-tray.is-panel').getBoundingClientRect().left)`);
+  check('With the tray open it stands just left of the panel (over the cards’ edge where the gap is narrow, as Back to top does)', r?.shown && r.x + r.w <= panel && panel - (r.x + r.w) <= 8 && r.hits.length === 0, `${say(r)} · panel at ${panel}`);
+  await letter('t');
+  await ready(`document.querySelector('.hg-tray-pill')`, 3000);
+  await sleep(400);
+  r = await rail();
+  check('…collapsed to its pill, the rail ends above it', r?.shown && r.hits.length === 0, say(r));
+  await run(`document.querySelector('.hg-tray-pill').click()`);
+  await ready(`$has('.hg-tray-head button', 'Clear')`, 3000);
+  await run(`$has('.hg-tray-head button', 'Clear').click()`);
+  await ready(`!document.querySelector('.hg-tray, .hg-tray-pill')`, 3000);
 
-  // Back to top and the selection bar: the rail ends above them
+  // Back to top: the rail ends above it
   await open(GRID);
   await run(`${SCROLLER}.scrollTop = 1500`);
   await sleep(400);
   r = await rail();
   const button = await get(`(() => { const b = document.querySelector('.mc-back-top'); const r = b.getBoundingClientRect(); return { shown: b.classList.contains('is-shown'), top: Math.round(r.top) }; })()`);
   check('Back to top showing, the rail ends above it', button.shown && r.bottom <= button.top - 8 && r.hits.length === 0, `${say(r)} · Back to top at ${button.top}`);
-  await run(`document.activeElement?.blur()`);
-  await chrome.key('a', 65, '', MOD);
-  await ready(`document.querySelector('.mc-selbar')`, 4000);
-  await sleep(400);
-  r = await rail();
-  check('…and above the selection bar and Back to top over it', r?.shown && r.hits.length === 0, say(r));
-  await chrome.escape();
 
   // Reduced motion: it wakes in one frame
   await chrome.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -1393,15 +1381,6 @@ await section('rail', async () => {
   r = await rail();
   check('…pressed, it jumps, the pill a date', Math.abs(s.top / s.max - evenly(r, bareY)) < 0.03 && PILL_DATE.test(r.pill), `${Math.round((s.top / s.max) * 100)}% · ${say(r)}`);
   rows('decks').splice(rows('decks').findIndex((d) => d.id === RULED), 1);
-
-  // To-Read: where you are only (it runs by when each was added, then by when each was read)
-  const reading = rows('links').slice(0, 160);
-  reading.forEach((link, i) => Object.assign(link, { to_read_at: new Date(Date.now() - i * 60000).toISOString(), read_at: null }));
-  await open('/everything?show=read', `document.querySelectorAll('.mc-ev-page .mc-deck-row').length > 100`);
-  await rest();
-  r = await rail();
-  check('To-Read, long: a rail of where you are, no dates', r?.shown && !r.dated && r.ticks === 0 && r.hits.length === 0, say(r));
-  reading.forEach((link) => Object.assign(link, { to_read_at: null, read_at: null }));
 
   // A phone: nothing on the edge at rest; the thumb comes while scrolling, 44px to a finger
   await screen(390);

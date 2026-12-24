@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowUpRight,
-  BookOpen,
   Copy,
   ExternalLink,
   MoreHorizontal,
   Pencil,
-  Pin,
-  PinOff,
+  Check,
   Plus,
   RefreshCw,
   Trash2,
@@ -23,14 +21,14 @@ import {
   contentSourceLabel,
   getLinkTitle,
   hostOf,
-  isOnToRead,
+  itemKey,
   isXPost,
   linkCardTitle,
   linkContentMeta,
   relativeTime,
 } from '@memex/core';
 import { Avatar, Linkified } from './PostParts';
-import { toggleToRead } from '../../data/toRead';
+import { useAppStore } from '../../store';
 import { dateTitle, postDate, shortDate } from '../../utils/postDates';
 import { useProfiles } from '../../hooks/useProfiles';
 import { useSpaceColors } from '../../hooks/useSpaceColors';
@@ -55,10 +53,6 @@ const RESCRAPE_COPY: Record<RescrapeResult, string> = {
 interface OpenCardSheetProps {
   link: LinkWithTag | null;
   onClose: () => void;
-  isPinned: boolean;
-  /** The space whose top bar pins go to (Cards with one space chosen); null for the global pins. */
-  pinSpaceName?: string | null;
-  onTogglePin: (next: boolean) => void;
   onOpen: () => void;
   onRescrape: () => Promise<RescrapeResult>;
   onDelete: () => void;
@@ -78,9 +72,8 @@ interface OpenCardSheetProps {
  * The open card (d11, decision 4): a centred card sheet in place of the 3C
  * in-place expand. Picture on the left, then the card's space pills with
  * “+ Space”, the title big, host and saved date, the description, one
- * primary action (Open) and ••• for the rest: Copy link, Pin (or Pin in
- * <space> when Cards shows one space; the gold Pinned button's launcher),
- * Refresh preview, Edit…, Delete. It shows everything the card knows of
+ * primary action (Open), Stage (into the Staging Tray, docs/staging-tray.md)
+ * and ••• for the rest: Copy link, Add to deck…, Refresh preview, Edit…, Delete. It shows everything the card knows of
  * what was saved (docs/link-content.md): a post's author and whole text,
  * the post it quotes, a page's first readable text, and where the text came
  * from. That text is from the web: plain text only, its addresses tappable
@@ -90,9 +83,6 @@ interface OpenCardSheetProps {
 const OpenCardSheet = ({
   link: current,
   onClose,
-  isPinned,
-  pinSpaceName = null,
-  onTogglePin,
   onOpen,
   onRescrape,
   onDelete,
@@ -108,8 +98,10 @@ const OpenCardSheet = ({
   const [last, setLast] = useState(current);
   if (current && current !== last) setLast(current);
   const link = current ?? last;
-  // On the To-Read reading list (core toRead.ts); the row updates the moment it's pressed
-  const onReadingList = Boolean(link && isOnToRead(link));
+  // In the Staging Tray (store: the selection is what's staged); the key updates the moment it's pressed
+  const stageKey = link ? itemKey('link', link.id) : '';
+  const staged = useAppStore((state) => Boolean(stageKey) && state.selectedItemKeys.includes(stageKey));
+  const toggleItemSelection = useAppStore((state) => state.toggleItemSelection);
   const [editing, setEditing] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const openRef = useRef<HTMLAnchorElement>(null);
@@ -158,9 +150,9 @@ const OpenCardSheet = ({
     }
   };
 
-  const togglePin = () => {
-    onTogglePin(!isPinned);
-    onFeedback(isPinned ? 'Unpinned.' : pinSpaceName ? `Pinned in ${pinSpaceName}.` : 'Pinned.');
+  const toggleStage = () => {
+    toggleItemSelection(stageKey);
+    cue(staged ? 'dismiss' : 'move');
   };
 
   const openInBackground = () => {
@@ -281,32 +273,16 @@ const OpenCardSheet = ({
               </a>
               <button
                 type="button"
-                className="mc-open-pin-btn"
-                aria-pressed={isPinned}
-                aria-label={isPinned ? 'Pinned' : 'Pin card'}
-                onClick={togglePin}
+                className="mc-open-pin-btn hg-open-stage-btn"
+                aria-pressed={staged}
+                aria-label={staged ? 'Staged' : 'Stage card'}
+                aria-keyshortcuts="X"
+                onClick={toggleStage}
               >
-                <Pin aria-hidden="true" />
+                {staged ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
                 <span className="mc-swap">
-                  <span aria-hidden={isPinned || undefined}>Pin card</span>
-                  <span aria-hidden={!isPinned || undefined}>Pinned</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className="mc-open-pin-btn hg-open-read-btn"
-                aria-pressed={onReadingList}
-                aria-label={onReadingList ? 'On To-Read' : 'Add to To-Read'}
-                onClick={() => {
-                  toggleToRead(link.id);
-                  cue(onReadingList ? 'dismiss' : 'confirm');
-                  onFeedback(onReadingList ? 'Taken off To-Read.' : 'Added to To-Read.');
-                }}
-              >
-                <BookOpen aria-hidden="true" />
-                <span className="mc-swap">
-                  <span aria-hidden={onReadingList || undefined}>To-Read</span>
-                  <span aria-hidden={!onReadingList || undefined}>On To-Read</span>
+                  <span aria-hidden={staged || undefined}>Stage</span>
+                  <span aria-hidden={!staged || undefined}>Staged</span>
                 </span>
               </button>
               <Menu
@@ -315,18 +291,6 @@ const OpenCardSheet = ({
                 entries={[
                   { id: 'bg', label: 'Open in background', icon: <ExternalLink />, onSelect: openInBackground },
                   { id: 'copy', label: 'Copy link', icon: <Copy />, onSelect: () => void copy() },
-                  {
-                    id: 'pin',
-                    label: pinSpaceName
-                      ? isPinned
-                        ? `Unpin from ${pinSpaceName}`
-                        : `Pin in ${pinSpaceName}`
-                      : isPinned
-                        ? 'Unpin'
-                        : 'Pin',
-                    icon: isPinned ? <PinOff /> : <Pin />,
-                    onSelect: togglePin,
-                  },
                   ...(onAddToDeck ? [{ id: 'deck', label: 'Add to deck…', icon: <Layers />, onSelect: onAddToDeck }] : []),
                   { id: 'refresh', label: 'Refresh preview', icon: <RefreshCw />, onSelect: () => void rescrape() },
                   { id: 'edit', label: 'Edit…', icon: <Pencil />, onSelect: () => setEditing(true) },

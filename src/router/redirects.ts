@@ -1,4 +1,4 @@
-import { DECKS_PATH, EVERYTHING_PATH, SHOW_PARAM, parseShow, toggleShow, type Pane, INBOX_PARAM, INBOX_PATH, JOT_PARAM, TYPE_PARAM, VIEW_PARAM } from '../constants/modules';
+import { DECKS_PATH, EVERYTHING_PATH, SHOW_PARAM, INBOX_PARAM, INBOX_PATH, JOT_PARAM, TYPE_PARAM, VIEW_PARAM } from '../constants/modules';
 
 /*
  * Where the old addresses go (Milestone A): everything that was the
@@ -37,11 +37,9 @@ export const everythingTarget = (search: string, type?: 'link' | 'note' | 'task'
   return withQuery(EVERYTHING_PATH, params);
 };
 
-/** A `?show=` that names only what still exists (an old `decks` is dropped). */
+/** `?show=` names nothing any more (the deck strip and To-Read both retired): it's dropped. */
 const cleanShow = (params: URLSearchParams) => {
-  const show = toggleShow(params.get(SHOW_PARAM), 'read', parseShow(params.get(SHOW_PARAM)).includes('read'));
-  if (show) params.set(SHOW_PARAM, show);
-  else params.delete(SHOW_PARAM);
+  params.delete(SHOW_PARAM);
   return params;
 };
 
@@ -53,12 +51,12 @@ const cleanShow = (params: URLSearchParams) => {
  */
 export const decksTarget = (search: string): string => withQuery(EVERYTHING_PATH, cleanShow(new URLSearchParams(search)));
 
-/** `/read`: Everything as the reading list (Hypergarden's one layout). The query comes along. */
-export const paneTarget = (search: string, pane: Pane): string => {
-  const params = cleanShow(new URLSearchParams(search));
-  params.set(SHOW_PARAM, toggleShow(params.get(SHOW_PARAM), pane, true) ?? pane);
-  return withQuery(EVERYTHING_PATH, params);
-};
+/**
+ * `/read` and `/to-read`: Everything. To-Read retired as a view on 2026-12-23
+ * (its links, when there were any, are in the To-Read deck); old links land
+ * home instead of on a 404. The query comes along, without `?show=`.
+ */
+export const readTarget = (search: string): string => withQuery(EVERYTHING_PATH, cleanShow(new URLSearchParams(search)));
 
 /**
  * `/spaces/:id`: the deck made from that space; if there isn't one (yet),

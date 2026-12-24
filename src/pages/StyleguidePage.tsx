@@ -567,7 +567,7 @@ const StyleguidePage = () => {
             </div>
           </Cell>
           <Cell name="Pinned">
-            <MemoryCard kind="picture" title="Rail timetable" label={KYOTO} meta="jr.example" pinned top={<Art g={2} h={120} />} onActivate={noop} />
+            <MemoryCard kind="picture" title="Rail timetable" label={KYOTO} meta="jr.example" top={<Art g={2} h={120} />} onActivate={noop} />
           </Cell>
           <Cell name="Written by an agent">
             <MemoryCard kind="note" title="Ryokan shortlist: two near the river, one in the hills" label={KYOTO} meta="note" agent="Research agent" onActivate={noop} />

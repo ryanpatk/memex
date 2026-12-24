@@ -17,7 +17,6 @@ const shell = read('../MemexShell.tsx');
 const stream = read('../../pages/StreamPage.tsx');
 const masonry = read('../stream/MasonryLayout.tsx');
 const deck = read('../decks/DeckView.tsx');
-const toRead = read('../toread/ToReadView.tsx');
 const layout = read('../../styles/cards/shell.css');
 const look = read('../../styles/hypergarden/rail.css');
 const looks = read('../../styles/hypergarden/index.ts');
@@ -134,17 +133,15 @@ describe('the scroll rail, for scrolling 20,000 cards', () => {
     expect(masonry).toContain('if (!onPrefetch || leaping || layout.y.length === 0) return;');
   });
 
-  it('is published by Everything’s grid (dated by the sort), a deck (dated while it runs by date) and To-Read (position only)', () => {
+  it('is published by Everything’s grid (dated by the sort), and a deck (dated while it runs by date)', () => {
     expect(masonry).toContain('onLayout?: (layout: MasonryResult, container: HTMLDivElement) => void;');
     expect(stream).toContain('onLayout={onGridLayout}');
     expect(stream).toContain('const railDate = railDating(sort);');
-    expect(stream).toContain(`if (view !== 'grid' || readShown || openNoteItem) return null;`);
+    expect(stream).toContain(`if (view !== 'grid' || openNoteItem) return null;`);
     expect(stream).toContain('if (!railDate) return { count: keys.length, dateAt: null };');
     expect(stream).toContain('tops ??= monotoneTops(layout.y);');
     expect(deck).toContain('dateAt: isChronological(times.length, dateAt) ? dateAt : null');
     expect(deck).toContain(`useScrollRailRows(listRef, ':scope > li', railOrder);`);
-    expect(toRead).toContain('dateAt: null');
-    expect(toRead).toContain(`useScrollRailRows(sectionRef, '.mc-deck-row', railOrder);`);
     // The latest page to publish leads; one with nothing to show can't clear another's
     expect(feed).toContain('for (const [key, entry] of pages) if (entry.order) found = key;');
   });
@@ -169,7 +166,7 @@ describe('the scroll rail, out of the way', () => {
     expect(RAIL_WIDTH).toBe(24);
     expect(RAIL_THUMB).toBe(24);
     expect(rule(layout, '.mc-rail')).toContain('width: var(--mc-rail-w, 24px);');
-    expect(rail).toContain(`const BUILDER = '.mc-builder-panel';`);
+    expect(rail).toContain(`const BUILDER = '.hg-tray.is-panel';`);
     expect(rail).toContain(`root.style.setProperty('--mc-rail-x', `);
     expect(rule(look, '  & .mc-rail-thumb')).toContain('height: 24px;');
   });

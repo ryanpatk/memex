@@ -1,7 +1,8 @@
+import { GO_TO_OPEN_EVENT } from './goTo';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckSquare, FileText, Globe, PenLine, Search, Star } from 'lucide-react';
-import { IN_A_DECK_PATH, EVERYTHING_PATH, TO_READ_PATH, INBOX_PATH, SHOW_INBOX, LINK_PARAM, NOTE_PARAM, TASKS_PATH, TIMELINE_PATH, TYPE_PARAM, deckPath, timelineJotPath } from '../constants/modules';
+import { CheckSquare, FileText, Globe, PenLine, Search } from 'lucide-react';
+import { IN_A_DECK_PATH, EVERYTHING_PATH, INBOX_PATH, SHOW_INBOX, LINK_PARAM, NOTE_PARAM, TASKS_PATH, TIMELINE_PATH, TYPE_PARAM, deckPath, timelineJotPath } from '../constants/modules';
 import { useDeckData } from '../hooks/useDecks';
 import { useDeckColor } from '../hooks/useDeckColor';
 import { markDeckOpened } from '../data/writes';
@@ -19,10 +20,8 @@ import {
   formatQueryWords,
   getHostname,
   authorHandle,
-  getLinkTitle,
   linkCardTitle,
   postTitle,
-  globalPins,
   hasOperators,
   jotSnippet,
   linkToItem,
@@ -39,7 +38,7 @@ import { useStableList } from '../hooks/useStableKeyedList';
 
 /*
  * ⌘/Ctrl K, on every signed-in page: a “Go to” palette over your decks, the
- * app's pages (Everything, Timeline, Decks, Tasks, the Inbox), pinned sites,
+ * app's pages (Everything, Timeline, Decks, Tasks, the Inbox),
  * and, once you type two letters, everything you saved (core `search.ts`:
  * every word, any order, best match first): links (Enter opens the site in a
  * new tab, ⌘↵ its card), notes, tasks and jots (Enter opens the Timeline at
@@ -62,8 +61,8 @@ interface Destination {
   aliases?: string;
   /** A jot found by its words (listed under “Jots”). */
   jot?: boolean;
-  /** The results come in groups: Decks, Links, Notes, Tasks, Jots, Go to, Pinned. */
-  group?: 'deck' | 'link' | 'note' | 'task' | 'jot' | 'go' | 'pinned';
+  /** The results come in groups: Decks, Links, Notes, Tasks, Jots, Go to. */
+  group?: 'deck' | 'link' | 'note' | 'task' | 'jot' | 'go';
   /** A saved link: Enter opens `href`, ⌘↵ opens its card (`to`). */
   linkId?: string;
   /** A deck: ⌘↵ opens its tabs. */
@@ -79,7 +78,6 @@ const CARDS_GROUPS = [
   ['task', 'Tasks'],
   ['jot', 'Jots'],
   ['go', 'Go to'],
-  ['pinned', 'Pinned'],
 ] as const;
 
 const jotDateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
@@ -106,8 +104,13 @@ const GoToPalette = () => {
       event.preventDefault();
       setOpen((value) => !value);
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(GO_TO_OPEN_EVENT, onOpen);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(GO_TO_OPEN_EVENT, onOpen);
+    };
   }, []);
 
   if (!open) return null;
@@ -121,7 +124,7 @@ const GoToDialogWithInbox = ({ onClose }: { onClose: () => void }) => {
   return <GoToDialog onClose={onClose} inboxCount={inboxCount} />;
 };
 
-/** ⌘K: a big field in a sheet, then the results in groups: Decks, what you saved, Go to (the pages) and Pinned sites. */
+/** ⌘K: a big field in a sheet, then the results in groups: Decks (the Pinned deck among them), what you saved and Go to (the pages). */
 const GoToDialog = ({ onClose, inboxCount }: { onClose: () => void; /** Null while the Inbox is hidden: no entry. */ inboxCount: number | null }) => {
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -170,22 +173,12 @@ const GoToDialog = ({ onClose, inboxCount }: { onClose: () => void; /** Null whi
       { key: 'everything', label: 'Everything', to: EVERYTHING_PATH, icon: null, aliases: 'home cards library links notes search', group: 'go' },
       { key: 'timeline', label: 'Timeline', to: TIMELINE_PATH, icon: null, meta: 'J', aliases: 'journal jots today', group: 'go' },
       { key: 'decks', label: 'In a deck', to: IN_A_DECK_PATH, icon: null, aliases: 'decks tabs open all spaces filter', group: 'go' },
-      { key: 'to-read', label: 'To-Read', to: TO_READ_PATH, icon: null, aliases: 'reading list read later queue', group: 'go' },
       { key: 'tasks', label: 'Tasks', to: TASKS_PATH, icon: null, aliases: 'todo to-do', group: 'go' },
       { key: 'tasks-everything', label: 'Tasks in Everything', to: `${EVERYTHING_PATH}?${TYPE_PARAM}=task`, icon: null, aliases: 'todo type:task', group: 'go' },
       ...(inboxCount === null
         ? []
         : [{ key: 'inbox', label: 'Inbox', to: INBOX_PATH, icon: null, meta: inboxCount > 0 ? String(inboxCount) : undefined, aliases: 'agents proposals file', group: 'go' } satisfies Destination]),
     ];
-    const pinned: Destination[] = globalPins(links ?? []).map((link) => ({
-      key: `pin-${link.id}`,
-      label: getLinkTitle(link),
-      to: link.url,
-      href: link.url,
-      icon: <Star />,
-      aliases: link.url,
-      group: 'pinned',
-    }));
     const spaceName = new Map((spaces ?? []).map((space) => [space.id, space.name]));
     const found: Destination[] =
       q.length >= 2
@@ -245,7 +238,6 @@ const GoToDialog = ({ onClose, inboxCount }: { onClose: () => void; /** Null whi
       ...foundTasks,
       ...found,
       ...rank(go.filter(matches)),
-      ...rank(pinned.filter(matches)),
     ];
   }, [countOf, deckColor, decks, inboxCount, index, jots, links, notes, query, spaces, tasks]);
   const results = useStableList(
@@ -343,7 +335,7 @@ const GoToDialog = ({ onClose, inboxCount }: { onClose: () => void; /** Null whi
         />
         <kbd className="mc-kb">Esc</kbd>
       </div>
-      <div className="mc-goto-list" role="listbox" id={listId} aria-label="Decks, links, notes, tasks, jots, pages and pinned sites">
+      <div className="mc-goto-list" role="listbox" id={listId} aria-label="Decks, links, notes, tasks, jots and pages">
         {results.length === 0 ? (
           <p className="mc-goto-empty mc-body">Nothing matches “{query.trim()}”.</p>
         ) : (

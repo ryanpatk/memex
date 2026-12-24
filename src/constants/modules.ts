@@ -74,10 +74,9 @@ export const searchWithPane = (search: string, pane: Pane, on?: boolean): string
 };
 /** Everything showing only cards that are in a deck (the “In a deck” filter): where Decks went. */
 export const IN_A_DECK_PATH = `${EVERYTHING_PATH}?in=deck`;
-/** Everything as the reading list. */
-export const TO_READ_PATH = `${EVERYTHING_PATH}?${SHOW_PARAM}=read`;
-/** The reading list's own short address. */
+/** To-Read's old short addresses: both redirect to Everything (To-Read retired 2026-12-23; its links are a deck). */
 export const READ_PATH = '/read';
+export const TO_READ_ALIAS_PATH = '/to-read';
 
 /** Where the auth pages land a signed-in user (it redirects to Everything). */
 export const DEFAULT_MODULE_PATH = ROOT_PATH;

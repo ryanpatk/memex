@@ -1,5 +1,5 @@
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react';
-import { Check, Pin, Sparkles } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { dragAttrs } from '../../utils/itemDrag';
 import { dateTitle } from '../../utils/postDates';
 import LabelStrip, { type CardLabel } from './LabelStrip';
@@ -27,8 +27,6 @@ export interface MemoryCardProps {
   selectionMode?: boolean;
   /** Just written: plays the card-write drop (s14). */
   isNew?: boolean;
-  /** Pinned to the top of its space. */
-  pinned?: boolean;
   /** Written by an agent: the client's name for the badge. */
   agent?: string | null;
   /** Above the body: the picture (picture cards) or favicon block (links). */
@@ -79,7 +77,6 @@ const MemoryCard = ({
   selected = false,
   selectionMode = false,
   isNew = false,
-  pinned = false,
   agent,
   top,
   excerpt,
@@ -148,11 +145,6 @@ const MemoryCard = ({
       onDoubleClick={onDoubleClick}
       onKeyDown={handleKeyDown}
     >
-      {pinned && (
-        <span className="mc-pin" aria-label="Pinned" role="img">
-          <Pin aria-hidden="true" />
-        </span>
-      )}
       {top}
       {kind === 'task' ? (
         <div className="mc-card-task">
@@ -180,13 +172,13 @@ const MemoryCard = ({
       )}
       {agent && !textKind && kind !== 'task' && <AgentBadge name={agent} />}
       {!hideLabelStrip && <LabelStrip label={label} meta={meta} metaIcon={metaIcon} date={metaDate} dateTime={metaDateTime} dateTitle={metaDateTime ? dateTitle('Saved', metaDateTime) : undefined} />}
-      {selectionMode ? (
-        <span className={`mc-tick${selected ? '' : ' is-off'}`} aria-hidden="true">
+      {/* Staged outside selecting: the tick still says so (a computer shows the card's stage key there instead) */}
+      {(selectionMode || selected) && (
+        <span className={`mc-tick${selected ? '' : ' is-off'}${selectionMode ? '' : ' is-staged'}`} aria-hidden="true">
           <Check />
         </span>
-      ) : (
-        actions && <div className="mc-card-hover">{actions}</div>
       )}
+      {!selectionMode && actions && <div className="mc-card-hover">{actions}</div>}
     </article>
   );
 };

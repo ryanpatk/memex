@@ -24,6 +24,10 @@ _Avoid_: message, post (a post is a saved link to a post on X, below), event (as
 A short piece of text written in the Timeline's composer. Can become a note or task. A jot can't be in a deck.
 _Avoid_: message, self message (the DB table `self_messages` keeps its legacy name until Phase 4)
 
+**Stage** / **staged** / **the staging tray**:
+To stage a card is to put it in the staging tray, the one list of picked cards (2026-12-23): X, ⌘/Ctrl-click, Shift-click, ⌘A, a card's +, the open card's Stage or a drag to the right edge. The tray saves them as a new deck, adds them to a deck, opens, copies or deletes them. Staged and selected are the same set.
+_Avoid_: cart (in copy), selection bar, Deck Builder, drop tray (the three things it replaced), basket
+
 **Item**:
 A link, note or task. Every item is in Everything and can be in any number of decks.
 _Avoid_: record, object, card (cards are how items look)

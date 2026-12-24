@@ -1,0 +1,708 @@
+/*
+ * The Staging Tray (components/staging/StagingTray.tsx, docs/staging-tray.md).
+ * As little design as possible: one surface, hairline rules between its
+ * parts, the card edge, Inter for words and Geist Mono for counts and hosts.
+ * It floats over the page's right edge (fixed), so the grid under it never
+ * reflows or shifts; it arrives and leaves with the e-ink settle (opacity and
+ * a few pixels of travel, nothing under reduced motion). Radii nest: what
+ * sits inside is the outer radius less the gap (--sc-r-out → --sc-r-in).
+ */
+html:root[data-hg] {
+  --hg-tray-w: 344px;
+  --hg-tray-gap: 12px;
+  --hg-tray-top: 76px;
+  --hg-tray-row: 52px;
+  --hg-danger: #b42318;
+  --hg-tray-shade: 0 1px 2px rgb(20 24 36 / 0.06), 0 16px 40px -20px rgb(20 24 36 / 0.28);
+}
+@media (prefers-color-scheme: dark) {
+  html:root[data-hg]:not([data-theme='light']) {
+    --hg-danger: #ff8a80;
+    --hg-tray-shade: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -18px rgb(0 0 0 / 0.7);
+  }
+}
+html:root[data-hg][data-theme='dark'] {
+  --hg-danger: #ff8a80;
+  --hg-tray-shade: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -18px rgb(0 0 0 / 0.7);
+}
+@media (max-width: 760px) {
+  html:root[data-hg] {
+    --hg-tray-top: 0px;
+  }
+}
+
+html:root[data-hg] {
+  /* ── The panel (a computer) and the sheet (a phone) ─────────────────────── */
+  & .hg-tray {
+    position: fixed;
+    z-index: var(--mc-z-tray);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--sc-surface);
+    color: var(--sc-ink);
+    font: 400 14px / 1.35 var(--sc-font);
+    border-radius: var(--sc-r-out);
+    box-shadow: var(--sc-edge), var(--hg-tray-shade);
+    overflow: hidden;
+    transition:
+      box-shadow var(--sc-m-move) var(--sc-ease),
+      opacity var(--sc-m-large) var(--sc-ease),
+      transform var(--sc-m-large) var(--sc-ease);
+  }
+  & .hg-tray.is-panel {
+    top: calc(var(--hg-tray-top) + env(safe-area-inset-top));
+    right: calc(var(--hg-tray-gap) + env(safe-area-inset-right));
+    bottom: calc(var(--hg-tray-gap) + env(safe-area-inset-bottom));
+    width: var(--hg-tray-w);
+  }
+  & .hg-tray.is-sheet {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: min(82dvh, 720px);
+    border-radius: var(--sc-r-out) var(--sc-r-out) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    overscroll-behavior: contain;
+  }
+  & .hg-tray.is-over {
+    box-shadow: var(--sc-edge-on), var(--hg-tray-shade);
+  }
+  & .hg-tray-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--mc-z-tray) - 1);
+    background: rgb(10 14 24 / 0.28);
+    transition: opacity var(--sc-m-large) var(--sc-ease);
+    touch-action: none;
+  }
+
+  /* Head: the count, Clear, Collapse */
+  & .hg-tray-head {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 48px;
+    padding: 6px 6px 6px 16px;
+    box-shadow: inset 0 calc(-1 * var(--sc-hair)) 0 var(--sc-line);
+  }
+  & .hg-tray-grabber {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 32px;
+    height: 3px;
+    margin-left: -16px;
+    border-radius: var(--sc-r-in);
+    background: var(--sc-line-3);
+  }
+  & .hg-tray-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font: 500 14px / 1.2 var(--sc-font);
+    color: var(--sc-ink-2);
+    outline: none;
+    & strong {
+      font: 600 14px / 1.2 var(--sc-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--sc-ink);
+    }
+  }
+  & :is(.hg-tray-text, .hg-tray-icon, .hg-tray-quiet, .hg-tray-grip, .hg-tray-swatch) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    border: 0;
+    background: transparent;
+    color: var(--sc-ink-2);
+    cursor: pointer;
+    border-radius: var(--sc-r-in);
+    transition:
+      background-color var(--sc-m-out) var(--sc-ease),
+      color var(--sc-m-out) var(--sc-ease);
+    &:focus-visible {
+      outline: 2px solid var(--sc-blue);
+      outline-offset: 1px;
+    }
+    &:disabled {
+      color: var(--sc-ink-off);
+      cursor: default;
+    }
+  }
+  & .hg-tray-text {
+    height: 32px;
+    padding: 0 10px;
+    font: 500 13px / 1 var(--sc-font);
+  }
+  & .hg-tray-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    & svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & :is(.hg-tray-text, .hg-tray-icon, .hg-tray-quiet, .hg-tray-grip):hover:not(:disabled) {
+      background: var(--sc-key-hover);
+      color: var(--sc-ink);
+    }
+  }
+  & :is(.hg-tray-text, .hg-tray-icon, .hg-tray-quiet):active:not(:disabled) {
+    background: var(--sc-key-press);
+  }
+
+  /* ── The staged list ─────────────────────────────────────────────────── */
+  & .hg-tray-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    outline: none;
+  }
+  & .hg-tray.is-sheet .hg-tray-list {
+    min-height: min(30dvh, calc(var(--hg-tray-row) * 3));
+  }
+  & .hg-tray-rows {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  & .hg-tray-row {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--hg-tray-row);
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 32px;
+    align-items: center;
+    gap: 2px;
+    padding: 0 6px 0 4px;
+    box-shadow: inset 0 calc(-1 * var(--sc-hair)) 0 var(--sc-line);
+    background: var(--sc-surface);
+  }
+  & .hg-tray-row.is-moving {
+    z-index: 1;
+    background: var(--sc-blue-tint);
+    box-shadow: var(--sc-edge-on);
+  }
+  & .hg-tray-row.is-fresh {
+    animation: hg-tray-fresh 700ms var(--sc-ease) both;
+  }
+  & .hg-tray-row.is-missing .hg-tray-row-title {
+    color: var(--sc-ink-3);
+  }
+  & .hg-tray-grip {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 36px;
+    color: var(--sc-ink-3);
+    cursor: grab;
+    touch-action: none;
+    & svg {
+      width: 14px;
+      height: 14px;
+    }
+  }
+  & .hg-tray-row.is-moving .hg-tray-grip {
+    cursor: grabbing;
+  }
+  & .hg-tray-row-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px;
+    border-radius: var(--sc-r-in);
+    color: inherit;
+    text-decoration: none;
+    &:focus-visible {
+      outline: 2px solid var(--sc-blue);
+      outline-offset: -2px;
+    }
+  }
+  & a.hg-tray-row-main:hover .hg-tray-row-title {
+    color: var(--sc-blue-ink);
+  }
+  & .hg-tray-thumb {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    overflow: hidden;
+    border-radius: var(--sc-r-in);
+    background: var(--sc-well);
+    box-shadow: inset 0 0 0 var(--sc-hair) var(--sc-line);
+    color: var(--sc-ink-3);
+    font: 500 13px / 1 var(--sc-mono);
+    & img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    & img.is-fav {
+      width: 18px;
+      height: 18px;
+      object-fit: contain;
+    }
+  }
+  & .hg-tray-row-text {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
+  }
+  & .hg-tray-row-title,
+  & .hg-tray-row-host {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & .hg-tray-row-title {
+    font: 500 13px / 1.3 var(--sc-font);
+    color: var(--sc-ink);
+  }
+  & .hg-tray-row-host {
+    font: 400 11px / 1.3 var(--sc-mono);
+    color: var(--sc-ink-3);
+  }
+  & .hg-tray-row-go {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-left: auto;
+    color: var(--sc-ink-3);
+    opacity: 0;
+    transition: opacity var(--sc-m-out) var(--sc-ease);
+  }
+  & .hg-tray-row-main:is(:hover, :focus-visible) .hg-tray-row-go {
+    opacity: 1;
+  }
+  & .hg-tray-remove {
+    color: var(--sc-ink-3);
+  }
+
+  /* ── The foot: a new deck first, then an existing one, then the rest ──── */
+  & .hg-tray-foot {
+    flex: none;
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    box-shadow: inset 0 var(--sc-hair) 0 var(--sc-line);
+    background: var(--sc-surface);
+  }
+  & .hg-tray-note {
+    margin: 0;
+    font: 400 12px / 1.4 var(--sc-font);
+    color: var(--sc-ink-3);
+    text-wrap: pretty;
+  }
+  & .hg-tray-new {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+  }
+  & .hg-tray-label {
+    font: 500 12px / 1.2 var(--sc-font);
+    color: var(--sc-ink-2);
+  }
+  & .hg-tray-field {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 40px;
+    padding: 3px;
+    border-radius: var(--sc-r-out);
+    background: var(--sc-surface);
+    box-shadow: inset 0 0 0 var(--sc-hair) var(--sc-line-2);
+    transition: box-shadow var(--sc-m-out) var(--sc-ease);
+    &:focus-within {
+      box-shadow: inset 0 0 0 1.5px var(--sc-blue);
+    }
+  }
+  & .hg-tray-swatch {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    & span {
+      width: 12px;
+      height: 12px;
+      border-radius: var(--sc-r-dot);
+      background: var(--c, transparent);
+      box-shadow: inset 0 0 0 var(--sc-hair) color-mix(in oklab, var(--c, var(--sc-ink-3)) 70%, var(--sc-ink));
+    }
+    & span {
+      border-radius: 50%;
+    }
+    &.is-none span {
+      background: linear-gradient(135deg, transparent 45%, var(--sc-ink-3) 45% 55%, transparent 55%);
+      box-shadow: inset 0 0 0 1px var(--sc-line-3);
+    }
+  }
+  & .hg-tray-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: var(--sc-ink);
+    font: 400 14px / 1 var(--sc-font);
+    outline: none;
+    &::placeholder {
+      color: var(--sc-ink-3);
+    }
+  }
+  & .hg-tray-save.mc-btn {
+    flex: none;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: var(--sc-r-in);
+    font-size: 13px;
+  }
+  & .hg-tray-wide.mc-btn {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    min-height: 36px;
+    justify-content: center;
+    gap: 8px;
+    font-size: 13px;
+    & svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  & .hg-tray-target {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  & .hg-tray-clip {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & .hg-tray-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--sc-r-dot);
+    background: var(--c, currentColor);
+    box-shadow: 0 0 0 1px color-mix(in oklab, currentColor 40%, transparent);
+  }
+  & .hg-tray-more,
+  & .hg-tray-confirm {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 32px;
+    margin: 0 -4px;
+  }
+  & .hg-tray-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 8px;
+    font: 500 13px / 1 var(--sc-font);
+    font-variant-numeric: tabular-nums;
+    & svg {
+      width: 14px;
+      height: 14px;
+    }
+    &.is-danger {
+      margin-left: auto;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .hg-tray-quiet.is-danger:hover {
+      color: var(--hg-danger);
+    }
+  }
+  & .hg-tray-confirm-say {
+    flex: 1;
+    min-width: 0;
+    padding-left: 4px;
+    font: 500 13px / 1.2 var(--sc-font);
+    color: var(--sc-ink);
+  }
+  & .hg-tray-danger.mc-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px;
+    gap: 6px;
+    font-size: 13px;
+    background: var(--hg-danger);
+    color: var(--sc-surface);
+    box-shadow: none;
+    & svg {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  /* ── Collapsed: the count in the corner (a computer), a pill (a phone) ─── */
+  & .hg-tray-pill {
+    position: fixed;
+    z-index: calc(var(--mc-z-bar) + 1);
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--sc-r-out);
+    background: var(--sc-surface);
+    color: var(--sc-ink-2);
+    font: 500 13px / 1 var(--sc-font);
+    box-shadow: var(--sc-edge), var(--hg-tray-shade);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition:
+      box-shadow var(--sc-m-move) var(--sc-ease),
+      opacity var(--sc-m-large) var(--sc-ease),
+      transform var(--sc-m-large) var(--sc-ease);
+    & svg {
+      width: 16px;
+      height: 16px;
+      color: var(--sc-blue-ink);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--sc-blue);
+      outline-offset: 2px;
+    }
+    &.is-drop-ready {
+      box-shadow: var(--sc-edge-on), var(--hg-tray-shade);
+    }
+  }
+  & .hg-tray-pill-count {
+    font: 600 13px / 1 var(--sc-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--sc-ink);
+  }
+  & .hg-tray-pill-open {
+    color: var(--sc-blue-ink);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .hg-tray-pill:hover {
+      box-shadow: var(--sc-edge-hover), var(--hg-tray-shade);
+      color: var(--sc-ink);
+    }
+  }
+  & .hg-tray-pill.is-phone {
+    left: 50%;
+    right: auto;
+    bottom: calc(var(--hg-tray-pill-bottom, 16px) + env(safe-area-inset-bottom));
+    height: 44px;
+    padding: 0 16px;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 32px);
+    white-space: nowrap;
+  }
+
+  /* ── While a card moves: the drop zone at the edge ─────────────────────── */
+  & .hg-tray-drop {
+    position: fixed;
+    z-index: var(--mc-z-tray);
+    top: calc(var(--hg-tray-top) + env(safe-area-inset-top));
+    right: calc(var(--hg-tray-gap) + env(safe-area-inset-right));
+    bottom: calc(var(--hg-tray-gap) + env(safe-area-inset-bottom));
+    width: min(var(--hg-tray-w), 40vw);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--sc-r-out);
+    background: color-mix(in oklab, var(--sc-surface) 88%, transparent);
+    backdrop-filter: blur(6px);
+    box-shadow: inset 0 0 0 1px var(--sc-blue-line);
+    color: var(--sc-blue-ink);
+    font: 500 14px / 1.2 var(--sc-font);
+    transition:
+      background-color var(--sc-m-move) var(--sc-ease),
+      box-shadow var(--sc-m-move) var(--sc-ease),
+      opacity var(--sc-m-large) var(--sc-ease),
+      transform var(--sc-m-large) var(--sc-ease);
+    & svg {
+      width: 20px;
+      height: 20px;
+    }
+    &.is-over {
+      background: color-mix(in oklab, var(--sc-blue-tint) 92%, transparent);
+      box-shadow: inset 0 0 0 1.5px var(--sc-blue);
+    }
+  }
+  & .hg-tray-drop-count {
+    font: 400 12px / 1 var(--sc-mono);
+    color: var(--sc-ink-3);
+  }
+  & .hg-tray-drop.is-phone {
+    top: auto;
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(var(--hg-tray-pill-bottom, 16px) + env(safe-area-inset-bottom));
+    width: auto;
+    height: 72px;
+    flex-direction: row;
+  }
+
+  /* ── A card's stage key: on hover, and kept in sight once staged ──────── */
+  & .mc-card-hover .mc-card-stage-btn {
+    order: 3;
+  }
+  & .mc-card-hover .mc-card-stage-btn.is-in {
+    background: var(--sc-blue);
+    color: var(--sc-on-blue);
+    box-shadow: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    & .mc-card:has(.mc-card-stage-btn.is-in) .mc-card-hover {
+      opacity: 1;
+      transform: none;
+    }
+    & .mc-card:not(:hover, :focus-within) .mc-card-hover > :not(.mc-card-stage-btn.is-in) {
+      opacity: 0;
+      pointer-events: none;
+    }
+    /* The stage key says it there, so the tick doesn't */
+    & .mc-tick.is-staged {
+      display: none;
+    }
+  }
+  & .mc-tick.is-staged {
+    background: var(--sc-blue);
+    color: var(--sc-on-blue);
+  }
+
+  /* Touch: every key reaches 44px */
+  @media (pointer: coarse) {
+    & :is(.hg-tray-text, .hg-tray-icon, .hg-tray-quiet) {
+      min-height: 44px;
+    }
+    & .hg-tray-icon {
+      width: 44px;
+      height: 44px;
+    }
+    & .hg-tray-grip {
+      height: 44px;
+      width: 32px;
+    }
+    & .hg-tray-row {
+      grid-template-columns: 32px minmax(0, 1fr) 44px;
+    }
+    & .hg-tray-input {
+      font-size: 16px;
+    }
+    & .hg-tray-field {
+      height: 48px;
+    }
+    & .hg-tray-save.mc-btn,
+    & .hg-tray-wide.mc-btn,
+    & .hg-tray-danger.mc-btn {
+      height: 40px;
+      min-height: 40px;
+    }
+  }
+}
+
+/* Others step aside: Back to top, the scroll rail and the toasts keep clear of the tray */
+@media (min-width: 761px) {
+  html:root[data-hg] .mc-shell:has(.hg-tray.is-panel) {
+    --mc-back-top-right: calc(var(--hg-tray-w) + 36px);
+  }
+  html:root[data-hg] .mc-shell:has(.hg-tray-pill) {
+    --mc-back-top-bottom: 64px;
+  }
+  html:root[data-hg] .mc-shell:has(.hg-tray.is-panel) .mc-toast-host {
+    right: calc(var(--hg-tray-w) + var(--hg-tray-gap));
+  }
+}
+@media (max-width: 760px) {
+  html:root[data-hg] .mc-shell {
+    --hg-tray-pill-bottom: 16px;
+  }
+  html:root[data-hg] .mc-shell:has(.mc-ev-page) {
+    --hg-tray-pill-bottom: calc(var(--mc-phone-bar) + 12px);
+  }
+  html:root[data-hg] .mc-shell:has(.mc-phone-plus) {
+    --hg-tray-pill-bottom: 80px;
+  }
+  html:root[data-hg] .mc-shell:has(.hg-tray-pill) {
+    --mc-back-top-bottom: calc(var(--hg-tray-pill-bottom) + 56px);
+  }
+}
+
+@keyframes hg-tray-fresh {
+  from {
+    background: var(--sc-blue-tint);
+    opacity: 0.4;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    background: var(--sc-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-hg] :is(.hg-tray, .hg-tray-pill, .hg-tray-drop, .hg-tray-scrim) {
+    transition: none;
+  }
+  html:root[data-hg] .hg-tray-row.is-fresh {
+    animation: none;
+    background: var(--sc-blue-tint);
+  }
+}
+
+/* Where the tray, its pill and the drop zone start from as they arrive */
+@starting-style {
+  html:root[data-hg] .hg-tray.is-panel {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  html:root[data-hg] .hg-tray.is-sheet {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  html:root[data-hg] .hg-tray-scrim {
+    opacity: 0;
+  }
+}
+
+@starting-style {
+  html:root[data-hg] .hg-tray-pill {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  html:root[data-hg] .hg-tray-pill.is-phone {
+    transform: translate(-50%, 6px);
+  }
+}
+
+@starting-style {
+  html:root[data-hg] .hg-tray-drop {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  html:root[data-hg] .hg-tray-drop.is-phone {
+    transform: translateY(8px);
+  }
+}

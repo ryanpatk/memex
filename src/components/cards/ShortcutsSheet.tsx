@@ -2,7 +2,6 @@ import Sheet from './Sheet';
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
-const ALT = IS_MAC ? '⌥' : 'Alt ';
 
 const GROUPS: { title: string; rows: [string, string][] }[] = [
   {
@@ -11,17 +10,19 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
       ['/', 'Search everything'],
       ['↵', 'Save what you typed, or stack a chip'],
       [`${MOD}↵`, 'Save as a note'],
-      ['S', 'Save as deck'],
-      ['A', 'Add to deck…'],
-      ['X', 'Pick the card under the pointer'],
-      ['⇧ click', 'Pick a range'],
-      [`${MOD}A`, 'Pick all on screen'],
+      ['X', 'Stage the card under the pointer'],
+      [`${MOD} click`, 'Stage a card'],
+      ['⇧ click', 'Stage a range'],
+      [`${MOD}A`, 'Stage all on screen'],
+      ['T', 'Open or collapse the tray'],
+      ['S', 'Save the tray as a new deck'],
+      ['A', 'Add the tray to a deck…'],
       ['O', 'Open the card'],
-      ['⇧O', 'Open the picked cards'],
+      ['⇧O', 'Open the staged cards'],
       ['D', 'Cozy, Compact or Dense'],
       ['J', 'Timeline'],
-      ['⌫', 'Delete the picked cards, with Undo'],
-      ['Esc', 'Stop picking, then clear the search'],
+      ['⌫', 'Delete the staged cards, with Undo'],
+      ['Esc', 'Stop staging, then clear the search'],
     ],
   },
   {
@@ -39,8 +40,6 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
     rows: [
       [`${MOD}K`, 'Go anywhere'],
       ['?', 'These keys'],
-      [`${ALT}1–9`, 'Open a pinned site'],
-      ['⇧←→', 'Move the focused pin'],
       ['N', 'New task, on Tasks'],
       ['␣', 'Tick a task'],
     ],

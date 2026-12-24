@@ -548,9 +548,9 @@ html:root[data-hg] {
       box-shadow: 0 0 0 var(--sc-hair) var(--sc-line-3);
     }
   }
-  /* Light or dark: a square key the size of the avatar, the same paper and
-     hairline as Pinned; its glyph is the second ink, ink under the pointer */
-  & .mc-rb.mc-theme-btn {
+  /* Go to and light or dark: square keys the size of the avatar; the glyph
+     is the second ink, ink under the pointer */
+  & .mc-rb:is(.mc-theme-btn, .hg-goto-btn) {
     width: var(--mc-ctl);
     height: var(--mc-ctl);
     border-radius: var(--mc-r-ctl);
@@ -565,7 +565,7 @@ html:root[data-hg] {
     }
   }
   @media (hover: hover) and (pointer: fine) {
-    & .mc-rb.mc-theme-btn:hover {
+    & .mc-rb:is(.mc-theme-btn, .hg-goto-btn):hover {
       color: var(--sc-ink);
     }
   }
@@ -1317,7 +1317,7 @@ html:root[data-hg] {
         box-shadow: inset 0 -2px 0 var(--sc-blue);
       }
     }
-    & .mc-top-right :is(.mc-pins-btn, .mc-inbox-btn, .mc-theme-btn, .mc-avatar) {
+    & .mc-top-right :is(.hg-goto-btn, .mc-inbox-btn, .mc-theme-btn, .mc-avatar) {
       height: 36px;
       position: relative;
       /* 36px drawn, 44px to press */
@@ -1329,7 +1329,7 @@ html:root[data-hg] {
         box-shadow: none;
       }
     }
-    & .mc-top-right :is(.mc-pins-btn, .mc-theme-btn, .mc-avatar) {
+    & .mc-top-right :is(.hg-goto-btn, .mc-theme-btn, .mc-avatar) {
       width: 36px;
     }
     & .mc-top-right .mc-avatar {

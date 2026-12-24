@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { prefersReducedMotion } from '../../utils/phone';
 import { scrollRailFeed } from './scrollRailFeed';
+import { useAppStore } from '../../store';
 import {
   ANCHOR_CLEAR,
   bandReach,
@@ -57,7 +58,7 @@ const SAY_EVERY_MS = 250;
 /** A head that stays at the top while the page scrolls: the rail starts under it, and so does “the top of the screen”. */
 const STICKY_HEADS = '.mc-ev-head';
 /** The Deck Builder's panel on the right: the rail stands between it and the cards. */
-const BUILDER = '.mc-builder-panel';
+const BUILDER = '.hg-tray.is-panel';
 
 /** One of the few periods the rail names, on the page. */
 interface Mark {
@@ -232,12 +233,13 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       st.containerTop = cards.top - box.top + el.scrollTop;
       // In the gutter beside the cards, between them and the scroll area's
       // edge (a system scrollbar's room left out); filling a narrow one. With
-      // the Deck Builder's panel on the right, just left of it, over the
-      // cards' edge, as Back to top stands. (A phone: on the edge, by CSS.)
+      // the Staging Tray's panel on the right (it floats over the cards), just
+      // left of it, over the cards' edge, as Back to top stands. (A phone: on
+      // the edge, by CSS.)
       const panel = document.querySelector<HTMLElement>(BUILDER);
       const panelLeft = panel ? panel.getBoundingClientRect().left : Infinity;
       const beside = panelLeft >= cards.right - 1;
-      const edge = Math.min(box.left + el.clientWidth, beside ? panelLeft : Infinity);
+      const edge = Math.min(box.left + el.clientWidth, panelLeft);
       const room = edge - cards.right;
       let width = RAIL_WIDTH;
       let x = edge - RAIL_WIDTH - 4;
@@ -689,8 +691,18 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
     track.addEventListener('focus', focus);
     track.addEventListener('blur', blur);
 
+    // The tray's panel opening or shutting moves the rail (no resize says so)
+    const unsubscribeTray = useAppStore.subscribe(
+      (state) => state.trayOpen && state.selectedItemKeys.length > 0,
+      () => {
+        st.measureDue = true;
+        requestAnimationFrame(schedule);
+      },
+    );
+
     schedule();
     return () => {
+      unsubscribeTray();
       el.removeEventListener('scroll', onScroll);
       track.removeEventListener('pointerdown', down);
       track.removeEventListener('pointermove', move);

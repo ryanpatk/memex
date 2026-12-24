@@ -3,8 +3,11 @@
 // (@memex/core/memory). Run after `npm run build`; CI does.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const dir = new URL('../dist/assets/', import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: a checkout under a folder with a space in its
+// name ("Projects - Active") would otherwise look for "Projects%20-%20Active".
+const dir = fileURLToPath(new URL('../dist/assets/', import.meta.url));
 const bundle = readdirSync(dir)
   .filter((file) => file.endsWith('.js'))
   .map((file) => readFileSync(join(dir, file), 'utf8'))

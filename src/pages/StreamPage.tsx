@@ -6,21 +6,18 @@ import SaveState from '../components/cards/SaveState';
 import { JotMemoryCard, LinkMemoryCard, NoteMemoryCard, TaskMemoryCard } from '../components/cards/cards';
 import CaptureSheet, { type CaptureSheetHandle } from '../components/cards/CaptureSheet';
 import { saveLink } from '../data/linkSaves';
-import { addToDeck, createDeck, createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, hideInDeck, removeFromDeck, unhideInDeck, updateLink, updateNote, updateTask, updateView } from '../data/writes';
+import { createJot, createView, deleteJot, deleteLink, deleteNote, deleteTask, deleteView, updateLink, updateNote, updateTask, updateView } from '../data/writes';
 import { openAll } from '../utils/openAll';
 import SaveAsDeck from '../components/decks/SaveAsDeck';
 import DeckPicker from '../components/decks/DeckPicker';
-import DeckBuilderPanel from '../components/decks/DeckBuilderPanel';
-import ToReadView, { ToReadSkeleton } from '../components/toread/ToReadView';
 import { useEinkSettle } from '../utils/eink';
 import { pageTitle } from '../constants/brand';
-import { consumeBackgroundTabTip, readBuilderPreference, resolveBuilderDeck, writeBuilderDeckId, writeBuilderOpen } from '../utils/deckBuilder';
+import { consumeBackgroundTabTip } from '../utils/deckBuilder';
 import EverythingBar from '../components/cards/EverythingBar';
 import TimelineView from '../components/cards/TimelineView';
 import DensityButton from '../components/decks/DensityButton';
 import OpenCardSheet, { type RescrapeResult } from '../components/cards/OpenCardSheet';
 import ViewPanel, { type ViewPanelTab } from '../components/cards/ViewPanel';
-import CardsSelectionBar from '../components/cards/SelectionBar';
 import { EmptySlot } from '../components/cards/Controls';
 import CardsSkeleton from '../components/cards/CardsSkeleton';
 import { interleaveNewestFirst } from '../utils/cardsGrid';
@@ -46,9 +43,6 @@ import { XMark } from '../components/cards/PostParts';
 import NoteEditor from '../components/NoteEditor';
 import { FeedbackToast } from '../components/ui';
 import {
-  isOnToRead,
-  toReadItems,
-  toReadSnapshot,
   LinkWithTag,
   NoteWithTags,
   type Profile,
@@ -142,8 +136,6 @@ import {
   SHOW_PARAM,
   SHOW_TAGS_UI,
   SORT_PARAM,
-  parseShow,
-  toggleShow,
   SOURCE_PARAM,
   SPACE_PARAM,
   VIEW_PARAM,
@@ -156,11 +148,8 @@ import { useDeckData } from '../hooks/useDecks';
 import { useDeckColor } from '../hooks/useDeckColor';
 import { useItemCounts } from '../hooks/useItemCounts';
 import { useAllLinks } from '../hooks/useLinks';
-import { useToRead } from '../hooks/useToRead';
-import { addToRead, restoreToRead } from '../data/toRead';
 import { useAllNotes } from '../hooks/useNotes';
 import { useProfileLinkMembership } from '../hooks/useProfileLinks';
-import { usePins } from '../hooks/usePins';
 import { useProfileNoteMembership } from '../hooks/useProfileNotes';
 import { useProfileTaskMembership } from '../hooks/useProfileTasks';
 import { useProfiles } from '../hooks/useProfiles';
@@ -353,31 +342,16 @@ const StreamPage = () => {
   const { data: noteMembership } = useProfileNoteMembership();
   const { data: taskMembership } = useProfileTaskMembership();
   const { toast, flash, dismiss: dismissToast, handleAnimationEnd } = useFeedbackToast();
-  const { decks, rows: deckRows, index: deckIndex, settled: decksSettled } = useDeckData();
+  const { decks, index: deckIndex, settled: decksSettled } = useDeckData();
   const deckColor = useDeckColor();
 
-  // Optional building-deck mode: desktop right-hand live panel / phone compact bottom tray
-  const [builderOpen, setBuilderOpen] = useState(() => Boolean(searchParams.get('build')) || readBuilderPreference().open);
-  const [builderDeckId, setBuilderDeckId] = useState<string | null>(() => searchParams.get('build') || readBuilderPreference().deckId);
-  const toggleBuilder = useCallback(() => {
-    setBuilderOpen((prev) => {
-      const next = !prev;
-      writeBuilderOpen(next);
-      return next;
-    });
-  }, []);
-  const selectBuilderDeck = useCallback((id: string) => {
-    setBuilderDeckId(id);
-    writeBuilderDeckId(id);
-  }, []);
-  // Auto-open the deck builder when arriving from a deck's "Add cards" action (?build=<deckId>)
+  // A deck's “Add cards” arrives with ?build=<deckId>: the Staging Tray offers that deck first
   const buildParam = searchParams.get('build');
   useEffect(() => {
     if (!buildParam) return;
-    setBuilderDeckId(buildParam);
-    writeBuilderDeckId(buildParam);
-    setBuilderOpen(true);
-    writeBuilderOpen(true);
+    const store = useAppStore.getState();
+    store.setTrayTargetDeckId(buildParam);
+    if (store.selectedItemKeys.length > 0) store.setTrayOpen(true);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -387,19 +361,6 @@ const StreamPage = () => {
       { replace: true },
     );
   }, [buildParam, setSearchParams]);
-  const activeBuilderDeck = useMemo(() => resolveBuilderDeck(decks, builderDeckId), [builderDeckId, decks]);
-  const activeBuilderContents = useMemo(
-    () => (builderOpen && activeBuilderDeck ? deckIndex.contents(activeBuilderDeck.id) : null),
-    [activeBuilderDeck, builderOpen, deckIndex],
-  );
-  const builderLinkIds = useMemo(() => {
-    const set = new Set<string>();
-    if (!activeBuilderContents) return set;
-    for (const entry of activeBuilderContents.entries) {
-      if (entry.item.type === 'link') set.add(entry.item.link.id);
-    }
-    return set;
-  }, [activeBuilderContents]);
 
   /* ---------- URL state: type filter, tag filter, open note ---------- */
 
@@ -601,10 +562,6 @@ const StreamPage = () => {
   // Keep the previous array identity when consecutive keystrokes match the exact
   // same ordered items so cards never re-render or flicker.
   const filteredItems = useStableList(rawFilteredItems);
-  /** The links the search shows, for the To-Read reading list. */
-  const filteredLinks = useMemo(() => filteredItems.flatMap((item) => (item.type === 'link' ? [item.link] : [])), [filteredItems]);
-  const readCount = useMemo(() => toReadItems(filteredLinks).length, [filteredLinks]);
-  const toRead = useToRead();
 
   /* ---------- The search in the URL: chips, and the words once typing pauses ---------- */
 
@@ -698,19 +655,15 @@ const StreamPage = () => {
     [filteredItems],
   );
 
-  // Selection survives filters and search (gather across several views);
-  // arriving at the Library starts over
+  // What's staged survives filters, search, other pages and a reload (the
+  // Staging Tray keeps it for the session, store/stagingStorage.ts). Keys
+  // whose items are gone (deleted here or elsewhere) are dropped, once every
+  // card has loaded (before that, a staged card may simply not be here yet)
   useEffect(() => {
-    clearItemSelection();
-    setSelectionMode(false);
-  }, [clearItemSelection, setSelectionMode]);
-
-  // Drop keys whose items are gone (deleted here or elsewhere)
-  useEffect(() => {
-    if (selectedItemKeys.length === 0) return;
-    const present = selectedItemKeys.filter((key) => itemsByKey.has(key));
+    if (selectedItemKeys.length === 0 || loadState !== 'ready') return;
+    const present = selectedItemKeys.filter((key) => key.startsWith('jot:') || itemsByKey.has(key));
     if (present.length !== selectedItemKeys.length) setItemSelection(present);
-  }, [itemsByKey, selectedItemKeys, setItemSelection]);
+  }, [itemsByKey, loadState, selectedItemKeys, setItemSelection]);
 
   // Leaving Cards (unmount) must not leave the app in selection mode
   useEffect(() => () => setSelectionMode(false), [setSelectionMode]);
@@ -870,28 +823,13 @@ const StreamPage = () => {
     if (expandedLinkId && allLinks && !expandedLink) setExpandedLinkId(null);
   }, [allLinks, expandedLink, expandedLinkId, setExpandedLinkId]);
 
-  // Pins follow the top bar: this space's when one space is chosen, the global ones otherwise
-  const pinsApi = usePins(null);
-  const expandedIsPinned = expandedLinkId ? pinsApi.isPinned(expandedLinkId) : false;
-
   const handleOpenLinkDetails = useCallback(
     (link: LinkWithTag) => {
-      clearItemSelection();
+      // Opening a card leaves selecting; what's staged stays in the tray
       setSelectionMode(false);
       setExpandedLinkId(expandedLinkId === link.id ? null : link.id);
     },
-    [clearItemSelection, expandedLinkId, setExpandedLinkId, setSelectionMode],
-  );
-
-  const { pin: pinLinks, unpin: unpinLink } = pinsApi;
-  const handleTogglePin = useCallback(
-    (next: boolean) => {
-      if (!expandedLinkId) return;
-      cue('toggle');
-      if (next) pinLinks([expandedLinkId]);
-      else unpinLink(expandedLinkId);
-    },
-    [expandedLinkId, pinLinks, unpinLink],
+    [expandedLinkId, setExpandedLinkId, setSelectionMode],
   );
 
   // Field-level merge: a fresh value overwrites, a missing one never blanks
@@ -938,14 +876,11 @@ const StreamPage = () => {
   const pageRef = useRef<HTMLDivElement>(null);
   const selectionAnchorRef = useRef<string | null>(null);
 
-  const visibleKeySet = useMemo(() => new Set(filteredItems.map((item) => item.key)), [filteredItems]);
-  const hiddenSelectedCount = selectedItemKeys.filter((key) => !visibleKeySet.has(key)).length;
-
+  /** Esc, Stop selecting: taps open cards again. What's staged stays in the tray until it's used or cleared. */
   const exitSelection = useCallback(() => {
-    clearItemSelection();
     setSelectionMode(false);
     selectionAnchorRef.current = null;
-  }, [clearItemSelection, setSelectionMode]);
+  }, [setSelectionMode]);
 
   /** Every item's key in display order, mounted or not: each layout mounts only what's near the screen. */
   const orderRef = useRef<string[]>([]);
@@ -973,11 +908,12 @@ const StreamPage = () => {
       items.length === 1
         ? `Deleted “${items[0].type === 'link' ? getLinkTitle(items[0].link) : items[0].type === 'note' ? noteDisplayTitle(items[0].note) : items[0].task.title}”.`
         : `Deleted ${items.length} items.`;
-    exitSelection();
+    clearItemSelection();
+    selectionAnchorRef.current = null;
     scheduleDeletes(entries, label);
   }, [
+    clearItemSelection,
     closeNote,
-    exitSelection,
     expandedLinkId,
     itemsByKey,
     openNoteId,
@@ -985,6 +921,15 @@ const StreamPage = () => {
     selectedItemKeys,
     setExpandedLinkId,
   ]);
+
+  // The Staging Tray's Delete… is this page's bulk delete (with Undo), while it's here
+  const setStagedDelete = useAppStore((state) => state.setStagedDelete);
+  const bulkDeleteRef = useRef(handleBulkDelete);
+  bulkDeleteRef.current = handleBulkDelete;
+  useEffect(() => {
+    setStagedDelete(() => bulkDeleteRef.current());
+    return () => setStagedDelete(null);
+  }, [setStagedDelete]);
 
   // Esc leaves selection mode; ⌘/Ctrl A selects everything on screen
   useEffect(() => {
@@ -1128,29 +1073,25 @@ const StreamPage = () => {
   const phone = usePhone();
   const view: StreamView = chosenView === 'grid' && density === 'dense' ? 'list' : chosenView;
 
-  // Hypergarden's one layout (design/hypergarden/README.md): the reading list, shown by `?show=read`
+  // To-Read retired (2026-12-23, its links are in the To-Read deck when there were any): an old
+  // `?show=read` (or the older `?show=decks`) names nothing now, so it's tidied out of the address
   const rawShow = searchParams.get(SHOW_PARAM);
-  const readShown = parseShow(rawShow).includes('read');
-  // An old `?show=decks` (the retired deck strip) names nothing: tidy it out of the address
   useEffect(() => {
     if (rawShow === null) return;
-    const clean = toggleShow(rawShow, 'read', readShown);
-    if (clean === rawShow) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (clean) next.set(SHOW_PARAM, clean);
-        else next.delete(SHOW_PARAM);
+        next.delete(SHOW_PARAM);
         return next;
       },
       { replace: true },
     );
-  }, [rawShow, readShown, setSearchParams]);
+  }, [rawShow, setSearchParams]);
 
   // The tab's name follows what's on screen (a phone's Timeline has no `?view=` in its address)
   useEffect(() => {
-    document.title = pageTitle(readShown ? 'To-Read' : view === 'timeline' ? 'Timeline' : 'Everything');
-  }, [readShown, view]);
+    document.title = pageTitle(view === 'timeline' ? 'Timeline' : 'Everything');
+  }, [view]);
 
   /** A view's link: its filters, plus its sort and layout when it carries them. */
   const viewHref = useCallback(
@@ -1305,45 +1246,14 @@ const StreamPage = () => {
       flash('Couldn’t copy the link.');
     }
   });
-  const toggleLinkInBuilder = useStableCallback((link: LinkWithTag) => {
-    let target = activeBuilderDeck;
-    if (!target) {
-      target = createDeck({ name: 'New deck' });
-      selectBuilderDeck(target.id);
-    }
-    const existing = activeBuilderContents?.entries.find((entry) => entry.item.type === 'link' && entry.item.link.id === link.id);
-    if (existing) {
-      cue('dismiss');
-      if (existing.origin === 'rule') {
-        hideInDeck(target.id, [link.id]);
-        flash(`Hidden from “${target.name}”.`, {
-          label: 'Undo',
-          onClick: () => {
-            unhideInDeck(target.id, [link.id]);
-            dismissToast();
-          },
-        });
-      } else {
-        removeFromDeck(target.id, [link.id]);
-        flash(`Removed from “${target.name}”.`, {
-          label: 'Undo',
-          onClick: () => {
-            addToDeck(target.id, [link.id]);
-            dismissToast();
-          },
-        });
-      }
-      return;
-    }
-    addToDeck(target.id, [link.id]);
-    cue('move');
-    flash(`Added to “${target.name}”.`, {
-      label: 'Undo',
-      onClick: () => {
-        removeFromDeck(target.id, [link.id]);
-        dismissToast();
-      },
-    });
+  /** A card's stage key: stages it (the tray opens on the first), or takes it back out. */
+  const toggleStageLink = useStableCallback((link: LinkWithTag) => {
+    const key = itemKey('link', link.id);
+    const item = itemsByKey.get(key);
+    if (!item || isPendingItem(item)) return;
+    cue(selectedKeySet.has(key) ? 'dismiss' : 'move');
+    toggleItemSelection(key);
+    selectionAnchorRef.current = key;
   });
 
   /** What the stream shows: a new value is a new query (scroll memory key). */
@@ -1684,7 +1594,7 @@ const StreamPage = () => {
   const rail = useScrollRail();
   const railDate = railDating(sort);
   const railOrder = useMemo<RailOrder | null>(() => {
-    if (view !== 'grid' || readShown || openNoteItem) return null;
+    if (view !== 'grid' || openNoteItem) return null;
     const keys = mcGridKeys;
     if (!railDate) return { count: keys.length, dateAt: null };
     let times: Float64Array | null = null;
@@ -1701,7 +1611,7 @@ const StreamPage = () => {
       return times;
     };
     return { count: keys.length, dateAt: (index) => timesOf()[index] };
-  }, [itemsByKey, mcGridKeys, mcJotsById, openNoteItem, railDate, readShown, view]);
+  }, [itemsByKey, mcGridKeys, mcJotsById, openNoteItem, railDate, view]);
   useEffect(() => rail.setOrder(railOrder), [rail, railOrder]);
   const onGridLayout = useCallback(
     (layout: MasonryResult, container: HTMLDivElement) => {
@@ -1879,7 +1789,6 @@ const StreamPage = () => {
     else handleOpenNote(note);
   });
 
-  const isLinkPinned = pinsApi.isPinned;
   const renderMemoryCard = useCallback(
     (key: string) => {
       const isSelected = selectedKeySet.has(key);
@@ -1903,9 +1812,7 @@ const StreamPage = () => {
             onRemove={removeLinkCard}
             selected={isSelected}
             selectionMode={selectionMode}
-            pinned={isLinkPinned(item.link.id)}
-            inBuilderDeck={builderOpen && builderLinkIds.has(item.link.id)}
-            onToggleBuilderDeck={builderOpen ? toggleLinkInBuilder : undefined}
+            onToggleStage={toggleStageLink}
             onAddToDeck={handleCardAddToDeck}
             onBackgroundOpen={handleCardBackgroundOpen}
             onCopyLink={handleCardCopyLink}
@@ -1932,12 +1839,9 @@ const StreamPage = () => {
       activateLink,
       activateNoteCard,
       brokenPreviews,
-      builderLinkIds,
-      builderOpen,
       handleCardAddToDeck,
       handleCardBackgroundOpen,
       handleCardCopyLink,
-      isLinkPinned,
       itemsByKey,
       labelFor,
       mcJotsById,
@@ -1946,8 +1850,8 @@ const StreamPage = () => {
       removeLinkCard,
       selectedKeySet,
       selectionMode,
-      toggleLinkInBuilder,
       toggleSelectTask,
+      toggleStageLink,
       toggleTaskCard,
     ],
   );
@@ -2001,13 +1905,11 @@ const StreamPage = () => {
 
   /* ---------- Decks (docs/decks.md): Save as deck (S), Add to deck (A), Open (O) ---------- */
 
-  /** Save as deck is open: from the search as it is, or from the cards selected. */
-  const [saveDeck, setSaveDeck] = useState<null | 'search' | 'selection'>(null);
-  /** The Add to deck picker is open for these links. */
-  const [pickFor, setPickFor] = useState<null | { linkIds: string[]; anchor: HTMLElement | null }>(null);
+  /** Save as deck is open, from the search as it is (what's staged is saved from the Staging Tray). */
+  const [saveDeck, setSaveDeck] = useState<null | 'search'>(null);
+  /** The Add to deck picker is open for these links (`staged`: what's in the tray, which empties once they're added). */
+  const [pickFor, setPickFor] = useState<null | { linkIds: string[]; anchor: HTMLElement | null; staged?: boolean }>(null);
   const saveDeckButtonRef = useRef<HTMLButtonElement>(null);
-  const selectionNewDeckRef = useRef<HTMLButtonElement>(null);
-  const selectionAddRef = useRef<HTMLButtonElement>(null);
   const itemsRef = useRef(itemsByKey);
   itemsRef.current = itemsByKey;
   /** The links among some item keys, in that order. */
@@ -2019,14 +1921,11 @@ const StreamPage = () => {
       }),
     [itemsByKey],
   );
-  /** The selection's links in the order they're shown (any hidden by the filters after). */
-  const selectedLinks = useMemo(() => {
-    if (selectedItemKeys.length === 0) return NO_LINKS;
-    const chosen = new Set(selectedItemKeys);
-    const shown = displayOrder.filter((key) => chosen.has(key));
-    const shownSet = new Set(shown);
-    return linksAmong([...shown, ...selectedItemKeys.filter((key) => !shownSet.has(key))]);
-  }, [displayOrder, linksAmong, selectedItemKeys]);
+  /** The staged links, in the tray's order. */
+  const selectedLinks = useMemo(
+    () => (selectedItemKeys.length === 0 ? NO_LINKS : linksAmong(selectedItemKeys)),
+    [linksAmong, selectedItemKeys],
+  );
   // Open all (the View panel's footer, while searching) is the only reader: no walk over every card otherwise
   const shownLinks = useMemo(
     () => (viewPanelOpen && searching ? linksAmong(displayOrder) : NO_LINKS),
@@ -2077,7 +1976,7 @@ const StreamPage = () => {
     () => (saveDeck === 'search' ? linksAmong(filteredItems.map((item) => item.key)) : NO_LINKS),
     [filteredItems, linksAmong, saveDeck],
   );
-  const saveDeckLinks = saveDeck === 'selection' ? selectedLinks : matchedLinks;
+  const saveDeckLinks = matchedLinks;
   /** A name to start from: the search's words, else the site most of them are from. */
   const saveDeckName = useMemo(() => {
     const fromSearch = saveDeck === 'search' ? suggestDeckName(liveQuery, queryNames) : null;
@@ -2091,12 +1990,14 @@ const StreamPage = () => {
     return top && top[1] * 2 >= saveDeckLinks.length ? top[0] : 'New deck';
   }, [liveQuery, queryNames, saveDeck, saveDeckLinks]);
 
+  /** S: with cards staged, the tray's Save as new deck (its name field); else the search as a deck. */
   const openSaveAsDeck = useStableCallback(() => {
     if (selectedItemKeys.length > 0) {
-      if (selectedLinks.length === 0) flash('Only links go in a deck. Select some link cards first.');
-      else setSaveDeck('selection');
+      if (selectedLinks.length === 0) return flash('Only links go in a deck. Stage some link cards first.');
+      useAppStore.getState().setTrayOpen(true);
+      requestAnimationFrame(() => document.getElementById('hg-tray-name')?.focus());
     } else if (searching) setSaveDeck('search');
-    else flash('Search or select some cards first, then press S.');
+    else flash('Search, or stage some cards, then press S.');
   });
 
   /** The card under the pointer, or the one with focus: what X, A and O act on. */
@@ -2112,29 +2013,11 @@ const StreamPage = () => {
       const key = pointedKey();
       const item = key ? itemsByKey.get(key) : undefined;
       linkIds = item?.type === 'link' && !item.link.id.startsWith('temp-') ? [item.link.id] : [];
-      if (linkIds.length === 0) return flash(key ? 'Only links go in a deck.' : 'Point at a card or select some, then press A.');
-    } else if (linkIds.length === 0) return flash('Only links go in a deck. Select some link cards first.');
-    setPickFor({ linkIds, anchor });
-  });
-
-  const copySelected = useStableCallback(async (format: 'links' | 'markdown') => {
-    const text = selectedLinks.map((link) => (format === 'markdown' ? `- [${getLinkTitle(link).replace(/[[\]]/g, '')}](${link.url})` : link.url)).join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      flash(`Copied ${selectedLinks.length} link${selectedLinks.length === 1 ? '' : 's'}.`);
-    } catch {
-      flash('Couldn’t copy. Check the browser’s clipboard permission.');
+      if (linkIds.length === 0) return flash(key ? 'Only links go in a deck.' : 'Point at a card or stage some, then press A.');
+      return setPickFor({ linkIds, anchor });
     }
-  });
-
-  const shareSelected = useStableCallback(async () => {
-    const text = selectedLinks.map((link) => link.url).join('\n');
-    if (!navigator.share) return copySelected('links');
-    try {
-      await navigator.share(selectedLinks.length === 1 ? { url: selectedLinks[0].url, title: getLinkTitle(selectedLinks[0]) } : { text });
-    } catch {
-      // Put away: nothing to say
-    }
+    if (linkIds.length === 0) return flash('Only links go in a deck. Stage some link cards first.');
+    setPickFor({ linkIds, anchor: anchor ?? document.querySelector<HTMLElement>('.hg-tray-add'), staged: true });
   });
 
   // S saves as a deck, A adds to one, X selects the card pointed at, O opens
@@ -2156,7 +2039,7 @@ const StreamPage = () => {
         openSaveAsDeck();
       } else if (key === 'a' && !event.shiftKey) {
         event.preventDefault();
-        openDeckPicker(selectedItemKeys.length > 0 ? selectionAddRef.current : null);
+        openDeckPicker(null);
       } else if (key === 'x' && !event.shiftKey) {
         const pointed = pointedKey();
         const item = pointed ? itemsByKey.get(pointed) : undefined;
@@ -2198,7 +2081,6 @@ const StreamPage = () => {
     saveDeck,
     searchQuery,
     searching,
-    selectedItemKeys.length,
     selectedLinks,
     selectionMode,
     setExpandedLinkId,
@@ -2461,7 +2343,7 @@ const StreamPage = () => {
     }
 
     return (
-      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' has-selection-bar' : ''}${builderOpen ? ' has-builder' : ''}${readShown ? ' is-reading' : ''}`}>
+      <div ref={pageRef} className={`mc-page mc-cards-page mc-ev-page is-${openNoteItem ? 'note' : view} mc-density-${density}${workMode ? ' is-work' : ''}${selectionMode ? ' is-selecting' : ''}`}>
         {openNoteItem ? (
           <NoteEditor
             note={openNoteItem}
@@ -2483,11 +2365,11 @@ const StreamPage = () => {
               onKeyDown={onFieldKeyDown}
               onSubmit={() => captureRef.current?.open(searchQuery)}
               onPasteSave={saveClipboard}
-              count={readShown ? (loadState === 'ready' ? readCount : undefined) : view === 'timeline' ? timelineCount : loadState === 'ready' && !arriving ? mcShownCount : undefined}
-              noun={readShown ? ['to read', 'to read'] : view === 'timeline' ? ['entry', 'entries'] : ['card', 'cards']}
+              count={view === 'timeline' ? timelineCount : loadState === 'ready' && !arriving ? mcShownCount : undefined}
+              noun={view === 'timeline' ? ['entry', 'entries'] : ['card', 'cards']}
               sort={sort}
               onSort={setSort}
-              fixedOrder={view === 'timeline' || readShown}
+              fixedOrder={view === 'timeline'}
               chips={chips}
               onRemoveChip={removeQueryChip}
               onClear={clearSearch}
@@ -2498,8 +2380,6 @@ const StreamPage = () => {
               saveDeckRef={saveDeckButtonRef}
               onSaveAsDeck={openSaveAsDeck}
               canSaveDeck={searching || selectedLinks.length > 0}
-              builderOpen={builderOpen}
-              onToggleBuilder={toggleBuilder}
               justSaved={justSaved}
               tools={
                 <>
@@ -2577,7 +2457,7 @@ const StreamPage = () => {
               }
             />
 
-            {view !== 'timeline' && !readShown &&
+            {view !== 'timeline' &&
               (mcLayoutNote ? (
                 <p className="mc-lab mc-layout-note">{mcLayoutNote}.</p>
               ) : (
@@ -2593,59 +2473,11 @@ const StreamPage = () => {
                   </p>
                 ))
               ))}
-            <div className={`mc-ev-workspace${builderOpen && !phone ? ' has-builder' : ''}`}>
-              {readShown ? (
-                <div className="memex-stream-body mc-stream hg-read-canvas">
-                  {loadState === 'loading' ? (
-                    <ToReadSkeleton density={density} />
-                  ) : (
-                    <ToReadView
-                      links={filteredLinks}
-                      allCount={toRead.count}
-                      searching={searching}
-                      density={density}
-                      onDetails={handleOpenLinkDetails}
-                      flash={flash}
-                      dismiss={dismissToast}
-                    />
-                  )}
-                </div>
-              ) : (
-                <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream hg-eink is-${view}`}>
-                  {body}
-                </div>
-              )}
-              {builderOpen && !phone && (
-                <DeckBuilderPanel
-                  phone={false}
-                  decks={decks}
-                  activeDeck={activeBuilderDeck}
-                  contents={activeBuilderContents}
-                  rows={deckRows}
-                  colorOf={deckColor}
-                  onSelectDeck={selectBuilderDeck}
-                  onClose={toggleBuilder}
-                  onOpenLink={handleOpenLinkDetails}
-                  flash={flash}
-                  dismiss={dismissToast}
-                />
-              )}
+            <div className="mc-ev-workspace">
+              <div key={view} ref={streamBodyRef} className={`memex-stream-body mc-stream hg-eink is-${view}`}>
+                {body}
+              </div>
             </div>
-            {builderOpen && phone && (
-              <DeckBuilderPanel
-                phone
-                decks={decks}
-                activeDeck={activeBuilderDeck}
-                contents={activeBuilderContents}
-                rows={deckRows}
-                colorOf={deckColor}
-                onSelectDeck={selectBuilderDeck}
-                onClose={toggleBuilder}
-                onOpenLink={handleOpenLinkDetails}
-                flash={flash}
-                dismiss={dismissToast}
-              />
-            )}
           </>
         )}
 
@@ -2661,8 +2493,6 @@ const StreamPage = () => {
         <OpenCardSheet
           link={openLink}
           onClose={() => setExpandedLinkId(null)}
-          isPinned={expandedIsPinned}
-          onTogglePin={handleTogglePin}
           onOpen={() => openLink && handleOpenLink(openLink)}
           onRescrape={handleRescrape}
           onDelete={() => openLink && handleDeleteLink(openLink)}
@@ -2674,15 +2504,14 @@ const StreamPage = () => {
         <SaveAsDeck
           open={saveDeck !== null}
           onClose={() => setSaveDeck(null)}
-          anchor={saveDeck === 'selection' ? selectionNewDeckRef.current : saveDeckButtonRef.current}
-          mode={saveDeck ?? 'search'}
+          anchor={saveDeckButtonRef.current}
+          mode="search"
           query={liveQuery}
-          count={saveDeck === 'selection' ? selectedLinks.length : filteredItems.length}
-          links={saveDeckLinks}
+          count={filteredItems.length}
+          links={matchedLinks}
           suggestedName={saveDeckName}
           flash={flash}
           dismiss={dismissToast}
-          onMade={saveDeck === 'selection' ? exitSelection : undefined}
         />
         <DeckPicker
           open={pickFor !== null}
@@ -2691,43 +2520,8 @@ const StreamPage = () => {
           linkIds={pickFor?.linkIds ?? []}
           flash={flash}
           dismiss={dismissToast}
-          onAdded={selectionMode ? exitSelection : undefined}
+          onAdded={pickFor?.staged ? clearItemSelection : undefined}
         />
-
-        {selectionMode && (
-          <CardsSelectionBar
-            count={selectedItemKeys.length}
-            hiddenCount={hiddenSelectedCount}
-            linkCount={selectedLinks.length}
-            newDeckRef={selectionNewDeckRef}
-            addRef={selectionAddRef}
-            onNewDeck={openSaveAsDeck}
-            onAddToDeck={() => openDeckPicker(selectionAddRef.current)}
-            onOpenAll={() => openLinks(selectedLinks, `${selectedLinks.length} selected`)}
-            onToRead={() => {
-              // Only the ones not on it yet, so Undo takes off just what this added
-              const added = selectedLinks.filter((link) => !isOnToRead(link)).map((link) => ({ id: link.id, before: toReadSnapshot(link) }));
-              exitSelection();
-              if (!added.length) {
-                flash('Already on To-Read.');
-                return;
-              }
-              added.forEach(({ id }) => addToRead(id));
-              cue('confirm');
-              flash(`Added ${added.length} to To-Read.`, {
-                label: 'Undo',
-                onClick: () => {
-                  added.forEach(({ id, before }) => restoreToRead(id, before));
-                  dismissToast();
-                },
-              });
-            }}
-            onCopy={copySelected}
-            onShare={phone ? shareSelected : undefined}
-            onDelete={handleBulkDelete}
-            onExit={exitSelection}
-          />
-        )}
 
         {toast !== null && (
           <FeedbackToast message={toast.message} phase={toast.phase} action={toast.action} onAnimationEnd={handleAnimationEnd} />

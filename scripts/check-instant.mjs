@@ -168,10 +168,6 @@ await section('cards', async () => {
   await press(`${item('Edit…')}.click()`, `document.querySelector('#mc-edit-link-title')`);
   await run(`$fill(document.querySelector('#mc-edit-link-title'), 'Renamed mxlink')`);
   await action('Edit a link', `document.querySelector('#mc-edit-link').requestSubmit()`, `document.querySelector('.mc-open-title')?.textContent.includes('mxlink') && !document.querySelector('#mc-edit-link')`, () => find('links', 'mxlink').length === 1);
-  await menu(`$('[aria-label="More actions"]')`, 'Pin');
-  await action('Pin a link', `${item('Pin')}.click()`, `/, 5 sites/.test($('.mc-pins-btn').getAttribute('aria-label'))`, () => rows('links').find((l) => l.id === id(1, 6)).is_super_favorite === true);
-  await menu(`$('[aria-label="More actions"]')`, 'Unpin');
-  await action('Unpin a link', `${item('Unpin')}.click()`, `/, 4 sites/.test($('.mc-pins-btn').getAttribute('aria-label'))`, () => rows('links').find((l) => l.id === id(1, 6)).is_super_favorite === false);
   // Filing in a space left the interface (Milestone A): the open card adds to a deck instead
   await press(`$has('.mc-open-spaces button', 'Deck').click()`, `document.querySelector('#mc-deck-picker-field')`);
   const inDeck = () => rows('deck_links').some((m) => m.link_id === id(1, 6) && m.deck_id === MORNING.id);
@@ -221,26 +217,20 @@ await section('cards', async () => {
   await menu(`$('[aria-label="Mxrenamed options"]')`, 'Delete view');
   await action('Delete a view', `${item('Delete view')}.click()`, `!$has('.mc-view-saved', 'Mxrenamed')`, () => find('saved_views', 'Mxrenamed').length === 0);
 
-  await open(EVERYTHING);
-  await press(`$('.mc-pins-btn').click()`, `document.querySelector('.mc-launch-site')`);
-  await ready(`document.activeElement.matches('.mc-launch-site')`);
-  const firstPin = await run(`return document.querySelector('.mc-launch-tile').dataset.pinId`);
-  await action('Reorder pins', `$key(document.activeElement, 'ArrowRight', { shiftKey: true })`, `[...document.querySelectorAll('.mc-launch-tile')][1].dataset.pinId === '${firstPin}'`, () => rows('links').find((l) => l.id === firstPin).pin_position === 2);
-  await run(`document.querySelector('[data-pin-id="${firstPin}"] .mc-launch-site').focus()`);
-  await action('Unpin from the launcher', `$key(document.activeElement, 'Delete')`, `!document.querySelector('[data-pin-id="${firstPin}"]')`, () => rows('links').find((l) => l.id === firstPin).is_super_favorite === false);
-
   await open('/everything?view=list');
   const three = await run(`return [...document.querySelectorAll('.mc-list [data-item-key^="link:"]')].slice(4, 7).map((r) => r.dataset.itemKey)`);
   await run(`${JSON.stringify(three)}.forEach((k) => document.querySelector('[data-item-key="' + k + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })))`);
-  await ready(`$has('.mc-selbar button', 'Add to deck')`);
-  await press(`$has('.mc-selbar button', 'Add to deck').click()`, `document.querySelector('#mc-deck-picker-field')`);
+  await ready(`$has('.hg-tray-foot button', 'Add to existing deck')`);
+  await press(`$has('.hg-tray-foot button', 'Add to existing deck').click()`, `document.querySelector('#mc-deck-picker-field')`);
   // (one the deck holds already stays as it is, so the toast may count fewer than three)
   await action('Add three cards to a deck at once', `$has('.mc-deck-pick-btn', '${MORNING.name}').click()`, `/Added \\d links? to “${MORNING.name}”/.test(document.querySelector('.mc-toast')?.textContent ?? '')`, () => three.every((k) => rows('deck_links').some((m) => m.link_id === k.slice(5) && m.deck_id === MORNING.id)));
-  if (!(await chrome.evaluate(`Boolean(document.querySelector('.mc-selbar'))`))) {
+  // Adding empties the tray: stage the three again, then Delete… and confirm
+  if (!(await chrome.evaluate(`Boolean(document.querySelector('.hg-tray'))`))) {
     await run(`${JSON.stringify(three)}.forEach((k) => document.querySelector('[data-item-key="' + k + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true })))`);
-    await ready(`$has('.mc-selbar button', 'Delete')`);
   }
-  await action('Delete three cards at once', `$has('.mc-selbar button', 'Delete').click()`, `${JSON.stringify(three)}.every((k) => !document.querySelector('[data-item-key="' + k + '"]'))`);
+  await ready(`$has('.hg-tray-foot button', 'Delete')`);
+  await press(`$has('.hg-tray-foot button', 'Delete').click()`, `document.querySelector('.hg-tray-danger')`);
+  await action('Delete three cards at once', `document.querySelector('.hg-tray-danger').click()`, `${JSON.stringify(three)}.every((k) => !document.querySelector('[data-item-key="' + k + '"]'))`);
   check('Delete three cards at once: gone after the Undo time', await until(() => three.every((k) => !rows('links').some((l) => l.id === k.slice(5))), 14000));
 });
 

@@ -125,13 +125,13 @@ const CASES = [
     open: `document.querySelector('.mc-ev-save')?.click()`, trigger: '.mc-ev-save', popover: '.mc-popsheet.mc-save-deck',
   },
   {
-    name: 'deck-picker', note: 'Add to deck… from the selection bar (bottom edge)', path: '/everything?view=grid',
+    name: 'deck-picker', note: 'Add to existing deck… from the staging tray (right panel)', path: '/everything?view=grid',
     setup: async () => {
       await evaluate(`document.querySelector('.mc-grid [data-item-key^="link:"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true, ctrlKey: true }))`);
       await sleep(400);
-      return evaluate(`Boolean(document.querySelector('.mc-selbar'))`);
+      return evaluate(`Boolean(document.querySelector('.hg-tray .hg-tray-add'))`);
     },
-    open: `(() => { const b = [...document.querySelectorAll('.mc-selbar button')].find((x) => x.textContent.trim().startsWith('Add to deck')); window.__trigger = b; b.click(); })()`,
+    open: `(() => { const b = document.querySelector('.hg-tray .hg-tray-add'); window.__trigger = b; b.click(); })()`,
     trigger: '__window', popover: '.mc-popsheet.mc-deck-picker',
   },
   {

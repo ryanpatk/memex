@@ -15,6 +15,7 @@ import './eink.css';
 import './brand.css';
 import './unified.css';
 import './toread.css';
+import './tray.css';
 import './notes.css';
 import './backtop.css';
 import './rail.css';

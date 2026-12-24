@@ -9,7 +9,7 @@ import { useItemDragSource } from '../hooks/useItemDragSource';
 import CardsTopBar from './cards/CardsTopBar';
 import BackToTop from './cards/BackToTop';
 import ScrollRail from './cards/ScrollRail';
-import DropTray from './cards/DropTray';
+import StagingTray from './staging/StagingTray';
 import PhoneCapture from './cards/PhoneCapture';
 import LaunchSheet from './decks/LaunchSheet';
 import { notices } from '../utils/notices';
@@ -80,7 +80,7 @@ const MemexShell = ({ children }: { children?: ReactNode }) => {
         <ShellNotices />
       </div>
       <GoToPalette />
-      <DropTray />
+      <StagingTray />
       <ScrollRail scroller={mainRef} />
       <BackToTop scroller={mainRef} />
       <LaunchSheet say={notices.publish} />

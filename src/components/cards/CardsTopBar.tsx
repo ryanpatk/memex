@@ -1,7 +1,7 @@
 import { useState, type MouseEvent } from 'react';
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckSquare, History, Keyboard, LogOut, Moon, Settings, Sun } from 'lucide-react';
-import { EVERYTHING_PATH, INBOX_PATH, SHOW_INBOX, SHOW_PARAM, TASKS_PATH, TIMELINE_PATH, parseShow, searchWithPane, type Pane } from '../../constants/modules';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { CheckSquare, History, Keyboard, LogOut, Moon, Search, Settings, Sun } from 'lucide-react';
+import { EVERYTHING_PATH, INBOX_PATH, SHOW_INBOX, TASKS_PATH, TIMELINE_PATH } from '../../constants/modules';
 import { BRAND_NAME } from '../../constants/brand';
 import { useInboxSummary } from '../../hooks/useJournal';
 import { useSession } from '../../context/SessionContext';
@@ -10,7 +10,7 @@ import { userDisplayName } from '../../utils/userDisplay';
 import Wordmark from '../ui/Wordmark';
 import AccountAvatar from '../AccountAvatar';
 import Menu from './Menu';
-import PinnedButton from './PinnedButton';
+import { openGoTo } from '../goTo';
 import { useDarkMode } from '../../hooks/useDarkMode';
 import { themeSwitchLabel } from '../../utils/theme';
 import { scrollPageHome } from './stickyScroll';
@@ -46,21 +46,7 @@ const InboxButton = () => {
 };
 
 /**
- * The top bar: the HyperGarden wordmark, the one layout's switch
- * (Everything · To-Read), the Pinned button (it opens the launcher of pinned
- * sites; PinnedButton), the Inbox with its count (hidden for now:
- * SHOW_INBOX), the light/dark key (ThemeButton), and the account button
- * (Timeline, Tasks, Settings, Keys, Sign out).
- *
- * There is one page, Everything (design/hypergarden/README.md → One layout).
- * Everything is a link home; To-Read is a toggle that turns its canvas into
- * the reading list (`?show=read`). Leaving To-Read, by either, keeps
- * Everything's search, filters, sort and layout. Decks have no tab: the
- * Decks filter shows a deck as context on the grid, and the Deck Builder
- * opens a deck's details. On phones the two become the tab row, + beside it.
- */
-/**
- * Light or dark, one press from anywhere: a quiet square key beside Pinned.
+ * Light or dark, one press from anywhere: a quiet square key.
  * It shows where pressing goes (a moon in light, a sun in dark) and shares
  * Settings → Dark mode's state (hooks/useDarkMode, utils/theme.ts).
  */
@@ -74,9 +60,17 @@ const ThemeButton = () => {
   );
 };
 
+/**
+ * The top bar, as little as it can be: the HyperGarden wordmark (home, and
+ * back to the top when you're there), Go to (⌘K: decks, cards, pages), the
+ * Inbox while it's hidden for now (SHOW_INBOX), the light/dark key
+ * (ThemeButton) and the account button (Timeline, Tasks, Settings, Keys,
+ * Sign out). There are no tabs: Everything is the one page, decks are the
+ * one way to organise (the Pinned and To-Read decks hold what those were),
+ * and the Staging Tray is where cards are gathered (docs/staging-tray.md).
+ */
 const CardsTopBar = () => {
   const { pathname, search } = useLocation();
-  const [params] = useSearchParams();
   const navigate = useNavigate();
   const { session } = useSession();
   const user = session?.user ?? null;
@@ -85,29 +79,6 @@ const CardsTopBar = () => {
   useShortcutsKey(() => setKeysOpen(true));
 
   const name = userDisplayName(user);
-  const onEverything = pathname === EVERYTHING_PATH;
-  const shown = parseShow(params.get(SHOW_PARAM));
-  const readShown = onEverything && shown.includes('read');
-  const everythingActive = onEverything && !readShown;
-
-  /** Shows or hides a part of the one layout; off Everything, it goes there with it showing. */
-  const togglePane = (pane: Pane) => {
-    if (!onEverything) {
-      navigate(`${EVERYTHING_PATH}?${SHOW_PARAM}=${pane}`);
-      return;
-    }
-    navigate({ pathname, search: searchWithPane(search, pane) }, { replace: true });
-  };
-
-  // Everything, from To-Read, is the Everything you left: the same words,
-  // filters, sort and layout, only the reading list closed (a plain link to
-  // /everything dropped them all)
-  const everythingTo = readShown ? { pathname: EVERYTHING_PATH, search: searchWithPane(search, 'read', false) } : EVERYTHING_PATH;
-  const leaveReading = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    togglePane('read');
-  };
 
   // Pressing the page you're on takes you back to its top, as a tab bar does;
   // the Journal's is its newest entry. Already there, it drops any filter.
@@ -127,26 +98,13 @@ const CardsTopBar = () => {
 
   return (
     <header className="mc-top">
-      <Link to={EVERYTHING_PATH} className="mc-wm" aria-label={`${BRAND_NAME}, Everything`}>
+      <Link to={EVERYTHING_PATH} className="mc-wm" aria-label={`${BRAND_NAME}, Everything`} onClick={toTopIfHere(EVERYTHING_PATH)}>
         <Wordmark />
       </Link>
-      <nav className="mc-seg hg-switch" aria-label="Main">
-        <NavLink
-          to={everythingTo}
-          className={everythingActive ? 'is-on' : ''}
-          aria-current={everythingActive ? 'page' : undefined}
-          onClick={readShown ? leaveReading : toTopIfHere(EVERYTHING_PATH)}
-        >
-          Everything
-        </NavLink>
-        {/* No count of what's waiting: a reading list is not an unread pile (VISION.md → Humane by default) */}
-        <button type="button" className={`hg-switch-toggle${readShown ? ' is-on' : ''}`} aria-pressed={readShown} onClick={() => togglePane('read')}>
-          <BookOpen aria-hidden="true" />
-          <span>To-Read</span>
-        </button>
-      </nav>
       <div className="mc-top-right">
-        <PinnedButton />
+        <button type="button" className="mc-rb hg-goto-btn" aria-label="Go to a deck or card" aria-keyshortcuts="Meta+K Control+K" title="Go to… (⌘K)" onClick={openGoTo}>
+          <Search aria-hidden="true" />
+        </button>
         {SHOW_INBOX && <InboxButton />}
         <ThemeButton />
         <Menu

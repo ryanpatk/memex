@@ -1,5 +1,7 @@
 # Pinned sites (super favourites)
 
+> **Retired from the interface on 2026-12-23** ([`DECISIONS.md`](DECISIONS.md) → “One staging tray; Pinned and To-Read are decks”). The Pinned button, the launcher, ⌥1–9 and every pin control are gone; the pinned links are a hand-picked deck named Pinned, in pin order (migration `20261223120000_pins_and_to_read_to_decks.sql`). `is_super_favorite` and `pin_position` stay for the vault and the MCP. `scripts/check-pins.mjs` went with the UI. What follows is the history of how it worked.
+
 **Status:** built 2026-11-18 as design C from the "Pinned sites, restored" canvas: one gold Pinned button beside the Inbox opens a launcher of every pin. This restores the classic look's one-click launcher, which the Memory Cards redesign had reduced to a card badge and ⌘K's Pinned group.
 
 The first build the same day was A + C: up to five pins inside the Journal · Cards · Tasks pill after a divider, with "+N" for the rest. Ryan tried it signed in and found the pill too cluttered, so the pins moved out of the pill and into the launcher. The pill is navigation only again.

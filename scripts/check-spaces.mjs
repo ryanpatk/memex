@@ -8,20 +8,19 @@
  *   - the Everything count is identical in Grid, List and Table, at desktop
  *     and phone width (core stream/cardsCount.ts)
  *   - no way to file into a space is left: no pill row or “New space” on
- *     Everything, no “Move to…” on the selection bar, no “Space” on an open
+ *     Everything, no “Move to…” in the staging tray, no “Space” on an open
  *     card, no “Spaces” row in Settings; an old space page address lands on
  *     Everything
- *   - the drop tray: opens on a real drag of a link card in Grid, List and
- *     Table with the decks opened last, + New deck and Pin (never a space);
- *     dropping adds to the deck (“Already in…” the second time), makes a
- *     deck (Undo takes it away), or pins; it closes when the drag ends; a
- *     note doesn't open it (only links go in a deck)
+ *   - the staging tray's drop zone: a real drag of a card in Grid, List and
+ *     Table shows it on the right edge (never a space, never Pin); dropping
+ *     stages the card and opens the tray; the same card again stays one;
+ *     letting go elsewhere stages nothing and the zone goes
  * Prints a table and exits 1 on any failure. SHOTS=<dir> saves screenshots.
  *
  *   VITE_MEMEX_FIXTURES=1 npx vite --port 5391
  *   node scripts/check-spaces.mjs http://localhost:5391
  *
- * Demo data only (VITE_MEMEX_FIXTURES): it makes decks and pins in the
+ * Demo data only (VITE_MEMEX_FIXTURES): it stages cards in the
  * in-memory fixture, which a reload forgets. Never point it at a signed-in
  * production account. CHROME=<path> overrides the browser.
  */
@@ -104,12 +103,12 @@ const startDrag = async (sel = '[data-item-key^="link:"]') => {
   }
   await sleep(300);
   window_ = src;
-  return { key: src.key, started: Boolean(dragData), pills: await evaluate(`[...document.querySelectorAll('.mc-tray .mc-pill')].map((p) => p.textContent.trim())`) };
+  return { key: src.key, started: Boolean(dragData), zone: await evaluate(`Boolean(document.querySelector('.hg-tray-drop'))`), zoneText: await evaluate(`document.querySelector('.hg-tray-drop')?.textContent.trim() ?? ''`) };
 };
 let window_ = null;
-/** Drops the drag on the tray pill reading `text` with real drag events, then lets go of the mouse. */
-const dropOn = async (text) => {
-  const target = await evaluate(`(() => { const el = [...document.querySelectorAll('.mc-tray .mc-pill')].find((p) => p.textContent.trim() === ${JSON.stringify(text)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+/** Drops the drag on the tray's drop zone (or the open tray) with real drag events, then lets go of the mouse; `null` lets go elsewhere. */
+const dropOn = async (where) => {
+  const target = where ? await evaluate(`(() => { const el = document.querySelector('.hg-tray-drop, .hg-tray.is-panel'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`) : null;
   if (target && dragData) {
     await send('Input.dispatchDragEvent', { type: 'dragEnter', x: target.x, y: target.y, data: dragData });
     await send('Input.dispatchDragEvent', { type: 'dragOver', x: target.x, y: target.y, data: dragData });
@@ -157,9 +156,10 @@ try {
   check('Everything has no space pill row and no “New space”', await evaluate(`!document.querySelector('.mc-page .mc-pills') && !document.querySelector('[aria-label="New space"]') && !document.querySelector('.mc-stick')`));
   await evaluate(`[...document.querySelectorAll('.mc-grid [data-item-key^="link:"]')].slice(0, 2).forEach((c) => c.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true, ctrlKey: true })))`);
   await sleep(400);
-  const bar = await evaluate(`[...document.querySelectorAll('.mc-selbar button')].map((b) => b.textContent.trim()).filter(Boolean)`);
-  check('the selection bar offers decks, not “Move to…”', bar.some((t) => t.startsWith('New deck')) && bar.some((t) => t.startsWith('Add to deck')) && !bar.some((t) => /Move to/.test(t)), bar.join(' · '));
-  await key('Escape');
+  const bar = await evaluate(`[...document.querySelectorAll('.hg-tray button, .hg-tray label')].map((b) => b.textContent.trim()).filter(Boolean)`);
+  check('the staging tray offers decks, not “Move to…”', bar.some((t) => t.startsWith('Save as new deck')) && bar.some((t) => t.startsWith('Add to existing deck')) && !bar.some((t) => /Move to/.test(t)), bar.join(' · '));
+  await evaluate(`[...document.querySelectorAll('.hg-tray-head button')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
+  await sleep(300);
   await go(`${EVERYTHING}&link=ln-10`);
   const open = await evaluate(`[...document.querySelectorAll('dialog[open] .mc-open-spaces button')].map((b) => b.textContent.trim())`);
   check('an open card offers “Deck”, not “Space”', open.includes('Deck') && !open.includes('Space'), open.join(' · '));
@@ -174,61 +174,42 @@ try {
   await go('/spaces/sp-kitchen');
   check('an old space page address lands on Everything', (await evaluate('location.pathname')) === '/everything', await evaluate('location.pathname + location.search'));
 
-  // 2. The drop tray (scrolled down)
+  // 2. The staging tray's drop zone (scrolled down)
   const SPACES = ['Kitchen reno', 'Job search', 'Kyoto trip', 'Reading'];
+  const staged = () => evaluate(`Number(document.querySelector('.hg-tray-title strong, .hg-tray-pill strong')?.textContent.replace(/\\D/g, '') ?? 0)`);
+  const clear = async () => {
+    await evaluate(`document.querySelector('.hg-tray-pill')?.click()`);
+    await sleep(200);
+    await evaluate(`[...document.querySelectorAll('.hg-tray-head button')].find((b) => b.textContent.trim() === 'Clear')?.click()`);
+    await sleep(300);
+  };
   await go(EVERYTHING);
   await evaluate(`document.querySelector('.mc-shell-main').scrollTop = 500`);
   await sleep(500);
   const drag = await startDrag();
-  check('a real drag of a link card starts, and the tray opens', drag.started && drag.pills.length > 2, `${drag.started}; ${drag.pills.join(' · ')}`);
-  check('the tray says “Drop on a deck”', (await evaluate(`document.querySelector('.mc-tray-title')?.textContent`)) === 'Drop on a deck');
-  check('the tray offers decks, + New deck and Pin, never a space', ['Watch later', 'Plaster', 'New deck', 'Pin'].every((n) => drag.pills.includes(n)) && !SPACES.some((n) => drag.pills.includes(n)), drag.pills.join(' · '));
-  // Some browsers still send a pointer move while the button is held mid-drag; that closed the tray
+  check('a real drag of a link card starts, and the drop zone shows on the right edge', drag.started && drag.zone, `${drag.started}; ${drag.zoneText}`);
+  check('the zone stages: never a space, never Pin', !SPACES.some((n) => drag.zoneText.includes(n)) && !/Pin/.test(drag.zoneText), drag.zoneText);
+  // Some browsers still send a pointer move while the button is held mid-drag; that closed the old tray
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 400, y: 300, button: 'left', buttons: 1 });
   await sleep(150);
-  check('the tray stays open while the drag goes on', await evaluate(`Boolean(document.querySelector('.mc-tray'))`));
-  await shot('tray');
-  await dropOn('Watch later');
-  const first = await toasts();
-  check('dropping on a deck adds the link (or says it’s there already)', /Added 1 link to “Watch later”\.Undo|Already in “Watch later”/.test(first), first);
-  check('the tray folds away after the drop', !(await evaluate(`Boolean(document.querySelector('.mc-tray'))`)));
+  check('the zone stays while the drag goes on', await evaluate(`Boolean(document.querySelector('.hg-tray-drop'))`));
+  await shot('tray-drop');
+  await dropOn('zone');
+  check('dropping stages the card, and the tray opens', (await staged()) === 1 && (await evaluate(`Boolean(document.querySelector('.hg-tray.is-panel'))`)), await staged());
+  check('the drop zone goes after the drop', !(await evaluate(`Boolean(document.querySelector('.hg-tray-drop'))`)));
   await startDrag();
-  await dropOn('Watch later');
-  const second = await toasts();
-  check('the same card again: “Already in…”', /Already in “Watch later”/.test(second), second);
-
-  const before = (await startDrag()).pills.length;
-  await dropOn('New deck');
-  const made = await toasts();
-  check('dropping on + New deck makes a deck of it, with Open and Undo', /Deck “New deck” made · 1/.test(made) && /Open/.test(made) && /Undo/.test(made), made);
-  const withNew = await startDrag();
-  await dropOn(null);
-  check('…and the new deck is in the tray next time', withNew.pills.length === before + 1, `${before} → ${withNew.pills.length}`);
-  check('letting go anywhere else adds nothing and closes the tray', !(await evaluate(`Boolean(document.querySelector('.mc-tray'))`)));
+  await dropOn('tray');
+  check('the same card again stays one', (await staged()) === 1, await staged());
+  await clear();
   await startDrag();
-  await dropOn('New deck');
-  await evaluate(`[...document.querySelectorAll('.mc-toast button')].find((b) => b.textContent.trim() === 'Undo')?.click()`);
-  await sleep(500);
-  const afterUndo = await startDrag();
   await dropOn(null);
-  check('Undo takes the new deck away again', afterUndo.pills.length === before + 1, `${afterUndo.pills.length}`);
+  check('letting go anywhere else stages nothing and the zone goes', (await staged()) === 0 && !(await evaluate(`Boolean(document.querySelector('.hg-tray-drop, .hg-tray'))`)));
 
-  const pinsBefore = await evaluate(`document.querySelector('.mc-top .mc-pins-btn')?.getAttribute('aria-label')`);
-  await startDrag();
-  await dropOn('Pin');
-  const pinsAfter = await evaluate(`document.querySelector('.mc-top .mc-pins-btn')?.getAttribute('aria-label')`);
-  const pinToast = await toasts();
-  check('dropping on Pin pins the site (or says it’s pinned)', (pinsBefore !== pinsAfter && /Pinned/.test(pinToast)) || /Already pinned/.test(pinToast), `${pinsBefore} → ${pinsAfter}; ${pinToast}`);
-
-  const note = await startDrag('[data-item-key^="note:"]');
-  await dropOn(null);
-  check('a note doesn’t open the tray (only links go in a deck)', note.key !== null && note.pills.length === 0, `${note.key}: ${note.pills.join(' · ')}`);
-
-  // 2b. The tray opens in every layout
+  // 2b. The zone shows in every layout
   for (const view of ['list', 'table']) {
     await go(`/everything?view=${view}`);
     const d = await startDrag('[data-item-key^="link:"]');
-    check(`${view}: a drag opens the tray`, d.started && d.pills.includes('New deck'), `${d.key}; ${d.pills.length} pills`);
+    check(`${view}: a drag shows the drop zone`, d.started && d.zone, `${d.key}; zone ${d.zone}`);
     await dropOn(null);
   }
 
@@ -236,7 +217,7 @@ try {
   await go(EVERYTHING);
   await evaluate(`document.documentElement.setAttribute('data-theme', 'dark')`);
   await startDrag();
-  await shot('tray-dark');
+  await shot('tray-drop-dark');
   await dropOn(null);
 } catch (error) {
   check('script ran', false, error.message);

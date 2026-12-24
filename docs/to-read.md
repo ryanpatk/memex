@@ -1,5 +1,7 @@
 # To-Read
 
+> **Retired from the interface on 2026-12-23** ([`DECISIONS.md`](DECISIONS.md) → “One staging tray; Pinned and To-Read are decks”). There is no To-Read toggle or list any more: `/to-read`, `/read` and `?show=read` land on Everything, and a link on the list at the time would have gone into a To-Read deck (none were). The columns and `src/data/toRead.ts` stay; what follows is the history of how it worked.
+
 The owner's reading list. A link is on it, or it has been read. This file is the data layer. The list is drawn by `components/toread/ToReadView.tsx` when Everything shows `?show=read` (Hypergarden's one layout, [`design/hypergarden/README.md`](../design/hypergarden/README.md) → To-Read), modelled on the share page's `mc-deck-rows`.
 
 ## The columns

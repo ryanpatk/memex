@@ -15,7 +15,7 @@ import Providers from "../Providers.tsx";
 import RouteError from "./RouteError.tsx";
 import InboxPage from "../pages/InboxPage.tsx";
 import DecksPage from "../pages/DecksPage.tsx";
-import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, LEGACY_HOME_PATH, LEGACY_JOURNAL_PATH, LEGACY_LIBRARY_PATH, READ_PATH, SHARED_DECK_PATH, TASKS_PATH } from "../constants/modules.ts";
+import { DECKS_PATH, EVERYTHING_PATH, INBOX_PATH, LEGACY_HOME_PATH, LEGACY_JOURNAL_PATH, LEGACY_LIBRARY_PATH, READ_PATH, SHARED_DECK_PATH, TO_READ_ALIAS_PATH, TASKS_PATH } from "../constants/modules.ts";
 
 // The component kit: its own chunk (and stylesheet), never part of the app
 const StyleguidePage = lazy(() => import("../pages/StyleguidePage.tsx"));
@@ -108,8 +108,12 @@ const router = createBrowserRouter([
             element: <DecksRedirect />,
           },
           {
-            // The reading list's short address
+            // To-Read retired (2026-12-23): its old addresses land on Everything
             path: READ_PATH,
+            element: <ReadRedirect />,
+          },
+          {
+            path: TO_READ_ALIAS_PATH,
             element: <ReadRedirect />,
           },
           {

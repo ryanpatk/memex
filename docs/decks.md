@@ -25,24 +25,24 @@ One link can be in many decks. Deleting a link takes it out of every deck; delet
 | | |
 |---|---|
 | The deck strip (`/everything?show=decks`; `/decks` redirects here) | Hypergarden's one layout ([`design/hypergarden/README.md`](../design/hypergarden/README.md)): every deck in a row across the top of Everything, the ones opened last first (then by position), with a **Filter decks…** field and **+ New deck**. No folders, no groups. Each deck is a small memory card: name, `Follows …` or `Hand-picked`, how many cards, its colour on the label strip, and a drop target for dragged cards. The order holds still while it's shown. The top bar's **Decks** toggle shows and hides it. |
-| `/decks/:id` | One deck's details, opened from the Deck Builder's **Details** (or ⌘K, or a link). **← Everything** on top returns to the Everything you left (the browser's Back, so filters and scroll come back); opened cold it goes to Everything. Deleting the deck that's open stays on the page so its Undo works. |
+| `/decks/:id` | One deck's details, opened from ⌘K, a toast's **Open**, or a link. Its **Add cards** goes to Everything with `?build=<id>`, so the staging tray offers **Add N to “Deck”**. **← Everything** on top returns to the Everything you left (the browser's Back, so filters and scroll come back); opened cold it goes to Everything. Deleting the deck that's open stays on the page so its Undo works. |
 | `/d/:token` | A deck's private read-only share link (below). Public, outside sign-in. |
 
-The top bar reads **Everything · Decks · To-Read** (Decks and To-Read are toggles; on a phone the same three are a row under the wordmark). **⌘K** lists decks: Enter opens the deck's page, **⌘↵ (Ctrl+↵) opens its tabs**. On Everything, the **Decks ▾** chip filters to one deck, to any deck, or to **No deck** (`in:loose`; it was the Loose chip), and stays while the Deck Builder is open (a drag then goes to the builder, with no drop tray), `deck:<name>` does the same from the keyboard, and each card's label strip names the first deck that shows it (“+N” for more; “Loose” for none).
+The top bar has no tabs (2026-12-23): the wordmark, **Go to** (⌘K), the light/dark key and the account. **⌘K** lists decks: Enter opens the deck's page, **⌘↵ (Ctrl+↵) opens its tabs**. On Everything, the **Decks ▾** chip filters to one deck, to any deck, or to **No deck** (`in:loose`; it was the Loose chip), `deck:<name>` does the same from the keyboard, and each card's label strip names the first deck that shows it (“+N” for more; “Loose” for none). What was Pinned is a hand-picked deck named **Pinned** (and To-Read would have been a **To-Read** deck), [`staging-tray.md`](staging-tray.md).
 
 A deck's **colour** is its own (`decks.color`, eight colours under •••), else the colour of the space it came from, else neutral. It goes on the label strip and dots, never on an edge or a band.
 
 ## Making a deck
 
 - **S** on Everything: **Save as deck**.
-  - With a search and nothing selected, the deck follows that search.
-  - With cards selected, it is hand-picked from the selected links.
+  - With a search and nothing staged, the deck follows that search.
+  - With cards staged, S puts the cursor in the staging tray's **Save as new deck** field instead: Enter makes a hand-picked deck of the staged links, in tray order ([`staging-tray.md`](staging-tray.md)).
   - A small panel asks for the **Name** (filled in from the search words, else the most common site, else “New deck”) and has one switch, **Keep following this search**, with a caption that says what Off means (“a fixed set of these 23”). **Make deck ↵**.
   - You stay where you were. A toast says `Deck “Ramen” made · 23` with **Open**, **Open tabs** and **Undo**.
-- **A**: **Add to deck…** for the selection, or the card under the pointer. Type to filter, the decks opened last come first, Enter picks, and `Create “<what you typed>”` makes a new one. A card the deck already shows stays as it is (“Already in …”). Undo takes back out only what it put in. A panel on a desktop, a sheet on a phone.
-- **The selection bar**: `N selected · New deck · Add to deck… · Open N · Copy · Delete`. **X** selects the card under the pointer, Shift-click a range, ⌘/Ctrl A everything shown. On a phone a long press starts selecting and the bar has New deck, Add to deck, Open and Share, clear of the tab bar.
-- **Drag** a link anywhere: the drop tray lists the 12 decks opened last, **+ New deck** and the gold **Pin**.
-- **New deck** in the Deck Builder's deck menu, S on a search or selection, an open card's **+ Deck**, and Import bookmarks (folders become decks, [`import.md`](import.md)).
+- **A**: **Add to deck…** for the staged cards (the tray's **Add to existing deck…**), or the card under the pointer. Type to filter, the decks opened last come first, Enter picks, and `Create “<what you typed>”` makes a new one. A card the deck already shows stays as it is (“Already in …”). Undo takes back out only what it put in. A panel on a desktop, a sheet on a phone.
+- **The staging tray** (replaced the selection bar, the Deck Builder and the drop tray on 2026-12-23): `N staged · Clear`, the staged cards, **Save as new deck**, **Add to existing deck…**, **Open N**, **Copy**, **Delete…**. **X** stages the card under the pointer, ⌘/Ctrl-click one, Shift-click a range, ⌘/Ctrl A everything shown; a card's **+** and the open card's **Stage** too. A pill and a bottom sheet on a phone. [`staging-tray.md`](staging-tray.md).
+- **Drag** a card anywhere: a drop zone slides in on the right edge and the drop stages it.
+- **New deck**: the tray's Save as new deck, S on a search, an open card's **+ Deck**, and Import bookmarks (folders become decks, [`import.md`](import.md)).
 
 Only links are added by hand. Notes and tasks get into a deck through its rule. Jots can't be in a deck.
 
@@ -90,7 +90,7 @@ Demo data (`VITE_MEMEX_FIXTURES=1`): invented decks, including one that follows 
 
 ## Open all
 
-One shared utility (`src/utils/openAll.ts`, the launch sheet `components/decks/LaunchSheet.tsx`) for the deck page, Everything (the selection bar's Open N, ⇧O, and the “Open tabs” on the Deck made toast), ⌘↵ in ⌘K and the public page. Only http(s) URLs are ever opened. A deck opens what it shows now (rule matches and added cards, never hidden ones). More than 20 asks first. What browsers actually do, and why the launch sheet opens tabs behind memex on a computer: `docs/open-tabs.md`. Opening a deck sets its `last_opened_at`.
+One shared utility (`src/utils/openAll.ts`, the launch sheet `components/decks/LaunchSheet.tsx`) for the deck page, Everything (the staging tray's Open N, ⇧O, and the “Open tabs” on the Deck made toast), ⌘↵ in ⌘K and the public page. Only http(s) URLs are ever opened. A deck opens what it shows now (rule matches and added cards, never hidden ones). More than 20 asks first. What browsers actually do, and why the launch sheet opens tabs behind memex on a computer: `docs/open-tabs.md`. Opening a deck sets its `last_opened_at`.
 
 ## Density
 
@@ -131,13 +131,12 @@ Each is a default an agent chose (also listed in [`DECISIONS.md`](DECISIONS.md))
 - The Decks list is by last opened and holds still while open (`decksByRecent`).
 - Colour: the deck's own, else its space's, else neutral; eight colours to pick from.
 - Share links: current cards worked out on each view, at most 500 (`MAX_SHARED_LINKS`), saved-date rules in UTC days, 30-day expiry by default (`DEFAULT_DECK_SHARE_EXPIRY`).
-- The drop tray offers the 12 decks opened last (`TRAY_DECKS`).
 - Card labels name the first deck that shows the card. A card in no deck keeps the strip with no words on it (*decided* by the owner 2026-12-13; the Loose chip still filters).
 - On a phone, a Compact List row has a one-line title (ellipsis); Cozy keeps two lines.
 - A deck's header lines never wrap: a long rule shortens with an ellipsis, the counts after it always show.
 - `@Space` in the composer still files into the space (retiring it is spaces phase 2, which waits for the owner's OK).
 - Hidden and empty spaces got a deck too.
-- Timeline has no selection; the phone's selection bar has no Delete.
+- Timeline has no staging; the phone's tray has Delete… with a confirm.
 - The Inbox doesn't suggest spaces (`SHOW_FILING_SUGGESTIONS`).
 
 ## Deferred

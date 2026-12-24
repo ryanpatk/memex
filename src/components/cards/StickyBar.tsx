@@ -1,6 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
 import { ArrowUp } from 'lucide-react';
-import PinnedButton from './PinnedButton';
 import { scrollShellToTop, useScrolledPast } from './stickyScroll';
 
 const numberFormat = new Intl.NumberFormat();
@@ -40,7 +39,6 @@ const StickyBar = ({ watch, title, count, pills }: StickyBarProps) => {
         </button>
         <span className="mc-stick-sep" aria-hidden="true" />
         <div className="mc-stick-pills">{pills}</div>
-        <PinnedButton shortcuts={false} />
       </div>
     </div>
   );

@@ -38,7 +38,6 @@ export function CardCell({
         label={{ name: strip ?? null, color: first ? color(first) : null, extra: 0 }}
         meta={card.when}
         ariaLabel={said}
-        pinned={pinned}
         onActivate={() => open(middleOf(cell.current!))}
         top={
           <>

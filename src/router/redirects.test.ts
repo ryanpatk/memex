@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decksTarget, everythingTarget, journalTarget, landingTarget, paneTarget, rootTarget, spaceTarget } from './redirects';
+import { decksTarget, everythingTarget, journalTarget, landingTarget, readTarget, rootTarget, spaceTarget } from './redirects';
 
 describe('old addresses land on Everything', () => {
   it('/ opens Everything, on a phone and a desktop alike', () => {
@@ -39,13 +39,16 @@ describe('old addresses land on Everything', () => {
     expect(spaceTarget('s1', '', null)).toBe('/everything?space=s1');
   });
 
-  it('/decks opens Everything (no strip), /read the reading list; an old show=decks is dropped (Hypergarden)', () => {
+  it('/decks opens Everything (no strip); an old show= is dropped', () => {
     expect(decksTarget('')).toBe('/everything');
     expect(decksTarget('?q=ramen')).toBe('/everything?q=ramen');
     expect(decksTarget('?show=decks')).toBe('/everything');
-    expect(decksTarget('?show=decks%2Cread')).toBe('/everything?show=read');
-    expect(paneTarget('', 'read')).toBe('/everything?show=read');
-    expect(paneTarget('?show=decks', 'read')).toBe('/everything?show=read');
-    expect(paneTarget('?q=ramen&show=decks', 'read')).toBe('/everything?q=ramen&show=read');
+    expect(decksTarget('?show=decks%2Cread')).toBe('/everything');
+  });
+
+  it('sends /read and /to-read home: To-Read is a deck now, never a 404', () => {
+    expect(readTarget('')).toBe('/everything');
+    expect(readTarget('?show=read')).toBe('/everything');
+    expect(readTarget('?q=ramen&show=decks')).toBe('/everything?q=ramen');
   });
 });

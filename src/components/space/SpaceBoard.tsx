@@ -204,7 +204,6 @@ const SpaceBoard = ({
                     onActivate={onOpenLink}
                     withPicture={!brokenPictures.has(link.id)}
                     onImageError={(id) => setBrokenPictures((prev) => new Set(prev).add(id))}
-                    pinned={pinned}
                   />
                     <button
                       type="button"

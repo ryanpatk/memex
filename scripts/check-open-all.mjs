@@ -207,12 +207,12 @@ await section('cards and goto', async () => {
   await open('/everything?view=grid', `document.querySelectorAll('[data-item-key^="link:"]').length > 2`);
   const keys = await run(`return [...document.querySelectorAll('.mc-grid [data-item-key^="link:"]')].slice(0, 3).map((el) => el.dataset.itemKey)`);
   for (const key of keys) await run(`document.querySelector('[data-item-key="${key}"]').dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true, ctrlKey: true }))`);
-  await ready(`$has('.mc-selbar button', 'Open 3')`, 4000);
+  await ready(`$has('.hg-tray-foot button', 'Open 3')`, 4000);
   await reset();
-  const calls = await run(`$has('.mc-selbar button', 'Open 3').click(); return window.__opened.map((c) => c.url)`);
+  const calls = await run(`$has('.hg-tray-foot button', 'Open 3').click(); return window.__opened.map((c) => c.url)`);
   // Only the web links among them (the javascript: one never opens)
   const want = keys.map((key) => api.rows('links').find((l) => `link:${l.id}` === key).url).filter((url) => /^https?:/.test(url));
-  check('Everything: Open all for the selection, in the order shown', JSON.stringify(calls) === JSON.stringify(want), `${calls.length}: ${calls.join(' ')} want ${want.join(' ')} keys ${keys.join(' ')}`);
+  check('Everything: Open all for the staged cards, in the order staged', JSON.stringify(calls) === JSON.stringify(want), `${calls.length}: ${calls.join(' ')} want ${want.join(' ')} keys ${keys.join(' ')}`);
   await chrome.escape();
   await sleep(200);
   await reset();
