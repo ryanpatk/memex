@@ -309,9 +309,9 @@ const EverythingBar = (props: EverythingBarProps) => {
             Clear
           </button>
         )}
-        <button ref={props.saveDeckRef} type="button" className="mc-ev-facet mc-ev-save" onClick={props.onSaveAsDeck} disabled={!props.canSaveDeck}>
+        <button ref={props.saveDeckRef} type="button" className="mc-ev-facet mc-ev-save" aria-label="Save as deck" aria-keyshortcuts="S" title="Save as deck (S)" onClick={props.onSaveAsDeck} disabled={!props.canSaveDeck}>
           <Layers aria-hidden="true" />
-          <span>Save as deck</span>
+          <span className="mc-ev-save-label">Save as deck</span>
           <kbd className="mc-kb" aria-hidden="true">S</kbd>
         </button>
       </div>

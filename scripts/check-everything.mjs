@@ -27,8 +27,10 @@
  *   - the Timeline: renders, newest at the bottom, its composer docked; a
  *     jot shows within 50ms on a slow network, reaches the server once, and
  *     fetches no list again; the search bar filters the feed
- *   - staging: X stages the card under the pointer and the tray opens;
- *     Esc keeps the staged cards; Clear empties the tray; ⌘A stages all
+ *   - staging: X stages the card under the pointer and the tray opens,
+ *     docked: the grid narrows to fewer columns and the card at the top of
+ *     the screen stays put; Esc keeps the staged cards; Clear empties the
+ *     tray and the grid widens again; ⌘A stages all
  *   - dates: a card's date is when it was saved (Grid, a post's card, the
  *     List, the Table's Saved column, the open card's “saved”), never when
  *     its row last changed or the post was written (“posted”, in the open
@@ -555,6 +557,32 @@ await section('select', async () => {
   check('…then clears the search', (await value()) === '' && (await get(staged)) === 1, `“${await value()}” · ${await get(staged)} staged`);
   await run(`$has('.hg-tray-head button', 'Clear').click()`);
   check('…and Clear empties the tray, which shuts', await ready(`!document.querySelector('.hg-tray')`, 3000));
+  // Docking narrows the grid and keeps your place: of the cards whose tops
+  // were on screen nearest its top, the one the app holds stays exactly there
+  // (two may start level in different columns, and only one can be held)
+  const columns = `new Set([...document.querySelectorAll('.mc-grid .memex-masonry-cell')].map((el) => Math.round(el.getBoundingClientRect().left))).size`;
+  const topCards = `(() => { const top = document.querySelector('.mc-shell-main').getBoundingClientRect().top; const seen = new Map(); for (const e of document.querySelectorAll('.mc-grid .memex-masonry-cell [data-item-key]')) { const t = e.getBoundingClientRect().top; if (t >= top - 0.5 && !seen.has(e.dataset.itemKey)) seen.set(e.dataset.itemKey, Math.round(t)); } const first = Math.min(...seen.values()); return [...seen].filter(([, t]) => t <= first + 1); })()`;
+  const where = (keys) => get(`Object.fromEntries(${JSON.stringify(keys)}.map((k) => [k, Math.round(document.querySelector('.mc-grid [data-item-key="' + k + '"]')?.getBoundingClientRect().top ?? -9999)]))`);
+  const kept = (before, after) => before.some(([key, top]) => Math.abs(after[key] - top) <= 2);
+  await run(`document.querySelector('.mc-shell-main').scrollTop = 3000`);
+  await sleep(700);
+  const held = await get(topCards);
+  const wide = await get(columns);
+  await run(`document.querySelector('[data-item-key="${held[0][0]}"]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true, ctrlKey: true }))`);
+  await ready(`document.querySelector('.hg-tray.is-panel')`, 3000);
+  await sleep(900);
+  const narrow = await get(columns);
+  const docked = await where(held.map(([key]) => key));
+  check('Docking the tray narrows the grid to fewer columns', narrow < wide, `${wide} → ${narrow} columns`);
+  check('…and the card at the top of the screen stays where it was', kept(held, docked), `${JSON.stringify(held)} → ${JSON.stringify(docked)}`);
+  const heldDocked = await get(topCards);
+  await run(`$has('.hg-tray-head button', 'Clear').click()`);
+  await ready(`!document.querySelector('.hg-tray')`, 3000);
+  await sleep(1300);
+  const back = await where(heldDocked.map(([key]) => key));
+  check('…and Clear gives the grid its columns back, the card still in place', (await get(columns)) === wide && kept(heldDocked, back), `${await get(columns)} columns · ${JSON.stringify(heldDocked)} → ${JSON.stringify(back)}`);
+  await run(`document.querySelector('.mc-shell-main').scrollTop = 0`);
+  await sleep(300);
   await run(`document.activeElement?.blur()`);
   await chrome.key('a', 65, '', MOD);
   check('⌘A stages every card (the grid’s list, not just what’s mounted)', await ready(`${staged} > 1000`, 4000), await get(`document.querySelector('.hg-tray-title')?.textContent`));
@@ -733,6 +761,8 @@ await section('top', async () => {
   await scrollTo(1500);
   b = await button();
   const panel = await get(`Math.round(document.querySelector('.hg-tray.is-panel').getBoundingClientRect().left)`);
+  const gridRight = await get(`Math.round(document.querySelector('.mc-grid').getBoundingClientRect().right)`);
+  check('The open tray docks: the grid narrows to end left of the panel', gridRight <= panel - 16, `grid's right ${gridRight} · panel's left ${panel}`);
   check('With the tray open it moves left of the panel', out(b) && b.left + b.w <= panel - 8, `${say(b)} · panel's left ${panel} · its right ${b ? b.left + b.w : '?'}`);
 
   // The tray collapsed to its pill along the bottom

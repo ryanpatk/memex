@@ -35,6 +35,7 @@ import {
 import LibraryTable, { type TableSpace } from '../components/library/LibraryTable';
 import MasonryLayout, { type MasonryItem } from '../components/stream/MasonryLayout';
 import type { MasonryResult } from '../utils/masonry';
+import { dockAnchorShift, pickDockAnchor, type DockAnchor } from '../components/staging/dockAnchor';
 import { useScrollRail, type RailOrder } from '../components/cards/scrollRailFeed';
 import { monotoneTops, railDating } from '../components/cards/scrollRailRules';
 import StreamRow from '../components/stream/StreamRow';
@@ -1613,8 +1614,84 @@ const StreamPage = () => {
     return { count: keys.length, dateAt: (index) => timesOf()[index] };
   }, [itemsByKey, mcGridKeys, mcJotsById, openNoteItem, railDate, view]);
   useEffect(() => rail.setOrder(railOrder), [rail, railOrder]);
+  // The Staging Tray docking on a computer narrows the grid (and undocking
+  // widens it): note the card at the top of the screen first, then scroll it
+  // back to where it was as the new layout lands (docs/staging-tray.md)
+  const gridLayoutRef = useRef<{ layout: MasonryResult; container: HTMLDivElement } | null>(null);
+  const dockAnchorRef = useRef<{ anchor: DockAnchor; until: number } | null>(null);
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
+  useEffect(
+    () =>
+      useAppStore.subscribe(
+        (state) => state.trayOpen && state.selectedItemKeys.length > 0,
+        () => {
+          const grid = gridLayoutRef.current;
+          if (phoneRef.current || !grid || !grid.container.isConnected) return;
+          const scroller = grid.container.closest<HTMLElement>('.mc-shell-main');
+          if (!scroller) return;
+          // Where the cards really are on screen (a column may still be easing
+          // its offset back after a leap, which the layout's y leaves out)
+          const containerTop = grid.container.getBoundingClientRect().top;
+          const viewTop = scroller.getBoundingClientRect().top - containerTop;
+          const cells = [...grid.container.querySelectorAll<HTMLElement>('[data-item-key]')];
+          const anchor = pickDockAnchor(
+            cells.map((cell) => cell.dataset.itemKey ?? ''),
+            cells.map((cell) => cell.getBoundingClientRect().top - containerTop),
+            viewTop,
+          );
+          dockAnchorRef.current = anchor ? { anchor, until: performance.now() + 1200 } : null;
+          if (!anchor) return;
+          // Cards still finding their height keep re-laying out for a moment;
+          // hold the place through that, and let go the moment you scroll
+          const letGo = () => {
+            dockAnchorRef.current = null;
+            for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) window.removeEventListener(type, letGo, true);
+          };
+          for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) window.addEventListener(type, letGo, { capture: true, passive: true });
+          window.setTimeout(letGo, 1200);
+          // Each frame, once the card is drawn, trim what the layout's guess
+          // left over by where it really is; stop when it holds still
+          let still = 0;
+          const trim = () => {
+            const held = dockAnchorRef.current;
+            if (!held || held.anchor !== anchor) return;
+            const container = gridLayoutRef.current?.container;
+            const cell = container?.querySelector<HTMLElement>(`[data-item-key="${CSS.escape(anchor.key)}"]`);
+            if (cell) {
+              const rest = cell.getBoundingClientRect().top - scroller.getBoundingClientRect().top - anchor.delta;
+              if (Math.abs(rest) >= 1) {
+                scroller.scrollTop += rest;
+                still = 0;
+              } else if ((still += 1) >= 6) return;
+            }
+            requestAnimationFrame(trim);
+          };
+          requestAnimationFrame(trim);
+        },
+      ),
+    [],
+  );
   const onGridLayout = useCallback(
     (layout: MasonryResult, container: HTMLDivElement) => {
+      gridLayoutRef.current = { layout, container };
+      const held = dockAnchorRef.current;
+      if (held) {
+        if (performance.now() > held.until) dockAnchorRef.current = null;
+        else {
+          const scroller = container.closest<HTMLElement>('.mc-shell-main');
+          if (scroller) {
+            const viewTop = scroller.getBoundingClientRect().top - container.getBoundingClientRect().top;
+            const shift = dockAnchorShift(
+              held.anchor,
+              layout.items.map((entry) => entry.key),
+              layout.y,
+              viewTop,
+            );
+            if (shift) scroller.scrollTop += shift;
+          }
+        }
+      }
       let tops: Float64Array | null = null;
       rail.setPlace({
         container,

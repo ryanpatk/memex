@@ -8,6 +8,10 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-24 · The staging tray docks and narrows the grid
+
+*Decided* (the owner, after trying the first build: “when we add something to the stage, and the stage goes from closed to open, it should shrink the grid like the old deck builder instead of overlaying it”). On a computer the open tray takes a right margin of its width from Everything's cards and a deck's page, so the grid lays out fewer columns beside it; the card at the top of the screen keeps its place across the change. Collapsed to its pill, or while a drag only shows the drop zone, it takes no room. Supersedes the “floats over the cards” default below. On a phone the chip row's Save as deck is a 44 px icon key, so the row fits at 375–430 px. [`staging-tray.md`](staging-tray.md).
+
 ## 2026-12-23 · One staging tray; Pinned and To-Read are decks
 
 *Decided* (the owner's brief for this milestone; `feat/staging-tray-decks`, not merged; the migration is in production). The details that weren't specified are *default*, listed in [`staging-tray.md`](staging-tray.md) → Choices the owner can reverse.

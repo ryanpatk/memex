@@ -2,13 +2,17 @@
  * The Staging Tray (components/staging/StagingTray.tsx, docs/staging-tray.md).
  * As little design as possible: one surface, hairline rules between its
  * parts, the card edge, Inter for words and Geist Mono for counts and hosts.
- * It floats over the page's right edge (fixed), so the grid under it never
- * reflows or shifts; it arrives and leaves with the e-ink settle (opacity and
- * a few pixels of travel, nothing under reduced motion). Radii nest: what
+ * On a computer the open panel docks on the right (fixed, so it stays put
+ * while the page scrolls) and the page beside it gives up its width: the
+ * grid narrows the way the Deck Builder's split did, and StreamPage keeps the
+ * card you were looking at where it was. Collapsed to its pill, or while a
+ * drag only shows the drop zone, nothing is docked and nothing reflows. It
+ * arrives and leaves with the e-ink settle (opacity and a few pixels of
+ * travel, nothing under reduced motion). Radii nest: what
  * sits inside is the outer radius less the gap (--sc-r-out → --sc-r-in).
  */
 html:root[data-hg] {
-  --hg-tray-w: 344px;
+  --hg-tray-w: clamp(288px, 30vw, 344px);
   --hg-tray-gap: 12px;
   --hg-tray-top: 76px;
   --hg-tray-row: 52px;
@@ -624,6 +628,12 @@ html:root[data-hg] {
 
 /* Others step aside: Back to top, the scroll rail and the toasts keep clear of the tray */
 @media (min-width: 761px) {
+  /* Docked: Everything's cards (below its search head, which keeps the full
+     width) and a deck's page leave the tray its room; the masonry grid
+     measures the narrower box and lays out fewer columns */
+  html:root[data-hg] .mc-shell:has(.hg-tray.is-panel) :is(.mc-ev-workspace, .hg-deck-page) {
+    margin-right: calc(var(--hg-tray-w) + var(--hg-tray-gap));
+  }
   html:root[data-hg] .mc-shell:has(.hg-tray.is-panel) {
     --mc-back-top-right: calc(var(--hg-tray-w) + 36px);
   }

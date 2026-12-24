@@ -233,8 +233,8 @@ const ScrollRail = ({ scroller }: { scroller: RefObject<HTMLElement | null> }) =
       st.containerTop = cards.top - box.top + el.scrollTop;
       // In the gutter beside the cards, between them and the scroll area's
       // edge (a system scrollbar's room left out); filling a narrow one. With
-      // the Staging Tray's panel on the right (it floats over the cards), just
-      // left of it, over the cards' edge, as Back to top stands. (A phone: on
+      // the Staging Tray's panel docked on the right (the cards narrow beside it), just
+      // left of it, in the gap between, as Back to top stands. (A phone: on
       // the edge, by CSS.)
       const panel = document.querySelector<HTMLElement>(BUILDER);
       const panelLeft = panel ? panel.getBoundingClientRect().left : Infinity;

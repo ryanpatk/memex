@@ -1521,3 +1521,19 @@ html:root[data-hg][data-hg][data-hg] {
     }
   }
 }
+
+/* A phone: Save as deck is a 44px key with its layers icon (its name stays in
+   aria-label, no S hint without a keyboard), so the chip row fits 375–430px */
+@media (max-width: 760px) {
+  html:root[data-hg] .mc-ev-chips .mc-ev-save {
+    width: 44px;
+    min-width: 44px;
+    margin-left: auto;
+    padding: 0;
+    justify-content: center;
+    flex: none;
+  }
+  html:root[data-hg] .mc-ev-chips .mc-ev-save :is(.mc-kb, .mc-ev-save-label) {
+    display: none;
+  }
+}

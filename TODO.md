@@ -12,6 +12,7 @@ Working checklist to keep memex moving. Updated 2026-12-23 (the staging tray; Pi
 - [x] One staging tray (`src/components/staging/`) replaces the selection bar, the Deck Builder and the drop tray: stage by X, ⌘/Ctrl-click, Shift-click, ⌘A, the card's + key, the open card's Stage, or a drag to the right edge; save as a new deck (name, colour, Enter), add to an existing deck, `?build=` names a deck to add to, Open N, Copy, Delete… with a confirm. Lasts the tab's session. A pill when collapsed; a bottom sheet on a phone.
 - [x] `npm run deploy`'s fixture check works from a folder with a space in its name (`fileURLToPath`, not `URL.pathname`).
 - [x] Retired with the UI they checked: `scripts/check-pins.mjs`, `scripts/check-deck-building.mjs`. `check-everything`, `check-decks`, `check-instant`, `check-open-all`, `check-spaces`, `check-popovers`, `check-shift` follow the tray.
+- [x] The open tray docks and narrows the grid like the Deck Builder did, keeping your place (2026-12-24, the owner's ask); the phone's Save as deck is an icon key so the chip row fits at 390 px.
 - [ ] **The owner:** try the tray on `localhost:5173` (desktop and phone), then merge and deploy the web app. The Pinned deck is already in production; until the deploy, the live app still shows the Pinned button too.
 - [ ] **The owner:** decide whether the pin and To-Read columns are ever dropped (not before an export check; never without a backup and your OK).
 
