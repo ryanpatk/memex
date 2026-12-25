@@ -2,7 +2,7 @@
 
 HyperGarden's own backend, replacing Supabase's REST API one phase at a time: Go (stdlib `net/http` with 1.22+ routing), `pgx/v5`, `sqlc`, `goose`, hosted on Render, on Supabase's Postgres through Phase 5. Built-in Go sessions (closed sign-up) come later; until then it accepts the Supabase access token the apps already hold.
 
-**Phase 0 (schema baseline) and Phase 1 (scaffold, read-side API, parity) are done; nothing is deployed and no app uses it.** `createSupabaseRepository` is still the default everywhere.
+**Phases 0–2 are done: the schema baseline, the read- and write-side `/v1` API, memex-api's routes and `/mcp`, and the page read on River. Nothing is deployed and no app uses it.** `createSupabaseRepository` is still the default everywhere.
 
 | Path | What |
 | --- | --- |
@@ -10,12 +10,15 @@ HyperGarden's own backend, replacing Supabase's REST API one phase at a time: Go
 | `cmd/devseed` | Writes the synthetic fixtures into a database on this machine (refuses any other host) |
 | `internal/http` | Router, middleware (request id, one JSON log line per request, recover, CORS, bearer auth), the `/v1` handlers. Package `httpapi` |
 | `internal/auth` | Token verification (Supabase JWT by HS256 secret and/or JWKS; test tokens outside production), the request's user, `UserTx` (`SET LOCAL` user + role per transaction) |
+| `internal/memexapi` | memex-api's routes (`/api/*`, `/mcp`, `/agent-tokens`, `/deck-shares`, the `/share/decks/` hook), mounted beside `/v1` |
+| `internal/pgstore` | The capture, agent (MCP) and token stores over sqlc, through `auth.UserTx` or, where no policy lets a user act, `auth.ServiceTx` |
+| `internal/ratelimit` | In-memory fixed-window rate limits (per instance, fail open) |
 | `internal/store` | sqlc-generated queries (`sqlc generate`; don't edit) and the `$user_id` guard test |
 | `internal/pgjson` | Timestamps written exactly as PostgREST writes them |
 | `internal/fixtures`, `internal/testdb` | Synthetic data for two users; a throwaway database per integration test |
 | `db/migrations` | goose migrations; `0001_baseline.sql` is production's schema |
 | `db/queries` | The SQL sqlc compiles |
-| `scripts/` | `baseline_from_dump.py`, `check_baseline.sh`, `parity.sh` |
+| `scripts/` | `baseline_from_dump.py`, `check_baseline.sh`, `parity.sh`, `worker_parity.sh` |
 
 ## Schema baseline (Phase 0)
 
@@ -50,14 +53,87 @@ Every `/v1` route needs `Authorization: Bearer <token>`. Lists answer `{"items":
 
 **`GET /v1/links`** takes `order` = `created` (default: `created_at` newest first, then id; a NULL `created_at` first, as PostgREST sorts it), `changed` (`changed_at` newest first) or `manual` (`order_index`, NULLs last); `limit` (1–5000, default 1000); `cursor` (opaque, from `next_cursor`, bound to its `order`); filters `ids` (comma-separated, ≤1000), `tag_id`, `project_id` (repeatable), `changed_since` (ISO time); `include_total=1` adds `total` to the first page. Each row is `LINK_COLUMNS` + `changed_at` + `tag` + `link_tags` (with their `tag`).
 
+## The write API (Phase 2)
+
+Every write method of the Repository, behaving as the Supabase adapter's does (`packages/core/src/supabase/*.ts`). Each request is parsed first (JSON only, unknown fields → 400, 1 MiB; 16 MiB for `links/batch` and deck rows; ids must be UUIDs), then runs as **one read-write transaction** as the caller (`auth.UserTx.Write`), so a request is all-or-nothing. A create answers **201** with the row, or **200** with the row already saved when a retry sends an id it already made; an update answers **200** with the whole row, as PostgREST's `.select().single()` gives it; everything else answers **204**. A row that isn't the caller's is **404**, never 403. Deleting or removing something that isn't there (or isn't yours) is 204, as a Supabase delete is.
+
+| Route | Body | Repository method |
+| --- | --- | --- |
+| `POST /v1/links` | `CreateLinkData` | `links.create`: the Library project when none is given (found or made), on top of its order (`min − 1`) unless `order_index` is given |
+| `POST /v1/links/batch` | `{"rows": [CreateLinkData & {id}]}` | `links.createMany`: every row needs an id; a row sent before is left as it is; `order_index` 0 unless given |
+| `PATCH /v1/links/{id}` | `UpdateLinkData` | `links.update` |
+| `DELETE /v1/links/{id}` | — | `links.delete` (the `record_link_deletion` trigger keeps the tombstone deltas read) |
+| `POST /v1/links/reorder` | `{"links": [{id, order_index}]}` | `links.reorder` (other users' ids are ignored) |
+| `PUT /v1/links/{id}/tags` | `{"tag_ids": [...]}` | `links.setTags`: replaces them; the first is also `links.tag_id` (none: NULL) |
+| `POST /v1/notes`, `PATCH`/`DELETE /v1/notes/{id}`, `PUT /v1/notes/{id}/tags` | `CreateNoteData`, `UpdateNoteData`, `{"tag_ids"}` | `notes.*` |
+| `POST /v1/tasks`, `PATCH`/`DELETE /v1/tasks/{id}`, `PUT /v1/tasks/{id}/tags` | `CreateTaskData`, `UpdateTaskData`, `{"tag_ids"}` | `tasks.*`; a new task goes on top unless `order_index` is given |
+| `POST /v1/tags`, `PATCH`/`DELETE /v1/tags/{id}` | `{name, color}`, `{name?, color?}` | `tags.*`; a delete first takes the tag off every link (`tag_id` and `link_tags`) |
+| `POST /v1/jots`, `PATCH`/`DELETE /v1/jots/{id}` | `CreateSelfMessageData`, `{body?, profile_id?}` | `jots.*` (only the text and where it lives change) |
+| `POST /v1/spaces`, `PATCH`/`DELETE /v1/spaces/{id}` | `{id?, name, color?}`, `{name?, color?, position?, hidden?}` | `spaces.*` |
+| `POST /v1/spaces/{id}/links` · `/notes` · `/tasks` | `{"link_ids"}` · `{"note_ids"}` · `{"task_ids"}` | `spaceLinks.addLinks` and the others: after the space's last, skipping ones already in it; the space and every item must be yours (404) |
+| `DELETE /v1/spaces/{id}/links/{itemId}` · `/notes/…` · `/tasks/…` | — | `removeLink`, `removeNote`, `removeTask` |
+| `PATCH /v1/spaces/{id}/links/{itemId}/pin` | `{is_super_favorite, pin_position?}` | `spaceLinks.setSuperFavorite` (`pin_position` left out keeps its value) |
+| `POST /v1/saved-views`, `PATCH`/`DELETE /v1/saved-views/{id}` | `CreateSavedViewData`, `UpdateSavedViewData` | `views.*` |
+| `POST /v1/decks`, `PATCH`/`DELETE /v1/decks/{id}` | `CreateDeckData`, `UpdateDeckData` | `decks.*`: `kind` follows the rule (`deckKindFor`, ported to Go and checked against the TypeScript); a given `created_at` is also `updated_at`; `layout` defaults to `{}` |
+| `POST /v1/decks/{id}/links` | `{"rows": [{id?, link_id, position, hidden?}]}` | `deckLinks.add` (a link already in the deck is left as it is) |
+| `PATCH /v1/decks/{id}/links` | `{"moves": [{link_id, position, hidden?}]}` | `deckLinks.reorder`, in one transaction |
+| `DELETE /v1/decks/{id}/links/{linkId}` | — | `deckLinks.remove` |
+| `POST /v1/deck-shares/{id}/revoke` | — | `deckShares.revoke` (once; the first time stays) |
+| `POST /v1/api-tokens`, `DELETE /v1/api-tokens/{id}` | `{name, token_hash}` | `apiTokens.*`; the hash is stored and never sent back |
+| `POST /v1/agent-tokens/{id}/revoke`, `POST /v1/agent-tokens/revoke-all` | — | `agentTokens.revoke`, `revokeAll` → `{"count": n}` |
+| `POST /v1/inbox-proposals/{id}/decide` | `{"status": "applied" \| "rejected"}` | `proposals.decide`: only a pending one; otherwise 409 `already_decided` |
+| `POST /v1/projects`, `PATCH`/`DELETE /v1/projects/{id}` | `CreateProjectData`, `UpdateProjectData` | `projects.*` (legacy) |
+
+**PATCH** is presence-aware: a key left out keeps the column, a key sent as `null` sets NULL (as PostgREST's PATCH does), and only the fields of that `Update…Data` are accepted (`user_id`, `id`, … → 400). An empty object answers the row unchanged.
+
+**Errors** are `{"error": {"code", "message"}, "request_id"}`. When Postgres refuses a write, `code` is its SQLSTATE, as PostgREST passes it on: `23505` (unique) and `23503` (foreign key) → 409; `23502`, `23514`, `22…` and `P0001` (not null, check, bad value, a trigger's raise) → 400; `42501` (RLS, or the same-owner triggers: a deck link to someone else's link, a link in someone else's project) → 403. The message is Postgres' own, never its detail (which can quote values). A create whose id is someone else's is 409 `23505`, and says nothing about their row.
+
+Writes are SQL with `CASE WHEN @set_<col> THEN … ELSE <col> END` for each patchable column (never SQL built at run time). The guard test also covers writes: every `INSERT` into a user-owned table takes `user_id` from `$user_id`, every `UPDATE`/`DELETE` filters on it (or, for a join table, on an owned parent), no `UPDATE` assigns `user_id`, and an `ON CONFLICT DO UPDATE` re-checks the owner.
+
+## memex-api's routes (Phase 2)
+
+memexd also serves what the memex-api Worker (`api/src`) serves, at the same paths with the same bodies, status codes and messages (`internal/memexapi`, stores in `internal/pgstore`, SQL in `db/queries/memexapi.sql` and `agent.sql`):
+
+| Route | Auth | |
+| --- | --- | --- |
+| `POST /api/share` | `mx_` token | the iOS Shortcut: a link through capture (201 new, 200 “Already in memex”), anything else a Home jot; every answer has a `message` |
+| `POST /api/capture` | `mx_` token | one link (201, or 200 `duplicate: true`); the page read behind it goes to the `Enqueuer` |
+| `POST /api/capture/batch` | `mx_` token | a resync, at most 25 items, 256 KB, one transaction, no page reads |
+| `DELETE /api/links/{id}`, `POST /api/links/{id}/spaces` | `mx_` token | undo a capture (tombstone by trigger); file a saved link |
+| `GET /api/lookup?url=`, `/api/spaces`, `/api/tags` | `mx_` token | |
+| `POST /mcp` | `mxa_` agent token | `internal/mcp` over Postgres; a read token gets no write store; audit rows and `last_used_at` after the reply |
+| `POST /agent-tokens`, `POST /deck-shares` | the app's session | mint a token / share link (shown once, `Cache-Control: no-store`); the session is checked by the same verifier as `/v1` |
+| `GET /share/decks/<token>` | none | the public deck (`internal/decks`, store `pgstore.ShareStore`): the token's hash is looked up in `auth.ServiceTx`, the deck read as its owner in `auth.UserTx`; every failure is the same 404 |
+
+Order and answers follow `api/src/index.ts`: a per-IP brake on every non-`OPTIONS` request before any database work (429 in each route's shape), then the route; an unknown or missing `mx_` token is 401, a failed lookup 502 `Auth backend unavailable`, a per-token 429, 413 over 64 KB, a capture error its own status, anything else 502 `memex couldn’t complete that request`. These routes keep the Worker's wide-open CORS (`*`): `CORS_ALLOWED_ORIGINS` applies to `/v1` and health only.
+
+**Two ways into the database.** Everything a user may do runs in `auth.UserTx` under RLS, as `/v1` does. `auth.ServiceTx` (`SET LOCAL ROLE service_role`, `DB_SERVICE_ROLE`) is used only where the Worker used the service key because no policy lets a user act: looking a token up by its hash before the user is known (`LookupAPITokenByHash`, `LookupAgentTokenByHash`), writing `last_used_at` on `api_tokens` and `agent_tokens`, `mcp_audit_log` rows, `agent_write_keys`, and the `inbox_proposals` an agent files. Those queries still carry `user_id = $user_id` and pass the guard test; the two hash lookups are the only exception, listed in it by name. memexd's login role must therefore be a member of both `authenticated` and `service_role`.
+
+**Differences from the Worker:** rate limits are per instance and in memory (Cloudflare's are per location, eventually consistent; both fail open); the session for `/agent-tokens` and `/deck-shares` is verified locally, not by calling `/auth/v1/user` (so an auth outage is a 401, not a 502); the client address also falls back to the last `X-Forwarded-For` entry and the connection's address; paths outside `/api/`, `/mcp`, `/agent-tokens`, `/deck-shares` and `/share/decks` are `/v1`'s 404 instead of a token check; agent reads skip rows without `created_at` and order memberships and tags by `created_at, id`; `/api/spaces` and `/api/tags` break name ties by id.
+
+### Jobs (River)
+
+The page read behind `POST /api/capture`, `/api/share` and MCP `save_link` is a River job (`internal/jobs`, job kind `fetch_link_content`), not the Worker's `ctx.waitUntil`. The job carries only the user's id, the link's id and the URL, and runs `capture.NewEnricher` against a store scoped to that user (`pgstore.DB.Capture(userID)`, `auth.UserTx`), so it reads and writes nothing of anyone else's. One job per user and link while one is pending (unique by args); up to 3 attempts, retrying only a scraper that didn't answer, then `content_status = failed`. `content_meta.fetched_by` says who asked (`api` or `mcp`). Tests run against an `httptest` stub scraper.
+
+River's tables live in their own schema (`river`, `RIVER_SCHEMA`), created only by `cmd/rivermigrate`: memexd never migrates on start, and nothing outside that schema is touched. Strictly additive; back up first (AGENTS.md §1):
+
+```bash
+go run ./cmd/rivermigrate status        # read-only
+go run ./cmd/rivermigrate plan          # read-only: what up would run
+go run ./cmd/rivermigrate up --yes      # apply (or RIVER_MIGRATE_CONFIRM=1)
+go run ./cmd/rivermigrate sql           # the SQL, as kept for review in db/river/0001_river.sql
+```
+
+memexd's login role needs `USAGE` and the table rights on that schema (the migrating role owns it). Without `SCRAPER_URL` no River client starts and captures stay `pending`.
+
 ### `$user_id` and RLS
 
 Two independent layers keep a user to their own rows:
 
 1. **The query.** Every query in `db/queries` names `<alias>.user_id = sqlc.arg(user_id)` for each user-owned table it reads; join tables without a `user_id` (`link_tags`, `profile_links`, …) are read only through their owner with that predicate. `internal/store/queries_guard_test.go` parses every query and every table in the baseline and fails the build otherwise (and proves it catches the mistakes it exists for).
-2. **RLS, as a backstop.** Each request is one `READ ONLY` transaction (`auth.UserTx`) that sets, transaction-locally, `app.user_id`, `request.jwt.claim.sub` and `request.jwt.claims` (so both the shim and Supabase's own `auth.uid()` see the user), then `SET LOCAL ROLE authenticated` (`DB_RLS_ROLE`), a role that owns nothing and can't bypass RLS. Everything resets at commit, so a pooled connection carries nothing to the next request. The integration tests prove each layer alone isolates users (a query with the other user's id inside a user's transaction returns nothing; the superuser, which bypasses RLS, still gets only the predicate's rows) and that nothing leaks past commit.
+2. **RLS, as a backstop.** Each read is one `READ ONLY` transaction, each write one read-write transaction, (`auth.UserTx`) that sets, transaction-locally, `app.user_id`, `request.jwt.claim.sub` and `request.jwt.claims` (so both the shim and Supabase's own `auth.uid()` see the user), then `SET LOCAL ROLE authenticated` (`DB_RLS_ROLE`), a role that owns nothing and can't bypass RLS. Everything resets at commit, so a pooled connection carries nothing to the next request. The integration tests prove each layer alone isolates users (a query with the other user's id inside a user's transaction returns nothing; the superuser, which bypasses RLS, still gets only the predicate's rows; an `UPDATE` or `DELETE` with no `user_id` filter at all, run as user B inside `UserTx.Write`, touches none of A's rows; the same-owner triggers refuse B's deck pointing at A's link) and that nothing leaks past commit.
 
-memexd should log in as its own role that is a member of `authenticated` (not the service role, not a superuser).
+memexd should log in as its own role that is a member of `authenticated` and `service_role` (for `auth.ServiceTx` only), not a superuser.
 
 ### Auth
 
@@ -73,22 +149,37 @@ memexd should log in as its own role that is a member of `authenticated` (not th
 | `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER`, `SUPABASE_JWT_SECRET` | token checking (at least one way to sign in is required; production needs the issuer) |
 | `AUTH_TEST_TOKENS` | development and test only |
 | `DB_RLS_ROLE` | default `authenticated`; `none` turns the role switch off |
+| `DB_SERVICE_ROLE` | default `service_role`: what `auth.ServiceTx` switches to; `none` keeps the login role |
+| `RATE_LIMIT_IP_PER_MIN`, `RATE_LIMIT_TOKEN_PER_MIN`, `RATE_LIMIT_MCP_PER_MIN`, `RATE_LIMIT_SHARE_PER_MIN` | defaults 600, 120, 60, 30 (the Worker's); `0` turns one off |
+| `SCRAPER_URL` | memex-scraper, for the page read behind a capture; empty leaves River off (nothing enqueued) |
+| `RIVER_SCHEMA` | default `river` |
 | `DB_MAX_CONNS` | default 10 |
 | `CORS_ALLOWED_ORIGINS` | comma-separated; never `*` |
 | `LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
 
 ## The TypeScript adapter
 
-`createHttpRepository({ baseUrl, getAccessToken, auth })` (`@memex/core/http`) implements every Repository read over memexd; every write rejects with `HttpRepositoryNotImplementedError` (“not implemented until Phase 2”) without calling the server. `auth` is passed through (Supabase's, for now). Errors are `HttpRepositoryError` with `status`, so `isTransientError` treats 408/429/5xx as passing.
+`createHttpRepository({ baseUrl, getAccessToken, auth })` (`@memex/core/http`) implements every Repository read and write over memexd. `auth` is passed through (Supabase's, for now). Errors are `HttpRepositoryError` with `status` and `code` (Postgres' SQLSTATE for a refused write), so `isTransientError` treats 408/429/5xx as passing and `isUniqueViolation` sees `23505` as it does from PostgREST; `proposals.decide` throws the Supabase adapter's “This proposal was already decided”. Empty batches (`createMany`, `reorder`, `addLinks`, `deckLinks.add`, …) return without a request, as the Supabase adapter's do.
 
 ### Parity
 
-`scripts/parity.sh` starts Postgres 17 (migrated with goose, seeded by `cmd/devseed`), PostgREST (Supabase's image, what `createSupabaseRepository` talks to in production) and memexd (a non-superuser login role, RLS on), then runs `packages/core/src/http/parity.test.ts`: every read method of both adapters for both users, deep-equal. It skips in `npm test` (no servers). The differences it allows, each written down in the test:
+`scripts/parity.sh` starts Postgres 17 (migrated with goose, seeded by `cmd/devseed`), PostgREST (Supabase's image, what `createSupabaseRepository` talks to in production) and memexd (a non-superuser login role, RLS on), then runs `packages/core/src/http/parity.test.ts`: every read method of both adapters for both users, deep-equal; then write flows for every write method, the same steps through each adapter with its own new ids on the same database, comparing the rows each returns and what reads give back afterwards (apart from the id and the server's clock), that “on top” lands one place above, and that refusals agree (a unique violation is `isUniqueViolation` for both, another user's row can't be changed, a foreign deck link is refused, a second decision gives the same words). It skips in `npm test` (no servers). The differences it allows, each written down in the test:
 
 - embedded tag lists are compared as sets (PostgREST embeds them in no defined order);
-- api tokens: memexd never sends `token_hash`;
+- api tokens: memexd never sends `token_hash` (`apiTokens.create` returns the hash the caller passed in, so the row has the declared shape);
 - `getById` of a missing space, tag or project: Supabase's `.single()` throws PGRST116 against the interface's `| null`; memexd returns null (nothing calls these);
 - legacy link reads (`getByTag`, `getByProject(s)`, `getBySpace`'s link) return `LINK_COLUMNS` instead of `*` plus a `project` join nothing reads, with ties Supabase leaves to chance broken by id. Full reads also break ties by id where the adapter didn't (tags, saved views, projects, tokens, deck shares, the Inbox).
+
+### Worker parity
+
+`scripts/worker_parity.sh` compares memexd with the memex-api Worker's own code, live. One Postgres 17 holds two databases made the same way (goose, `cmd/devseed`, and the same per-run tokens: two `mx_`, five `mxa_` (read, read_write, revoked, expired, B's), five `mxd_` share tokens, only their hashes stored); PostgREST serves one to the Worker, memexd (with `SUPABASE_JWT_SECRET`, River migrated by `cmd/rivermigrate`) the other, and one stub scraper (Python) answers both. `api/src/goWorkerParity.test.ts` calls the Worker's `fetch` in-process (its `/rest/v1` calls go to PostgREST, `/auth/v1/user` is answered by checking the JWT with the run's secret, `ctx.waitUntil` work is awaited) and memexd over HTTP with the same steps: 135 exchanges over `/api/*` (capture, batch, share, lookup, spaces, tags, links, refusals, 413), `/agent-tokens`, `/deck-shares`, `/share/decks/<token>` and `/mcp` (all 13 tools, scopes, revoked and expired tokens, idempotent replays, batches, protocol errors). After each step it waits until memexd's after-effects (page reads on River, audit rows, token touches, share views, write keys) count the same as the Worker's, then compares status, the headers clients read and the body; at the end it compares the rows of 15 tables. Generated ids, tokens and the run's timestamps become placeholders numbered by first appearance (a timestamp keeps its format: `Z` with its digits, or `+00:00`). It skips in `npm test`.
+
+Known differences, each written in the script or the test:
+
+- the fixtures' link with a NULL `created_at` gets a date first: the Worker's agent tools can't page it (core `agent/keyset.ts` throws, so `search` fails) and memexd leaves such rows out;
+- a mixed MCP batch: the Worker loses that request's audit rows (PostgREST refuses a bulk insert whose rows have different keys, PGRST102, because `result_ref` is only on some) and memexd writes them; the step's answer is still compared and its extra rows are left out of the row comparison.
+
+Not compared live: a scraper failure's retries (memexd retries on River before writing `failed`; both end `failed`), the rate limits (in-memory in memexd, Cloudflare bindings in the Worker), and the JWT check against Supabase Auth itself (stood in for by the run's secret).
 
 ## Run and verify
 
@@ -100,14 +191,15 @@ MEMEX_TEST_DATABASE_URL='postgres://localhost:5432/postgres?sslmode=disable' go 
 sqlc generate                                           # after editing db/queries or db/migrations
 scripts/check_baseline.sh ~/memex-backups/<stamp>/schema.sql
 scripts/parity.sh                                       # from anywhere; needs Docker
+scripts/worker_parity.sh                                # Worker vs memexd, live; needs Docker and python3
 ```
 
-Tools: Go 1.25 (the `go` line; older toolchains download it), `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`, `go install github.com/pressly/goose/v3/cmd/goose@latest`, Docker for the two scripts.
+Tools: Go 1.25 (the `go` line; older toolchains download it), `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`, `go install github.com/pressly/goose/v3/cmd/goose@latest`, Docker for the scripts.
 
 Deploy: `render.yaml` (repo root) describes a `memexd-staging` Docker web service for Phase 3, with auto-deploy off and every secret set in Render's dashboard. Nothing has been created on Render.
 
 ## Next
 
-- **Phase 2:** writes, through the same `UserTx` (read-write) and the change log's semantics (client-chosen ids, retried creates answer the row already made).
-- **Phase 3:** staging on Render against Supabase Postgres, behind a flag in the web app.
+- **Phase 3:** staging on Render against Supabase Postgres, behind a flag in the web app (`createHttpRepository` is complete; `createSupabaseRepository` stays the default). Migrate River on that database first, after a backup.
+- A Go job in CI (`go vet`, `go test -race`, the guard, `sqlc diff`).
 - Later: built-in sessions with closed sign-up, replacing the Supabase token; off Supabase Postgres after Phase 5.

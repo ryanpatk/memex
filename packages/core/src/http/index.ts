@@ -1,13 +1,16 @@
 /**
  * @memex/core/http — the Repository over memexd, the plain Go backend
- * (backend/README.md). Phase 1: READS ONLY. Every write method rejects with
- * HttpRepositoryNotImplementedError until Phase 2; `createSupabaseRepository`
- * stays the default everywhere and nothing in the apps uses this yet.
+ * (backend/README.md). Every read and write of the Repository (Phase 2);
+ * `createSupabaseRepository` stays the default everywhere and nothing in the
+ * apps uses this yet.
  *
- * Reads answer exactly as the Supabase adapter does (same rows, fields,
- * order and counts; backend/README.md → Parity lists the few differences):
- * the parity test (parity.test.ts, backend/scripts/parity.sh) runs both
- * against one synthetic database and compares them.
+ * It answers exactly as the Supabase adapter does (same rows, fields, order
+ * and counts; backend/README.md → Parity lists the few differences): the
+ * parity test (parity.test.ts, backend/scripts/parity.sh) runs both against
+ * one synthetic database, reads and write flows, and compares them. A write
+ * memexd refuses rejects with HttpRepositoryError carrying the HTTP status
+ * and Postgres' code (`23505` for a unique violation, as PostgREST's errors
+ * carry it, so isUniqueViolation works on both).
  *
  * Auth stays Supabase's in Phases 1–4: pass the existing AuthRepository and
  * a function returning the current access token, sent as a bearer token.
@@ -27,7 +30,9 @@ import type {
   DeckShare,
   InboxProposal,
   ItemCounts,
+  Link,
   LinkWithTag,
+  Note,
   NoteWithTags,
   Profile,
   ProfileLinkMembership,
@@ -37,13 +42,14 @@ import type {
   SavedView,
   SelfMessage,
   Tag,
+  Task,
   TaskWithTags,
 } from '../types'
 
 /** The part of fetch this adapter uses (core is typed without the DOM). */
 export type FetchLike = (
   input: string,
-  init?: { method?: string; headers?: Record<string, string> },
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
 ) => Promise<{
   ok: boolean
   status: number
@@ -79,17 +85,6 @@ export class HttpRepositoryError extends Error {
   }
 }
 
-/** A write called on the read-only Phase 1 adapter. */
-export class HttpRepositoryNotImplementedError extends Error {
-  readonly method: string
-  constructor(method: string) {
-    super(
-      `createHttpRepository: ${method} is not implemented until Phase 2 (writes); use createSupabaseRepository for writes`,
-    )
-    this.name = 'HttpRepositoryNotImplementedError'
-    this.method = method
-  }
-}
 
 interface List<T> {
   items: T[]
@@ -139,17 +134,19 @@ export const createHttpRepository = (options: HttpRepositoryOptions): Repository
   const doFetch: FetchLike | undefined = options.fetch ?? (globalThis as { fetch?: FetchLike }).fetch
   if (!doFetch) throw new Error('createHttpRepository: no fetch available; pass options.fetch')
 
-  /** GET a /v1 path; null for a 404 when `nullOn404`. */
-  async function get<T>(path: string, nullOn404: true): Promise<T | null>
-  async function get<T>(path: string, nullOn404?: false): Promise<T>
-  async function get<T>(path: string, nullOn404 = false): Promise<T | null> {
+  /** Call a /v1 path; the parsed answer, undefined for a 204, null for a 404 when `nullOn404`. */
+  const call = async (method: string, path: string, body: unknown, nullOn404: boolean): Promise<unknown> => {
     const token = await options.getAccessToken()
     if (!token) throw new HttpRepositoryError(401, 'unauthorized', 'Not signed in')
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
     const response = await doFetch!(`${base}/v1${path}`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    if (response.ok) return (await response.json()) as T
+    if (response.status === 204) return undefined
+    if (response.ok) return await response.json()
     if (response.status === 404 && nullOn404) return null
     let code = 'http_error'
     let message = `memexd answered ${response.status}`
@@ -162,6 +159,19 @@ export const createHttpRepository = (options: HttpRepositoryOptions): Repository
     }
     throw new HttpRepositoryError(response.status, code, message, response.headers.get('X-Request-ID') ?? undefined)
   }
+
+  /** GET a /v1 path; null for a 404 when `nullOn404`. */
+  async function get<T>(path: string, nullOn404: true): Promise<T | null>
+  async function get<T>(path: string, nullOn404?: false): Promise<T>
+  async function get<T>(path: string, nullOn404 = false): Promise<T | null> {
+    return (await call('GET', path, undefined, nullOn404)) as T | null
+  }
+
+  /** A write: POST, PATCH, PUT or DELETE with a JSON body (none for undefined). */
+  const send = async <T = void>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> =>
+    (await call(method, path, body, false)) as T
+
+  const id = (value: string) => encodeURIComponent(value)
 
   const items = async <T>(path: string): Promise<T[]> => (await get<List<T>>(path)).items
 
@@ -201,10 +211,6 @@ export const createHttpRepository = (options: HttpRepositoryOptions): Repository
 
   const manualLinks = async (params: Record<string, string | string[]>): Promise<LinkWithTag[]> =>
     (await allLinks({ order: 'manual', ...params })).map(withoutChangedAt)
-
-  const notYet = (method: string) => async (): Promise<never> => {
-    throw new HttpRepositoryNotImplementedError(method)
-  }
 
   return {
     auth: options.auth,
@@ -252,125 +258,174 @@ export const createHttpRepository = (options: HttpRepositoryOptions): Repository
       getByTag: (tagId) => manualLinks({ tag_id: tagId }),
       getByProject: (projectId) => manualLinks({ project_id: projectId }),
       getByProjects: (projectIds) => (projectIds.length === 0 ? getAllLinks() : manualLinks({ project_id: projectIds })),
-      create: notYet('links.create'),
-      createMany: notYet('links.createMany'),
-      update: notYet('links.update'),
-      delete: notYet('links.delete'),
-      reorder: notYet('links.reorder'),
-      setTags: notYet('links.setTags'),
+      create: (data) => send<Link>('POST', '/links', data),
+      createMany: async (rows) => {
+        if (rows.length === 0) return
+        await send('POST', '/links/batch', { rows })
+      },
+      update: (linkId, updates) => send<Link>('PATCH', `/links/${id(linkId)}`, updates),
+      delete: (linkId) => send('DELETE', `/links/${id(linkId)}`),
+      reorder: async (links) => {
+        if (links.length === 0) return
+        await send('POST', '/links/reorder', { links: links.map(({ id, order_index }) => ({ id, order_index })) })
+      },
+      setTags: (linkId, tagIds) => send('PUT', `/links/${id(linkId)}/tags`, { tag_ids: tagIds }),
     },
 
     notes: {
       getAll: () => items<NoteWithTags>('/notes'),
-      create: notYet('notes.create'),
-      update: notYet('notes.update'),
-      delete: notYet('notes.delete'),
-      setTags: notYet('notes.setTags'),
+      create: (data) => send<Note>('POST', '/notes', data),
+      update: (noteId, updates) => send<Note>('PATCH', `/notes/${id(noteId)}`, updates),
+      delete: (noteId) => send('DELETE', `/notes/${id(noteId)}`),
+      setTags: (noteId, tagIds) => send('PUT', `/notes/${id(noteId)}/tags`, { tag_ids: tagIds }),
     },
 
     tasks: {
       getAll: () => items<TaskWithTags>('/tasks'),
-      create: notYet('tasks.create'),
-      update: notYet('tasks.update'),
-      delete: notYet('tasks.delete'),
-      setTags: notYet('tasks.setTags'),
+      create: (data) => send<Task>('POST', '/tasks', data),
+      update: (taskId, updates) => send<Task>('PATCH', `/tasks/${id(taskId)}`, updates),
+      delete: (taskId) => send('DELETE', `/tasks/${id(taskId)}`),
+      setTags: (taskId, tagIds) => send('PUT', `/tasks/${id(taskId)}/tags`, { tag_ids: tagIds }),
     },
 
     tags: {
       getAll: () => items<Tag>('/tags'),
       getById: (id) => get<Tag>(`/tags/${encodeURIComponent(id)}`, true),
       getUsageCount: async (tagId) => (await get<{ count: number }>(`/tags/${encodeURIComponent(tagId)}/usage`)).count,
-      create: notYet('tags.create'),
-      update: notYet('tags.update'),
-      delete: notYet('tags.delete'),
+      create: (data) => send<Tag>('POST', '/tags', { name: data.name, color: data.color }),
+      update: (tagId, updates) => send<Tag>('PATCH', `/tags/${id(tagId)}`, updates),
+      delete: (tagId) => send('DELETE', `/tags/${id(tagId)}`),
     },
 
     spaces: {
       // memexd already orders them; orderSpaces again keeps the order identical to the Supabase adapter's.
       getAll: async () => orderSpaces(await items<Profile>('/spaces')),
       getById: (id) => get<Profile>(`/spaces/${encodeURIComponent(id)}`, true),
-      create: notYet('spaces.create'),
-      update: notYet('spaces.update'),
-      delete: notYet('spaces.delete'),
+      create: (data) => send<Profile>('POST', '/spaces', data),
+      update: (spaceId, updates) => send<Profile>('PATCH', `/spaces/${id(spaceId)}`, updates),
+      delete: (spaceId) => send('DELETE', `/spaces/${id(spaceId)}`),
     },
 
     jots: {
       getAll: () => items<SelfMessage>('/jots'),
-      create: notYet('jots.create'),
-      update: notYet('jots.update'),
-      delete: notYet('jots.delete'),
+      create: (data) => send<SelfMessage>('POST', '/jots', data),
+      // Only the text and where it lives change, as in the Supabase adapter.
+      update: (jotId, updates) =>
+        send<SelfMessage>('PATCH', `/jots/${id(jotId)}`, {
+          ...(updates.body === undefined ? {} : { body: updates.body }),
+          ...(updates.profile_id === undefined ? {} : { profile_id: updates.profile_id }),
+        }),
+      delete: (jotId) => send('DELETE', `/jots/${id(jotId)}`),
     },
 
     spaceLinks: {
       listMembership: () => items<ProfileLinkMembership>('/space-links'),
       getBySpace: (spaceId) => items<ProfileLinkWithLink>(`/spaces/${encodeURIComponent(spaceId)}/links`),
-      setSuperFavorite: notYet('spaceLinks.setSuperFavorite'),
-      addLinks: notYet('spaceLinks.addLinks'),
-      removeLink: notYet('spaceLinks.removeLink'),
+      setSuperFavorite: (spaceId, linkId, isSuperFavorite, pinPosition) =>
+        send('PATCH', `/spaces/${id(spaceId)}/links/${id(linkId)}/pin`, {
+          is_super_favorite: isSuperFavorite,
+          ...(pinPosition === undefined ? {} : { pin_position: pinPosition }),
+        }),
+      addLinks: async (spaceId, linkIds) => {
+        if (linkIds.length === 0) return
+        await send('POST', `/spaces/${id(spaceId)}/links`, { link_ids: linkIds })
+      },
+      removeLink: (spaceId, linkId) => send('DELETE', `/spaces/${id(spaceId)}/links/${id(linkId)}`),
     },
 
     spaceNotes: {
       listMembership: () => items<{ profile_id: string; note_id: string }>('/space-notes'),
-      addNotes: notYet('spaceNotes.addNotes'),
-      removeNote: notYet('spaceNotes.removeNote'),
+      addNotes: async (spaceId, noteIds) => {
+        if (noteIds.length === 0) return
+        await send('POST', `/spaces/${id(spaceId)}/notes`, { note_ids: noteIds })
+      },
+      removeNote: (spaceId, noteId) => send('DELETE', `/spaces/${id(spaceId)}/notes/${id(noteId)}`),
     },
 
     spaceTasks: {
       listMembership: () => items<{ profile_id: string; task_id: string }>('/space-tasks'),
-      addTasks: notYet('spaceTasks.addTasks'),
-      removeTask: notYet('spaceTasks.removeTask'),
+      addTasks: async (spaceId, taskIds) => {
+        if (taskIds.length === 0) return
+        await send('POST', `/spaces/${id(spaceId)}/tasks`, { task_ids: taskIds })
+      },
+      removeTask: (spaceId, taskId) => send('DELETE', `/spaces/${id(spaceId)}/tasks/${id(taskId)}`),
     },
 
     // memexd never sends token_hash; nothing reads it from a list (the hash is only ever written).
     apiTokens: {
       getAll: () => items<ApiToken>('/api-tokens'),
-      create: notYet('apiTokens.create'),
-      delete: notYet('apiTokens.delete'),
+      // memexd stores the hash and never sends it back; the row carries the one the caller already holds.
+      create: async ({ name, token_hash }) => ({
+        ...(await send<Omit<ApiToken, 'token_hash'>>('POST', '/api-tokens', { name, token_hash })),
+        token_hash,
+      }),
+      delete: (tokenId) => send('DELETE', `/api-tokens/${id(tokenId)}`),
     },
 
     agentTokens: {
       getAll: () => items<AgentToken>('/agent-tokens'),
-      revoke: notYet('agentTokens.revoke'),
-      revokeAll: notYet('agentTokens.revokeAll'),
+      revoke: (tokenId) => send('POST', `/agent-tokens/${id(tokenId)}/revoke`),
+      revokeAll: async () => (await send<{ count: number }>('POST', '/agent-tokens/revoke-all')).count,
     },
 
     proposals: {
       getPending: () => items<InboxProposal>('/inbox-proposals'),
-      decide: notYet('proposals.decide'),
+      decide: async (proposalId, status) => {
+        try {
+          await send('POST', `/inbox-proposals/${id(proposalId)}/decide`, { status })
+        } catch (error) {
+          // The Supabase adapter's words, so callers show the same message.
+          if (error instanceof HttpRepositoryError && error.code === 'already_decided') {
+            throw new Error('This proposal was already decided')
+          }
+          throw error
+        }
+      },
     },
 
     views: {
       getAll: () => items<SavedView>('/saved-views'),
-      create: notYet('views.create'),
-      update: notYet('views.update'),
-      delete: notYet('views.delete'),
+      create: (data) => send<SavedView>('POST', '/saved-views', data),
+      update: (viewId, updates) => send<SavedView>('PATCH', `/saved-views/${id(viewId)}`, updates),
+      delete: (viewId) => send('DELETE', `/saved-views/${id(viewId)}`),
     },
 
     decks: {
       getAll: () => items<Deck>('/decks'),
-      create: notYet('decks.create'),
-      update: notYet('decks.update'),
-      delete: notYet('decks.delete'),
+      // kind follows the rule on the server (deckKindFor, ported).
+      create: (data) => send<Deck>('POST', '/decks', data),
+      update: (deckId, updates) => send<Deck>('PATCH', `/decks/${id(deckId)}`, updates),
+      delete: (deckId) => send('DELETE', `/decks/${id(deckId)}`),
     },
 
     deckLinks: {
       getAll: () => items<DeckLink>('/deck-links'),
-      add: notYet('deckLinks.add'),
-      remove: notYet('deckLinks.remove'),
-      reorder: notYet('deckLinks.reorder'),
+      add: async (deckId, rows) => {
+        if (rows.length === 0) return
+        await send('POST', `/decks/${id(deckId)}/links`, {
+          rows: rows.map((row) => ({ ...(row.id ? { id: row.id } : {}), link_id: row.link_id, position: row.position, hidden: row.hidden === true })),
+        })
+      },
+      remove: (deckId, linkId) => send('DELETE', `/decks/${id(deckId)}/links/${id(linkId)}`),
+      reorder: async (deckId, moves) => {
+        if (moves.length === 0) return
+        await send('PATCH', `/decks/${id(deckId)}/links`, {
+          moves: moves.map((move) => ({ link_id: move.link_id, position: move.position, ...(move.hidden === undefined ? {} : { hidden: move.hidden }) })),
+        })
+      },
     },
 
     deckShares: {
       getAll: () => items<DeckShare>('/deck-shares'),
-      revoke: notYet('deckShares.revoke'),
+      revoke: (shareId) => send('POST', `/deck-shares/${id(shareId)}/revoke`),
     },
 
     projects: {
       getAll: () => items<ProjectWithCounts>('/projects'),
       getById: (id) => get<Project>(`/projects/${encodeURIComponent(id)}`, true),
-      create: notYet('projects.create'),
-      update: notYet('projects.update'),
-      delete: notYet('projects.delete'),
+      create: (data) => send<Project>('POST', '/projects', data),
+      update: (projectId, updates) => send<Project>('PATCH', `/projects/${id(projectId)}`, updates),
+      delete: (projectId) => send('DELETE', `/projects/${id(projectId)}`),
     },
   }
 }

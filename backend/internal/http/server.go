@@ -15,6 +15,7 @@ import (
 // Runner runs database work as one user (auth.UserTx).
 type Runner interface {
 	Read(ctx context.Context, userID string, fn func(pgx.Tx) error) error
+	Write(ctx context.Context, userID string, fn func(pgx.Tx) error) error
 }
 
 // Server holds what the handlers need.
@@ -24,6 +25,16 @@ type Server struct {
 	Ready       func(context.Context) error // /readyz: can the database answer?
 	CORSOrigins []string
 	Logger      *slog.Logger
+	// API serves memex-api's routes (/api/*, /mcp, /agent-tokens,
+	// /deck-shares, /share/decks/…; internal/memexapi) beside /v1. They keep
+	// their own wide-open CORS: CORSOrigins applies to /v1 and health only.
+	API APIHandler
+}
+
+// APIHandler is a handler that claims some paths (internal/memexapi.Handler).
+type APIHandler interface {
+	http.Handler
+	Owns(path string) bool
 }
 
 type readFunc func(ctx context.Context, q *store.Queries, r *http.Request, userID string) (any, error)
@@ -105,13 +116,75 @@ func (s *Server) Handler() http.Handler {
 	v1("GET /v1/projects", s.listProjects)
 	v1("GET /v1/projects/{id}", s.getProject)
 
+	// Writes (writes.go, writes_decks.go): one read-write transaction each.
+	w := func(pattern string, fn writeFunc) { mux.Handle(pattern, authed(s.write(fn))) }
+
+	w("POST /v1/links", s.createLink)
+	w("POST /v1/links/batch", s.createLinks)
+	w("POST /v1/links/reorder", s.reorderLinks)
+	w("PATCH /v1/links/{id}", s.updateLink)
+	w("DELETE /v1/links/{id}", s.deleteLink)
+	w("PUT /v1/links/{id}/tags", s.setLinkTags)
+	w("POST /v1/notes", s.createNote)
+	w("PATCH /v1/notes/{id}", s.updateNote)
+	w("DELETE /v1/notes/{id}", s.deleteNote)
+	w("PUT /v1/notes/{id}/tags", s.setNoteTags)
+	w("POST /v1/tasks", s.createTask)
+	w("PATCH /v1/tasks/{id}", s.updateTask)
+	w("DELETE /v1/tasks/{id}", s.deleteTask)
+	w("PUT /v1/tasks/{id}/tags", s.setTaskTags)
+	w("POST /v1/tags", s.createTag)
+	w("PATCH /v1/tags/{id}", s.updateTag)
+	w("DELETE /v1/tags/{id}", s.deleteTag)
+	w("POST /v1/jots", s.createJot)
+	w("PATCH /v1/jots/{id}", s.updateJot)
+	w("DELETE /v1/jots/{id}", s.deleteJot)
+	w("POST /v1/spaces", s.createSpace)
+	w("PATCH /v1/spaces/{id}", s.updateSpace)
+	w("DELETE /v1/spaces/{id}", s.deleteSpace)
+	w("POST /v1/spaces/{id}/links", addSpaceLinks)
+	w("DELETE /v1/spaces/{id}/links/{itemId}", removeSpaceLink)
+	w("PATCH /v1/spaces/{id}/links/{itemId}/pin", s.setSpaceLinkPin)
+	w("POST /v1/spaces/{id}/notes", addSpaceNotes)
+	w("DELETE /v1/spaces/{id}/notes/{itemId}", removeSpaceNote)
+	w("POST /v1/spaces/{id}/tasks", addSpaceTasks)
+	w("DELETE /v1/spaces/{id}/tasks/{itemId}", removeSpaceTask)
+	w("POST /v1/saved-views", s.createSavedView)
+	w("PATCH /v1/saved-views/{id}", s.updateSavedView)
+	w("DELETE /v1/saved-views/{id}", s.deleteSavedView)
+	w("POST /v1/decks", s.createDeck)
+	w("PATCH /v1/decks/{id}", s.updateDeck)
+	w("DELETE /v1/decks/{id}", s.deleteDeck)
+	w("POST /v1/decks/{id}/links", s.addDeckLinks)
+	w("PATCH /v1/decks/{id}/links", s.reorderDeckLinks)
+	w("DELETE /v1/decks/{id}/links/{linkId}", s.removeDeckLink)
+	w("POST /v1/deck-shares/{id}/revoke", s.revokeDeckShare)
+	w("POST /v1/api-tokens", s.createApiToken)
+	w("DELETE /v1/api-tokens/{id}", s.deleteApiToken)
+	w("POST /v1/agent-tokens/{id}/revoke", s.revokeAgentToken)
+	w("POST /v1/agent-tokens/revoke-all", s.revokeAllAgentTokens)
+	w("POST /v1/inbox-proposals/{id}/decide", s.decideProposal)
+	w("POST /v1/projects", s.createProject)
+	w("PATCH /v1/projects/{id}", s.updateProject)
+	w("DELETE /v1/projects/{id}", s.deleteProject)
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, notFound("no such endpoint"))
 	})
 
-	// Outermost first: request id → log line → recover → CORS → routes.
-	var h http.Handler = mux
-	h = withCORS(s.CORSOrigins)(h)
+	// Outermost first: request id → log line → recover → CORS → routes; the
+	// memex-api routes skip the CORS allowlist (they set their own headers).
+	routes := withCORS(s.CORSOrigins)(mux)
+	var h http.Handler = routes
+	if api := s.API; api != nil {
+		h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if api.Owns(r.URL.EscapedPath()) {
+				api.ServeHTTP(w, r)
+				return
+			}
+			routes.ServeHTTP(w, r)
+		})
+	}
 	h = withRecover(h)
 	h = withLogging(h)
 	h = withRequestID(logger)(h)

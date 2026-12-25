@@ -1,15 +1,18 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-24 (the Go backend, Phases 0–1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+Working checklist to keep memex moving. Updated 2026-12-24 (the Go backend, Phases 0–2) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
 
-## 🐹 Plain Go backend, Phases 0–1 (built 2026-12-24 on `feat/go-backend-phase1`, not merged or deployed)
+## 🐹 Plain Go backend, Phases 0–2 (built 2026-12-24 on `feat/go-backend-phase1` and `feat/go-backend-phase2`, not merged or deployed)
 
-`backend/README.md`, `docs/DECISIONS.md` → “A plain Go backend, Phase 0 and Phase 1”.
+`backend/README.md`, `docs/DECISIONS.md` → “A plain Go backend, Phase 0 and Phase 1” and “… Phase 2”.
 
 - [x] Phase 0: `backend/db/migrations/0001_baseline.sql` from a read-only production dump (backup `2026-12-25T002303Z`, `SHA256SUMS` OK); replays with goose on Postgres 17 and 14; `pg_dump -s -n public` identical to the backup's but for four grants to the `postgres` role (`backend/scripts/check_baseline.sh`).
 - [x] Phase 1: memexd (`backend/`), the read-side `/v1` API, the `$user_id` guard test, RLS via `SET LOCAL`, integration tests on a throwaway database, `createHttpRepository` (reads; writes throw until Phase 2), the parity test (`backend/scripts/parity.sh`), `backend/Dockerfile`, `render.yaml` (not deployed).
-- [ ] Phase 2: writes. Phase 3: staging on Render behind a flag (create the service from `render.yaml`; secrets in Render's dashboard).
-- [ ] **The owner:** review and merge `feat/go-backend-phase1` (nothing in the apps changes).
+- [x] Phase 2 (`feat/go-backend-phase2`): every `/v1` write and `createHttpRepository` complete; memex-api's routes and token auth; `/mcp` with all 13 tools, audit and write keys; the page read on River (`cmd/rivermigrate`, never on start); golden vectors from the TypeScript; `backend/scripts/worker_parity.sh` (Worker vs memexd, live).
+- [ ] Phase 3: staging on Render behind a flag (create the service from `render.yaml`; secrets in Render's dashboard; back up, then `cmd/rivermigrate up` on that database).
+- [ ] A Go job in CI (`go vet`, `go test -race` with a Postgres service, `sqlc diff`).
+- [ ] **memex-api bugs the live comparison found** (production code, not changed): the MCP agent reads throw on a link with a NULL `created_at`; a batch of MCP calls where only some audit rows carry `result_ref` is refused by PostgREST (PGRST102), so none of that batch's audit rows are written.
+- [ ] **The owner:** review and merge `feat/go-backend-phase1`, then `feat/go-backend-phase2` (nothing in the apps changes).
 
 ## 🛒 Staging tray; Pinned and To-Read become decks (built 2026-12-23 on `feat/staging-tray-decks`, not merged or deployed; its migration is in production)
 

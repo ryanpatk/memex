@@ -34,6 +34,11 @@ func (f *fakeRunner) Read(_ context.Context, userID string, _ func(pgx.Tx) error
 	return f.err
 }
 
+func (f *fakeRunner) Write(_ context.Context, userID string, _ func(pgx.Tx) error) error {
+	f.users = append(f.users, userID)
+	return f.err
+}
+
 func testServer(t *testing.T, runner Runner, logs io.Writer) http.Handler {
 	t.Helper()
 	tt, err := auth.ParseTestTokens(tokenA + "=" + userA)

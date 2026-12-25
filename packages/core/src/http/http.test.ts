@@ -1,24 +1,24 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AuthRepository } from '../repository'
-import { isTransientError } from '../errors'
+import { isTransientError, isUniqueViolation } from '../errors'
 import {
   createHttpRepository,
   HttpRepositoryError,
-  HttpRepositoryNotImplementedError,
   type FetchLike,
 } from './index'
 
-type Route = (url: URL) => { status?: number; body: unknown }
+type Route = (url: URL, method: string) => { status?: number; body?: unknown }
 
 const fakeAuth = {} as AuthRepository
 
 /** A fetch that answers from `route` and records every call. */
 const fakeFetch = (route: Route) => {
-  const calls: { url: URL; headers: Record<string, string> }[] = []
+  const calls: { url: URL; method: string; headers: Record<string, string>; body: unknown }[] = []
   const fetch: FetchLike = async (input, init) => {
     const url = new URL(input)
-    calls.push({ url, headers: init?.headers ?? {} })
-    const { status = 200, body } = route(url)
+    const method = init?.method ?? 'GET'
+    calls.push({ url, method, headers: init?.headers ?? {}, body: init?.body === undefined ? undefined : JSON.parse(init.body) })
+    const { status = 200, body } = route(url, method)
     return {
       ok: status >= 200 && status < 300,
       status,
@@ -141,24 +141,95 @@ describe('createHttpRepository', () => {
     expect((await r.spaces.getAll()).map((s) => s.id)).toEqual(['a', 'b'])
   })
 
-  it('rejects every write until Phase 2, without calling the server', async () => {
-    const { repo: r, calls } = repo(() => ({ body: {} }))
-    const writes: [string, () => Promise<unknown>][] = [
-      ['links.create', () => r.links.create({ url: 'https://example.test' } as never)],
-      ['links.update', () => r.links.update('x', {})],
-      ['notes.delete', () => r.notes.delete('x')],
-      ['decks.create', () => r.decks.create({ name: 'x' } as never)],
-      ['deckLinks.add', () => r.deckLinks.add('d', [])],
-      ['agentTokens.revokeAll', () => r.agentTokens.revokeAll()],
-      ['proposals.decide', () => r.proposals.decide('x', 'applied')],
-    ]
-    for (const [name, write] of writes) {
-      const error = await write().catch((e: unknown) => e)
-      expect(error).toBeInstanceOf(HttpRepositoryNotImplementedError)
-      expect((error as Error).message).toContain(name)
-      expect((error as Error).message).toContain('Phase 2')
-    }
+  it('sends each write to its route with a JSON body', async () => {
+    const { repo: r, calls } = repo((url, method) => {
+      if (url.pathname === '/v1/agent-tokens/revoke-all') return { body: { count: 2 } }
+      if (method === 'DELETE' || url.pathname.endsWith('/tags') || url.pathname.endsWith('/revoke')) return { status: 204 }
+      if (url.pathname === '/v1/api-tokens') return { status: 201, body: { id: 't1', name: 'n', user_id: 'u', created_at: 'c', last_used_at: null } }
+      return { status: method === 'POST' ? 201 : 200, body: { id: 'row' } }
+    })
+    await expect(r.links.create({ id: 'l1', url: 'https://example.test', title: 'T' })).resolves.toEqual({ id: 'row' })
+    await expect(r.links.update('l/1', { title: 'U', description: undefined, to_read_at: null })).resolves.toEqual({ id: 'row' })
+    await r.links.delete('l1')
+    await r.links.setTags('l1', ['t1', 't2'])
+    await r.links.reorder([{ id: 'a', order_index: 1 }])
+    await r.links.createMany([{ id: 'b', url: 'https://example.test/b' }])
+    await r.jots.update('j1', { body: 'x', extra: 1 } as never)
+    await r.spaceLinks.setSuperFavorite('s1', 'l1', true)
+    await r.spaceLinks.setSuperFavorite('s1', 'l1', false, null)
+    await r.deckLinks.add('d1', [{ link_id: 'l1', position: 1 }])
+    await r.deckLinks.reorder('d1', [{ link_id: 'l1', position: 2 }])
+    await expect(r.agentTokens.revokeAll()).resolves.toBe(2)
+    await expect(r.apiTokens.create({ name: 'n', token_hash: 'h' })).resolves.toMatchObject({ id: 't1', token_hash: 'h' })
+    await r.deckShares.revoke('sh1')
+    expect(calls.map((c) => `${c.method} ${c.url.pathname}`)).toEqual([
+      'POST /v1/links',
+      'PATCH /v1/links/l%2F1',
+      'DELETE /v1/links/l1',
+      'PUT /v1/links/l1/tags',
+      'POST /v1/links/reorder',
+      'POST /v1/links/batch',
+      'PATCH /v1/jots/j1',
+      'PATCH /v1/spaces/s1/links/l1/pin',
+      'PATCH /v1/spaces/s1/links/l1/pin',
+      'POST /v1/decks/d1/links',
+      'PATCH /v1/decks/d1/links',
+      'POST /v1/agent-tokens/revoke-all',
+      'POST /v1/api-tokens',
+      'POST /v1/deck-shares/sh1/revoke',
+    ])
+    expect(calls.map((c) => c.body)).toEqual([
+      { id: 'l1', url: 'https://example.test', title: 'T' },
+      { title: 'U', to_read_at: null },
+      undefined,
+      { tag_ids: ['t1', 't2'] },
+      { links: [{ id: 'a', order_index: 1 }] },
+      { rows: [{ id: 'b', url: 'https://example.test/b' }] },
+      { body: 'x' },
+      { is_super_favorite: true },
+      { is_super_favorite: false, pin_position: null },
+      { rows: [{ link_id: 'l1', position: 1, hidden: false }] },
+      { moves: [{ link_id: 'l1', position: 2 }] },
+      undefined,
+      { name: 'n', token_hash: 'h' },
+      undefined,
+    ])
+    expect(calls[0].headers['Content-Type']).toBe('application/json')
+    expect(calls[2].headers['Content-Type']).toBeUndefined()
+    expect(calls.every((c) => c.headers.Authorization === 'Bearer access-token')).toBe(true)
+  })
+
+  it('skips empty batches without calling the server', async () => {
+    const { repo: r, calls } = repo(() => ({ status: 204 }))
+    await r.links.createMany([])
+    await r.links.reorder([])
+    await r.spaceLinks.addLinks('s', [])
+    await r.spaceNotes.addNotes('s', [])
+    await r.spaceTasks.addTasks('s', [])
+    await r.deckLinks.add('d', [])
+    await r.deckLinks.reorder('d', [])
     expect(calls).toHaveLength(0)
+  })
+
+  it('maps refused writes to HttpRepositoryError with the Postgres code', async () => {
+    const answer = (status: number, code: string, message: string) => () => ({ status, body: { error: { code, message }, request_id: 'r1' } })
+    const dup = await repo(answer(409, '23505', 'duplicate key value violates unique constraint "links_pkey"')).repo.links.create({ url: 'u' }).catch((e: unknown) => e)
+    expect(dup).toBeInstanceOf(HttpRepositoryError)
+    expect(dup).toMatchObject({ status: 409, code: '23505', requestId: 'req-1' })
+    expect(isUniqueViolation(dup)).toBe(true)
+    expect(isTransientError(dup)).toBe(false)
+
+    const owner = await repo(answer(403, '42501', 'not the owner')).repo.deckLinks.add('d', [{ link_id: 'l', position: 1 }]).catch((e: unknown) => e)
+    expect(owner).toMatchObject({ status: 403, code: '42501' })
+
+    const missing = await repo(answer(404, 'not_found', 'not found')).repo.notes.update('n', { body: 'x' }).catch((e: unknown) => e)
+    expect(missing).toMatchObject({ status: 404, code: 'not_found' })
+
+    const decided = await repo(answer(409, 'already_decided', 'This proposal was already decided')).repo.proposals.decide('p', 'applied').catch((e: unknown) => e)
+    expect((decided as Error).message).toBe('This proposal was already decided')
+
+    const down = await repo(answer(503, 'unavailable', 'down')).repo.tasks.delete('t').catch((e: unknown) => e)
+    expect(isTransientError(down)).toBe(true)
   })
 
   it('passes auth through untouched', () => {

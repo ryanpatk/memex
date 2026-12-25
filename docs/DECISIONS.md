@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-24 · A plain Go backend, Phase 2
+
+*Default* (an agent built it on `feat/go-backend-phase2`, from Phase 1; not merged or deployed). memexd now writes too: every `Repository` write on `/v1`, each in one read-write `auth.UserTx` under RLS with the `$user_id` guard extended to writes, and `createHttpRepository` complete (`createSupabaseRepository` stays the default). It also serves memex-api's routes at the same paths with the same answers (`/api/*`, `/agent-tokens`, `/deck-shares`, `/share/decks/<token>`) and `/mcp` with its 13 tools, scopes, audit rows and write keys. *Why these shapes:*
+
+- **Two ways into the database.** Where the Worker used the service key because no policy lets a user act (a token looked up by its hash before the user is known, `last_used_at`, `mcp_audit_log`, `agent_write_keys`, an agent's `inbox_proposals`), memexd switches to `service_role` in `auth.ServiceTx` for that statement only; those queries still carry `$user_id`, and the hash lookups are the guard's only named exceptions.
+- **River for the page read**, in its own schema, created only by `cmd/rivermigrate` (never on start), strictly additive; each job is scoped to one user's rows.
+- **Ports checked against the TypeScript, not rewritten.** The capture rules, the agent tools and the deck rules are ported to Go and replayed against golden vectors the real TypeScript writes (`UPDATE_GO_VECTORS=1`), and `backend/scripts/worker_parity.sh` runs the Worker and memexd side by side on the same data.
+
+*Choices the owner can reverse:* rate limits per instance and in memory; the session for `/agent-tokens` and `/deck-shares` checked locally (an auth outage is a 401, not a 502); River retries a scraper that didn't answer before writing `failed`; creating an API token doesn't return `token_hash` (the adapter adds it back); `setTags` and adding links to a deck are atomic and a reorder is one transaction; `revoked_at` and `decided_at` take the server's clock; a PATCH with an unknown key is 400; agent reads skip rows without `created_at`. The live comparison found two bugs in the Worker, left alone (`TODO.md`). [`backend/README.md`](../backend/README.md).
+
 ## 2026-12-24 · A plain Go backend, Phase 0 and Phase 1
 
 *Decided* (the owner chose plain Go: stdlib `net/http`, `pgx/v5`, `sqlc`, `goose`, hosted on Render, built-in Go sessions with closed sign-up later, Supabase Postgres kept through Phase 5). Built on `feat/go-backend-phase1`, not merged or deployed. Phase 0: `backend/db/migrations/0001_baseline.sql`, production's true schema from a read-only dump, replayed from scratch and diffed clean against it. Phase 1: memexd's read-side `/v1` API, every query filtered by `$user_id` (a test enforces it) with RLS as a backstop through `SET LOCAL`, and `createHttpRepository` (`@memex/core/http`), reads only, checked equal to the Supabase adapter by a parity test. Nothing uses it yet; `createSupabaseRepository` stays the default. *Default* choices the owner can reverse: the policies keep calling `auth.uid()` (a shim on plain Postgres) instead of being rewritten; a missing space, tag or project by id is `null`, as the interface says, where Supabase's adapter throws. [`backend/README.md`](../backend/README.md).

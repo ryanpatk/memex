@@ -96,3 +96,57 @@ func SetUser(ctx context.Context, tx pgx.Tx, userID, role string) error {
 	}
 	return nil
 }
+
+// ServiceTx runs the few operations that memex-api did with Supabase's
+// service key and that no RLS policy grants to `authenticated`:
+//   - looking a bearer token up by its hash, before the user is known
+//     (api_tokens, agent_tokens);
+//   - recording a token's last use (api_tokens and agent_tokens have no
+//     UPDATE policy that allows last_used_at);
+//   - MCP bookkeeping: mcp_audit_log rows, agent_write_keys and the
+//     inbox_proposals an agent files.
+//
+// It switches to Role (default service_role, which has BYPASSRLS), so the
+// queries it runs are the isolation: every one of them still carries
+// `user_id = $user_id` (internal/store's guard test), except the hash
+// lookups, which are listed there by name. When a user is known the same
+// app.user_id / request.jwt.* settings as UserTx are made, so triggers and
+// auth.uid() see the right user.
+type ServiceTx struct {
+	Pool *pgxpool.Pool
+	// Role to SET LOCAL ROLE to; "" keeps the login role.
+	Role string
+}
+
+// Run runs fn in one read-write transaction as the service role, acting
+// for userID ("" when no user is known yet: a token lookup).
+func (s ServiceTx) Run(ctx context.Context, userID string, fn func(pgx.Tx) error) (err error) {
+	if userID != "" && !IsUUID(userID) {
+		return errors.New("rls: user id is not a UUID")
+	}
+	if !ValidRole(s.Role) {
+		return fmt.Errorf("rls: bad role name %q", s.Role)
+	}
+	tx, err := s.Pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback(context.WithoutCancel(ctx))
+		}
+	}()
+	if userID != "" {
+		if err = SetUser(ctx, tx, userID, s.Role); err != nil {
+			return err
+		}
+	} else if s.Role != "" {
+		if _, err = tx.Exec(ctx, "SET LOCAL ROLE "+pgx.Identifier{s.Role}.Sanitize()); err != nil {
+			return fmt.Errorf("rls: set role: %w", err)
+		}
+	}
+	if err = fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

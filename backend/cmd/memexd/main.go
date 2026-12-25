@@ -1,5 +1,6 @@
-// memexd is HyperGarden's HTTP backend (Phase 1: the read side of the
-// Repository over Postgres). Configuration is environment only
+// memexd is HyperGarden's HTTP backend: the /v1 Repository API and
+// memex-api's routes (/api/*, /mcp, /agent-tokens, /deck-shares,
+// /share/decks/<token>) over Postgres, with River for background reads. Configuration is environment only
 // (internal/config); see backend/README.md.
 package main
 
@@ -18,8 +19,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ryanpatk/memex/backend/internal/auth"
+	"github.com/ryanpatk/memex/backend/internal/capture"
 	"github.com/ryanpatk/memex/backend/internal/config"
+	"github.com/ryanpatk/memex/backend/internal/decks"
 	httpapi "github.com/ryanpatk/memex/backend/internal/http"
+	"github.com/ryanpatk/memex/backend/internal/jobs"
+	"github.com/ryanpatk/memex/backend/internal/memexapi"
+	"github.com/ryanpatk/memex/backend/internal/pgstore"
+	"github.com/ryanpatk/memex/backend/internal/ratelimit"
 )
 
 func main() {
@@ -51,12 +58,59 @@ func run() error {
 		return err
 	}
 
+	// memex-api's routes (internal/memexapi). Rate limits are in memory, per
+	// instance, and fail open, like the Worker's bindings.
+	db := pgstore.New(pool, cfg.RLSRole, cfg.ServiceRole)
+	// The page read behind a capture, on River (internal/jobs) in its own
+	// schema. Inert (nothing enqueued, no client started) without
+	// SCRAPER_URL. memexd never migrates River: cmd/rivermigrate does.
+	runner, err := jobs.New(jobs.Config{
+		Pool:       pool,
+		Schema:     os.Getenv("RIVER_SCHEMA"),
+		ScraperURL: cfg.ScraperURL,
+		FetchedBy:  "api",
+		Logger:     logger,
+		Stores:     func(userID string) capture.EnrichStore { return db.Capture(userID) },
+	})
+	if err != nil {
+		return fmt.Errorf("jobs: %w", err)
+	}
+	if err := runner.Start(ctx); err != nil {
+		return fmt.Errorf("jobs: %w", err)
+	}
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = runner.Stop(stopCtx)
+	}()
+	mcpHandler := memexapi.NewMCP(memexapi.MCPConfig{
+		DB: db, Limiter: ratelimit.PerMinute(cfg.RateLimitMCP), Enqueuer: runner.As("mcp"), Logger: logger,
+	})
+	// The public deck reader, /share/decks/<token>.
+	shareHandler := &decks.Handler{
+		Store:   db.Shares(),
+		Limiter: ratelimit.PerMinute(cfg.RateLimitShare),
+		Logger:  logger,
+	}
+	api := memexapi.New(memexapi.Config{
+		DB:           db,
+		Verifier:     verifier,
+		Enqueuer:     runner.As("api"),
+		MCP:          mcpHandler,
+		Share:        shareHandler,
+		ShareTooMany: decks.ShareTooMany,
+		IPLimiter:    ratelimit.PerMinute(cfg.RateLimitIP),
+		TokenLimiter: ratelimit.PerMinute(cfg.RateLimitToken),
+		Logger:       logger,
+	})
+
 	srv := &httpapi.Server{
 		DB:          auth.UserTx{Pool: pool, Role: cfg.RLSRole},
 		Verifier:    verifier,
 		Ready:       pool.Ping,
 		CORSOrigins: cfg.CORSOrigins,
 		Logger:      logger,
+		API:         api,
 	}
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort("", cfg.Port),
@@ -71,7 +125,7 @@ func run() error {
 
 	errc := make(chan error, 1)
 	go func() {
-		logger.Info("listening", slog.String("port", cfg.Port), slog.String("env", cfg.Env), slog.String("rls_role", cfg.RLSRole))
+		logger.Info("listening", slog.String("port", cfg.Port), slog.String("env", cfg.Env), slog.String("rls_role", cfg.RLSRole), slog.String("service_role", cfg.ServiceRole))
 		errc <- httpServer.ListenAndServe()
 	}()
 
@@ -85,7 +139,20 @@ func run() error {
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
-	return httpServer.Shutdown(shutdownCtx)
+	err = httpServer.Shutdown(shutdownCtx)
+	// Audit rows and last_used_at writes still in flight.
+	done := make(chan struct{})
+	go func() {
+		mcpHandler.Wait()
+		api.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-shutdownCtx.Done():
+		logger.Warn("shutdown: background writes still running")
+	}
+	return err
 }
 
 func newPool(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {

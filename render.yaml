@@ -20,10 +20,26 @@ services:
         value: info
       - key: DB_RLS_ROLE
         value: authenticated
+      - key: DB_SERVICE_ROLE
+        value: service_role
       - key: DB_MAX_CONNS
         value: "10"
+      # memex-api's limits, per instance (the Worker's defaults).
+      - key: RATE_LIMIT_IP_PER_MIN
+        value: "600"
+      - key: RATE_LIMIT_TOKEN_PER_MIN
+        value: "120"
+      - key: RATE_LIMIT_MCP_PER_MIN
+        value: "60"
+      - key: RATE_LIMIT_SHARE_PER_MIN
+        value: "30"
+      # memex-scraper's base URL, for the page read behind a capture.
+      - key: SCRAPER_URL
+        sync: false
       # Supabase Postgres through Phase 5 (a pooler URL for a login role
-      # that is a member of `authenticated`, not the service role).
+      # that is a member of `authenticated` and of `service_role`, which
+      # memexd switches to only for token lookups and MCP bookkeeping; not
+      # the service role itself, not a superuser).
       - key: DATABASE_URL
         sync: false
       # <project>.supabase.co: gives the JWKS URL and the issuer.

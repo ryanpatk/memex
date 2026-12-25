@@ -28,7 +28,10 @@ import (
 
 // AppRole is the login role the app connects as in tests: not a superuser,
 // no BYPASSRLS, owns no table, and a member of authenticated, so RLS is what
-// a request actually meets. Its password only opens local test databases.
+// a request actually meets. It is also a member of service_role, which
+// auth.ServiceTx switches to for the few memex-api operations no policy
+// grants a user (token lookups, audit rows, write keys, proposals). Its
+// password only opens local test databases.
 const (
 	AppRole     = "memex_app_test"
 	appPassword = "local-test-only"
@@ -139,6 +142,7 @@ END $$;
 DO $$
 BEGIN
   GRANT authenticated TO %[1]s;
+  GRANT service_role TO %[1]s;
 EXCEPTION WHEN unique_violation OR duplicate_object THEN NULL;
 END $$;
 GRANT CONNECT ON DATABASE %[3]s TO %[1]s;`, AppRole, appPassword, pgx.Identifier{dbName}.Sanitize()))

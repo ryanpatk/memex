@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Parity: the Supabase Repository adapter and createHttpRepository, reading
-# the same synthetic database, must answer the same.
+# Parity: the Supabase Repository adapter and createHttpRepository, reading and
+# writing the same synthetic database, must answer the same.
 #
 #   backend/scripts/parity.sh
 #
@@ -61,6 +61,7 @@ CREATE ROLE authenticator LOGIN NOINHERIT PASSWORD '$AUTHENTICATOR_PW';
 GRANT anon, authenticated TO authenticator;
 CREATE ROLE memexd_parity LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '$APP_PW';
 GRANT authenticated TO memexd_parity;
+GRANT service_role TO memexd_parity;  -- auth.ServiceTx (memex-api's token lookups and bookkeeping)
 SQL
 
 docker run -d --name "$RUN-rest" --network "$RUN" -p "127.0.0.1:$PGRST_PORT:3000" \

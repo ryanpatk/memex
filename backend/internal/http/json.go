@@ -61,6 +61,11 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 			ae = badRequest("a parameter has the wrong form")
 		case errors.As(err, &pgErr) && (pgErr.Code == "22007" || pgErr.Code == "22008"): // bad datetime
 			ae = badRequest("a time parameter has the wrong form")
+		case errors.As(err, &pgErr) && pgStatus(pgErr.Code) != 0:
+			// A write the database refused: the status, Postgres' code (as
+			// PostgREST passes it on, so clients can test code === '23505')
+			// and its message, never its detail (which may quote values).
+			ae = &apiError{pgStatus(pgErr.Code), pgErr.Code, pgErr.Message}
 		default:
 			ae = &apiError{http.StatusInternalServerError, "internal", "something went wrong"}
 			logger(r).Error("request failed", slog.String("err", err.Error()))
@@ -71,4 +76,18 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	body.Error.Message = ae.Message
 	body.RequestID = requestID(r.Context())
 	writeJSON(w, ae.Status, body)
+}
+
+// pgStatus is the HTTP status for a Postgres error a request can cause, or 0.
+func pgStatus(code string) int {
+	switch {
+	case code == "23505", code == "23503": // unique_violation, foreign_key_violation
+		return http.StatusConflict
+	case code == "42501": // insufficient_privilege: RLS, or the same-owner triggers
+		return http.StatusForbidden
+	case code == "23502", code == "23514", code == "P0001", // not null, check, raise
+		len(code) == 5 && code[:2] == "22": // data exceptions
+		return http.StatusBadRequest
+	}
+	return 0
 }

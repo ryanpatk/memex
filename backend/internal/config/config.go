@@ -23,6 +23,14 @@ type Config struct {
 	// RLSRole is the role each request's transaction switches to; "" turns
 	// the switch off (RLS then only applies if the login role is subject to it).
 	RLSRole string
+	// ServiceRole is the role token lookups and MCP bookkeeping switch to
+	// (auth.ServiceTx); "" keeps the login role.
+	ServiceRole string
+	// ScraperURL is memex-scraper's base URL for the read behind a capture;
+	// "" turns that read off.
+	ScraperURL string
+	// Rate limits per minute (internal/ratelimit); 0 turns one off.
+	RateLimitIP, RateLimitToken, RateLimitMCP, RateLimitShare int
 
 	SupabaseJWTSecret string
 	SupabaseJWKSURL   string
@@ -51,6 +59,8 @@ func FromLookup(lookup func(string) (string, bool)) (Config, error) {
 		Port:              get("PORT", "8080"),
 		DatabaseURL:       get("DATABASE_URL", ""),
 		RLSRole:           get("DB_RLS_ROLE", "authenticated"),
+		ServiceRole:       get("DB_SERVICE_ROLE", "service_role"),
+		ScraperURL:        strings.TrimRight(get("SCRAPER_URL", ""), "/"),
 		SupabaseJWTSecret: get("SUPABASE_JWT_SECRET", ""),
 		SupabaseJWKSURL:   get("SUPABASE_JWKS_URL", ""),
 		SupabaseIssuer:    get("SUPABASE_JWT_ISSUER", ""),
@@ -59,6 +69,26 @@ func FromLookup(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if c.RLSRole == "none" {
 		c.RLSRole = ""
+	}
+	if c.ServiceRole == "none" {
+		c.ServiceRole = ""
+	}
+	// The Worker's limits (api/wrangler.jsonc → ratelimits; 30 a minute for shares, publicDeck.ts).
+	for _, l := range []struct {
+		key string
+		def int
+		to  *int
+	}{
+		{"RATE_LIMIT_IP_PER_MIN", 600, &c.RateLimitIP},
+		{"RATE_LIMIT_TOKEN_PER_MIN", 120, &c.RateLimitToken},
+		{"RATE_LIMIT_MCP_PER_MIN", 60, &c.RateLimitMCP},
+		{"RATE_LIMIT_SHARE_PER_MIN", 30, &c.RateLimitShare},
+	} {
+		n, err := strconv.Atoi(get(l.key, strconv.Itoa(l.def)))
+		if err != nil || n < 0 {
+			return c, fmt.Errorf("%s must be a whole number (0 = off)", l.key)
+		}
+		*l.to = n
 	}
 	// SUPABASE_URL alone gives both the JWKS address and the issuer.
 	if base := strings.TrimRight(get("SUPABASE_URL", ""), "/"); base != "" {
