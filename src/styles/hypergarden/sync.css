@@ -1,42 +1,17 @@
 /*
  * The top bar's sync keys (components/cards/SyncButtons.tsx): X, Pinterest,
- * YouTube. Three keys the size of the light/dark key inside one hairline, as
- * they are one thing. Computers only: a phone doesn't render them.
+ * YouTube. Each is a square key like Go to and light or dark (skin.css), as
+ * far apart as the bar's other keys. Computers only: a phone doesn't render
+ * them.
  */
 html:root[data-hg] {
   & .hg-sync {
     display: inline-flex;
     flex: none;
-    /* The gaps are the hairlines between the keys */
-    gap: var(--sc-hair);
-    border-radius: var(--mc-r-ctl);
-    background: var(--sc-line-2);
-    box-shadow: 0 0 0 var(--sc-hair) var(--sc-line-2);
+    /* The bar's own gap (.mc-top-right), so the whole row is even */
+    gap: inherit;
   }
   & .hg-sync .mc-rb.hg-sync-btn {
-    width: var(--mc-ctl);
-    height: var(--mc-ctl);
-    border-radius: 0;
-    color: var(--sc-ink-2);
-    &:first-child {
-      border-radius: var(--mc-r-ctl) 0 0 var(--mc-r-ctl);
-    }
-    &:last-child {
-      border-radius: 0 var(--mc-r-ctl) var(--mc-r-ctl) 0;
-    }
-    & svg {
-      pointer-events: none;
-    }
-    &:active {
-      transform: none;
-    }
-    /* The group has the edge; a key has one only while it holds the focus */
-    &:not(:focus-visible) {
-      box-shadow: none;
-    }
-    &:focus-visible {
-      z-index: 1;
-    }
     &[data-status='waiting'] {
       color: var(--sc-ink-off);
       cursor: default;
@@ -63,11 +38,6 @@ html:root[data-hg] {
         border-top-color: currentColor;
         animation-duration: 1.1s;
       }
-    }
-  }
-  @media (hover: hover) and (pointer: fine) {
-    & .hg-sync .mc-rb.hg-sync-btn[data-status='idle']:hover {
-      color: var(--sc-ink);
     }
   }
 }

@@ -47,7 +47,7 @@ Three keys beside the light/dark key (`components/cards/SyncButtons.tsx`), on a 
 - **What a key shows.** Syncing: its mark inside a turning ring, `aria-busy`, “Syncing X bookmarks…”; the other two wait. Done: a tick for two seconds. A run the keys started ends with a toast (what was added, or why it stopped); one started in Settings says so in its row, as before.
 - **A press always answers.** While a run is going it says which one. With no extension, or no access token in it, it opens Settings → Sync, whose note says what to do. If the extension goes away after it connected (reloaded, removed), nothing comes back for the run: after 2.5 seconds the app asks once more (`PING`), and after 1.5 more it drops the run and says to reload the page.
 
-Choices the owner can reverse: the keys sit left of the light/dark key as one joined group; a press while syncing says how far it is rather than cancelling; no toast when a sync starts.
+Choices the owner can reverse: the keys sit left of the light/dark key, spaced like the bar's other keys (the owner, 2026-12-25; they were one joined strip); a press while syncing says how far it is rather than cancelling; no toast when a sync starts.
 
 ## 2. Batch resync API: `POST /api/capture/batch`
 

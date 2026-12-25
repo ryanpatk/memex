@@ -13,7 +13,7 @@
  *     ?show=decks or ?show=read land on Everything), no Journal or Tasks; on a phone the bar fits 375px;
  *     Tasks and the Timeline are in the account menu and ⌘K
  *   - the sync keys (X, Pinterest, YouTube), against an invented extension on
- *     the page: the light/dark key's size, no shift; with no extension a press
+ *     the page: the light/dark key's size and edge, evenly spaced, no shift; with no extension a press
  *     opens Settings → Sync; one press is one run, shown on the key and in
  *     Settings alike; the others wait; a toast and a tick when it's done; a
  *     run started in Settings shows on its key
@@ -335,6 +335,14 @@ await section('sync', async () => {
   await open(GRID);
   const box = await get(`[...document.querySelectorAll('.hg-sync-btn, .mc-theme-btn')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)].join('x'); }).join(' ')`);
   check('The sync keys are the light/dark key’s size, on its line', new Set(box.split(' ')).size === 1 && box.startsWith('32x32') && box.split(' ').length === 4, box);
+  const keys = await get(`(() => {
+    const all = [...document.querySelectorAll('.mc-top-right button')].filter((b) => b.getBoundingClientRect().width > 0);
+    const rects = all.map((b) => b.getBoundingClientRect());
+    const look = (b) => { const s = getComputedStyle(b); return [s.borderRadius, s.boxShadow, s.backgroundColor, s.color].join(' '); };
+    return { count: all.length, gaps: rects.slice(1).map((r, i) => Math.round((r.left - rects[i].right) * 100) / 100), looks: new Set([...document.querySelectorAll('.hg-goto-btn, .hg-sync-btn, .mc-theme-btn')].map(look)).size, look: look(document.querySelector('.hg-sync-btn')) };
+  })()`);
+  check('…each with the same edge, corners and ink as Go to and light/dark', keys.looks === 1 && keys.look.startsWith('3px'), keys.look);
+  check('…and every gap in the bar is the same 6px', keys.count === 6 && keys.gaps.every((g) => g === 6), keys.gaps.join(' '));
   await shot('sync-light');
 
   await sleep(1700);
