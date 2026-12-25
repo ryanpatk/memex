@@ -2,7 +2,7 @@
 
 Built 2026-12-18 on `feat/extension-sync`. Not merged, not deployed, no migration needed.
 
-HyperGarden can bring in what you saved on three platforms before the extension was watching: your X bookmarks, your saved Pinterest pins and your liked YouTube videos. You start it from the web app (Settings → Sync). The browser extension does the reading, in a background tab in your own signed-in browser, and sends what it reads to memex-api in batches. Nothing logs in on your behalf and no platform API key exists anywhere.
+HyperGarden can bring in what you saved on three platforms before the extension was watching: your X bookmarks, your saved Pinterest pins and your liked YouTube videos. You start it from the web app: the X, Pinterest and YouTube keys in a computer's top bar, or Settings → Sync. The browser extension does the reading, in a background tab in your own signed-in browser, and sends what it reads to memex-api in batches. Nothing logs in on your behalf and no platform API key exists anywhere.
 
 ```
 HyperGarden tab ──postMessage── hypergarden.content (extension) ──port── background
@@ -38,6 +38,16 @@ Every message is an object with `protocol: 'hypergarden-sync-v1'` and a `directi
 The app decides the extension is absent when no `PONG` comes within 1.5 seconds. It pings again whenever the Sync sheet opens and whenever the window regains focus (so installing the extension or pasting a token shows without a reload). On a phone it doesn't ask: syncing needs a desktop browser.
 
 One run at a time. A `START_SYNC` while another runs answers `SYNC_PROGRESS` for the asked-for source with `phase: stopped`, `stoppedReason: busy`, and leaves the running one alone.
+
+### The top bar's sync keys
+
+Three keys beside the light/dark key (`components/cards/SyncButtons.tsx`), on a computer only (above 760 px). One press is Settings → Sync's **Sync** (incremental); full backfills, Resume and Cancel stay in Settings.
+
+- **One store.** The keys and the sheet both read `src/data/extensionSync.ts` and start runs through it. A run shows as starting the moment it is asked for, wherever it was asked from, and `startExtensionSync` starts nothing while any run is going.
+- **What a key shows.** Syncing: its mark inside a turning ring, `aria-busy`, “Syncing X bookmarks…”; the other two wait. Done: a tick for two seconds. A run the keys started ends with a toast (what was added, or why it stopped); one started in Settings says so in its row, as before.
+- **A press always answers.** While a run is going it says which one. With no extension, or no access token in it, it opens Settings → Sync, whose note says what to do. If the extension goes away after it connected (reloaded, removed), nothing comes back for the run: after 2.5 seconds the app asks once more (`PING`), and after 1.5 more it drops the run and says to reload the page.
+
+Choices the owner can reverse: the keys sit left of the light/dark key as one joined group; a press while syncing says how far it is rather than cancelling; no toast when a sync starts.
 
 ## 2. Batch resync API: `POST /api/capture/batch`
 

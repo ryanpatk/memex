@@ -4,7 +4,7 @@ import type { SyncSource } from '@memex/core';
 import { cancelExtensionSync, startExtensionSync } from '../../data/extensionSync';
 import { useExtensionSync } from '../../hooks/useExtensionSync';
 import { usePhone } from '../../hooks/usePhone';
-import { countsLine, isRunning, phaseLine, resumeAriaLabel, resumeLabel, rowStatus, stoppedLine, type SyncState } from '../../utils/extensionSync';
+import { countsLine, isRunning, phaseLine, resumeAriaLabel, resumeLabel, rowStatus, stoppedLine, SYNC_NAMES, type SyncState } from '../../utils/extensionSync';
 import Sheet from './Sheet';
 import { Switch } from './Controls';
 
@@ -18,8 +18,6 @@ import { Switch } from './Controls';
 
 interface Platform {
   source: SyncSource;
-  title: string;
-  action: string;
   icon: LucideIcon;
   /** How faithful the dates are; said plainly, never more than the platform gives. */
   fidelity: string;
@@ -28,16 +26,12 @@ interface Platform {
 const PLATFORMS: readonly Platform[] = [
   {
     source: 'x',
-    title: 'X bookmarks',
-    action: 'Sync X bookmarks',
     icon: Bookmark,
     fidelity: 'X doesn’t say when you bookmarked a post, so bookmarks keep their exact order and are dated when each post was written.',
   },
-  { source: 'pinterest', title: 'Pinterest pins', action: 'Sync Pinterest pins', icon: Pin, fidelity: 'Keeps the date you saved each pin, and the board it’s on.' },
+  { source: 'pinterest', icon: Pin, fidelity: 'Keeps the date you saved each pin, and the board it’s on.' },
   {
     source: 'youtube',
-    title: 'YouTube likes',
-    action: 'Sync YouTube likes',
     icon: ThumbsUp,
     fidelity: 'YouTube doesn’t say when you liked a video, so likes keep their exact order and are dated when they sync.',
   },
@@ -108,7 +102,9 @@ const SyncSheet = ({ open, onClose, onShowTokens }: { open: boolean; onClose: ()
       </p>
 
       <ul className="mc-sync-list">
-        {PLATFORMS.map(({ source, title, action, icon: Icon, fidelity }) => {
+        {PLATFORMS.map(({ source, icon: Icon, fidelity }) => {
+          const title = SYNC_NAMES[source];
+          const action = `Sync ${title}`;
           const status = rowStatus(shown, source);
           const syncing = status === 'syncing';
           const resumable = status === 'ready' ? shown.resumable[source] : undefined;

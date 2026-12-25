@@ -1,6 +1,11 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-23 (the staging tray; Pinned and To-Read are decks) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+Working checklist to keep memex moving. Updated 2026-12-25 (sync keys in the top bar; the staging tray; Pinned and To-Read are decks) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+
+## Sync keys in the top bar (built 2026-12-25 on `feat/header-sync-buttons`, not merged or deployed)
+
+- [x] X, Pinterest and YouTube sync keys beside the light/dark key, computers only, sharing one run with Settings → Sync (`docs/extension-sync.md` → The top bar's sync keys).
+- [ ] **The owner:** try them with the real extension, then merge and deploy the web app.
 
 ## 🛒 Staging tray; Pinned and To-Read become decks (built 2026-12-23 on `feat/staging-tray-decks`, not merged or deployed; its migration is in production)
 

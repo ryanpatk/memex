@@ -18,14 +18,19 @@ const SITE_PATHS: Record<SiteBrand, string> = {
     'M5.202 3.857C7.954 5.922 10.913 10.11 12 12.358c1.087-2.248 4.046-6.436 6.798-8.501C20.783 2.366 24 1.213 24 4.883c0 .733-.42 6.156-.667 7.037-.856 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.196-7.28-1.304-7.847-2.97-.104-.305-.152-.448-.153-.327 0-.121-.05.022-.153.327-.568 1.666-2.782 8.166-7.847 2.97-2.667-2.737-1.432-5.473 3.422-6.3-2.777.473-5.899-.308-6.755-3.369C.42 11.04 0 5.616 0 4.883c0-3.67 3.217-2.517 5.202-1.026z',
 };
 
+/** The mark alone, drawn in the ink around it; whatever holds it says the name. */
+export const SiteMark = ({ brand, size }: { brand: SiteBrand; size: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true" focusable="false">
+    <path d={SITE_PATHS[brand]} />
+  </svg>
+);
+
 /** Locally bundled, zero-network SVG brand mark for known card footer sites. */
 export const SiteIcon = ({ brand, size = 13, label }: { brand: SiteBrand; size?: number; label?: string }) => {
   const name = label ?? SITE_BRAND_LABELS[brand];
   return (
     <span className="mc-lb-site-icon" data-site-brand={brand} role="img" aria-label={name} title={name}>
-      <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true" focusable="false">
-        <path d={SITE_PATHS[brand]} />
-      </svg>
+      <SiteMark brand={brand} size={size} />
     </span>
   );
 };

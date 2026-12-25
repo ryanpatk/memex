@@ -1,9 +1,9 @@
 /*
- * What the Sync sheet shows, from what the extension said over
+ * What the Sync sheet and the top bar's sync keys show, from what the extension said over
  * hypergarden-sync-v1 (core sync/protocol.ts, docs/extension-sync.md). Pure:
  * the window and the extension are in src/data/extensionSync.ts.
  */
-import type { LastSync, ResumableBackfill, ResumableBackfills, StoppedReason, SyncExtensionMessage, SyncProgress, SyncSource } from '@memex/core';
+import type { LastSync, ResumableBackfill, ResumableBackfills, StoppedReason, SyncExtensionMessage, SyncMode, SyncProgress, SyncSource } from '@memex/core';
 
 /** detecting: asked, no answer yet · absent: no answer (no extension, a phone) · unconfigured: no access token in it · ready. */
 export type Presence = 'detecting' | 'absent' | 'unconfigured' | 'ready';
@@ -20,7 +20,20 @@ export interface SyncState {
 
 export const INITIAL_SYNC_STATE: SyncState = { presence: 'detecting', version: null, runs: {}, last: {}, resumable: {} };
 
-export type SyncEvent = { type: 'message'; message: SyncExtensionMessage } | { type: 'timeout' } | { type: 'ping' };
+/**
+ * start: this page asked for a run, so it shows (and blocks another) before
+ * the extension answers · lost: it never answered, so there's no run and no
+ * extension to talk to.
+ */
+export type SyncEvent =
+  | { type: 'message'; message: SyncExtensionMessage }
+  | { type: 'timeout' }
+  | { type: 'ping' }
+  | { type: 'start'; source: SyncSource; mode: SyncMode }
+  | { type: 'lost'; source: SyncSource };
+
+/** What each platform's sync brings in, by the name every control uses. */
+export const SYNC_NAMES: Record<SyncSource, string> = { x: 'X bookmarks', pinterest: 'Pinterest pins', youtube: 'YouTube likes' };
 
 const FINAL = new Set(['done', 'stopped', 'error']);
 export const isRunning = (p: SyncProgress | undefined): boolean => !!p && !FINAL.has(p.phase);
@@ -28,6 +41,15 @@ export const isRunning = (p: SyncProgress | undefined): boolean => !!p && !FINAL
 export function reduceSync(state: SyncState, event: SyncEvent): SyncState {
   if (event.type === 'ping') return state.presence === 'absent' ? { ...state, presence: 'detecting' } : state;
   if (event.type === 'timeout') return state.presence === 'detecting' ? { ...state, presence: 'absent' } : state;
+  if (event.type === 'start') {
+    const { source, mode } = event;
+    return { ...state, runs: { ...state.runs, [source]: { source, mode, phase: 'starting', scanned: 0, inserted: 0, skipped: 0, stoppedReason: null } } };
+  }
+  if (event.type === 'lost') {
+    const runs = { ...state.runs };
+    delete runs[event.source];
+    return { ...state, presence: 'absent', runs };
+  }
   const { message } = event;
   if (message.type === 'PONG') {
     const runs = { ...state.runs };
@@ -39,6 +61,9 @@ export function reduceSync(state: SyncState, event: SyncEvent): SyncState {
     return { presence: message.configured ? 'ready' : 'unconfigured', version: message.version, runs, last: message.lastSync, resumable: message.resumable ?? {} };
   }
   const { source, phase, mode, scanned, inserted, skipped, stoppedReason, error } = message;
+  // “Busy” because this very run is going (another tab asked for it too): it still is.
+  const current = state.runs[source];
+  if (stoppedReason === 'busy' && isRunning(current) && current?.phase !== 'starting') return state;
   // A run's last word says what can be resumed now (it may have saved, kept or cleared its place).
   const resumable = message.resumable ?? state.resumable;
   const progress: SyncProgress = { source, phase, mode, scanned, inserted, skipped, stoppedReason, ...(error ? { error } : {}) };
@@ -124,3 +149,22 @@ const PHASE_LINE: Record<SyncProgress['phase'], string> = {
   error: 'Stopped.',
 };
 export const phaseLine = (p: SyncProgress) => PHASE_LINE[p.phase];
+
+/** A run that ended well: caught up, or at the end of the list, with nothing to add. */
+export const syncedWell = (run: SyncProgress | undefined): boolean => run?.phase === 'done' && stoppedLine(run) === null;
+
+/** What the top bar says when a run it started ends; no run means the extension stopped answering. */
+export function finishedLine(source: SyncSource, run: SyncProgress | undefined): string {
+  const name = SYNC_NAMES[source];
+  if (!run) return `${name} didn’t sync: the extension stopped answering. Reload this page, then try again.`;
+  const stopped = stoppedLine(run);
+  return stopped ? `${name}: ${stopped}` : `${name} synced · Added ${number.format(run.inserted)} · Already saved ${number.format(run.skipped)}`;
+}
+
+/** Why pressing a platform's key now starts nothing: it's syncing already, or another one is. */
+export function busyLine(state: SyncState, source: SyncSource): string {
+  const running = runningSource(state);
+  const run = running ? state.runs[running] : undefined;
+  if (!running || !run) return REASON.busy;
+  return running === source ? `${SYNC_NAMES[source]}: ${phaseLine(run)} ${countsLine(run)}` : `${SYNC_NAMES[running]} are syncing. ${SYNC_NAMES[source]} can sync when that’s done.`;
+}

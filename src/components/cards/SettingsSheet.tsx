@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { DEFAULT_CANVAS_COLOR_ID, type CanvasColorId } from '@memex/core';
@@ -34,9 +34,10 @@ const swatchLabel = (id: CanvasColorId, label: string) =>
  * swatches, rows into Access tokens, the iOS Shortcut, Sync (the extension's
  * platform resync), Import and Agent tokens, and the account with
  * Sign out. Card captions are gone: picture cards always caption below
- * (decision 12).
+ * (decision 12). `openAt` opens it straight at Sync (the top bar's sync keys,
+ * when there's something to set up); closing Sync then closes it all.
  */
-const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
+const SettingsSheet = ({ open, onClose, openAt }: { open: boolean; onClose: () => void; openAt?: 'sync' }) => {
   const navigate = useNavigate();
   const { session } = useSession();
   const user = session?.user ?? null;
@@ -49,6 +50,15 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
   const liveAgents = agentTokens.filter((token) => agentTokenStatus(token) === 'active').length;
   const [sub, setSub] = useState<'api' | 'agent' | 'shortcut' | 'import' | 'sync' | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (open && openAt) setSub(openAt);
+  }, [open, openAt]);
+
+  const closeSync = () => {
+    setSub(null);
+    if (openAt) onClose();
+  };
 
   const signOut = async () => {
     setSigningOut(true);
@@ -155,7 +165,7 @@ const SettingsSheet = ({ open, onClose }: { open: boolean; onClose: () => void }
       <ApiTokensSheet open={open && sub === 'api'} onClose={() => setSub(null)} />
       <AgentTokensSheet open={open && sub === 'agent'} onClose={() => setSub(null)} />
       <ImportSheet open={open && sub === 'import'} onClose={() => setSub(null)} onDone={onClose} />
-      <SyncSheet open={open && sub === 'sync'} onClose={() => setSub(null)} onShowTokens={() => setSub('api')} />
+      <SyncSheet open={open && sub === 'sync'} onClose={closeSync} onShowTokens={() => setSub('api')} />
       <IosShortcutSheet open={open && sub === 'shortcut'} onClose={() => setSub(null)} onShowTokens={() => setSub('api')} />
     </>
   );

@@ -19,3 +19,4 @@ import './tray.css';
 import './notes.css';
 import './backtop.css';
 import './rail.css';
+import './sync.css';

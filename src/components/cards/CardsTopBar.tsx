@@ -11,11 +11,13 @@ import Wordmark from '../ui/Wordmark';
 import AccountAvatar from '../AccountAvatar';
 import Menu from './Menu';
 import { openGoTo } from '../goTo';
+import { usePhone } from '../../hooks/usePhone';
 import { useDarkMode } from '../../hooks/useDarkMode';
 import { themeSwitchLabel } from '../../utils/theme';
 import { scrollPageHome } from './stickyScroll';
 import SettingsSheet from './SettingsSheet';
 import ShortcutsSheet from './ShortcutsSheet';
+import SyncButtons from './SyncButtons';
 import { useShortcutsKey } from './useShortcutsKey';
 import { useNotNow } from './journal/notNow';
 
@@ -63,7 +65,8 @@ const ThemeButton = () => {
 /**
  * The top bar, as little as it can be: the HyperGarden wordmark (home, and
  * back to the top when you're there), Go to (⌘K: decks, cards, pages), the
- * Inbox while it's hidden for now (SHOW_INBOX), the light/dark key
+ * Inbox while it's hidden for now (SHOW_INBOX), on a computer the sync keys
+ * (SyncButtons: X, Pinterest, YouTube), the light/dark key
  * (ThemeButton) and the account button (Timeline, Tasks, Settings, Keys,
  * Sign out). There are no tabs: Everything is the one page, decks are the
  * one way to organise (the Pinned and To-Read decks hold what those were),
@@ -74,7 +77,9 @@ const CardsTopBar = () => {
   const navigate = useNavigate();
   const { session } = useSession();
   const user = session?.user ?? null;
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const phone = usePhone();
+  // Settings, or Settings straight at Sync (a sync key with something to set up)
+  const [settings, setSettings] = useState<'all' | 'sync' | null>(null);
   const [keysOpen, setKeysOpen] = useState(false);
   useShortcutsKey(() => setKeysOpen(true));
 
@@ -106,6 +111,7 @@ const CardsTopBar = () => {
           <Search aria-hidden="true" />
         </button>
         {SHOW_INBOX && <InboxButton />}
+        {!phone && <SyncButtons onSetUp={() => setSettings('sync')} />}
         <ThemeButton />
         <Menu
           label="Account"
@@ -114,7 +120,7 @@ const CardsTopBar = () => {
             { id: 'timeline', label: 'Timeline', icon: <History />, onSelect: () => navigate(TIMELINE_PATH) },
             { id: 'tasks', label: 'Tasks', icon: <CheckSquare />, onSelect: () => navigate(TASKS_PATH) },
             { kind: 'separator', id: 'sep0' },
-            { id: 'settings', label: 'Settings…', icon: <Settings />, onSelect: () => setSettingsOpen(true) },
+            { id: 'settings', label: 'Settings…', icon: <Settings />, onSelect: () => setSettings('all') },
             { id: 'keys', label: 'Keys', icon: <Keyboard />, shortcut: '?', onSelect: () => setKeysOpen(true) },
             { kind: 'separator', id: 'sep1' },
             { id: 'out', label: 'Sign out', icon: <LogOut />, onSelect: () => void signOut() },
@@ -126,7 +132,7 @@ const CardsTopBar = () => {
           )}
         />
       </div>
-      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsSheet open={settings !== null} openAt={settings === 'sync' ? 'sync' : undefined} onClose={() => setSettings(null)} />
       <ShortcutsSheet open={keysOpen} onClose={() => setKeysOpen(false)} />
     </header>
   );

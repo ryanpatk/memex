@@ -8,10 +8,15 @@
  *   - landing: a desktop and a phone both open on /everything, the desktop
  *     in the grid and the phone in the Timeline the first time; the layout
  *     you choose is remembered on the device
- *   - nav: the top bar is the wordmark, Go to (⌘K), the light/dark key and
- *     the account: no tabs, no To-Read, no Pinned (/decks, /to-read, an old
+ *   - nav: the top bar is the wordmark, Go to (⌘K), the three sync keys (a
+ *     desktop only), the light/dark key and the account: no tabs, no To-Read, no Pinned (/decks, /to-read, an old
  *     ?show=decks or ?show=read land on Everything), no Journal or Tasks; on a phone the bar fits 375px;
  *     Tasks and the Timeline are in the account menu and ⌘K
+ *   - the sync keys (X, Pinterest, YouTube), against an invented extension on
+ *     the page: the light/dark key's size, no shift; with no extension a press
+ *     opens Settings → Sync; one press is one run, shown on the key and in
+ *     Settings alike; the others wait; a toast and a tick when it's done; a
+ *     run started in Settings shows on its key
  *   - old addresses (/library, /journal, /home, /notes, /spaces/:id) land on
  *     Everything and keep their filters
  *   - the search bar: / focuses it; typing narrows the count; site: and
@@ -55,7 +60,7 @@
  *   node scripts/check-everything.mjs       (about two minutes)
  *   NO_BUILD=<dir> …   reuse a build
  *   BUDGET=250 …       a slower machine (CI)
- *   ONLY=landing,nav,redirects,search,chips,timeline,select,dates,top,rail   some of it
+ *   ONLY=landing,nav,sync,redirects,search,chips,timeline,select,dates,top,rail   some of it
  *
  * Local only: no account, no real data, no network. Exits 1 on any failure.
  * CHROME=<path> overrides the browser; SHOTS=<dir> saves screenshots.
@@ -225,7 +230,7 @@ await section('landing', async () => {
 await section('nav', async () => {
   await open(GRID);
   const head = await get(`[...document.querySelectorAll('.mc-top :is(a, button)')].filter((el) => el.getBoundingClientRect().width > 0).map((el) => el.getAttribute('aria-label') ?? el.textContent.trim())`);
-  check('The top bar is the wordmark, Go to, the light/dark key and the account: no tabs, no To-Read, no Pinned', !(await get(`Boolean(document.querySelector('.mc-top .mc-seg, .mc-top .hg-switch-toggle, .mc-top .mc-pins-btn'))`)) && head.length === 4 && /HyperGarden/.test(head[0]) && /^Go to/.test(head[1]) && /^Account/.test(head[3]), head.join(' · '));
+  check('The top bar is the wordmark, Go to, the sync keys, the light/dark key and the account: no tabs, no To-Read, no Pinned', !(await get(`Boolean(document.querySelector('.mc-top .mc-seg, .mc-top .hg-switch-toggle, .mc-top .mc-pins-btn'))`)) && head.length === 7 && /HyperGarden/.test(head[0]) && /^Go to/.test(head[1]) && head.slice(2, 5).join() === 'Sync X bookmarks,Sync Pinterest pins,Sync YouTube likes' && /^Account/.test(head[6]), head.join(' · '));
   check('The wordmark is HyperGarden: Hyper bold, Garden regular, in royal blue', await get(`(() => { const h = document.querySelector('.mc-wm .hg-wm-hyper'); const g = document.querySelector('.mc-wm .hg-wm-garden'); if (!h || !g) return false; const hs = getComputedStyle(h), gs = getComputedStyle(g); return document.querySelector('.mc-wm .hg-wordmark').textContent === 'HyperGarden' && Number(hs.fontWeight) >= 700 && Number(gs.fontWeight) === 400 && hs.color === 'rgb(1, 53, 225)' && !document.querySelector('.mc-wm svg'); })()`));
   await open('/decks');
   check('/decks lands on Everything', await ready(`location.pathname === '/everything' && !location.search.includes('show=decks')`, 8000), await get('location.pathname + location.search'));
@@ -309,12 +314,99 @@ await section('nav', async () => {
         bottomField: fr && pr ? { inside: fr.left >= 0 && fr.right <= innerWidth + 0.5 && fr.bottom <= innerHeight + 0.5 && fr.top > innerHeight / 2, plusLabel: plus.getAttribute('aria-label'), plusW: Math.round(pr.width + 2 * grow), plusH: Math.round(pr.height + 2 * grow) } : null,
       };
     })()`);
-    check(`${width}px: the header is Go to, light/dark and the account (no tabs) and search/+ sit at the bottom`, navAndBar.tabs.length === 3 && !navAndBar.tabs.some((b) => /To-Read|Pinned/.test(b.text)) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
+    check(`${width}px: the header is Go to, light/dark and the account (no tabs) and search/+ sit at the bottom`, navAndBar.tabs.length === 3 && !(await get(`Boolean($('.hg-sync'))`)) && !navAndBar.tabs.some((b) => /To-Read|Pinned|Sync/.test(b.text)) && navAndBar.bottomField?.plusLabel === 'Save something', JSON.stringify(navAndBar));
     check(`${width}px: controls fit with 44px+ bottom save target`, navAndBar.tabs.every((b) => b.inside && b.w >= 36 && b.h >= 36) && Boolean(navAndBar.bottomField?.inside && navAndBar.bottomField.plusW >= 44 && navAndBar.bottomField.plusH >= 44), JSON.stringify(navAndBar));
     check(`${width}px: the page doesn’t scroll sideways`, await get(`document.documentElement.scrollWidth <= innerWidth && document.querySelector('.mc-shell-main').scrollWidth <= innerWidth`), await get(`document.querySelector('.mc-shell-main').scrollWidth`));
     if (width === 375) await shot('phone-375');
   }
   await screen(1440);
+});
+
+/* ---------- The sync keys, against an invented extension ---------- */
+
+await section('sync', async () => {
+  const label = (source) => get(`$('.hg-sync-btn[data-source="${source}"]')?.getAttribute('aria-label')`);
+  const status = () => get(`[...document.querySelectorAll('.hg-sync-btn')].map((b) => b.dataset.status).join()`);
+  const press = (source) => run(`$('.hg-sync-btn[data-source="${source}"]').click()`);
+  const toast = (text) => ready(`[...document.querySelectorAll('[role="status"], [role="alert"]')].some((el) => el.textContent.includes(${JSON.stringify(text)}))`, 3000);
+  const progress = (fields) => run(`window.$ext.say({ type: 'SYNC_PROGRESS', source: 'x', mode: 'incremental', phase: 'scanning', scanned: 0, inserted: 0, skipped: 0, stoppedReason: null, ...${JSON.stringify(fields)} })`);
+
+  await screen(1440);
+  await open(GRID);
+  const box = await get(`[...document.querySelectorAll('.hg-sync-btn, .mc-theme-btn')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)].join('x'); }).join(' ')`);
+  check('The sync keys are the light/dark key’s size, on its line', new Set(box.split(' ')).size === 1 && box.startsWith('32x32') && box.split(' ').length === 4, box);
+  await shot('sync-light');
+
+  await sleep(1700);
+  await press('x');
+  check('With no extension a press opens Settings → Sync, which says to install it', await ready(`$('dialog[open] .mc-sync-note[data-presence="absent"]')?.textContent.includes('Install')`, 5000), await get(`$('.mc-sync-note')?.textContent`));
+  await shot('sync-no-extension');
+  await run(`$has('dialog[open]:has(.mc-sync-note) .mc-btn.is-primary', 'Done').click()`);
+  check('…and closing it goes back to the page', await ready(`!$('dialog[open]')`, 3000));
+
+  // An extension that answers PINGs and counts what it's asked to start
+  await run(`
+    const base = { protocol: 'hypergarden-sync-v1', direction: 'to-app' };
+    window.$ext = { asked: [], running: null, say: (m) => { if (m.type === 'SYNC_PROGRESS') window.$ext.running = ['done', 'stopped', 'error'].includes(m.phase) ? null : m; window.postMessage({ ...base, ...m }, location.origin); } };
+    window.addEventListener('message', (e) => {
+      const m = e.data;
+      if (m?.protocol !== base.protocol || m.direction !== 'to-extension') return;
+      if (m.type === 'PING') window.$ext.say({ type: 'PONG', id: m.id, version: '9.9.9', configured: true, running: window.$ext.running, lastSync: {} });
+      else window.$ext.asked.push([m.type, m.source, m.mode].join(' ').trim());
+    });
+    window.dispatchEvent(new Event('focus'));
+  `);
+  await sleep(200);
+  const before = await get(`JSON.stringify([...document.querySelectorAll('.mc-top :is(a, button), .mc-ev-head')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }))`);
+  await run(`const b = $('.hg-sync-btn[data-source="x"]'); b.click(); b.click(); b.click();`);
+  await ready(`$('.hg-sync-btn[data-source="x"]').dataset.status === 'syncing'`, 2000);
+  check('A press starts that platform once, however often it’s pressed', (await get(`window.$ext.asked.join()`)) === 'START_SYNC x incremental', await get(`window.$ext.asked.join()`));
+  check('…its key says so and the others wait', (await status()) === 'syncing,waiting,waiting' && (await label('x')) === 'Syncing X bookmarks…' && (await get(`$('.hg-sync-btn[data-source="x"] svg').getBoundingClientRect().width`)) > 0, `${await status()} · ${await label('x')}`);
+  await progress({ scanned: 40, inserted: 2, skipped: 38 });
+  const during = await get(`JSON.stringify([...document.querySelectorAll('.mc-top :is(a, button), .mc-ev-head')].map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }))`);
+  check('…and nothing in the bar moves', before === during, `${before} / ${during}`);
+  await shot('sync-running-light');
+  await run(`document.documentElement.dataset.theme = 'dark'`);
+  await sleep(300);
+  await shot('sync-running-dark');
+  await run(`document.documentElement.removeAttribute('data-theme')`);
+  await press('pinterest');
+  check('Pressing another while it runs says why not, and starts nothing', (await toast('Pinterest pins can sync when that’s done')) && (await get(`window.$ext.asked.length`)) === 1, await get(`window.$ext.asked.join()`));
+
+  await run(`$('.mc-avatar').click()`);
+  await ready(`$has('[role="menuitem"]', 'Settings')`);
+  await run(`$has('[role="menuitem"]', 'Settings').click()`);
+  await ready(`$has('dialog[open] .mc-setrow', 'X, Pinterest, YouTube')`);
+  check('Settings opens as Settings, not at Sync', await get(`!$('dialog[open] .mc-sync-list')`));
+  await run(`$has('dialog[open] .mc-setrow', 'X, Pinterest, YouTube').click()`);
+  await ready(`$('dialog[open] .mc-sync-row')`);
+  const rowStates = () => get(`[...document.querySelectorAll('dialog[open] .mc-sync-row')].map((el) => el.dataset.status).join()`);
+  check('Settings → Sync shows the same run', (await rowStates()) === 'syncing,waiting,waiting' && (await get(`$('dialog[open] .mc-sync-status').textContent.includes('Scanned 40')`)), await rowStates());
+
+  await progress({ phase: 'done', stoppedReason: 'watermark', scanned: 60, inserted: 3, skipped: 57 });
+  check('Done: a tick on its key', await ready(`$('.hg-sync-btn[data-source="x"]').dataset.status === 'done'`, 1500), await status());
+  check('…and a toast with the counts', await toast('X bookmarks synced · Added 3 · Already saved 57'));
+  check('…then the mark again', await ready(`$('.hg-sync-btn[data-source="x"]').dataset.status === 'idle'`, 4000), await status());
+
+  await run(`document.querySelectorAll('dialog[open] .mc-sync-row .mc-btn')[2].click()`);
+  check('A sync started in Settings shows on its key', await ready(`$('.hg-sync-btn[data-source="youtube"]').dataset.status === 'syncing'`, 2000) && (await get(`window.$ext.asked.at(-1)`)) === 'START_SYNC youtube incremental', await status());
+  await run(`$has('dialog[open] .mc-sync-row .mc-btn', 'Cancel').click()`);
+  await sleep(100);
+  check('…and Settings can cancel it', (await get(`window.$ext.asked.at(-1)`)) === 'CANCEL_SYNC youtube', await get(`window.$ext.asked.join()`));
+  await progress({ source: 'youtube', phase: 'stopped', stoppedReason: 'cancelled' });
+  check('…which frees every key', await ready(`[...document.querySelectorAll('.hg-sync-btn')].every((b) => b.dataset.status === 'idle')`, 2000), await status());
+
+  for (const width of [760, 761]) {
+    await screen(width);
+    await open(GRID);
+    check(`${width}px: ${width > 760 ? 'the sync keys fit' : 'no sync keys'}`, (await get(`document.querySelectorAll('.hg-sync-btn').length`)) === (width > 760 ? 3 : 0) && (await get(`document.documentElement.scrollWidth <= innerWidth`)));
+  }
+  await screen(1440);
+  await open(GRID);
+  await run(`document.documentElement.dataset.theme = 'dark'`);
+  await sleep(300);
+  await shot('sync-dark');
+  await run(`document.documentElement.removeAttribute('data-theme')`);
 });
 
 /* ---------- Old addresses ---------- */
