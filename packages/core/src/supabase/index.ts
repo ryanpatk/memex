@@ -22,6 +22,7 @@ import { createTagsRepository } from './tags'
 import { createTasksRepository } from './tasks'
 import { createSavedViewsRepository } from './views'
 
+export { createAccessTokenReader } from './auth'
 export { createMemexClient } from './client'
 export type { AuthStorage, MemexClientOptions, MemexSupabaseClient } from './client'
 

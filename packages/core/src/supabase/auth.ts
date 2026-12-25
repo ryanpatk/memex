@@ -1,7 +1,22 @@
 // Supabase adapter (see ../repository.ts): Supabase Auth behind AuthRepository.
 // Same calls the web app made directly before 2026-11-01.
+import { isTransientError } from '../errors'
 import type { AuthRepository, AuthResult } from '../repository'
 import type { MemexSupabaseClient } from './client'
+
+/**
+ * The signed-in user's access token for a backend that takes Supabase's
+ * (createHttpRepository's `getAccessToken`), read on every call and never
+ * kept: supabase-js hands back a refreshed one when it is about to expire,
+ * and null once signed out. When the refresh can't reach Supabase the person
+ * is still signed in, so that rejects with the passing error
+ * (isTransientError) instead of answering null.
+ */
+export const createAccessTokenReader = (client: MemexSupabaseClient) => async (): Promise<string | null> => {
+  const { data, error } = await client.auth.getSession()
+  if (error && isTransientError(error)) throw error
+  return data.session?.access_token ?? null
+}
 
 const result = (error: { message: string } | null): AuthResult => ({ error })
 

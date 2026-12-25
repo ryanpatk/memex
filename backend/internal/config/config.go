@@ -29,6 +29,10 @@ type Config struct {
 	// ScraperURL is memex-scraper's base URL for the read behind a capture;
 	// "" turns that read off.
 	ScraperURL string
+	// JobsTestRetryDelay replaces River's backoff between attempts with a
+	// fixed wait (JOBS_TEST_RETRY_DELAY, scripts/worker_parity.sh); 0 keeps
+	// River's own. Refused in staging and production.
+	JobsTestRetryDelay time.Duration
 	// Rate limits per minute (internal/ratelimit); 0 turns one off.
 	RateLimitIP, RateLimitToken, RateLimitMCP, RateLimitShare int
 
@@ -90,6 +94,13 @@ func FromLookup(lookup func(string) (string, bool)) (Config, error) {
 		}
 		*l.to = n
 	}
+	if v := get("JOBS_TEST_RETRY_DELAY", ""); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			return c, errors.New("JOBS_TEST_RETRY_DELAY must be a positive duration, such as 100ms")
+		}
+		c.JobsTestRetryDelay = d
+	}
 	// SUPABASE_URL alone gives both the JWKS address and the issuer.
 	if base := strings.TrimRight(get("SUPABASE_URL", ""), "/"); base != "" {
 		if c.SupabaseJWKSURL == "" {
@@ -126,6 +137,9 @@ func FromLookup(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if c.TestTokens != "" && (c.Env == "production" || c.Env == "staging") {
 		return c, errors.New("AUTH_TEST_TOKENS is only allowed in development and test")
+	}
+	if c.JobsTestRetryDelay != 0 && (c.Env == "production" || c.Env == "staging") {
+		return c, errors.New("JOBS_TEST_RETRY_DELAY is only allowed in development and test")
 	}
 	if c.Env == "production" && c.SupabaseIssuer == "" {
 		return c, errors.New("production needs SUPABASE_URL or SUPABASE_JWT_ISSUER, so tokens from another project are refused")

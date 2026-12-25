@@ -125,6 +125,13 @@ type Config struct {
 	RetryPolicy river.ClientRetryPolicy
 }
 
+// FixedRetry waits the same time before every retry, in place of River's
+// backoff (tests, and JOBS_TEST_RETRY_DELAY in development and test).
+type FixedRetry time.Duration
+
+// NextRetry implements river.ClientRetryPolicy.
+func (d FixedRetry) NextRetry(*rivertype.JobRow) time.Time { return time.Now().Add(time.Duration(d)) }
+
 // Runner owns the River client (nil when inert).
 type Runner struct {
 	client *river.Client[pgx.Tx]

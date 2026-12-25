@@ -18,7 +18,7 @@ describe('createAppRepository', () => {
   it('reports missing env in real mode instead of throwing at import', () => {
     const { repository, configError } = createAppRepository({ fixtures: undefined, env: { VITE_SUPABASE_URL: ' ' } });
     expect(configError).toBeInstanceOf(MissingEnvError);
-    expect(configError?.missing).toEqual(['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']);
+    expect((configError as MissingEnvError).missing).toEqual(['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']);
     // Anything that still reaches for the repository gets the same clear error
     const links = repository.links; // modules alias areas at import: that must not throw
     expect(() => links.getAll()).toThrow('Missing VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY');

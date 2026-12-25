@@ -1,8 +1,8 @@
 /**
  * @memex/core/http — the Repository over memexd, the plain Go backend
  * (backend/README.md). Every read and write of the Repository (Phase 2);
- * `createSupabaseRepository` stays the default everywhere and nothing in the
- * apps uses this yet.
+ * `createSupabaseRepository` stays the default everywhere; the web app uses
+ * this only in a build with VITE_API_BACKEND=go (src/data/createAppRepository.ts).
  *
  * It answers exactly as the Supabase adapter does (same rows, fields, order
  * and counts; backend/README.md → Parity lists the few differences): the
@@ -13,7 +13,8 @@
  * carry it, so isUniqueViolation works on both).
  *
  * Auth stays Supabase's in Phases 1–4: pass the existing AuthRepository and
- * a function returning the current access token, sent as a bearer token.
+ * a function returning the current access token, asked before every request
+ * and sent as a bearer token (@memex/core/supabase createAccessTokenReader).
  */
 import type {
   AuthRepository,

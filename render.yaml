@@ -1,29 +1,70 @@
-# Render Blueprint for memexd, the plain Go backend (backend/README.md).
-# Phase 3 (staging) uses it; nothing is deployed from it yet. Secrets are set
-# in Render's dashboard (sync: false), never here.
+# Render Blueprint for memexd-staging, the plain Go backend's staging service
+# (backend/README.md → Staging on Render has the steps, in order). Nothing is
+# deployed from it yet. No secret goes in this file: `sync: false` values are
+# asked for once, when the Blueprint is first created; after that, change them
+# in the service's Environment page.
+previews:
+  generation: "off"
+
 services:
   - type: web
     name: memexd-staging
     runtime: docker
+    plan: starter
+    region: oregon
+    # Relative to rootDir: the image is built from backend/ alone.
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    plan: starter
-    region: oregon
-    branch: main
+    # The branch staging runs. Set to main once Phase 3 is merged.
+    branch: feat/go-backend-phase3
+    # Every deploy is started by hand.
     autoDeploy: false
+    # 200 only when the database answers.
     healthCheckPath: /readyz
     envVars:
+      # staging refuses AUTH_TEST_TOKENS and JOBS_TEST_RETRY_DELAY.
       - key: APP_ENV
         value: staging
+      # What memexd listens on (its own default is 8080).
+      - key: PORT
+        value: "10000"
       - key: LOG_LEVEL
         value: info
+
+      # ── The database ──────────────────────────────────────────────────
+      # memexd's own login role: not a superuser, not the owner of the
+      # tables; a member of `authenticated` and of `service_role` (switched
+      # to only for token lookups and MCP bookkeeping).
+      - key: DATABASE_URL
+        sync: false
       - key: DB_RLS_ROLE
         value: authenticated
       - key: DB_SERVICE_ROLE
         value: service_role
       - key: DB_MAX_CONNS
         value: "10"
+
+      # ── Sign-in: the Supabase project whose tokens staging accepts ─────
+      # https://<project>.supabase.co: gives the JWKS address and the issuer.
+      - key: SUPABASE_URL
+        sync: false
+      # Only if that project still signs with the legacy HS256 secret;
+      # otherwise leave it empty.
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      # The preview web app's origins, comma-separated, never *.
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+
+      # ── The page read behind a capture (River) ─────────────────────────
+      # memex-scraper's address. Leave it empty until cmd/rivermigrate has
+      # made River's tables; empty turns the reads off.
+      - key: SCRAPER_URL
+        sync: false
+      - key: RIVER_SCHEMA
+        value: river
+
       # memex-api's limits, per instance (the Worker's defaults).
       - key: RATE_LIMIT_IP_PER_MIN
         value: "600"
@@ -33,20 +74,19 @@ services:
         value: "60"
       - key: RATE_LIMIT_SHARE_PER_MIN
         value: "30"
-      # memex-scraper's base URL, for the page read behind a capture.
-      - key: SCRAPER_URL
-        sync: false
-      # Supabase Postgres through Phase 5 (a pooler URL for a login role
-      # that is a member of `authenticated` and of `service_role`, which
-      # memexd switches to only for token lookups and MCP bookkeeping; not
-      # the service role itself, not a superuser).
-      - key: DATABASE_URL
-        sync: false
-      # <project>.supabase.co: gives the JWKS URL and the issuer.
-      - key: SUPABASE_URL
-        sync: false
-      # Only if the project still signs with the legacy HS256 secret.
-      - key: SUPABASE_JWT_SECRET
-        sync: false
-      - key: CORS_ALLOWED_ORIGINS
-        sync: false
+
+# A staging Postgres on Render, off by default because it costs money. Taking
+# the comments off creates it; DATABASE_URL above stays as it is, because
+# memexd logs in as its own role and not as the user made here, which owns
+# the tables (backend/README.md → Staging on Render, step 1).
+#
+# databases:
+#   - name: memexd-staging-db
+#     plan: 0.1c-256mb
+#     region: oregon
+#     postgresMajorVersion: "17"
+#     databaseName: memex_staging
+#     user: memex_staging_owner
+#     # Empty = reachable only from Render. Add your own address
+#     # ({source: <ip>/32, description: …}) while running the migrations.
+#     ipAllowList: []

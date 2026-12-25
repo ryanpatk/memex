@@ -19,6 +19,11 @@ describe('check-prod-env', () => {
     expect(validateProdEnv(VALID_ENV)).toEqual([]);
   });
 
+  it('refuses to deploy a build on the Go backend', () => {
+    expect(validateProdEnv({ ...VALID_ENV, VITE_API_BACKEND: 'go' })).toEqual([expect.stringContaining('VITE_API_BACKEND')]);
+    expect(validateProdEnv({ ...VALID_ENV, VITE_API_BACKEND: 'supabase' })).toEqual([]);
+  });
+
   it('fails loudly when VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is missing', () => {
     expect(validateProdEnv({})).toHaveLength(2);
     expect(validateProdEnv({ VITE_SUPABASE_URL: VALID_ENV.VITE_SUPABASE_URL })).toEqual([

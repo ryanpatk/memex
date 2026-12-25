@@ -1,18 +1,20 @@
 import type { Repository } from '@memex/core';
-import { createMemexClient, createSupabaseRepository } from '@memex/core/supabase';
+import { createHttpRepository } from '@memex/core/http';
+import { createAccessTokenReader, createMemexClient, createSupabaseRepository } from '@memex/core/supabase';
 import { bulkCountFor, createDemoData, createEmptyData, createMemoryRepository, createOneData, createWorstData, withBulkItems, withManyDecks } from '@memex/core/memory';
-import { MissingEnvError, readSupabaseConfig } from '../config';
+import { InvalidEnvError, MissingEnvError, readApiBackend, readSupabaseConfig } from '../config';
 
 type EnvLike = Partial<Record<string, string | boolean | undefined>>;
 
 export type AppRepositoryResult =
   | { repository: Repository; configError: null }
-  | { repository: Repository; configError: MissingEnvError };
+  | { repository: Repository; configError: MissingEnvError | InvalidEnvError };
 
 /**
  * The app's Repository for a mode and an env (src/data/repository.ts passes
  * `import.meta.env`). Fixture mode never reads the Supabase settings. Real
- * mode with settings missing returns `configError` and a repository whose
+ * mode reads Supabase, or memexd when VITE_API_BACKEND=go (sign-in stays
+ * Supabase's either way). Real mode with settings missing or unusable returns `configError` and a repository whose
  * every call throws it; main.tsx shows the error instead of the app.
  */
 export const createAppRepository = ({ fixtures, env }: { fixtures: string | undefined; env: EnvLike }): AppRepositoryResult => {
@@ -32,10 +34,17 @@ export const createAppRepository = ({ fixtures, env }: { fixtures: string | unde
     return { repository: createMemoryRepository(data, { signedOut: fixtures === 'signed-out', linkPageDelayMs }), configError: null };
   }
   try {
+    const api = readApiBackend(env);
     const { url, anonKey } = readSupabaseConfig(env);
-    return { repository: createSupabaseRepository(createMemexClient({ url, anonKey })), configError: null };
+    const client = createMemexClient({ url, anonKey });
+    const supabase = createSupabaseRepository(client);
+    if (api.backend === 'supabase') return { repository: supabase, configError: null };
+    return {
+      repository: createHttpRepository({ baseUrl: api.url, auth: supabase.auth, getAccessToken: createAccessTokenReader(client) }),
+      configError: null,
+    };
   } catch (error) {
-    if (!(error instanceof MissingEnvError)) throw error;
+    if (!(error instanceof MissingEnvError || error instanceof InvalidEnvError)) throw error;
     // Hooks alias areas at import (`repository.links`), so only a call throws
     const unavailable: unknown = new Proxy(() => undefined, {
       get: () => unavailable,

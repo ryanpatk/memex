@@ -8,6 +8,16 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-24 · A plain Go backend, Phase 3 prepared
+
+*Default* (an agent built it on `feat/go-backend-phase3`; not merged, nothing on Render). A web build can run on memexd with `VITE_API_BACKEND=go` and `VITE_GO_API_URL`; unset, it is Supabase as before. `render.yaml`, the image and `backend/scripts/staging-smoke.sh` are ready for a staging service.
+
+- **A wrong setting stops the app** rather than falling back to Supabase: a build meant for staging must never write to production by accident. For the same reason such a build sends memex-api's calls to memexd, and `npm run deploy` refuses it.
+- **Sign-in stays Supabase's**, and its token is read for every request, never kept.
+- **The database is made ready by hand** (goose, then `cmd/rivermigrate`), never by a deploy.
+
+*Choices the owner can reverse:* staging runs from the branch `feat/go-backend-phase3` until it is merged; the smoke test's write is off unless asked for; the recommended staging database is a Supabase project of its own (which one is the owner's to pick). [`backend/README.md`](../backend/README.md) → Staging on Render.
+
 ## 2026-12-24 · A plain Go backend, Phase 2
 
 *Default* (an agent built it on `feat/go-backend-phase2`, from Phase 1; not merged or deployed). memexd now writes too: every `Repository` write on `/v1`, each in one read-write `auth.UserTx` under RLS with the `$user_id` guard extended to writes, and `createHttpRepository` complete (`createSupabaseRepository` stays the default). It also serves memex-api's routes at the same paths with the same answers (`/api/*`, `/agent-tokens`, `/deck-shares`, `/share/decks/<token>`) and `/mcp` with its 13 tools, scopes, audit rows and write keys. *Why these shapes:*

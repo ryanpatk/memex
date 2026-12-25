@@ -39,6 +39,6 @@ if (import.meta.env.DEV && import.meta.env.VITE_MEMEX_FIXTURES) void import('./l
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {repositoryConfigError ? <MissingEnv missing={repositoryConfigError.missing} /> : <RouterProvider router={router} />}
+    {repositoryConfigError ? <MissingEnv error={repositoryConfigError} /> : <RouterProvider router={router} />}
   </React.StrictMode>,
 );

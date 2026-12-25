@@ -190,7 +190,7 @@ INSERT INTO public.links (id, project_id, user_id, url, order_index) VALUES
 		},
 		Workers:       2,
 		FetchCooldown: 20 * time.Millisecond,
-		RetryPolicy:   fastRetry{},
+		RetryPolicy:   FixedRetry(30 * time.Millisecond),
 		Now:           func() time.Time { return time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC) },
 	})
 	if err != nil {
@@ -200,10 +200,6 @@ INSERT INTO public.links (id, project_id, user_id, url, order_index) VALUES
 	return h
 }
 
-type fastRetry struct{}
-
-func (fastRetry) NextRetry(*rivertype.JobRow) time.Time { return time.Now().Add(30 * time.Millisecond) }
-
 // publicCatalog fingerprints everything in public: relations, columns,
 // constraints, indexes, functions, triggers, policies and privileges.
 func publicCatalog(t *testing.T, pool *pgxpool.Pool) string {
@@ -211,7 +207,7 @@ func publicCatalog(t *testing.T, pool *pgxpool.Pool) string {
 	var out string
 	err := pool.QueryRow(context.Background(), `
 SELECT md5(concat_ws('|',
-  (SELECT string_agg(c.relname || ':' || c.relkind || ':' || coalesce(c.relacl::text, ''), ',' ORDER BY c.relname)
+  (SELECT string_agg(c.relname || ':' || c.relkind::text || ':' || coalesce(c.relacl::text, ''), ',' ORDER BY c.relname)
      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public'),
   (SELECT string_agg(table_name || '.' || column_name || ':' || data_type || ':' || coalesce(column_default, ''), ',' ORDER BY table_name, ordinal_position)
      FROM information_schema.columns WHERE table_schema = 'public'),
@@ -441,7 +437,7 @@ func riverCatalog(t *testing.T, pool *pgxpool.Pool) string {
 	var out string
 	err := pool.QueryRow(context.Background(), `
 SELECT concat_ws('|',
-  (SELECT string_agg(c.relname || ':' || c.relkind, ',' ORDER BY c.relname)
+  (SELECT string_agg(c.relname || ':' || c.relkind::text, ',' ORDER BY c.relname)
      FROM pg_class c WHERE c.relnamespace = 'river'::regnamespace),
   (SELECT string_agg(table_name || '.' || column_name || ':' || data_type || ':' || coalesce(column_default, ''), ',' ORDER BY table_name, column_name)
      FROM information_schema.columns WHERE table_schema = 'river'),

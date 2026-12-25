@@ -43,12 +43,6 @@ type ApiToken struct {
 	LastUsedAt pgjson.Time `json:"last_used_at"`
 }
 
-type AuthUser struct {
-	ID        string      `json:"id"`
-	Email     *string     `json:"email"`
-	CreatedAt pgjson.Time `json:"created_at"`
-}
-
 type Deck struct {
 	ID      string  `json:"id"`
 	UserID  string  `json:"user_id"`

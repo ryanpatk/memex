@@ -140,9 +140,11 @@ docker run -d --name "$RUN-rest" --network "$RUN" -p "127.0.0.1:$PGRST_PORT:3000
   -e PGRST_DB_MAX_ROWS=1000 \
   "$PGRST_IMAGE" >/dev/null
 
+# JOBS_TEST_RETRY_DELAY: the page the stub scraper fails is tried three times;
+# River's own backoff (about 1 s, then 16 s) would outlast the test's wait.
 (cd "$HERE" && go build -o "$BIN/memexd" ./cmd/memexd)
 APP_ENV=test PORT="$API_PORT" LOG_LEVEL=warn DATABASE_URL="$APP_URL" RIVER_SCHEMA=river \
-  SUPABASE_JWT_SECRET="$JWT_SECRET" SCRAPER_URL="http://127.0.0.1:$SCRAPER_PORT" \
+  SUPABASE_JWT_SECRET="$JWT_SECRET" SCRAPER_URL="http://127.0.0.1:$SCRAPER_PORT" JOBS_TEST_RETRY_DELAY=100ms \
   RATE_LIMIT_IP_PER_MIN=100000 RATE_LIMIT_TOKEN_PER_MIN=100000 RATE_LIMIT_MCP_PER_MIN=100000 RATE_LIMIT_SHARE_PER_MIN=100000 \
   "$BIN/memexd" &
 API_PID=$!

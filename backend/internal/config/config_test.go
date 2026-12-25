@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func lookup(m map[string]string) func(string) (string, bool) {
 	return func(k string) (string, bool) { v, ok := m[k]; return v, ok }
@@ -34,13 +37,16 @@ func TestFromLookupRefusesUnsafe(t *testing.T) {
 		return m
 	}
 	bad := map[string]map[string]string{
-		"no database":               {"DATABASE_URL": ""},
-		"test tokens in production": {"APP_ENV": "production", "AUTH_TEST_TOKENS": "t", "SUPABASE_URL": "https://p.example.test"},
-		"test tokens in staging":    {"APP_ENV": "staging", "AUTH_TEST_TOKENS": "t"},
-		"production without issuer": {"APP_ENV": "production"},
-		"wildcard cors":             {"CORS_ALLOWED_ORIGINS": "*"},
-		"unknown env":               {"APP_ENV": "prod"},
-		"pool too big":              {"DB_MAX_CONNS": "1000"},
+		"no database":                {"DATABASE_URL": ""},
+		"test tokens in production":  {"APP_ENV": "production", "AUTH_TEST_TOKENS": "t", "SUPABASE_URL": "https://p.example.test"},
+		"test tokens in staging":     {"APP_ENV": "staging", "AUTH_TEST_TOKENS": "t"},
+		"test retries in production": {"APP_ENV": "production", "JOBS_TEST_RETRY_DELAY": "100ms", "SUPABASE_URL": "https://p.example.test"},
+		"test retries in staging":    {"APP_ENV": "staging", "JOBS_TEST_RETRY_DELAY": "100ms"},
+		"bad retry delay":            {"JOBS_TEST_RETRY_DELAY": "-1s"},
+		"production without issuer":  {"APP_ENV": "production"},
+		"wildcard cors":              {"CORS_ALLOWED_ORIGINS": "*"},
+		"unknown env":                {"APP_ENV": "prod"},
+		"pool too big":               {"DB_MAX_CONNS": "1000"},
 	}
 	for name, extra := range bad {
 		if _, err := FromLookup(lookup(base(extra))); err == nil {
@@ -50,7 +56,11 @@ func TestFromLookupRefusesUnsafe(t *testing.T) {
 	if _, err := FromLookup(lookup(map[string]string{"DATABASE_URL": "postgres://localhost/x"})); err == nil {
 		t.Error("no sign-in method should be refused")
 	}
-	c, err := FromLookup(lookup(base(map[string]string{"DB_RLS_ROLE": "none"})))
+	c, err := FromLookup(lookup(base(map[string]string{"APP_ENV": "test", "JOBS_TEST_RETRY_DELAY": "100ms"})))
+	if err != nil || c.JobsTestRetryDelay != 100*time.Millisecond {
+		t.Errorf("JOBS_TEST_RETRY_DELAY in test: %v %v", c.JobsTestRetryDelay, err)
+	}
+	c, err = FromLookup(lookup(base(map[string]string{"DB_RLS_ROLE": "none"})))
 	if err != nil || c.RLSRole != "" {
 		t.Errorf("DB_RLS_ROLE=none: %q %v", c.RLSRole, err)
 	}

@@ -43,13 +43,21 @@ CREATE SCHEMA IF NOT EXISTS "extensions";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA "extensions";
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA "extensions";
 
-CREATE SCHEMA IF NOT EXISTS "auth";
-
-CREATE TABLE IF NOT EXISTS "auth"."users" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL PRIMARY KEY,
-    "email" "text",
-    "created_at" timestamp with time zone DEFAULT "now"()
-);
+-- Only where there is none: on Supabase, schema auth isn't ours to write in.
+-- +goose StatementBegin
+DO $auth$
+BEGIN
+  IF to_regclass('auth.users') IS NULL THEN
+    CREATE SCHEMA IF NOT EXISTS "auth";
+    CREATE TABLE "auth"."users" (
+        "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL PRIMARY KEY,
+        "email" "text",
+        "created_at" timestamp with time zone DEFAULT "now"()
+    );
+  END IF;
+END
+$auth$;
+-- +goose StatementEnd
 
 CREATE SCHEMA IF NOT EXISTS "app";
 

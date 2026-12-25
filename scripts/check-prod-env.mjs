@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const PLACEHOLDER_RE = /your[-_]?project|example\.com|placeholder|changeme/i;
 const ENV_FILES = ['.env', '.env.local', '.env.production', '.env.production.local'];
-const TRACKED_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_SCRAPER_URL', 'VITE_MEMEX_FIXTURES'];
+const TRACKED_KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_SCRAPER_URL', 'VITE_MEMEX_FIXTURES', 'VITE_API_BACKEND'];
 
 function parseDotenv(source) {
   const out = {};
@@ -58,6 +58,10 @@ export function validateProdEnv(env, { allowFixtures = false, mode = 'production
     return allowFixtures ? [] : ['VITE_MEMEX_FIXTURES is set; refusing to deploy a fixture build.'];
   }
   const problems = [];
+  // The Go backend is for staging and local builds only (backend/README.md)
+  if (!['', 'supabase'].includes((env.VITE_API_BACKEND ?? '').trim())) {
+    problems.push('VITE_API_BACKEND is set; refusing to deploy a build that isn’t on Supabase.');
+  }
   const rawUrl = (env.VITE_SUPABASE_URL ?? '').trim();
   if (!rawUrl) {
     problems.push('Missing VITE_SUPABASE_URL (check .env / .env.production in this checkout).');

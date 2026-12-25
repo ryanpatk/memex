@@ -25,5 +25,5 @@ const app = createAppRepository({ fixtures: import.meta.env.DEV && FIXTURES ? ch
  */
 export const repository = app.repository;
 
-/** Set when real mode is missing its Supabase settings; main.tsx shows it instead of the app. */
+/** Set when real mode is missing a setting or has an unusable one; main.tsx shows it instead of the app. */
 export const repositoryConfigError = app.configError;

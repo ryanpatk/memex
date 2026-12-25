@@ -2,7 +2,7 @@
 
 HyperGarden's own backend, replacing Supabase's REST API one phase at a time: Go (stdlib `net/http` with 1.22+ routing), `pgx/v5`, `sqlc`, `goose`, hosted on Render, on Supabase's Postgres through Phase 5. Built-in Go sessions (closed sign-up) come later; until then it accepts the Supabase access token the apps already hold.
 
-**Phases 0–2 are done: the schema baseline, the read- and write-side `/v1` API, memex-api's routes and `/mcp`, and the page read on River. Nothing is deployed and no app uses it.** `createSupabaseRepository` is still the default everywhere.
+**Phases 0–2 are done: the schema baseline, the read- and write-side `/v1` API, memex-api's routes and `/mcp`, and the page read on River. Phase 3 is prepared, not deployed: the web app can be built against memexd, and `render.yaml` describes the staging service.** `createSupabaseRepository` is still the default everywhere.
 
 | Path | What |
 | --- | --- |
@@ -18,7 +18,7 @@ HyperGarden's own backend, replacing Supabase's REST API one phase at a time: Go
 | `internal/fixtures`, `internal/testdb` | Synthetic data for two users; a throwaway database per integration test |
 | `db/migrations` | goose migrations; `0001_baseline.sql` is production's schema |
 | `db/queries` | The SQL sqlc compiles |
-| `scripts/` | `baseline_from_dump.py`, `check_baseline.sh`, `parity.sh`, `worker_parity.sh` |
+| `scripts/` | `baseline_from_dump.py`, `check_baseline.sh`, `parity.sh`, `worker_parity.sh`, `staging-smoke.sh` |
 
 ## Schema baseline (Phase 0)
 
@@ -27,7 +27,7 @@ HyperGarden's own backend, replacing Supabase's REST API one phase at a time: Go
 Dropped as Supabase-only: `pg_stat_statements`, `supabase_vault`, the `supabase_realtime` publication, `COMMENT ON SCHEMA public`, every `OWNER TO "postgres"` and the grants to the `postgres` role (the role running the migration owns what it makes). Added, each a no-op where the real thing exists:
 
 - roles `anon`, `authenticated`, `service_role` (NOLOGIN), created if absent;
-- schema `auth` with a minimal `auth.users (id, email, created_at)`: every `user_id` references it and `record_link_deletion` reads it;
+- schema `auth` with a minimal `auth.users (id, email, created_at)`, only when there is no `auth.users` (a Supabase project's `postgres` role can't create anything in `auth`): every `user_id` references it and `record_link_deletion` reads it;
 - **`auth.uid()`**, created only when none exists: Supabase's own definition (`request.jwt.claim.sub`, then `request.jwt.claims ->> 'sub'`) falling back to `app.current_user_id()`. *Choice:* keep the 82 policies byte-for-byte as production has them (all call `auth.uid()`) rather than rewriting them to `app.current_user_id()`, so the baseline diffs clean against production and the same policies hold on Supabase and on plain Postgres;
 - **`app.current_user_id()`**: `current_setting('app.user_id', true)` as a uuid, NULL when unset.
 
@@ -113,7 +113,7 @@ Order and answers follow `api/src/index.ts`: a per-IP brake on every non-`OPTION
 
 ### Jobs (River)
 
-The page read behind `POST /api/capture`, `/api/share` and MCP `save_link` is a River job (`internal/jobs`, job kind `fetch_link_content`), not the Worker's `ctx.waitUntil`. The job carries only the user's id, the link's id and the URL, and runs `capture.NewEnricher` against a store scoped to that user (`pgstore.DB.Capture(userID)`, `auth.UserTx`), so it reads and writes nothing of anyone else's. One job per user and link while one is pending (unique by args); up to 3 attempts, retrying only a scraper that didn't answer, then `content_status = failed`. `content_meta.fetched_by` says who asked (`api` or `mcp`). Tests run against an `httptest` stub scraper.
+The page read behind `POST /api/capture`, `/api/share` and MCP `save_link` is a River job (`internal/jobs`, job kind `fetch_link_content`), not the Worker's `ctx.waitUntil`. The job carries only the user's id, the link's id and the URL, and runs `capture.NewEnricher` against a store scoped to that user (`pgstore.DB.Capture(userID)`, `auth.UserTx`), so it reads and writes nothing of anyone else's. One job per user and link while one is pending (unique by args); up to 3 attempts, retrying only a scraper that didn't answer, then `content_status = failed`. `content_meta.fetched_by` says who asked (`api` or `mcp`). Tests run against an `httptest` stub scraper; `JOBS_TEST_RETRY_DELAY` swaps River's backoff (about 1 s, then 16 s) for a fixed wait, in development and test only.
 
 River's tables live in their own schema (`river`, `RIVER_SCHEMA`), created only by `cmd/rivermigrate`: memexd never migrates on start, and nothing outside that schema is touched. Strictly additive; back up first (AGENTS.md §1):
 
@@ -153,13 +153,29 @@ memexd should log in as its own role that is a member of `authenticated` and `se
 | `RATE_LIMIT_IP_PER_MIN`, `RATE_LIMIT_TOKEN_PER_MIN`, `RATE_LIMIT_MCP_PER_MIN`, `RATE_LIMIT_SHARE_PER_MIN` | defaults 600, 120, 60, 30 (the Worker's); `0` turns one off |
 | `SCRAPER_URL` | memex-scraper, for the page read behind a capture; empty leaves River off (nothing enqueued) |
 | `RIVER_SCHEMA` | default `river` |
+| `JOBS_TEST_RETRY_DELAY` | a fixed wait between a job's attempts, such as `100ms` (`worker_parity.sh`); development and test only |
 | `DB_MAX_CONNS` | default 10 |
 | `CORS_ALLOWED_ORIGINS` | comma-separated; never `*` |
 | `LOG_LEVEL` | `debug`, `info` (default), `warn`, `error` |
 
 ## The TypeScript adapter
 
-`createHttpRepository({ baseUrl, getAccessToken, auth })` (`@memex/core/http`) implements every Repository read and write over memexd. `auth` is passed through (Supabase's, for now). Errors are `HttpRepositoryError` with `status` and `code` (Postgres' SQLSTATE for a refused write), so `isTransientError` treats 408/429/5xx as passing and `isUniqueViolation` sees `23505` as it does from PostgREST; `proposals.decide` throws the Supabase adapter's “This proposal was already decided”. Empty batches (`createMany`, `reorder`, `addLinks`, `deckLinks.add`, …) return without a request, as the Supabase adapter's do.
+`createHttpRepository({ baseUrl, getAccessToken, auth })` (`@memex/core/http`) implements every Repository read and write over memexd. `auth` is passed through (Supabase's, for now). `getAccessToken` is asked before every request, so a refreshed token is used from the next one on and nothing is sent once signed out. Errors are `HttpRepositoryError` with `status` and `code` (Postgres' SQLSTATE for a refused write), so `isTransientError` treats 408/429/5xx as passing and `isUniqueViolation` sees `23505` as it does from PostgREST; `proposals.decide` throws the Supabase adapter's “This proposal was already decided”. Empty batches (`createMany`, `reorder`, `addLinks`, `deckLinks.add`, …) return without a request, as the Supabase adapter's do.
+
+### The web app on memexd
+
+Two variables, read when the web app is built, point it at memexd instead of Supabase. Unset, nothing changes.
+
+```bash
+VITE_API_BACKEND=go VITE_GO_API_URL=http://localhost:8080 npm run dev -- --port 5180
+VITE_API_BACKEND=go VITE_GO_API_URL=https://memexd-staging.onrender.com npm run build
+```
+
+- **Sign-in stays Supabase's**, so `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are still needed, and must name the project memexd's `SUPABASE_URL` names. `createAccessTokenReader` (`@memex/core/supabase`) gives the session's token for each request; when a refresh can't reach Supabase the request fails as offline (kept and retried), not as signed out.
+- **A half-made setting stops the app** with a message naming the variable (`src/config.ts` `readApiBackend`): no URL, an unknown `VITE_API_BACKEND`, a URL with a path, or `http://` anywhere but this machine. It never falls back to Supabase, so a staging build can't quietly write to production.
+- **memex-api's routes go to memexd too** (new agent tokens, share links, public decks), unless `VITE_MEMEX_API_URL` says otherwise.
+- **Use an origin of its own** (another port, or the preview's own host), and add it to `CORS_ALLOWED_ORIGINS`. The browser keeps the lists and the changes not sent yet per origin, so switching backends on one origin would send one's changes to the other.
+- **`npm run deploy` refuses** while `VITE_API_BACKEND` is anything but Supabase (`scripts/check-prod-env.mjs`).
 
 ### Parity
 
@@ -172,14 +188,14 @@ memexd should log in as its own role that is a member of `authenticated` and `se
 
 ### Worker parity
 
-`scripts/worker_parity.sh` compares memexd with the memex-api Worker's own code, live. One Postgres 17 holds two databases made the same way (goose, `cmd/devseed`, and the same per-run tokens: two `mx_`, five `mxa_` (read, read_write, revoked, expired, B's), five `mxd_` share tokens, only their hashes stored); PostgREST serves one to the Worker, memexd (with `SUPABASE_JWT_SECRET`, River migrated by `cmd/rivermigrate`) the other, and one stub scraper (Python) answers both. `api/src/goWorkerParity.test.ts` calls the Worker's `fetch` in-process (its `/rest/v1` calls go to PostgREST, `/auth/v1/user` is answered by checking the JWT with the run's secret, `ctx.waitUntil` work is awaited) and memexd over HTTP with the same steps: 135 exchanges over `/api/*` (capture, batch, share, lookup, spaces, tags, links, refusals, 413), `/agent-tokens`, `/deck-shares`, `/share/decks/<token>` and `/mcp` (all 13 tools, scopes, revoked and expired tokens, idempotent replays, batches, protocol errors). After each step it waits until memexd's after-effects (page reads on River, audit rows, token touches, share views, write keys) count the same as the Worker's, then compares status, the headers clients read and the body; at the end it compares the rows of 15 tables. Generated ids, tokens and the run's timestamps become placeholders numbered by first appearance (a timestamp keeps its format: `Z` with its digits, or `+00:00`). It skips in `npm test`.
+`scripts/worker_parity.sh` compares memexd with the memex-api Worker's own code, live. One Postgres 17 holds two databases made the same way (goose, `cmd/devseed`, and the same per-run tokens: two `mx_`, five `mxa_` (read, read_write, revoked, expired, B's), five `mxd_` share tokens, only their hashes stored); PostgREST serves one to the Worker, memexd (with `SUPABASE_JWT_SECRET`, River migrated by `cmd/rivermigrate`) the other, and one stub scraper (Python) answers both. `api/src/goWorkerParity.test.ts` calls the Worker's `fetch` in-process (its `/rest/v1` calls go to PostgREST, `/auth/v1/user` is answered by checking the JWT with the run's secret, `ctx.waitUntil` work is awaited) and memexd over HTTP with the same steps: 135 exchanges over `/api/*` (capture, batch, share, lookup, spaces, tags, links, refusals, 413), `/agent-tokens`, `/deck-shares`, `/share/decks/<token>` and `/mcp` (all 13 tools, scopes, revoked and expired tokens, idempotent replays, batches, protocol errors). After each step it waits until memexd's after-effects (page reads on River, audit rows, token touches, share views, write keys) count the same as the Worker's, then compares status, the headers clients read and the body; at the end it compares the rows of 15 tables. Two things have no order of their own and are put in one first: a JSON-RPC batch's answers go by id (the Worker sends each as its tool finishes) and audit rows by their content (a batch's are written at nearly the same time). memexd runs with `JOBS_TEST_RETRY_DELAY=100ms`, so the page the stub scraper fails is given up on in about two seconds, well inside the 30 s the test waits. Generated ids, tokens and the run's timestamps become placeholders numbered by first appearance (a timestamp keeps its format: `Z` with its digits, or `+00:00`). It skips in `npm test`.
 
 Known differences, each written in the script or the test:
 
 - the fixtures' link with a NULL `created_at` gets a date first: the Worker's agent tools can't page it (core `agent/keyset.ts` throws, so `search` fails) and memexd leaves such rows out;
 - a mixed MCP batch: the Worker loses that request's audit rows (PostgREST refuses a bulk insert whose rows have different keys, PGRST102, because `result_ref` is only on some) and memexd writes them; the step's answer is still compared and its extra rows are left out of the row comparison.
 
-Not compared live: a scraper failure's retries (memexd retries on River before writing `failed`; both end `failed`), the rate limits (in-memory in memexd, Cloudflare bindings in the Worker), and the JWT check against Supabase Auth itself (stood in for by the run's secret).
+Not compared live: how long a scraper failure's retries take (memexd retries on River before writing `failed`; both end `failed`), the rate limits (in-memory in memexd, Cloudflare bindings in the Worker), and the JWT check against Supabase Auth itself (stood in for by the run's secret).
 
 ## Run and verify
 
@@ -192,14 +208,66 @@ sqlc generate                                           # after editing db/queri
 scripts/check_baseline.sh ~/memex-backups/<stamp>/schema.sql
 scripts/parity.sh                                       # from anywhere; needs Docker
 scripts/worker_parity.sh                                # Worker vs memexd, live; needs Docker and python3
+docker build --platform linux/amd64 -t memexd .         # the image Render builds: one static binary, distroless, nonroot
 ```
 
 Tools: Go 1.25 (the `go` line; older toolchains download it), `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`, `go install github.com/pressly/goose/v3/cmd/goose@latest`, Docker for the scripts.
 
-Deploy: `render.yaml` (repo root) describes a `memexd-staging` Docker web service for Phase 3, with auto-deploy off and every secret set in Render's dashboard. Nothing has been created on Render.
+## Staging on Render (Phase 3)
+
+`render.yaml` (repo root) describes `memexd-staging`: a Docker web service built from `backend/`, health check `/readyz`, auto-deploy off, on the branch `feat/go-backend-phase3` (change `branch` to `main` once that is merged). **Nothing has been created on Render.** memexd never migrates on start and the image holds only memexd, so the database is made ready first, from a checkout.
+
+**1. Choose the database.** Three ways, safest first:
+
+- **A Supabase project just for staging** (recommended): its own users and its own data, and the roles memexd needs are already there. Migrate as its `postgres` role.
+- **A Postgres on Render** (the commented `databases` block): the role that runs the baseline must be allowed to create roles, one of them (`service_role`) with `BYPASSRLS`; a role without that attribute is refused. Whether Render's default user has it hasn't been checked. Every user who signs in needs a row in `auth.users`, with their Supabase id.
+- **Production's Supabase database**: real data. Only with the owner's explicit OK, after a backup, skipping step 2 (production already has this schema: never run the baseline there), and with the smoke test's write left off.
+
+**2. The schema (goose), as the owner of the new, empty database:**
+
+```bash
+goose -dir backend/db/migrations postgres "$OWNER_DATABASE_URL" status
+goose -dir backend/db/migrations postgres "$OWNER_DATABASE_URL" up
+```
+
+**3. memexd's own login role and River's schema, as the same owner** (set the password with `\password memexd_staging` in `psql`, so it stays out of the history):
+
+```sql
+CREATE ROLE memexd_staging LOGIN;
+GRANT authenticated, service_role TO memexd_staging;
+CREATE SCHEMA river;
+GRANT USAGE, CREATE ON SCHEMA river TO memexd_staging;
+```
+
+**4. River's tables, as `memexd_staging`** (so it owns them), from `backend/`, before `SCRAPER_URL` is set on the service. On a database with real data, back up first (AGENTS.md §1):
+
+```bash
+DATABASE_URL="$MEMEXD_DATABASE_URL" go run ./cmd/rivermigrate plan       # read-only
+DATABASE_URL="$MEMEXD_DATABASE_URL" go run ./cmd/rivermigrate up --yes   # or RIVER_MIGRATE_CONFIRM=1
+```
+
+**5. Create the service** from `render.yaml` (Render asks for the `sync: false` values once, then; later changes are made in its Environment page):
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | `memexd_staging`'s URL, with `sslmode=require`. On Supabase use the **session** pooler (port 5432; the user is `memexd_staging.<project-ref>`): River listens for notifications and pgx prepares statements, which the transaction pooler (6543) doesn't keep. Not tried through a pooler yet |
+| `SUPABASE_URL` | the project whose sign-ins staging accepts; the preview's `VITE_SUPABASE_URL` |
+| `SUPABASE_JWT_SECRET` | empty, unless that project still signs with the legacy secret |
+| `CORS_ALLOWED_ORIGINS` | the preview's origins, comma-separated |
+| `SCRAPER_URL` | memex-scraper's address, or empty for no page reads |
+
+**6. Deploy by hand, then smoke-test it:**
+
+```bash
+STAGING_URL=https://memexd-staging.onrender.com STAGING_TOKEN=… backend/scripts/staging-smoke.sh
+```
+
+It checks `/healthz`, `/readyz`, that `/v1/counts` refuses no token and a made-up one, then `/v1/counts` and `/v1/links?limit=5` with the token (a staging user's Supabase access token, read from the environment). It prints which check passed, never a token, a body or a count. `SMOKE_WRITE=1` also saves one `[test]` jot, reads it back and deletes it. It refuses any host but this machine or one with “staging” in its name; it can't tell which database is behind it, so leave the write off when that holds real data.
+
+Steps 2–4 and the smoke test, write included, were rehearsed on this image against throwaway local databases (Postgres 17.12 and Supabase's own Postgres 17 image), not on Render.
 
 ## Next
 
-- **Phase 3:** staging on Render against Supabase Postgres, behind a flag in the web app (`createHttpRepository` is complete; `createSupabaseRepository` stays the default). Migrate River on that database first, after a backup.
+- **Phase 3:** choose staging's database, then create the service (Staging on Render, above) and run a preview web build on it.
 - A Go job in CI (`go vet`, `go test -race`, the guard, `sqlc diff`).
 - Later: built-in sessions with closed sign-up, replacing the Supabase token; off Supabase Postgres after Phase 5.

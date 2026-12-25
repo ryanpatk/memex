@@ -6,7 +6,9 @@
  * the rows both left behind must match once generated values are replaced
  * by placeholders in order of first appearance: new ids, generated tokens,
  * and timestamps from this run (their format is kept: `Z` or `+00:00`, and
- * the digits after a `Z` timestamp's seconds).
+ * the digits after a `Z` timestamp's seconds). What has no defined order is
+ * put in one first: the answers of an MCP batch by JSON-RPC id, audit rows by
+ * their content.
  *
  * Runs only under backend/scripts/worker_parity.sh, which starts Postgres,
  * PostgREST, a stub scraper and memexd and passes the WP_* variables; in a
@@ -15,7 +17,7 @@
  * with the run's secret (what Supabase Auth would say), the scraper to the
  * stub. Every value is synthetic.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import worker, { type Env } from './index';
@@ -138,11 +140,16 @@ async function callGo(r: Req): Promise<Answer> {
 
 // ── the databases ──────────────────────────────────────────────────────────
 
-function sql(side: Side, query: string): string {
-  return execFileSync('docker', ['exec', '-i', E.WP_PG_CONTAINER ?? '', 'psql', '-U', 'postgres', '-d', side === 'w' ? 'memex_w' : 'memex_g', '-At', '-v', 'ON_ERROR_STOP=1'], {
-    input: query,
-    encoding: 'utf8',
-  }).trim();
+function sql(side: Side, query: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const psql = execFile(
+      'docker',
+      ['exec', '-i', E.WP_PG_CONTAINER ?? '', 'psql', '-U', 'postgres', '-d', side === 'w' ? 'memex_w' : 'memex_g', '-At', '-v', 'ON_ERROR_STOP=1'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+      (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
+    );
+    psql.stdin?.end(query);
+  });
 }
 
 /** Everything that happens after an answer (page reads, audit rows, token touches), as counts. */
@@ -159,15 +166,20 @@ const SETTLE = `SELECT json_build_object(
 let auditOffset = 0;
 const extraAuditIds: string[] = [];
 
+/** Far longer than any after-effect takes (retries are 100 ms apart, worker_parity.sh), so only a real difference runs it out. */
+const SETTLE_MS = 30_000;
+
 /** memexd does some of that on River or after replying: wait until its database says what the Worker's does. */
 async function settle(): Promise<string | null> {
-  const want = JSON.parse(sql('w', SETTLE)) as Record<string, number>;
+  // The Worker's own after-effects are already awaited (drainWorker), so its counts are final
+  const [worker, first] = await Promise.all([sql('w', SETTLE), sql('g', SETTLE)]);
+  const want = JSON.parse(worker) as Record<string, number>;
   want.audit += auditOffset;
-  let got = '';
-  for (let i = 0; i < 100; i++) {
-    got = sql('g', SETTLE);
+  let got = first;
+  for (const until = Date.now() + SETTLE_MS; Date.now() < until; ) {
     if (JSON.stringify(JSON.parse(got)) === JSON.stringify(want)) return null;
     await new Promise((r) => setTimeout(r, 100));
+    got = await sql('g', SETTLE);
   }
   return `after-effects differ: worker ${JSON.stringify(want)} (audit + ${auditOffset} known), memexd ${got}`;
 }
@@ -230,8 +242,43 @@ function deep(v: unknown): unknown {
   return v;
 }
 
+/** An order for JSON-RPC ids: numbers by value, then strings, then none (a notification, an unreadable request). */
+function byRpcId(a: unknown, b: unknown): number {
+  const key = (m: unknown): [number, number, string] => {
+    const id = (m as { id?: unknown } | null)?.id;
+    return typeof id === 'number' ? [0, id, ''] : typeof id === 'string' ? [1, 0, id] : [2, 0, ''];
+  };
+  const [x, y] = [key(a), key(b)];
+  return x[0] - y[0] || x[1] - y[1] || (x[2] < y[2] ? -1 : x[2] > y[2] ? 1 : 0);
+}
+
+/**
+ * A batch's answers in id order. JSON-RPC lets a server answer a batch in any
+ * order, and the Worker sends each answer as its tool finishes. Done before
+ * normalising, whose placeholders are numbered by first appearance.
+ */
+function batchById(text: string): string {
+  const parsed = (s: string): unknown => {
+    try {
+      return JSON.parse(s);
+    } catch {
+      return undefined;
+    }
+  };
+  const isRpc = (m: unknown) => (m as { jsonrpc?: unknown } | null | undefined)?.jsonrpc === '2.0';
+  if (/^(event|data):/.test(text)) {
+    const frames = text.split('\n\n').filter((f) => f.trim());
+    const messages = frames.map((frame) => ({ frame, message: parsed(frame.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5)).join('\n')) }));
+    if (messages.length < 2 || !messages.every((m) => isRpc(m.message))) return text;
+    return messages.sort((a, b) => byRpcId(a.message, b.message)).map((m) => `${m.frame}\n\n`).join('');
+  }
+  if (!text.startsWith('[')) return text;
+  const list = parsed(text);
+  return Array.isArray(list) && list.every(isRpc) ? JSON.stringify([...list].sort(byRpcId)) : text;
+}
+
 function shape(side: Side, a: Answer) {
-  return deep({ status: a.status, headers: a.headers, body: norm[side].text(a.text) }) as Record<string, unknown>;
+  return deep({ status: a.status, headers: a.headers, body: norm[side].text(batchById(a.text)) }) as Record<string, unknown>;
 }
 
 const cut = (v: unknown) => {
@@ -524,10 +571,13 @@ function request(side: Side, s: Step): Req {
   return { method: s.method ?? 'GET', path: typeof s.path === 'function' ? s.path(v) : s.path, headers, body };
 }
 
+/** memexd's audit rows so far. */
+const auditIds = async () => JSON.parse(await sql('g', `SELECT coalesce(json_agg(id), '[]')::text FROM public.mcp_audit_log`)) as string[];
+
 async function run(group: Step[]): Promise<string[]> {
   const mismatches: string[] = [];
   for (const s of group) {
-    const since = s.known ? sql('g', 'SELECT now()::text') : '';
+    const auditBefore = new Set(s.known ? await auditIds() : []);
     const w = await callWorker(request('w', s));
     const g = await callGo(request('g', s));
     if (s.known) {
@@ -542,11 +592,11 @@ async function run(group: Step[]): Promise<string[]> {
       }
     }
     const after = await settle();
-    if (s.known) extraAuditIds.push(...(JSON.parse(sql('g', `SELECT coalesce(json_agg(id), '[]')::text FROM public.mcp_audit_log WHERE created_at >= '${since}'`)) as string[]));
+    if (s.known) extraAuditIds.push(...(await auditIds()).filter((id) => !auditBefore.has(id)));
     const a = shape('w', w);
     const b = shape('g', g);
     compared++;
-    const diff = s.compare === 'status' ? differences(a.status, b.status) : differences(a, b);
+    const diff = differences(a, b);
     if (diff.length) mismatches.push(`${s.name}\n    ${diff.join('\n    ')}`);
     if (after) mismatches.push(`${s.name}: ${after}`);
   }
@@ -554,25 +604,35 @@ async function run(group: Step[]): Promise<string[]> {
   return mismatches;
 }
 
-
-/** The rows each side left, per table, in an order that doesn't depend on generated ids. */
+/**
+ * The rows each side left, per table, in an order that doesn't depend on
+ * generated ids (`id` last only breaks ties between fixtures, whose ids are
+ * the same on both sides).
+ */
 const TABLES: Record<string, string> = {
-  links: `SELECT * FROM public.links ORDER BY user_id, url, created_at`,
-  link_deletions: `SELECT * FROM public.link_deletions ORDER BY user_id, deleted_at`,
+  links: `SELECT * FROM public.links ORDER BY user_id, url, created_at, id`,
+  link_deletions: `SELECT * FROM public.link_deletions ORDER BY user_id, deleted_at, link_id`,
   link_tags: `SELECT lt.*, l.url FROM public.link_tags lt JOIN public.links l ON l.id = lt.link_id ORDER BY l.url, lt.tag_id`,
   profile_links: `SELECT pl.*, l.url FROM public.profile_links pl JOIN public.links l ON l.id = pl.link_id ORDER BY pl.profile_id, l.url`,
-  self_messages: `SELECT * FROM public.self_messages ORDER BY user_id, created_at, body`,
-  notes: `SELECT * FROM public.notes ORDER BY user_id, created_at, title`,
+  self_messages: `SELECT * FROM public.self_messages ORDER BY user_id, created_at, body, id`,
+  notes: `SELECT * FROM public.notes ORDER BY user_id, created_at, title, id`,
   profile_notes: `SELECT pn.*, n.title FROM public.profile_notes pn JOIN public.notes n ON n.id = pn.note_id ORDER BY pn.profile_id, n.title`,
-  tasks: `SELECT * FROM public.tasks ORDER BY user_id, created_at, title`,
+  tasks: `SELECT * FROM public.tasks ORDER BY user_id, created_at, title, id`,
   profile_tasks: `SELECT pt.*, t.title FROM public.profile_tasks pt JOIN public.tasks t ON t.id = pt.task_id ORDER BY pt.profile_id, t.title`,
   api_tokens: `SELECT id, user_id, name, created_at, last_used_at IS NOT NULL AS used FROM public.api_tokens ORDER BY id`,
   agent_tokens: `SELECT user_id, client_name, scope, created_at, expires_at, revoked_at, last_used_at IS NOT NULL AS used FROM public.agent_tokens ORDER BY user_id, client_name`,
-  deck_shares: `SELECT id, user_id, deck_id, label, created_at, expires_at, revoked_at, last_viewed_at IS NOT NULL AS viewed FROM public.deck_shares ORDER BY user_id, deck_id, label NULLS FIRST, created_at`,
-  mcp_audit_log: `SELECT user_id, token_id, client_name, method, tool, args_summary, status, error, result_count, result_ref FROM public.mcp_audit_log ORDER BY created_at, id`,
+  deck_shares: `SELECT id, user_id, deck_id, label, created_at, expires_at, revoked_at, last_viewed_at IS NOT NULL AS viewed FROM public.deck_shares ORDER BY user_id, deck_id, label NULLS FIRST, created_at, id`,
+  mcp_audit_log: `SELECT user_id, token_id, client_name, method, tool, args_summary, status, error, result_count, result_ref FROM public.mcp_audit_log ORDER BY method, tool, status, error, args_summary::text, created_at, id`,
   inbox_proposals: `SELECT user_id, token_id, client_name, kind, item_type, item_id, space_id, changes, reason, status, created_at FROM public.inbox_proposals ORDER BY user_id, created_at, item_id`,
   agent_write_keys: `SELECT * FROM public.agent_write_keys ORDER BY idempotency_key`,
 };
+
+/**
+ * Compared as a set: a batch's audit rows share a request, and each side
+ * writes them in its own order at (nearly) the same time.
+ */
+const UNORDERED = new Set(['mcp_audit_log']);
+const canonical = (rows: unknown[]) => rows.map((row) => [JSON.stringify(row), row] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, row]) => row);
 
 describe.skipIf(!enabled)('memex-api Worker and memexd answer the same', () => {
   beforeAll(() => vi.stubGlobal('fetch', vi.fn(routedFetch)));
@@ -594,16 +654,16 @@ describe.skipIf(!enabled)('memex-api Worker and memexd answer the same', () => {
     expect(await run(MCP)).toEqual([]);
   });
 
-  it('leaves the same rows', { timeout: 120_000 }, () => {
+  it('leaves the same rows', { timeout: 120_000 }, async () => {
     const diffs: string[] = [];
     for (const [table, query] of Object.entries(TABLES)) {
-      const rows = (side: Side) => {
+      const rows = async (side: Side) => {
         const skip = side === 'g' && table === 'mcp_audit_log' && extraAuditIds.length ? `WHERE id NOT IN (${extraAuditIds.map((id) => `'${id}'`).join(',')})` : '';
-        const out = sql(side, `SELECT coalesce(json_agg(t), '[]')::text FROM (${query.replace('ORDER BY', `${skip} ORDER BY`)}) t`);
-        return deep(JSON.parse(norm[side].text(out)));
+        const out = await sql(side, `SELECT coalesce(json_agg(t), '[]')::text FROM (${query.replace('ORDER BY', `${skip} ORDER BY`)}) t`);
+        const list = deep(JSON.parse(norm[side].text(out))) as unknown[];
+        return UNORDERED.has(table) ? canonical(list) : list;
       };
-      const a = rows('w');
-      const b = rows('g');
+      const [a, b] = await Promise.all([rows('w'), rows('g')]);
       compared++;
       const diff = differences(a, b);
       if (diff.length) diffs.push(`${table}\n    ${diff.join('\n    ')}`);

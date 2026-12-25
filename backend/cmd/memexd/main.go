@@ -64,14 +64,19 @@ func run() error {
 	// The page read behind a capture, on River (internal/jobs) in its own
 	// schema. Inert (nothing enqueued, no client started) without
 	// SCRAPER_URL. memexd never migrates River: cmd/rivermigrate does.
-	runner, err := jobs.New(jobs.Config{
+	jobsCfg := jobs.Config{
 		Pool:       pool,
 		Schema:     os.Getenv("RIVER_SCHEMA"),
 		ScraperURL: cfg.ScraperURL,
 		FetchedBy:  "api",
 		Logger:     logger,
 		Stores:     func(userID string) capture.EnrichStore { return db.Capture(userID) },
-	})
+	}
+	if cfg.JobsTestRetryDelay > 0 {
+		logger.Warn("JOBS_TEST_RETRY_DELAY is on: jobs retry after a fixed wait", slog.Duration("delay", cfg.JobsTestRetryDelay))
+		jobsCfg.RetryPolicy = jobs.FixedRetry(cfg.JobsTestRetryDelay)
+	}
+	runner, err := jobs.New(jobsCfg)
 	if err != nil {
 		return fmt.Errorf("jobs: %w", err)
 	}
