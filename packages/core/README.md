@@ -39,6 +39,7 @@ The logic every memex client shares: the web app today, the Expo app (Phase 6) a
 | `changes/` | The change log: every edit shown at once, kept on the device, sent behind it, rolled back if refused (`createChangeLog`, `applyChanges`, `createChangeSender`; `docs/instant-save.md`). Web and phone |
 | `outbox/` | The capture outbox (below): saves a device couldn't send yet. The phone's composer and share sheet |
 | `agent/` | The MCP read model, at `@memex/core/agent` only (below) |
+| `http/` | `createHttpRepository`: the Repository over memexd, the Go backend, at `@memex/core/http` only. Phase 1: reads only, every write rejects with `HttpRepositoryNotImplementedError`; nothing uses it yet ([`backend/README.md`](../../backend/README.md)) |
 
 ### `@memex/core/agent`
 

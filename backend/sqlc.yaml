@@ -1,0 +1,40 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations
+    queries: db/queries
+    gen:
+      go:
+        package: store
+        out: internal/store
+        sql_package: pgx/v5
+        emit_json_tags: true
+        json_tags_case_style: none
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        overrides:
+          # Timestamps go out exactly as PostgREST writes them
+          # (2026-01-02T03:04:05.123456+00:00), so a client can't tell the
+          # two backends apart (internal/pgjson).
+          - db_type: timestamptz
+            go_type: github.com/ryanpatk/memex/backend/internal/pgjson.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type: github.com/ryanpatk/memex/backend/internal/pgjson.Time
+          - db_type: pg_catalog.timestamptz
+            go_type: github.com/ryanpatk/memex/backend/internal/pgjson.Time
+          - db_type: pg_catalog.timestamptz
+            nullable: true
+            go_type: github.com/ryanpatk/memex/backend/internal/pgjson.Time
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: jsonb
+            go_type: encoding/json.RawMessage
+          - db_type: jsonb
+            nullable: true
+            go_type: encoding/json.RawMessage

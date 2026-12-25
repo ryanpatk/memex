@@ -8,6 +8,10 @@ Product and architecture decisions, newest first, with why and what followed. Sh
 
 ---
 
+## 2026-12-24 · A plain Go backend, Phase 0 and Phase 1
+
+*Decided* (the owner chose plain Go: stdlib `net/http`, `pgx/v5`, `sqlc`, `goose`, hosted on Render, built-in Go sessions with closed sign-up later, Supabase Postgres kept through Phase 5). Built on `feat/go-backend-phase1`, not merged or deployed. Phase 0: `backend/db/migrations/0001_baseline.sql`, production's true schema from a read-only dump, replayed from scratch and diffed clean against it. Phase 1: memexd's read-side `/v1` API, every query filtered by `$user_id` (a test enforces it) with RLS as a backstop through `SET LOCAL`, and `createHttpRepository` (`@memex/core/http`), reads only, checked equal to the Supabase adapter by a parity test. Nothing uses it yet; `createSupabaseRepository` stays the default. *Default* choices the owner can reverse: the policies keep calling `auth.uid()` (a shim on plain Postgres) instead of being rewritten; a missing space, tag or project by id is `null`, as the interface says, where Supabase's adapter throws. [`backend/README.md`](../backend/README.md).
+
 ## 2026-12-24 · The staging tray docks and narrows the grid
 
 *Decided* (the owner, after trying the first build: “when we add something to the stage, and the stage goes from closed to open, it should shrink the grid like the old deck builder instead of overlaying it”). On a computer the open tray takes a right margin of its width from Everything's cards and a deck's page, so the grid lays out fewer columns beside it; the card at the top of the screen keeps its place across the change. Collapsed to its pill, or while a drag only shows the drop zone, it takes no room. Supersedes the “floats over the cards” default below. On a phone the chip row's Save as deck is a 44 px icon key, so the row fits at 375–430 px. [`staging-tray.md`](staging-tray.md).

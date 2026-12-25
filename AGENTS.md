@@ -48,6 +48,8 @@ What CI runs (`.github/workflows/ci.yml`, `secret-scan.yml`) is marked **CI**. R
 | `node scripts/check-popovers.mjs <url>`, `scripts/bench-grid.mjs <url>` | Popover placement; grid performance (against a `--mode bench` fixtures build, see each script's header) | local |
 | `node scripts/check-vault.mjs [vault]` | A vault export is complete and consistent | local |
 | `node scraper/scripts/measure-extract.mjs` | The readable-text extractor's CPU and time on saved pages kept outside the repo (see its header and [`scraper/README.md`](scraper/README.md)) | local |
+| `(cd backend && go vet ./... && go test -race ./...)` | memexd: unit tests, the `$user_id` guard; with `MEMEX_TEST_DATABASE_URL` (a local admin URL) also the integration tests on a throwaway database | local |
+| `backend/scripts/check_baseline.sh <schema.sql>`, `backend/scripts/parity.sh` | The baseline replays and equals a backup's schema; `createHttpRepository` reads equal the Supabase adapter's (Docker) | local |
 | `scripts/test-db.sh` | pgTAP database rules on a throwaway local Postgres (needs a schema from a backup) | local |
 
 **Deploy** (after the checks pass): web `npm run deploy` (build + `wrangler deploy`; `.env.production` overrides `.env` at build), memex-api `cd api && npm run deploy`, scraper `cd scraper && npm run deploy`. Verify the live bundle or a smoke request afterwards. iPhone app: [`docs/mobile.md`](docs/mobile.md).
@@ -76,6 +78,7 @@ Setup from scratch: [`SETUP.md`](SETUP.md).
 | `scraper/` | memex-scraper Worker: link title, description, preview image, and what the link says: an X post's text from an ordered chain of sources (`X_CHAIN`), a page's readable-text excerpt (capped; `GET` and `POST /api/scrape`) ([`scraper/README.md`](scraper/README.md)) |
 | `extension/` | MV3 capture extension, WXT, shown as “HyperGarden” ([`extension/README.md`](extension/README.md)); platform resync walkers in `sources/sync/` and `utils/sync*.ts` ([`docs/extension-sync.md`](docs/extension-sync.md)) |
 | `apps/mobile/` | Expo iPhone app with a share extension ([`docs/mobile.md`](docs/mobile.md)) |
+| `backend/` | memexd, the plain Go backend replacing Supabase's API in phases (Go `net/http`, pgx, sqlc, goose; Render): the production schema baseline and the read-side `/v1` API; not deployed, no app uses it yet ([`backend/README.md`](backend/README.md)); `createHttpRepository` is `@memex/core/http` |
 | `supabase/` | Migrations and pgTAP tests |
 | `scripts/` | Backups, vault export, browser checks, benches |
 | `design/` | Current design ([`design/README.md`](design/README.md)) and the Memory Cards work |

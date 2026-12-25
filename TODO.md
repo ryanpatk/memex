@@ -1,6 +1,15 @@
 # TODO
 
-Working checklist to keep memex moving. Updated 2026-12-23 (the staging tray; Pinned and To-Read are decks) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+Working checklist to keep memex moving. Updated 2026-12-24 (the Go backend, Phases 0–1) — prune freely as things land. Items below the first section were written before Everything + Decks and keep the words of their day (Cards, the Journal, spaces).
+
+## 🐹 Plain Go backend, Phases 0–1 (built 2026-12-24 on `feat/go-backend-phase1`, not merged or deployed)
+
+`backend/README.md`, `docs/DECISIONS.md` → “A plain Go backend, Phase 0 and Phase 1”.
+
+- [x] Phase 0: `backend/db/migrations/0001_baseline.sql` from a read-only production dump (backup `2026-12-25T002303Z`, `SHA256SUMS` OK); replays with goose on Postgres 17 and 14; `pg_dump -s -n public` identical to the backup's but for four grants to the `postgres` role (`backend/scripts/check_baseline.sh`).
+- [x] Phase 1: memexd (`backend/`), the read-side `/v1` API, the `$user_id` guard test, RLS via `SET LOCAL`, integration tests on a throwaway database, `createHttpRepository` (reads; writes throw until Phase 2), the parity test (`backend/scripts/parity.sh`), `backend/Dockerfile`, `render.yaml` (not deployed).
+- [ ] Phase 2: writes. Phase 3: staging on Render behind a flag (create the service from `render.yaml`; secrets in Render's dashboard).
+- [ ] **The owner:** review and merge `feat/go-backend-phase1` (nothing in the apps changes).
 
 ## 🛒 Staging tray; Pinned and To-Read become decks (built 2026-12-23 on `feat/staging-tray-decks`, not merged or deployed; its migration is in production)
 

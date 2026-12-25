@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./agent": "./src/agent/index.ts",
     "./capture": "./src/capture/index.ts",
+    "./http": "./src/http/index.ts",
     "./supabase": "./src/supabase/index.ts",
     "./memory": "./src/memory/index.ts"
   },

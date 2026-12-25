@@ -1,0 +1,3 @@
+# Built binaries (parity.sh builds one and removes it)
+/.parity-memexd
+/memexd
